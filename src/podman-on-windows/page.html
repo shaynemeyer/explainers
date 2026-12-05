@@ -202,7 +202,7 @@ or docker.exe"]
  <div>
   <h2><code>podman machine init</code> — import a distro</h2>
   <ol class="steps">
-   <li><span>1</span>WSL must already be installed. The Podman installer no longer installs it; run <code>wsl --install</code> from an administrator PowerShell and reboot if prompted <a class="ref" href="#ref-1">[1]</a>.</li>
+   <li><span>1</span>WSL must already be installed. The Podman installer no longer installs it; run <code>wsl --install</code> from an administrator PowerShell and reboot if prompted <a class="ref" href="#ref-1">[1]</a>. Podman needs Windows 11 or later, WSL v2.5.1 or later, and hardware virtualization <a class="ref" href="#ref-1">[1]</a>; Podman 6.0 removed Windows 10 support <a class="ref" href="#ref-19">[19]</a>.</li>
    <li><span>2</span>Podman pulls a custom Fedora image from <code>quay.io/podman/machine-os</code> <a class="ref" href="#ref-1">[1]</a>.</li>
    <li><span>3</span>It imports that image into WSL as a distribution named <code>podman-machine-default</code>. Its output warns this “may take a few minutes on a new WSL install” <a class="ref" href="#ref-1">[1]</a>.</li>
    <li><span>4</span>It configures the system and creates SSH keys <a class="ref" href="#ref-1">[1]</a>, and sets the default connection to rootless or rootful <a class="ref" href="#ref-3">[3]</a>. On a Mac we saw both connections created <a class="ref" href="#ref-18">[18]</a>.</li>
@@ -356,8 +356,8 @@ WSL distro (shared kernel)"]</pre></div></div>
 <section class="band" id="provider"><div class="wrap two">
  <div>
   <h2>WSL or Hyper-V?</h2>
-  <p>WSL is the default provider on Windows, and Hyper-V is the alternative <a class="ref" href="#ref-2">[2]</a>. Hyper-V runs Podman in its own virtual machine <a class="ref" href="#ref-1">[1]</a>, uses gvproxy for networking like the Mac <a class="ref" href="#ref-3">[3]</a>, and is only available on Windows Pro, Enterprise and Education <a class="ref" href="#ref-1">[1]</a>. WSL and Hyper-V machines can't run at the same time <a class="ref" href="#ref-1">[1]</a>.</p>
-  <p>Either way you need <b>administrator rights</b> once: to install WSL, or to enable Hyper-V and create the first Hyper-V machine. An admin can run <code>podman system hyperv-prep</code> once so Hyper-V users don't need admin rights afterwards <a class="ref" href="#ref-1">[1]</a>. If Windows itself runs in a VM, that VM needs <b>nested virtualization</b> <a class="ref" href="#ref-1">[1]</a>.</p>
+  <p>WSL is the default provider on Windows, and Hyper-V is the alternative <a class="ref" href="#ref-2">[2]</a>. Hyper-V runs Podman in its own virtual machine, with a Fedora CoreOS image instead of WSL's custom Fedora image <a class="ref" href="#ref-1">[1]</a>, uses gvproxy for networking like the Mac <a class="ref" href="#ref-3">[3]</a>, and is only available on Windows Pro, Enterprise and Education <a class="ref" href="#ref-1">[1]</a>. WSL and Hyper-V machines can't run at the same time <a class="ref" href="#ref-1">[1]</a>.</p>
+  <p>Either way you need <b>administrator rights</b> once: to install WSL, or to enable Hyper-V and create the first Hyper-V machine. An admin can run <code>podman system hyperv-prep</code> once so Hyper-V users don't need admin rights afterwards <a class="ref" href="#ref-1">[1]</a>. Since Podman 6.0, starting and stopping Hyper-V machines no longer requires admin; creating them still does <a class="ref" href="#ref-19">[19]</a>. If Windows itself runs in a VM, that VM needs <b>nested virtualization</b> <a class="ref" href="#ref-1">[1]</a>.</p>
   <div class="cbox"><button class="btn" data-copy-text="prov">Copy</button>
 <pre class="code" id="prov"><span class="c"># WSL (default): admin PowerShell, reboot if prompted</span>
 wsl --install
@@ -406,6 +406,8 @@ virtualization"]
   <div class="g"><span class="tag">Files</span><h3>Slow file access from C:</h3><p>Files on Windows drives are slower to work with from Linux than files in the WSL file system <a class="ref" href="#ref-5">[5]</a>.</p><p class="fix"><b>Fix:</b> keep busy files on the Linux side, for example in a named volume <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-17">[17]</a>.</p></div>
   <div class="g"><span class="tag">Rootless</span><h3>Low ports and Docker-only tools</h3><p>Rootless is the default, and rootless machines must use ports above 1023. Some non-Podman clients also have compatibility issues in rootless mode <a class="ref" href="#ref-1">[1]</a>.</p><p class="fix"><b>Fix:</b> use high ports, or stop the machine and run <code>podman machine set --rootful</code> <a class="ref" href="#ref-1">[1]</a>.</p></div>
   <div class="g"><span class="tag">Memory</span><h3>WSL limits apply to Podman too</h3><p>WSL shares one VM across distributions, so the CPU and memory Podman reports are shared with your other running distros <a class="ref" href="#ref-1">[1]</a>.</p><p class="fix"><b>Fix:</b> set <code>memory</code> and <code>processors</code> under <code>[wsl2]</code> in <code>%UserProfile%\.wslconfig</code>, which applies to all WSL 2 distributions <a class="ref" href="#ref-6">[6]</a>.</p></div>
+  <div class="g"><span class="tag">WSL updates</span><h3><code>podman run</code> fails after updating WSL</h3><p>After updating to WSL 3.0.1, containers fail with an error like “crun: controller pids is not available” <a class="ref" href="#ref-12">[12]</a>.</p><p class="fix"><b>Fix:</b> upgrade to Podman 6.1.4, 5.8.9 or later, then delete and re-create the machine so it gets the updated image <a class="ref" href="#ref-12">[12]</a>.</p></div>
+  <div class="g"><span class="tag">Certificates</span><h3>A corporate CA the machine doesn't trust</h3><p>Podman 6.0 added <code>--import-native-ca</code> to <code>podman machine init</code> and <code>set</code>, which imports the host's trusted CA certificates each time the machine boots <a class="ref" href="#ref-19">[19]</a>.</p><p class="fix"><b>Fix:</b> <code>podman machine set --import-native-ca</code> (stop the machine first). Not checked on Windows.</p></div>
   <div class="g"><span class="tag">Other distros</span><h3>Using Podman from your Ubuntu distro</h3><p>Podman shares the machine's sockets with other distros under <code>/mnt/wsl/podman-sockets/</code> <a class="ref" href="#ref-10">[10]</a>.</p><p class="fix"><b>Fix:</b> in your distro, add a connection to <code>podman-user.sock</code> (rootless, the default) or <code>podman-root.sock</code> (rootful), and add your user to the socket's group. Podman Desktop's guide has the exact steps <a class="ref" href="#ref-11">[11]</a>.</p></div>
  </div>
 </div></section>
@@ -414,7 +416,7 @@ virtualization"]
 .cheat{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px}
 .cmd{background:#10223a;color:#e6eef7;border-radius:12px;padding:14px 16px}
 .cmd code{background:none;color:#4fb3e8;padding:0;font-size:13.5px;display:block;margin-bottom:6px}
-.cmd p{margin:0;font-size:14.5px;color:#b8c8da}
+.cmd p{margin:0;font-size:14.5px;color:#b8c8da}.cmd .ref{color:#b8c8da}
 </style>
 <section class="band" id="cheat"><div class="wrap">
  <h2>Cheat sheet</h2>
@@ -427,8 +429,9 @@ virtualization"]
   <div class="cmd"><code>wsl -l -v</code><p>List WSL distros and whether each is running.</p></div>
   <div class="cmd"><code>podman machine ssh</code><p>Open a shell inside the Podman distro.</p></div>
   <div class="cmd"><code>podman machine rm</code><p>Delete the machine and its files (asks first).</p></div>
+  <div class="cmd"><code>wsl --update</code><p>Update WSL <a class="ref" href="#ref-7">[7]</a>; Podman needs v2.5.1 or later <a class="ref" href="#ref-1">[1]</a>. The machine OS update command isn't supported on WSL <a class="ref" href="#ref-19">[19]</a>.</p></div>
  </div>
- <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-7">[7]</a>.</p>
+ <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-19">[19]</a>.</p>
 </div></section>
 
 <style>
@@ -451,12 +454,12 @@ footer{font-size:14px;color:var(--mute)}footer a{color:inherit}
    <li><a href="https://developers.redhat.com/articles/2023/09/27/how-install-and-use-podman-desktop-windows"><b>Install and use Podman Desktop on Windows</b><span>The GUI route: enabling WSL and onboarding.</span><em>Red Hat Developer, 2023</em></a></li>
   </ul></div>
   <div class="grp"><h3>Setup and troubleshooting</h3><ul>
-   <li><a href="https://podman-desktop.io/docs/podman/accessing-podman-from-another-wsl-instance"><b>Accessing Podman from another WSL instance</b><span>Share one engine with your Ubuntu (or other) distro.</span><em>podman-desktop.io</em></a></li>
+   <li><a href="https://podman-desktop.io/docs/podman/accessing-podman-from-another-wsl-instance"><b>Accessing Podman from another WSL distribution (Windows)</b><span>Share one engine with your Ubuntu (or other) distro.</span><em>podman-desktop.io</em></a></li>
    <li><a href="https://podman-desktop.io/docs/troubleshooting/troubleshooting-podman-on-windows"><b>Troubleshooting Podman on Windows</b><span>Known issues and fixes from the Podman Desktop team.</span><em>podman-desktop.io</em></a></li>
   </ul></div>
   <div class="grp"><h3>Deeper reading</h3><ul>
-   <li><a href="https://www.redhat.com/en/blog/run-podman-windows"><b>How to run Podman on Windows</b><span>A hands-on walk through a web server with a Windows bind mount.</span><em>Red Hat blog, 2022</em></a></li>
-   <li><a href="https://github.com/podman-container-tools/podman/discussions/17835"><b>Why the nested process namespace?</b><span>How WSL2's design shapes the Podman stack.</span><em>GitHub discussion</em></a></li>
+   <li><a href="https://www.redhat.com/en/blog/run-podman-windows"><b>Run Podman on Windows: How-to instructions</b><span>A hands-on walk through a web server with a Windows bind mount.</span><em>Tom Sweeney, Red Hat blog, May 2022</em></a></li>
+   <li><a href="https://github.com/podman-container-tools/podman/discussions/17835"><b>Why use a “nested process namespace”? (podman on Windows)</b><span>How WSL2's design shapes the Podman stack.</span><em>GitHub discussion</em></a></li>
    <li><a href="https://blog.podman.io/2025/10/podman-6-machine-usability-improvements/"><b>Podman 6 machine improvements</b><span>Providers per platform and listing machines across them.</span><em>blog.podman.io</em></a></li>
   </ul></div>
  </div>
@@ -475,7 +478,7 @@ footer{font-size:14px;color:var(--mute)}footer a{color:inherit}
   <li id="ref-8">Microsoft Learn, “Accessing network applications with WSL.” https://learn.microsoft.com/en-us/windows/wsl/networking</li>
   <li id="ref-9">gvisor-tap-vsock source, <code>cmd/win-sshproxy/main.go</code>. https://github.com/containers/gvisor-tap-vsock/blob/main/cmd/win-sshproxy/main.go</li>
   <li id="ref-10">Podman source, <code>pkg/machine/wsl/declares.go</code> (win-sshproxy, <code>docker_engine</code>, <code>/mnt/wsl/podman-sockets</code>). https://github.com/podman-container-tools/podman/blob/main/pkg/machine/wsl/declares.go</li>
-  <li id="ref-11">Podman Desktop, “Accessing Podman from another WSL instance.” https://podman-desktop.io/docs/podman/accessing-podman-from-another-wsl-instance</li>
+  <li id="ref-11">Podman Desktop, “Accessing Podman from another WSL distribution (Windows).” https://podman-desktop.io/docs/podman/accessing-podman-from-another-wsl-instance</li>
   <li id="ref-12">Podman Desktop, “Troubleshooting Podman on Windows.” https://podman-desktop.io/docs/troubleshooting/troubleshooting-podman-on-windows</li>
   <li id="ref-13">Docker Docs, docker CLI reference (default sockets, <code>DOCKER_HOST</code>). https://docs.docker.com/reference/cli/docker/</li>
   <li id="ref-14">Podman documentation, podman-machine-start(1) (Mac API socket and <code>podman-mac-helper</code>). https://docs.podman.io/en/latest/markdown/podman-machine-start.1.html</li>
@@ -483,11 +486,12 @@ footer{font-size:14px;color:var(--mute)}footer a{color:inherit}
   <li id="ref-16">Brent Baude, “Podman 6: machine usability improvements,” Podman blog, 31 October 2025. https://blog.podman.io/2025/10/podman-6-machine-usability-improvements/</li>
   <li id="ref-17">Podman documentation, podman-volume-create(1), <code>local</code> driver. https://docs.podman.io/en/latest/markdown/podman-volume-create.1.html</li>
   <li id="ref-18">Checked on an Apple Silicon Mac with Podman 6.2.0, 5 December 2026: <code>podman system connection list</code> (rootless and rootful connections, user <code>core</code>) and a named volume's mount point inside the VM. Nothing on this page was run on Windows.</li>
+  <li id="ref-19">Podman v6.0.0 release notes (June 24, 2026). https://github.com/podman-container-tools/podman/releases/tag/v6.0.0</li>
  </ol>
 </div></section>
 
 <footer class="band"><div class="wrap">
- <p>Sources: <a href="https://github.com/podman-container-tools/podman/blob/main/docs/tutorials/podman-for-windows.md">Podman for Windows tutorial</a> · <a href="https://docs.podman.io/en/latest/markdown/podman-machine-init.1.html">podman-machine-init(1)</a> · <a href="https://learn.microsoft.com/en-us/windows/wsl/filesystems">Microsoft: WSL file systems</a> · <a href="https://podman-desktop.io/docs/podman/accessing-podman-from-another-wsl-instance">Accessing Podman from another WSL instance</a> · full list in <a href="#references">References</a>.</p>
+ <p>Sources: <a href="https://github.com/podman-container-tools/podman/blob/main/docs/tutorials/podman-for-windows.md">Podman for Windows tutorial</a> · <a href="https://docs.podman.io/en/latest/markdown/podman-machine-init.1.html">podman-machine-init(1)</a> · <a href="https://learn.microsoft.com/en-us/windows/wsl/filesystems">Microsoft: WSL file systems</a> · <a href="https://podman-desktop.io/docs/podman/accessing-podman-from-another-wsl-instance">Accessing Podman from another WSL distribution (Windows)</a> · full list in <a href="#references">References</a>.</p>
 </div></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
