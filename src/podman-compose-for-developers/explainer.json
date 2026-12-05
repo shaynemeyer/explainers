@@ -1,0 +1,22 @@
+{
+  "title": "Compose on Podman: a developer's guide",
+  "summary": "Run your compose.yaml on Podman the way a developer does: start the stack, edit code, rebuild, read logs and reset data, plus the two gotchas that cost the most time.",
+  "category": "infrastructure/containers/podman",
+  "also_in": [],
+  "tags": [
+    "containers",
+    "compose",
+    "cli",
+    "macos",
+    "linux"
+  ],
+  "related": [
+    "docker-to-podman",
+    "quadlet",
+    "podman-on-mac"
+  ],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-05"
+}
