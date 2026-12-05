@@ -108,7 +108,7 @@ h3{font-size:20px;font-weight:700;font-stretch:88%}
 .badge{align-self:flex-start;font:600 12px var(--sans);background:var(--tint);color:var(--accent);border-radius:99px;padding:2px 10px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:4px 0 0}
 .chips a{font:600 12.5px var(--sans);padding:3px 10px;border-radius:99px;background:var(--tint);color:var(--text);text-decoration:none}
-.chips a:hover{background:var(--orange);color:#fff}
+.chips a:hover{background:var(--orange);color:#10223A}
 .cloud{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .cloud a{display:inline-flex;gap:8px;align-items:center;padding:9px 14px;border-radius:99px;background:var(--surface);border:1px solid var(--line);text-decoration:none;color:var(--text);font-weight:600;min-height:44px}
 .cloud a b{font:600 12px var(--sans);background:var(--tint);border-radius:99px;padding:1px 8px}.cloud a:hover{border-color:var(--orange)}
@@ -126,7 +126,7 @@ h3{font-size:20px;font-weight:700;font-stretch:88%}
 /* Series path */
 .path{list-style:none;padding:0;margin:0;display:grid;gap:18px;counter-reset:s}
 .path li{display:grid;grid-template-columns:56px minmax(0,1fr);gap:16px;align-items:start}
-.step{width:48px;height:48px;border-radius:50%;background:var(--orange);color:#fff;font:800 20px var(--sans);display:grid;place-items:center;margin-top:16px}
+.step{width:48px;height:48px;border-radius:50%;background:var(--orange);color:#10223A;font:800 20px var(--sans);display:grid;place-items:center;margin-top:16px}
 
 /* Browse */
 .browse{display:grid;grid-template-columns:280px minmax(0,1fr);gap:32px;align-items:start}
@@ -138,7 +138,7 @@ h3{font-size:20px;font-weight:700;font-stretch:88%}
 .filters fieldset{border:0;padding:0;margin:0}.filters legend{font-weight:600;font-size:14px;margin-bottom:8px}
 .tagfs{display:flex;flex-wrap:wrap;gap:6px}
 .tagf{font:600 13px var(--sans);padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--text);cursor:pointer;min-height:36px}
-.tagf[aria-pressed=true]{background:var(--orange);border-color:var(--orange);color:#fff}
+.tagf[aria-pressed=true]{background:var(--orange);border-color:var(--orange);color:#10223A}
 .browse .grid{margin-top:8px}.empty{padding:24px;text-align:center;color:var(--muted)}
 
 /* Footer */

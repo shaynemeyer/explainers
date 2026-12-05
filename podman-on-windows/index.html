@@ -38,15 +38,17 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
 .hero{background:var(--sky);color:#10223a}.hero code{background:#e3f3fc;color:#10223a}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:center}
 .hero h1{font-size:clamp(34px,4.6vw,52px)}.hero p{font-size:17px}.src{font-size:14px;opacity:.85}
-.hero svg{width:100%;height:auto;display:block}
+.hero svg{width:100%;height:auto;display:block}.hero .ref{color:#10223a}.hero figcaption{font-size:13.5px;margin-top:6px}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}.ref:hover,.ref:focus-visible{text-decoration:underline}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}.refs li:target{background:var(--skyd);border-radius:6px}
 .flow{stroke-dasharray:6 6;animation:dash 1.4s linear infinite}@keyframes dash{to{stroke-dashoffset:-24}}
 @media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
 </style>
 <header class="band hero"><div class="wrap">
  <div>
   <h1>On Windows, Podman moves into WSL2</h1>
-  <p>Same problem as on a Mac — containers need Linux — but a different answer. Instead of booting its own VM, Podman imports a small Fedora distribution into <b>WSL2</b>, the Linux layer already built into Windows. A helper called <b>win-sshproxy</b> exposes it on Windows named pipes, including Docker's own pipe, so Docker tools work without setting <code>DOCKER_HOST</code>.</p>
-  <p class="src">Part 2 of the Podman series — the Windows twin of “How Podman runs on Macs.”</p>
+  <p>Same problem as on a Mac — containers need Linux — but a different answer. With the default WSL provider <a class="ref" href="#ref-2">[2]</a>, Podman imports a custom Fedora image into <b>WSL2</b>, Microsoft's Linux layer for Windows, as its own distribution <a class="ref" href="#ref-1">[1]</a>. A helper called <b>win-sshproxy</b> relays Windows named pipes over SSH <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-10">[10]</a>, including Docker's default pipe, so Docker API clients need no <code>DOCKER_HOST</code> setting when that pipe is free <a class="ref" href="#ref-1">[1]</a>.</p>
+  <p class="src">The Windows companion to <a href="../podman-on-mac/" style="color:inherit">How Podman runs on Macs</a>. New to Podman? Start with <a href="../get-podman-running/" style="color:inherit">Get Podman running</a>.</p>
  </div>
  <figure style="margin:0">
  <svg viewBox="0 0 640 450" role="img" aria-label="Cutaway: the Windows host runs PowerShell and win-sshproxy, which listens on named pipes. Inside WSL2's single utility VM, a shared Linux kernel hosts the podman-machine-default distribution and any other distributions such as Ubuntu. Containers run inside podman-machine-default, and their ports reach Windows localhost.">
@@ -96,6 +98,7 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
   <text x="262" y="306" font-family="Inter" font-weight="600" font-size="11" fill="#b4520a">WSL forwards</text>
   <text x="314" y="432" text-anchor="middle" font-family="Inter" font-size="12" fill="#10223a">Black = commands · Orange = container traffic</text>
  </svg>
+ <figcaption>Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-10">[10]</a>.</figcaption>
  </figure>
 </div></header>
 
@@ -107,7 +110,7 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
 @media(max-width:900px){.nav{position:static}}
 </style>
 <nav class="nav"><div class="scroll">
- <a href="#parts">The 5 parts</a><a href="#vs-mac">Windows vs Mac</a><a href="#big-picture">Big picture</a><a href="#init">machine init</a><a href="#start">machine start</a><a href="#pipes">Named pipes</a><a href="#network">Networking</a><a href="#files">Files</a><a href="#provider">WSL or Hyper-V</a><a href="#gotchas">Gotchas</a><a href="#cheat">Cheat sheet</a><a href="#learn-more">Learn more</a>
+ <a href="#parts">The 5 parts</a><a href="#vs-mac">Windows vs Mac</a><a href="#big-picture">Big picture</a><a href="#init">machine init</a><a href="#start">machine start</a><a href="#pipes">Named pipes</a><a href="#network">Networking</a><a href="#files">Files</a><a href="#provider">WSL or Hyper-V</a><a href="#gotchas">Gotchas</a><a href="#cheat">Cheat sheet</a><a href="#learn-more">Learn more</a><a href="#references">References</a>
 </div></nav>
 
 <style>
@@ -122,11 +125,11 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
  <h2>Five parts make it work</h2>
  <p>Compare with the Mac version: the VM and the networking helper change, the remote-client-over-SSH idea stays the same.</p>
  <div class="parts">
-  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><rect x="4" y="8" width="36" height="28" rx="5" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M4 30h36" stroke="#4fb3e8" stroke-width="3"/></svg><span class="where">Built into Windows</span><h3>WSL2</h3><p>Microsoft's Linux layer: one lightweight utility VM with one real Linux kernel, shared by every WSL distribution you install.</p></div>
-  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="17" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M14 22h16M22 14v16" stroke="#4fb3e8" stroke-width="3"/></svg><span class="where vm">Inside WSL2</span><h3>podman-machine-default</h3><p>A minimal Fedora distribution that <code>podman machine init</code> imports into WSL and customizes to run Podman. Its default user is <code>user</code>.</p></div>
-  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M6 16h12v12H6zM26 16h12v12H26z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M18 22h8" stroke="#ff7a1a" stroke-width="3"/></svg><span class="where">On Windows</span><h3>win-sshproxy</h3><p>Listens on Windows named pipes and relays every API call over SSH to the Podman socket inside the distro.</p></div>
-  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><rect x="6" y="14" width="32" height="16" rx="8" fill="none" stroke="#ff7a1a" stroke-width="2.5"/><circle cx="14" cy="22" r="3" fill="currentColor"/></svg><span class="where">On Windows</span><h3>Named pipes</h3><p>Windows' version of a Unix socket. Podman claims <code>\\.\pipe\podman-machine-default</code> and, if free, Docker's <code>\\.\pipe\docker_engine</code>.</p></div>
-  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M4 22h36M30 12l10 10-10 10" stroke="currentColor" stroke-width="2.5" fill="none"/></svg><span class="where">The boundary</span><h3>WSL networking</h3><p>By default, WSL's own localhost forwarding carries container ports to Windows. Optionally, gvproxy takes over (user-mode networking).</p></div>
+  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><rect x="4" y="8" width="36" height="28" rx="5" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M4 30h36" stroke="#4fb3e8" stroke-width="3"/></svg><span class="where">From Microsoft</span><h3>WSL2</h3><p>Runs a Linux kernel inside a lightweight utility VM <a class="ref" href="#ref-4">[4]</a>. Every WSL distribution shares that VM and kernel <a class="ref" href="#ref-1">[1]</a>.</p></div>
+  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="17" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M14 22h16M22 14v16" stroke="#4fb3e8" stroke-width="3"/></svg><span class="where vm">Inside WSL2</span><h3>podman-machine-default</h3><p>A custom Fedora image that <code>podman machine init</code> pulls and imports into WSL <a class="ref" href="#ref-1">[1]</a>. Its default user is <code>user</code> <a class="ref" href="#ref-3">[3]</a>.</p></div>
+  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M6 16h12v12H6zM26 16h12v12H26z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M18 22h8" stroke="#ff7a1a" stroke-width="3"/></svg><span class="where">On Windows</span><h3>win-sshproxy</h3><p>“Proxies windows pipes and unix sockets over ssh” <a class="ref" href="#ref-9">[9]</a>, connecting the pipes to the Podman socket inside the distro <a class="ref" href="#ref-10">[10]</a>.</p></div>
+  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><rect x="6" y="14" width="32" height="16" rx="8" fill="none" stroke="#ff7a1a" stroke-width="2.5"/><circle cx="14" cy="22" r="3" fill="currentColor"/></svg><span class="where">On Windows</span><h3>Named pipes</h3><p>On Windows, Docker clients connect to a named pipe by default, not a Unix socket <a class="ref" href="#ref-13">[13]</a>. Podman uses <code>podman-machine-default</code> and, if free, <code>docker_engine</code> <a class="ref" href="#ref-1">[1]</a>.</p></div>
+  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M4 22h36M30 12l10 10-10 10" stroke="currentColor" stroke-width="2.5" fill="none"/></svg><span class="where">The boundary</span><h3>WSL networking</h3><p>By default, the machine follows the standard WSL network setup <a class="ref" href="#ref-3">[3]</a>, which makes Linux ports reachable on Windows <code>localhost</code> <a class="ref" href="#ref-8">[8]</a>. Optionally, gvproxy takes over (user-mode networking) <a class="ref" href="#ref-3">[3]</a>.</p></div>
  </div>
 </div></section>
 
@@ -152,17 +155,16 @@ pre.code .c{color:#7f97b2}
 </style>
 <section class="band alt" id="vs-mac"><div class="wrap">
  <h2>Windows vs Mac, piece by piece</h2>
- <p>If you've read part 1, this table is the shortcut: every row is a part that swapped out.</p>
+ <p>If you've read the Mac explainer, this table is the shortcut. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-14">[14]</a>, <a class="ref" href="#ref-15">[15]</a>, <a class="ref" href="#ref-16">[16]</a>, <a class="ref" href="#ref-18">[18]</a>.</p>
  <div class="diag" style="padding:6px 16px"><table class="stack">
   <thead><tr><th>Job</th><th>On a Mac</th><th>On Windows (WSL provider)</th></tr></thead>
   <tbody>
    <tr><td>Run Linux</td><td>A dedicated VM per machine (libkrun or Apple Hypervisor today; QEMU in 2021)</td><td>A <b>distro inside WSL2's shared VM</b></td></tr>
-   <tr><td>Guest OS</td><td>Fedora CoreOS</td><td>Minimal Fedora</td></tr>
-   <tr><td>First-boot setup</td><td>Ignition file</td><td>Podman customizes the imported distro</td></tr>
+   <tr><td>Guest OS</td><td>Fedora CoreOS (user <code>core</code>)</td><td>Custom Fedora image (user <code>user</code>)</td></tr>
    <tr><td>Host-side API endpoint</td><td>A Unix socket file</td><td><b>Named pipes</b> via win-sshproxy</td></tr>
-   <tr><td>Docker tools find it via</td><td><code>DOCKER_HOST</code> or a mapped <code>/var/run/docker.sock</code></td><td><code>\\.\pipe\docker_engine</code> — no setting needed</td></tr>
+   <tr><td>Docker tools find it via</td><td><code>DOCKER_HOST</code>, or the default socket once <code>podman-mac-helper</code> is installed</td><td><code>\\.\pipe\docker_engine</code>, no setting needed if free</td></tr>
    <tr><td>Port forwarding</td><td>gvproxy, always</td><td>WSL's localhost forwarding by default; gvproxy optional</td></tr>
-   <tr><td>Your files</td><td>Home folder shared into the VM</td><td>Windows drives under <code>/mnt/c</code>, <code>/mnt/d</code>…</td></tr>
+   <tr><td>Your files</td><td>Home folder shared into the VM</td><td>All drives mounted under <code>/mnt</code>, e.g. <code>/mnt/c</code></td></tr>
    <tr><td>Alternative provider</td><td>Apple Hypervisor ↔ libkrun</td><td>Hyper-V (a full VM using gvproxy)</td></tr>
   </tbody></table></div>
 </div></section>
@@ -196,24 +198,24 @@ or docker.exe"]
   SOCK -- "create / run" --> CTR
   BR -- "localhost:8080" --> CTR
   UB -. "/mnt/wsl/podman-sockets" .-> SOCK</pre></div></div>
- <p class="cap">The dotted line: other WSL distros can reach the same Podman through sockets shared under <code>/mnt/wsl/podman-sockets/</code>.</p>
+ <p class="cap">The dotted line: other WSL distros can reach the same Podman through sockets shared under <code>/mnt/wsl/podman-sockets/</code> <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-11">[11]</a>. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-10">[10]</a>.</p>
 </div></section>
 
 <style>
 .steps{list-style:none;padding:0;margin:14px 0 0}
 .steps li{position:relative;padding:10px 0 10px 48px;border-bottom:1px solid var(--line)}
-.steps li span{position:absolute;left:0;top:9px;width:34px;height:34px;border-radius:50%;background:var(--or);color:#fff;font:700 15px Outfit;display:grid;place-items:center}
+.steps li span{position:absolute;left:0;top:9px;width:34px;height:34px;border-radius:50%;background:var(--or);color:#10223a;font:700 15px Outfit;display:grid;place-items:center}
 </style>
 <section class="band alt" id="init"><div class="wrap two">
  <div>
   <h2><code>podman machine init</code> — import a distro</h2>
   <ol class="steps">
-   <li><span>1</span>If WSL isn't installed, the first <code>init</code> offers to install it automatically. That needs admin rights and usually a reboot.</li>
-   <li><span>2</span>Podman downloads a minimal Fedora image.</li>
-   <li><span>3</span>It imports that image into WSL as a new distribution named <code>podman-machine-default</code> (this can take several minutes the first time).</li>
-   <li><span>4</span>It customizes the distro to run Podman, generates SSH keys, and adds rootless and rootful connections.</li>
+   <li><span>1</span>WSL must already be installed. The Podman installer no longer installs it; run <code>wsl --install</code> from an administrator PowerShell and reboot if prompted <a class="ref" href="#ref-1">[1]</a>.</li>
+   <li><span>2</span>Podman pulls a custom Fedora image from <code>quay.io/podman/machine-os</code> <a class="ref" href="#ref-1">[1]</a>.</li>
+   <li><span>3</span>It imports that image into WSL as a distribution named <code>podman-machine-default</code>. Its output warns this “may take a few minutes on a new WSL install” <a class="ref" href="#ref-1">[1]</a>.</li>
+   <li><span>4</span>It configures the system and creates SSH keys <a class="ref" href="#ref-1">[1]</a>, and sets the default connection to rootless or rootful <a class="ref" href="#ref-3">[3]</a>. On a Mac we saw both connections created <a class="ref" href="#ref-18">[18]</a>.</li>
   </ol>
-  <p>Unlike the Mac, nothing has to “boot a VM” here in the usual sense: WSL2's VM is shared and starts on demand.</p>
+  <p>Unlike the Mac, where each machine is its own VM <a class="ref" href="#ref-2">[2]</a>, every WSL distribution shares one VM and kernel <a class="ref" href="#ref-1">[1]</a>. Diagram sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-3">[3]</a>.</p>
  </div>
  <div class="diag"><div class="bar"><b>init sequence</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
 <div class="mm"><pre class="mermaid" id="d2">sequenceDiagram
@@ -221,15 +223,12 @@ or docker.exe"]
   participant CLI as podman.exe
   participant WSL as WSL2
   participant Net as image download
+  Note over You,WSL: (1) WSL installed first (admin)
   You->>CLI: podman machine init
-  alt WSL not installed
-    CLI->>You: (1) offer automatic WSL install
-    You->>WSL: approve (admin), reboot
-  end
-  CLI->>Net: (2) fetch minimal Fedora
+  CLI->>Net: (2) pull custom Fedora image
   CLI->>WSL: (3) import as podman-machine-default
   CLI->>WSL: (4) customize for Podman
-  CLI->>CLI: SSH keys + connections
+  CLI->>CLI: SSH keys + connection
   Note over CLI,WSL: Machine created, not started</pre></div></div>
 </div></section>
 
@@ -258,38 +257,38 @@ or docker.exe"]
    <li><span>1</span>Starts the <code>podman-machine-default</code> WSL distro.</li>
    <li><span>2</span>Podman's services come up inside it.</li>
    <li><span>3</span>Launches <code>win-sshproxy.exe</code> on Windows.</li>
-   <li><span>4</span>Listens on <code>\\.\pipe\podman-machine-default</code> — always.</li>
+   <li><span>4</span>Listens on the machine's own pipe, <code>\\.\pipe\podman-machine-default</code>.</li>
    <li><span>5</span>Tries to claim <code>\\.\pipe\docker_engine</code>. If nothing else holds it, start prints that Docker API clients default to it and you don't need <code>DOCKER_HOST</code>.</li>
   </ol>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a> (start output), <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-10">[10]</a> (win-sshproxy and pipe names).</p>
  </div>
 </div></section>
 
 <section class="band alt" id="pipes"><div class="wrap two">
  <div>
   <h2>Named pipes: Windows' answer to the socket</h2>
-  <p>On Linux and Mac, Docker tools look for a Unix socket. On Windows they look for a <b>named pipe</b> called <code>docker_engine</code>. Podman's trick is to answer on that pipe, so the Docker CLI, Compose and SDKs reach Podman with zero configuration.</p>
-  <p>The catch: only one process can own <code>docker_engine</code>. If Docker Desktop is running, it wins, and Podman falls back to its own pipe. Then point tools at it explicitly:</p>
+  <p>On Linux, the Docker CLI connects to a Unix socket by default. On Windows it uses a <b>named pipe</b>, <code>npipe:////./pipe/docker_engine</code> <a class="ref" href="#ref-13">[13]</a>. Podman answers on that pipe, so Docker API clients can use Podman with no special settings <a class="ref" href="#ref-1">[1]</a>.</p>
+  <p>The catch: if another process is already listening on <code>docker_engine</code>, Podman can't use it. <code>podman machine start</code> then prints how to point clients at Podman's own pipe <a class="ref" href="#ref-1">[1]</a>:</p>
   <div class="cbox"><button class="btn" data-copy-text="pipe">Copy</button>
-<pre class="code" id="pipe"><span class="c"># PowerShell (keep the quotes)</span>
-$env:DOCKER_HOST="npipe:////./pipe/podman-machine-default"
+<pre class="code" id="pipe"><span class="c"># PowerShell</span>
+$Env:DOCKER_HOST = 'npipe:////./pipe/podman-machine-default'
 
 <span class="c"># cmd</span>
-set DOCKER_HOST=npipe:////./pipe/podman-machine-default
-
-<span class="c"># Git Bash</span>
-export DOCKER_HOST=npipe:////./pipe/podman-machine-default</pre></div>
+set DOCKER_HOST=npipe:////./pipe/podman-machine-default</pre></div>
  </div>
  <div class="diag"><div class="bar"><b>Which pipe does a Docker tool hit?</b><button class="btn" data-copy="d4">Copy Mermaid</button></div>
 <div class="mm"><pre class="mermaid" id="d4">flowchart TD
-  T["docker CLI, Compose,
-VS Code, SDKs"] --> Q{"DOCKER_HOST set?"}
+  T["Docker API client"] --> Q{"DOCKER_HOST set?"}
   Q -- "yes" --> X["use that pipe"]
   Q -- "no" --> DE["\\.\pipe\docker_engine"]
   DE --> O{"who owns it?"}
   O -- "Podman (win-sshproxy)" --> PM["Podman machine"]
-  O -- "Docker Desktop" --> DD["Docker Desktop"]
+  O -- "another process" --> DD["that process,
+not Podman"]
   X --> PM</pre></div></div>
-</div></section>
+</div>
+ <div class="wrap"><p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-13">[13]</a>.</p></div>
+</section>
 
 <style>
 .nets{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:18px}
@@ -299,7 +298,7 @@ VS Code, SDKs"] --> Q{"DOCKER_HOST set?"}
 </style>
 <section class="band" id="network"><div class="wrap">
  <h2>Networking: two modes, one choice</h2>
- <p>Run <code>podman run -p 8080:80 nginx</code> and open <code>localhost:8080</code>: ports are bound on <code>127.0.0.1</code> and it just works. <em>How</em> the traffic crosses into WSL depends on one init flag.</p>
+ <p>Publish a port with <code>-p 8080:80</code> and it's bound on <code>127.0.0.1</code> <a class="ref" href="#ref-1">[1]</a>. <em>How</em> the traffic crosses into WSL depends on one flag, <code>--user-mode-networking</code> <a class="ref" href="#ref-3">[3]</a>.</p>
  <div class="nets">
   <figure><h3>Default: WSL networking</h3>
    <svg viewBox="0 0 460 170" role="img" aria-label="Default mode: Windows localhost port 8080 is carried by WSL's built-in localhost forwarding into the Podman distro and on to the container's port 80.">
@@ -308,9 +307,9 @@ VS Code, SDKs"] --> Q{"DOCKER_HOST set?"}
     <rect x="160" y="56" width="130" height="48" rx="24" fill="#4fb3e8"/><text x="225" y="76" text-anchor="middle" font-family="Inter" font-weight="600" font-size="11.5" fill="#10223a">WSL localhost</text><text x="225" y="92" text-anchor="middle" font-family="Inter" font-weight="600" font-size="11.5" fill="#10223a">forwarding</text>
     <rect x="334" y="40" width="120" height="80" rx="12" fill="#10223a"/><text x="394" y="76" text-anchor="middle" font-family="Inter" font-size="12" fill="#fff">container</text><text x="394" y="96" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#4fb3e8">:80</text>
     <path d="M116 80 H156" stroke="#ff7a1a" stroke-width="3" marker-end="url(#n1)"/><path d="M290 80 H330" stroke="#ff7a1a" stroke-width="3" marker-end="url(#n1)"/>
-    <text x="230" y="150" text-anchor="middle" font-family="Inter" font-size="12" fill="currentColor">VM traffic leaves through WSL's own network adapter</text>
+    <text x="230" y="150" text-anchor="middle" font-family="Inter" font-size="12" fill="currentColor">follows the standard WSL network setup</text>
    </svg>
-   <figcaption>Standard WSL setup. Fine on most networks.</figcaption></figure>
+   <figcaption>The default on WSL <a class="ref" href="#ref-3">[3]</a>.</figcaption></figure>
   <figure><h3>Opt-in: user-mode networking (gvproxy)</h3>
    <svg viewBox="0 0 460 170" role="img" aria-label="User-mode networking: gvproxy on Windows relays the traffic, so the VPN sees it as coming from the Windows host itself. It applies to all running WSL distributions.">
     <defs><marker id="n2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff7a1a"/></marker></defs>
@@ -320,12 +319,12 @@ VS Code, SDKs"] --> Q{"DOCKER_HOST set?"}
     <path d="M116 80 H156" stroke="#ff7a1a" stroke-width="3" marker-end="url(#n2)"/><path d="M290 80 H330" stroke="#ff7a1a" stroke-width="3" marker-end="url(#n2)"/>
     <text x="230" y="150" text-anchor="middle" font-family="Inter" font-size="12" fill="currentColor">VPN sees all traffic as coming from the host</text>
    </svg>
-   <figcaption><code>podman machine init --user-mode-networking</code>. Fixes VPNs that drop VM traffic.</figcaption></figure>
+   <figcaption><code>podman machine init --user-mode-networking</code>. For VPNs that drop traffic from VM network devices: the VPN then sees it as coming from the host <a class="ref" href="#ref-3">[3]</a>.</figcaption></figure>
  </div>
  <div class="diag"><div class="bar"><b>Choosing a networking mode</b><button class="btn" data-copy="d5">Copy Mermaid</button></div>
 <div class="mm"><pre class="mermaid" id="d5">flowchart LR
-  A{"On a corporate VPN that
-breaks container pulls?"}
+  A{"On a VPN that drops
+machine traffic?"}
   A -- "no" --> B["Keep the default:
 WSL networking"]
   A -- "yes" --> C["init with
@@ -334,22 +333,22 @@ WSL networking"]
 through the host"]
   D --> E["Applies to every running
 WSL distro (shared kernel)"]</pre></div></div>
- <p class="cap">Because all WSL distributions share one kernel, turning on user-mode networking swaps the network for <em>every</em> running distro until the last such machine stops, then the original setup returns.</p>
+ <p class="cap">Because WSL shares one kernel across distributions, turning on user-mode networking changes the network for <em>every</em> running distro. When the last machine using it stops, the original setup is restored <a class="ref" href="#ref-3">[3]</a>. Behind a VPN, Podman Desktop's troubleshooting guide also lists name-resolution failures <a class="ref" href="#ref-12">[12]</a>.</p>
 </div></section>
 
 <style>
 .files{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:16px}
 @media(max-width:760px){.files{grid-template-columns:minmax(0,1fr)}}
 .lane{border-radius:14px;padding:18px}.lane.slow{background:var(--bg);border:2px dashed var(--or)}.lane.fast{background:#10223a;color:#e6eef7}
-.lane h3{font-size:17px}.lane p{font-size:15px;margin:0 0 8px}.lane.fast code{background:#1d3a5c;color:#bfe6fb}
+.lane h3{font-size:17px}.lane p{font-size:15px;margin:0 0 8px}.lane.fast code{background:#1d3a5c;color:#bfe6fb}.lane.fast .ref{color:#9fb3c8}
 .meter{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 10px}.meter i{display:block;height:100%}
 </style>
 <section class="band alt" id="files"><div class="wrap">
  <h2>Files: where your code lives matters</h2>
- <p>Your <code>C:</code> drive appears inside the machine at <code>/mnt/c</code>, and your home folder at <code>/mnt/c/Users/&lt;you&gt;</code>. You can even write Windows-style paths like <code>C:\Podman\site</code> in <code>-v</code>. But every file read crosses the Windows↔Linux boundary, which is noticeably slower than Linux-native storage.</p>
+ <p>All drives are mounted under <code>/mnt</code>, so your home folder is at <code>/mnt/c/Users/&lt;you&gt;</code> <a class="ref" href="#ref-3">[3]</a>. You can write Windows-style paths like <code>c:\Users\User\myfolder</code> in <code>-v</code> <a class="ref" href="#ref-1">[1]</a>. But Microsoft's guidance is that for the fastest performance you should store files in the WSL file system when working from Linux <a class="ref" href="#ref-5">[5]</a>.</p>
  <div class="files">
-  <div class="lane slow"><h3>Bind-mount from Windows</h3><div class="meter"><i style="width:30%;background:var(--or)"></i></div><p><code>-v C:\code\app:/app</code> or <code>-v /mnt/c/code/app:/app</code></p><p>Easy and editable from Windows tools. Slow for <code>node_modules</code>, big builds and databases.</p></div>
-  <div class="lane fast"><h3>Keep it on the Linux side</h3><div class="meter" style="background:#2b4d72"><i style="width:92%;background:#4fb3e8"></i></div><p><code>podman volume create pgdata</code> · <code>-v pgdata:/var/lib/postgresql/data</code></p><p>Named volumes live in the machine's own filesystem. Use them for databases, caches and dependency folders.</p></div>
+  <div class="lane slow"><h3>Bind-mount from Windows</h3><p><code>-v c:\code\app:/app</code></p><p>Files stay editable from Windows tools, but every access crosses into the Windows file system, which is slower <a class="ref" href="#ref-5">[5]</a>.</p></div>
+  <div class="lane fast"><h3>Keep it on the Linux side</h3><p><code>podman volume create pgdata</code> · <code>-v pgdata:/var/lib/postgresql/data</code></p><p>A named volume is a directory on the disk of the system running Podman <a class="ref" href="#ref-17">[17]</a>, which is the machine <a class="ref" href="#ref-1">[1]</a>. On a Mac we confirmed the volume lives inside the VM <a class="ref" href="#ref-18">[18]</a>.</p></div>
  </div>
  <div class="diag"><div class="bar"><b>Path from your file to the container</b><button class="btn" data-copy="d6">Copy Mermaid</button></div>
 <div class="mm"><pre class="mermaid" id="d6">flowchart LR
@@ -359,32 +358,37 @@ WSL distro (shared kernel)"]</pre></div></div>
   M --> C1["container /app"]
   V["named volume
 (Linux filesystem)"] -- "native (fast)" --> C2["container /data"]</pre></div></div>
+ <p class="cap">Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-17">[17]</a>.</p>
 </div></section>
 
 <section class="band" id="provider"><div class="wrap two">
  <div>
   <h2>WSL or Hyper-V?</h2>
-  <p>WSL2 is the recommended default for ease of use and performance. Hyper-V is the alternative: a full, separate VM for Podman, managed with native Windows tools, with stronger isolation from your other WSL distros. Because it's a regular VM, it always uses gvproxy for networking — just like the Mac.</p>
-  <p>Either way you need <b>administrator rights</b> once, to enable the Windows feature. If Windows itself runs in a VM (a cloud desktop, say), that VM needs <b>nested virtualization</b>.</p>
+  <p>WSL is the default provider on Windows, and Hyper-V is the alternative <a class="ref" href="#ref-2">[2]</a>. Hyper-V runs Podman in its own virtual machine <a class="ref" href="#ref-1">[1]</a>, uses gvproxy for networking like the Mac <a class="ref" href="#ref-3">[3]</a>, and is only available on Windows Pro, Enterprise and Education <a class="ref" href="#ref-1">[1]</a>. WSL and Hyper-V machines can't run at the same time <a class="ref" href="#ref-1">[1]</a>.</p>
+  <p>Either way you need <b>administrator rights</b> once: to install WSL, or to enable Hyper-V and create the first Hyper-V machine. An admin can run <code>podman system hyperv-prep</code> once so Hyper-V users don't need admin rights afterwards <a class="ref" href="#ref-1">[1]</a>. If Windows itself runs in a VM, that VM needs <b>nested virtualization</b> <a class="ref" href="#ref-1">[1]</a>.</p>
   <div class="cbox"><button class="btn" data-copy-text="prov">Copy</button>
-<pre class="code" id="prov"><span class="c"># WSL (default): enable WSL without a distro, then reboot</span>
-wsl --install --no-distribution
+<pre class="code" id="prov"><span class="c"># WSL (default): admin PowerShell, reboot if prompted</span>
+wsl --install
 podman machine init
 
-<span class="c"># Hyper-V instead (admin PowerShell)</span>
+<span class="c"># Hyper-V instead: admin PowerShell</span>
+Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V -All
 podman machine init --provider hyperv</pre></div>
+  <p class="cap">Commands from <a class="ref" href="#ref-1">[1]</a>.</p>
  </div>
  <div class="diag"><div class="bar"><b>Provider decision</b><button class="btn" data-copy="d7">Copy Mermaid</button></div>
 <div class="mm"><pre class="mermaid" id="d7">flowchart TD
   S["Need Podman on Windows"] --> A{"Admin rights to
 enable a feature?"}
   A -- "no" --> IT["Ask IT: both need it once"]
-  A -- "yes" --> B{"Want Podman isolated
-from your WSL distros?"}
-  B -- "no" --> WSL["WSL2 provider
-(default, fastest setup)"]
-  B -- "yes" --> HV["Hyper-V provider
-(full VM, gvproxy)"]
+  A -- "yes" --> B{"Windows Pro, Enterprise
+or Education?"}
+  B -- "no (Home)" --> WSL["WSL provider
+(default)"]
+  B -- "yes" --> CH{"Which provider?"}
+  CH -- "default" --> WSL
+  CH -- "Hyper-V" --> HV["Hyper-V provider
+(own VM, gvproxy)"]
   WSL --> N{"Windows running
 inside a VM?"}
   HV --> N
@@ -392,7 +396,9 @@ inside a VM?"}
 virtualization"]
   N -- "no" --> OK["podman machine init"]
   NV --> OK</pre></div></div>
-</div></section>
+</div>
+ <div class="wrap"><p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>.</p></div>
+</section>
 
 <style>
 .gg{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px;margin-top:20px}
@@ -403,12 +409,12 @@ virtualization"]
 <section class="band alt" id="gotchas"><div class="wrap">
  <h2>Windows-specific gotchas</h2>
  <div class="gg">
-  <div class="g"><span class="tag">Pipes</span><h3>Docker Desktop holds docker_engine</h3><p>Start prints that another process was listening on the Docker API pipe; Docker tools keep talking to Docker Desktop.</p><p class="fix"><b>Fix:</b> quit Docker Desktop, then <code>podman machine stop</code> and <code>start</code> to grab the pipe — or set <code>DOCKER_HOST</code> to the Podman pipe.</p></div>
-  <div class="g"><span class="tag">VPN</span><h3>Pulls fail only on VPN</h3><p>Some VPNs drop traffic from VM network interfaces, so image pulls time out.</p><p class="fix"><b>Fix:</b> re-create the machine with <code>--user-mode-networking</code>.</p></div>
-  <div class="g"><span class="tag">Files</span><h3>Builds crawl from C:</h3><p>Bind-mounting a big project from <code>/mnt/c</code> makes installs and test runs slow.</p><p class="fix"><b>Fix:</b> named volumes for dependencies and data; keep hot paths on the Linux side.</p></div>
-  <div class="g"><span class="tag">Rootless</span><h3>Low ports and Docker-only tools</h3><p>Rootless machines can't publish ports below 1024, and a few Docker API clients expect root.</p><p class="fix"><b>Fix:</b> use high ports, or <code>podman machine set --rootful</code>.</p></div>
-  <div class="g"><span class="tag">Memory</span><h3>WSL limits apply to Podman too</h3><p>All WSL distros share one VM, so its memory and CPU caps — and its appetite — cover Podman as well.</p><p class="fix"><b>Fix:</b> set <code>memory</code> and <code>processors</code> under <code>[wsl2]</code> in <code>%USERPROFILE%\.wslconfig</code>.</p></div>
-  <div class="g"><span class="tag">Other distros</span><h3>Using Podman from your Ubuntu distro</h3><p>Installing a second Podman inside Ubuntu gives you a separate, empty engine.</p><p class="fix"><b>Fix:</b> add a connection to <code>/mnt/wsl/podman-sockets/podman-machine-default/podman-root.sock</code> and share one engine.</p></div>
+  <div class="g"><span class="tag">Pipes</span><h3>Something else holds docker_engine</h3><p>Start prints “Another process was listening on the default Docker API pipe address” <a class="ref" href="#ref-1">[1]</a>, so Docker clients reach that process, not Podman.</p><p class="fix"><b>Fix:</b> stop the other process and restart the machine to grab the pipe, or set <code>DOCKER_HOST</code> to the Podman pipe <a class="ref" href="#ref-1">[1]</a>.</p></div>
+  <div class="g"><span class="tag">VPN</span><h3>Network fails only on VPN</h3><p>Some VPNs drop traffic from VM network devices <a class="ref" href="#ref-3">[3]</a>. Podman may fail to reach network resources, with errors such as “Temporary failure in name resolution” <a class="ref" href="#ref-12">[12]</a>.</p><p class="fix"><b>Fix:</b> enable <code>--user-mode-networking</code> (on <code>init</code> or <code>set</code>) <a class="ref" href="#ref-3">[3]</a>.</p></div>
+  <div class="g"><span class="tag">Files</span><h3>Slow file access from C:</h3><p>Files on Windows drives are slower to work with from Linux than files in the WSL file system <a class="ref" href="#ref-5">[5]</a>.</p><p class="fix"><b>Fix:</b> keep busy files on the Linux side, for example in a named volume <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-17">[17]</a>.</p></div>
+  <div class="g"><span class="tag">Rootless</span><h3>Low ports and Docker-only tools</h3><p>Rootless is the default, and rootless machines must use ports above 1023. Some non-Podman clients also have compatibility issues in rootless mode <a class="ref" href="#ref-1">[1]</a>.</p><p class="fix"><b>Fix:</b> use high ports, or stop the machine and run <code>podman machine set --rootful</code> <a class="ref" href="#ref-1">[1]</a>.</p></div>
+  <div class="g"><span class="tag">Memory</span><h3>WSL limits apply to Podman too</h3><p>WSL shares one VM across distributions, so the CPU and memory Podman reports are shared with your other running distros <a class="ref" href="#ref-1">[1]</a>.</p><p class="fix"><b>Fix:</b> set <code>memory</code> and <code>processors</code> under <code>[wsl2]</code> in <code>%UserProfile%\.wslconfig</code>, which applies to all WSL 2 distributions <a class="ref" href="#ref-6">[6]</a>.</p></div>
+  <div class="g"><span class="tag">Other distros</span><h3>Using Podman from your Ubuntu distro</h3><p>Podman shares the machine's sockets with other distros under <code>/mnt/wsl/podman-sockets/</code> <a class="ref" href="#ref-10">[10]</a>.</p><p class="fix"><b>Fix:</b> in your distro, add a connection to <code>podman-user.sock</code> (rootless, the default) or <code>podman-root.sock</code> (rootful), and add your user to the socket's group. Podman Desktop's guide has the exact steps <a class="ref" href="#ref-11">[11]</a>.</p></div>
  </div>
 </div></section>
 
@@ -421,15 +427,16 @@ virtualization"]
 <section class="band" id="cheat"><div class="wrap">
  <h2>Cheat sheet</h2>
  <div class="cheat">
-  <div class="cmd"><code>wsl --install --no-distribution</code><p>Enable WSL once (admin), then reboot.</p></div>
-  <div class="cmd"><code>podman machine init</code><p>Download Fedora, import it as a WSL distro.</p></div>
+  <div class="cmd"><code>wsl --install</code><p>Install WSL once (admin PowerShell), reboot if prompted.</p></div>
+  <div class="cmd"><code>podman machine init</code><p>Pull the Fedora image, import it as a WSL distro.</p></div>
   <div class="cmd"><code>podman machine start</code><p>Start the distro, open the named pipes.</p></div>
   <div class="cmd"><code>podman run -d -p 8080:80 docker.io/library/nginx</code><p>Reachable at localhost:8080 from Windows.</p></div>
-  <div class="cmd"><code>podman machine set --rootful</code><p>Switch to rootful for low ports or picky tools.</p></div>
-  <div class="cmd"><code>wsl -l -v</code><p>See podman-machine-default next to your other distros.</p></div>
+  <div class="cmd"><code>podman machine set --rootful</code><p>Switch to rootful (stop the machine first).</p></div>
+  <div class="cmd"><code>wsl -l -v</code><p>List WSL distros and whether each is running.</p></div>
   <div class="cmd"><code>podman machine ssh</code><p>Open a shell inside the Podman distro.</p></div>
-  <div class="cmd"><code>podman machine rm</code><p>Delete the distro — and every container in it.</p></div>
+  <div class="cmd"><code>podman machine rm</code><p>Delete the machine and its files (asks first).</p></div>
  </div>
+ <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-7">[7]</a>.</p>
 </div></section>
 
 <style>
@@ -447,25 +454,48 @@ footer{font-size:14px;color:var(--mute)}footer a{color:inherit}
  <h2>Learn more</h2>
  <div class="lm">
   <div class="grp"><h3>Official guides</h3><ul>
-   <li><a href="https://github.com/containers/podman/blob/main/docs/tutorials/podman-for-windows.md"><b>Podman for Windows tutorial</b><span>The Podman team's walkthrough: install, API forwarding, rootful, volumes.</span><em>github.com/containers/podman</em></a></li>
-   <li><a href="https://docs.podman.io/en/stable/markdown/podman-machine-init.1.html"><b>podman machine init reference</b><span>Every flag, including --provider and --user-mode-networking.</span><em>docs.podman.io</em></a></li>
-   <li><a href="https://developers.redhat.com/articles/2023/09/27/how-install-and-use-podman-desktop-windows"><b>Install and use Podman Desktop on Windows</b><span>The GUI route: enabling WSL and onboarding.</span><em>Red Hat Developer</em></a></li>
+   <li><a href="https://github.com/podman-container-tools/podman/blob/main/docs/tutorials/podman-for-windows.md"><b>Podman for Windows tutorial</b><span>The Podman team's walkthrough: install, API forwarding, rootful, volumes.</span><em>github.com/podman-container-tools/podman</em></a></li>
+   <li><a href="https://docs.podman.io/en/latest/markdown/podman-machine-init.1.html"><b>podman machine init reference</b><span>Every flag, including --provider and --user-mode-networking.</span><em>docs.podman.io</em></a></li>
+   <li><a href="https://developers.redhat.com/articles/2023/09/27/how-install-and-use-podman-desktop-windows"><b>Install and use Podman Desktop on Windows</b><span>The GUI route: enabling WSL and onboarding.</span><em>Red Hat Developer, 2023</em></a></li>
   </ul></div>
   <div class="grp"><h3>Setup and troubleshooting</h3><ul>
-   <li><a href="https://docs.redhat.com/en/documentation/red_hat_build_of_podman_desktop/1.0/html-single/install_on_windows/index"><b>Install on Windows: WSL 2 or Hyper-V</b><span>Requirements and provider setup, step by step.</span><em>Red Hat docs</em></a></li>
    <li><a href="https://podman-desktop.io/docs/podman/accessing-podman-from-another-wsl-instance"><b>Accessing Podman from another WSL instance</b><span>Share one engine with your Ubuntu (or other) distro.</span><em>podman-desktop.io</em></a></li>
    <li><a href="https://podman-desktop.io/docs/troubleshooting/troubleshooting-podman-on-windows"><b>Troubleshooting Podman on Windows</b><span>Known issues and fixes from the Podman Desktop team.</span><em>podman-desktop.io</em></a></li>
   </ul></div>
   <div class="grp"><h3>Deeper reading</h3><ul>
-   <li><a href="https://www.redhat.com/en/blog/run-podman-windows"><b>How to run Podman on Windows</b><span>A hands-on walk through a web server with a Windows bind mount.</span><em>Red Hat blog</em></a></li>
-   <li><a href="https://github.com/containers/podman/discussions/17835"><b>Why the nested process namespace?</b><span>How WSL2's design shapes the Podman stack.</span><em>GitHub discussion</em></a></li>
+   <li><a href="https://www.redhat.com/en/blog/run-podman-windows"><b>How to run Podman on Windows</b><span>A hands-on walk through a web server with a Windows bind mount.</span><em>Red Hat blog, 2022</em></a></li>
+   <li><a href="https://github.com/podman-container-tools/podman/discussions/17835"><b>Why the nested process namespace?</b><span>How WSL2's design shapes the Podman stack.</span><em>GitHub discussion</em></a></li>
    <li><a href="https://blog.podman.io/2025/10/podman-6-machine-usability-improvements/"><b>Podman 6 machine improvements</b><span>Providers per platform and listing machines across them.</span><em>blog.podman.io</em></a></li>
   </ul></div>
  </div>
 </div></section>
 
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Podman, “Podman for Windows” tutorial. https://github.com/podman-container-tools/podman/blob/main/docs/tutorials/podman-for-windows.md</li>
+  <li id="ref-2">Podman documentation, podman-machine(1), provider table. https://docs.podman.io/en/latest/markdown/podman-machine.1.html</li>
+  <li id="ref-3">Podman documentation, podman-machine-init(1): <code>--rootful</code>, <code>--username</code>, <code>--user-mode-networking</code>, <code>--volume</code> (WSL note). https://docs.podman.io/en/latest/markdown/podman-machine-init.1.html</li>
+  <li id="ref-4">Microsoft Learn, “What is Windows Subsystem for Linux.” https://learn.microsoft.com/en-us/windows/wsl/about</li>
+  <li id="ref-5">Microsoft Learn, “Working across Windows and Linux file systems.” https://learn.microsoft.com/en-us/windows/wsl/filesystems</li>
+  <li id="ref-6">Microsoft Learn, “Advanced settings configuration in WSL” (.wslconfig). https://learn.microsoft.com/en-us/windows/wsl/wsl-config</li>
+  <li id="ref-7">Microsoft Learn, “Basic commands for WSL.” https://learn.microsoft.com/en-us/windows/wsl/basic-commands</li>
+  <li id="ref-8">Microsoft Learn, “Accessing network applications with WSL.” https://learn.microsoft.com/en-us/windows/wsl/networking</li>
+  <li id="ref-9">gvisor-tap-vsock source, <code>cmd/win-sshproxy/main.go</code>. https://github.com/containers/gvisor-tap-vsock/blob/main/cmd/win-sshproxy/main.go</li>
+  <li id="ref-10">Podman source, <code>pkg/machine/wsl/declares.go</code> (win-sshproxy, <code>docker_engine</code>, <code>/mnt/wsl/podman-sockets</code>). https://github.com/podman-container-tools/podman/blob/main/pkg/machine/wsl/declares.go</li>
+  <li id="ref-11">Podman Desktop, “Accessing Podman from another WSL instance.” https://podman-desktop.io/docs/podman/accessing-podman-from-another-wsl-instance</li>
+  <li id="ref-12">Podman Desktop, “Troubleshooting Podman on Windows.” https://podman-desktop.io/docs/troubleshooting/troubleshooting-podman-on-windows</li>
+  <li id="ref-13">Docker Docs, docker CLI reference (default sockets, <code>DOCKER_HOST</code>). https://docs.docker.com/reference/cli/docker/</li>
+  <li id="ref-14">Podman documentation, podman-machine-start(1) (Mac API socket and <code>podman-mac-helper</code>). https://docs.podman.io/en/latest/markdown/podman-machine-start.1.html</li>
+  <li id="ref-15">Brent Baude, “How Podman runs on Macs and other container FAQs,” Red Hat blog, 18 October 2021 (QEMU plus HVF). https://www.redhat.com/en/blog/podman-mac-machine-architecture</li>
+  <li id="ref-16">Brent Baude, “Podman 6: machine usability improvements,” Podman blog, 31 October 2025. https://blog.podman.io/2025/10/podman-6-machine-usability-improvements/</li>
+  <li id="ref-17">Podman documentation, podman-volume-create(1), <code>local</code> driver. https://docs.podman.io/en/latest/markdown/podman-volume-create.1.html</li>
+  <li id="ref-18">Checked on an Apple Silicon Mac with Podman 6.2.0, 5 December 2026: <code>podman system connection list</code> (rootless and rootful connections, user <code>core</code>) and a named volume's mount point inside the VM. Nothing on this page was run on Windows.</li>
+ </ol>
+</div></section>
+
 <footer class="band"><div class="wrap">
- <p>Sources: <a href="https://github.com/containers/podman/blob/main/docs/tutorials/podman-for-windows.md">Podman for Windows tutorial</a> · <a href="https://docs.podman.io/en/stable/markdown/podman-machine-init.1.html">podman-machine-init(1)</a> · <a href="https://docs.redhat.com/en/documentation/red_hat_build_of_podman_desktop/1.0/html-single/install_on_windows/index">Red Hat build of Podman Desktop — Install on Windows</a> · <a href="https://podman-desktop.io/docs/podman/accessing-podman-from-another-wsl-instance">Accessing Podman from another WSL instance</a> · <a href="https://github.com/containers/podman/discussions/17835">containers/podman #17835</a> · <a href="https://www.redhat.com/en/blog/run-podman-windows">Red Hat — Run Podman on Windows</a></p>
+ <p>Sources: <a href="https://github.com/podman-container-tools/podman/blob/main/docs/tutorials/podman-for-windows.md">Podman for Windows tutorial</a> · <a href="https://docs.podman.io/en/latest/markdown/podman-machine-init.1.html">podman-machine-init(1)</a> · <a href="https://learn.microsoft.com/en-us/windows/wsl/filesystems">Microsoft: WSL file systems</a> · <a href="https://podman-desktop.io/docs/podman/accessing-podman-from-another-wsl-instance">Accessing Podman from another WSL instance</a> · full list in <a href="#references">References</a>.</p>
 </div></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
