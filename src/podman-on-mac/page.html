@@ -21,6 +21,12 @@ h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px}
 .band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
 code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.92em}code{overflow-wrap:anywhere;background:var(--skyd);padding:1px 6px;border-radius:5px}
 pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}.ref:hover,.ref:focus-visible{text-decoration:underline}
+.hero .ref{color:#10223a}.cmd .ref{color:#b8c8da}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{margin:4px 0;overflow-wrap:anywhere}.refs li:target{background:var(--skyd);border-radius:6px}
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -30,7 +36,7 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
 .hero{background:var(--sky);color:#10223a}.hero code{background:#e3f3fc;color:#10223a}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:center}
 .hero h1{font-size:clamp(34px,4.6vw,52px)}
-.hero p{font-size:17px}.src{font-size:14px;opacity:.85}.src a{color:inherit}
+.hero p{font-size:17px}.src{font-size:14px}.src a{color:inherit}
 .hero svg{width:100%;height:auto;display:block}
 .flow{stroke-dasharray:6 6;animation:dash 1.4s linear infinite}@keyframes dash{to{stroke-dashoffset:-24}}
 @media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
@@ -39,8 +45,8 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
  <div class="wrap">
   <div>
    <h1>Your Mac can't run Linux containers — so Podman brings its own Linux</h1>
-   <p>Containers <em>are</em> Linux processes. On macOS, Podman boots a small Fedora CoreOS virtual machine, runs the containers inside it, and lets the <code>podman</code> command on your Mac drive it remotely over SSH. A helper called <b>gvproxy</b> makes container ports show up on your Mac's <code>localhost</code>.</p>
-   <p class="src">Explainer of <a href="https://www.redhat.com/en/blog/podman-mac-machine-architecture">“How Podman runs on Macs and other container FAQs”</a> by Brent Baude, Red Hat, Oct 2021 — plus what has changed since.</p>
+   <p>"Linux containers cannot run natively on macOS" <a class="ref" href="#ref-1">[1]</a>. So Podman boots a Fedora CoreOS virtual machine, runs the containers inside it, and lets the <code>podman</code> command on your Mac drive it remotely over SSH <a class="ref" href="#ref-1">[1]</a>. A helper called <b>gvproxy</b> makes container ports show up on your Mac's <code>localhost</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</p>
+   <p class="src">Explainer of <a href="https://www.redhat.com/en/blog/podman-mac-machine-architecture">“How Podman runs on Macs and other container FAQs”</a> by Brent Baude, Red Hat, October 18, 2021 <a class="ref" href="#ref-1">[1]</a>, plus what has changed since, checked against release notes and a Mac running Podman 6.2.0 <a class="ref" href="#ref-2">[2]</a>.</p>
   </div>
   <figure style="margin:0">
   <svg viewBox="0 0 640 430" role="img" aria-label="Cutaway: the macOS host contains the podman client, gvproxy and a Fedora CoreOS VM; the client talks to the VM over SSH and gvproxy forwards localhost:8080 to the nginx container's port 80.">
@@ -71,11 +77,11 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
    <!-- VM -->
    <rect x="386" y="58" width="222" height="304" rx="16" fill="url(#vmg)"/>
    <text x="402" y="84" font-family="Outfit" font-weight="600" font-size="14.5" fill="#fff">Fedora CoreOS VM</text>
-   <text x="402" y="102" font-family="Inter" font-size="11" fill="#9fb3c8">QEMU + HVF acceleration</text>
+   <text x="402" y="102" font-family="Inter" font-size="11" fill="#9fb3c8">QEMU (2021) · libkrun (now)</text>
    <rect x="402" y="116" width="190" height="46" rx="8" fill="#4fb3e8"/>
    <text x="497" y="144" text-anchor="middle" font-family="Inter" font-weight="600" font-size="12.5" fill="#10223a">Podman API socket</text>
    <rect x="402" y="176" width="190" height="34" rx="8" fill="#1d3a5c" stroke="#4fb3e8" stroke-dasharray="4 3"/>
-   <text x="497" y="198" text-anchor="middle" font-family="Inter" font-size="12" fill="#e6eef7">custom CNI plugin</text>
+   <text x="497" y="198" text-anchor="middle" font-family="Inter" font-size="12" fill="#e6eef7">custom CNI plugin (2021)</text>
    <rect x="402" y="228" width="190" height="118" rx="10" fill="#e6eef7"/>
    <text x="418" y="252" font-family="Inter" font-size="11" fill="#4a5d75">container</text>
    <g fill="#10223a"><rect x="418" y="262" width="72" height="18" rx="3"/><rect x="496" y="262" width="80" height="18" rx="3" opacity=".75"/><rect x="418" y="286" width="58" height="18" rx="3" opacity=".75"/><rect x="482" y="286" width="94" height="18" rx="3"/></g>
@@ -90,20 +96,11 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
    <text x="300" y="226" text-anchor="end" font-family="Inter" font-size="11" fill="#b4520a">“open 8080”</text>
    <text x="314" y="404" text-anchor="middle" font-family="Inter" font-size="12" fill="#10223a">Black = commands · Orange = network traffic</text>
   </svg>
+  <figcaption class="src" style="margin-top:6px">The 2021 design <a class="ref" href="#ref-1">[1]</a>. Providers today: <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-5">[5]</a>.</figcaption>
   </figure>
  </div>
 </header>
 
-<style>
-.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
-.nav .scroll{display:flex;gap:6px;padding:10px max(5vw,16px);max-width:1240px;margin:0 auto}
-.nav a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:99px;font-size:14px;font-weight:500;min-height:40px;display:inline-flex;align-items:center}
-.nav a:hover,.nav a:focus-visible{background:var(--skyd);outline:none}
-@media(max-width:900px){.nav{position:static}}
-</style>
-<nav class="nav"><div class="scroll">
- <a href="#parts">The 5 parts</a><a href="#big-picture">Big picture</a><a href="#init">machine init</a><a href="#start">machine start</a><a href="#run">podman run</a><a href="#ports">Port forwarding</a><a href="#lifecycle">Lifecycle</a><a href="#faq">FAQ</a><a href="#since">Since 2021</a><a href="#cheat">Cheat sheet</a>
-</div></nav>
 
 <style>
 .parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-top:22px}
@@ -115,13 +112,13 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
 </style>
 <section class="band" id="parts"><div class="wrap">
  <h2>Five parts make it work</h2>
- <p>Everything below is one of these five pieces doing its job. Two live on the Mac, two live inside the VM, and SSH is the pipe between.</p>
+ <p>The 2021 article names five technologies behind a Podman machine <a class="ref" href="#ref-1">[1]</a>. Everything below is one of them doing its job.</p>
  <div class="parts">
-  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><rect x="3" y="8" width="38" height="28" rx="5" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 18l6 4-6 4M22 27h10" stroke="#ff7a1a" stroke-width="2.5" fill="none"/></svg><span class="where">Mac → VM</span><h3>QEMU + HVF</h3><p>The virtual machine runner. HVF is macOS's native hypervisor acceleration, so the VM runs at near-native speed. Chosen because QEMU works on both macOS and Linux.</p></div>
-  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="17" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M14 22h16M22 14v16" stroke="#4fb3e8" stroke-width="3"/></svg><span class="where vm">Inside VM</span><h3>Fedora CoreOS</h3><p>The guest Linux — a minimal, container-focused OS. This is where containers actually run.</p></div>
-  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M22 4c6 8 10 12 10 19a10 10 0 0 1-20 0c0-7 4-11 10-19z" fill="none" stroke="#ff7a1a" stroke-width="2.5"/></svg><span class="where vm">Inside VM, first boot</span><h3>Ignition</h3><p>A config file applied the very first time the VM boots — users, SSH keys, services. Think cloud-init for CoreOS.</p></div>
-  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M4 16h14v12H4zM26 16h14v12H26z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M18 22h8" stroke="#ff7a1a" stroke-width="3"/></svg><span class="where">On the Mac</span><h3>gvproxy</h3><p>The running process from the <b>gvisor-tap-vsock</b> project. It maps host ports to the VM based on instructions from a custom CNI plugin inside the VM.</p></div>
-  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="14" cy="22" r="8" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M22 22h18M34 22v7M40 22v5" stroke="#4fb3e8" stroke-width="2.5" fill="none"/></svg><span class="where">The pipe</span><h3>SSH</h3><p>The Podman client on your Mac talks to the VM's Podman service over SSH, using keys generated during <code>podman machine init</code>.</p></div>
+  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><rect x="3" y="8" width="38" height="28" rx="5" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 18l6 4-6 4M22 27h10" stroke="#ff7a1a" stroke-width="2.5" fill="none"/></svg><span class="where">Mac → VM</span><h3>QEMU + HVF (2021)</h3><p>The virtual machine runner, "using native macOS virtualization." Chosen because "QEMU works on macOS and Linux" <a class="ref" href="#ref-1">[1]</a>. Replaced on Macs since Podman 5 <a class="ref" href="#ref-3">[3]</a>; see <a href="#since">what's changed</a>.</p></div>
+  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="17" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M14 22h16M22 14v16" stroke="#4fb3e8" stroke-width="3"/></svg><span class="where vm">Inside VM</span><h3>Fedora CoreOS</h3><p>The guest Linux, where the containers actually run <a class="ref" href="#ref-1">[1]</a>. Still Fedora CoreOS on our Mac in 2026 <a class="ref" href="#ref-2">[2]</a>.</p></div>
+  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M22 4c6 8 10 12 10 19a10 10 0 0 1-20 0c0-7 4-11 10-19z" fill="none" stroke="#ff7a1a" stroke-width="2.5"/></svg><span class="where vm">Inside VM, first boot</span><h3>Ignition</h3><p>"Configures the FCOS VM (similar to cloud-init)." The file is injected and run during the first boot <a class="ref" href="#ref-1">[1]</a>.</p></div>
+  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M4 16h14v12H4zM26 16h14v12H26z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M18 22h8" stroke="#ff7a1a" stroke-width="3"/></svg><span class="where">On the Mac</span><h3>gvproxy</h3><p>From the <b>gvisor-tap-vsock</b> project: "sets up port mapping on the host according to instructions from a custom Container Network Interface (CNI) plugin on the VM" <a class="ref" href="#ref-1">[1]</a>.</p></div>
+  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="14" cy="22" r="8" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M22 22h18M34 22v7M40 22v5" stroke="#4fb3e8" stroke-width="2.5" fill="none"/></svg><span class="where">The pipe</span><h3>SSH</h3><p>The Podman client on your Mac talks to the VM's Podman service over SSH, using keys generated during <code>podman machine init</code> <a class="ref" href="#ref-1">[1]</a>. Still SSH in 2026 <a class="ref" href="#ref-2">[2]</a>.</p></div>
  </div>
 </div></section>
 
@@ -145,7 +142,7 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
 </style>
 <section class="band alt" id="big-picture"><div class="wrap">
  <h2>The big picture: who talks to whom</h2>
- <p>Read this left to right. Your commands go one way (SSH into the VM's socket). Network traffic for your containers goes another (through gvproxy). The VM itself is booted by QEMU from two files that <code>init</code> left on disk.</p>
+ <p>Read this left to right. Your commands go one way (SSH into the VM's socket). Network traffic for your containers goes another (through gvproxy). In 2021 the VM was booted by QEMU from two files that <code>init</code> left on disk <a class="ref" href="#ref-1">[1]</a>.</p>
  <div class="diag"><div class="bar"><b>Architecture</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
 <div class="mm"><pre class="mermaid" id="d1">flowchart LR
   subgraph MAC["macOS host"]
@@ -153,7 +150,8 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
 (remote client)"]
     FILES["machine JSON
 + Ignition file"]
-    QEMU["QEMU + HVF"]
+    QEMU["VM runner
+(QEMU in 2021)"]
     GV["gvproxy
 (gvisor-tap-vsock)"]
     BR["browser / curl"]
@@ -161,7 +159,8 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
   subgraph FCOS["Fedora CoreOS VM"]
     SOCK["Podman API socket
 (socket-activated)"]
-    CNI["custom CNI plugin"]
+    CNI["custom CNI plugin
+(2021)"]
     CTR["containers"]
   end
   CLI -- "SSH (keys from init)" --> SOCK
@@ -171,19 +170,20 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
   CNI -- "port instructions" --> GV
   BR -- "localhost:8080" --> GV
   GV -- "forwards" --> CTR</pre></div></div>
- <p class="cap">Two separate channels: the <b>control plane</b> (CLI → SSH → socket) and the <b>data plane</b> (browser → gvproxy → container).</p>
+ <p class="cap">Two separate channels: commands (CLI → SSH → socket) and container traffic (browser → gvproxy → container). Source: the 2021 article <a class="ref" href="#ref-1">[1]</a>. On our Mac in 2026, the client still connected over SSH and gvproxy still owned published ports <a class="ref" href="#ref-2">[2]</a>.</p>
 </div></section>
 
 <section class="band" id="init"><div class="wrap two">
  <div>
   <h2><code>podman machine init</code> — prepare, don't boot</h2>
-  <p>After <code>brew install podman</code>, the first command is <code>init</code>. It's purely a download-and-prepare step. The article's letters (A)–(C) map onto the diagram.</p>
+  <p>After installing Podman <a class="ref" href="#ref-13">[13]</a>, the first command is <code>init</code>. It's a download-and-prepare step. The article's letters (A)–(C) map onto the diagram <a class="ref" href="#ref-1">[1]</a>.</p>
   <ol class="steps">
    <li><span>A</span>You issue the command.</li>
    <li><span>B</span>Podman checks for the latest Fedora CoreOS image and downloads it if it isn't already local.</li>
    <li><span>C</span>The image is uncompressed and resized. Two files are written to your Mac: a <b>machine description (JSON)</b> and an <b>Ignition file</b>.</li>
   </ol>
-  <p><b>Key point:</b> no VM exists or runs yet. You just have a disk image and two config files.</p>
+  <p><b>Key point:</b> "no VM is started or even created yet; just its description" <a class="ref" href="#ref-1">[1]</a>.</p>
+  <p class="cap">Today: our machine still has a <code>.json</code> and an <code>.ign</code> file, and its OS came from the image <code>quay.io/podman/machine-os:5.7</code> <a class="ref" href="#ref-2">[2]</a>. <code>--image</code> takes a registry, path or URL <a class="ref" href="#ref-10">[10]</a>.</p>
  </div>
  <div class="diag"><div class="bar"><b>init sequence</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
 <div class="mm"><pre class="mermaid" id="d2">sequenceDiagram
@@ -199,7 +199,8 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
   CLI->>Disk: (C) uncompress + resize image
   CLI->>Disk: write machine JSON
   CLI->>Disk: write Ignition file
-  Note over CLI,Disk: No VM created or started yet</pre></div></div>
+  Note over CLI,Disk: No VM created or started yet</pre></div>
+ <p class="cap">Source: <a class="ref" href="#ref-1">[1]</a>.</p></div>
 </div></section>
 
 <section class="band alt" id="start"><div class="wrap two">
@@ -218,23 +219,24 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
   CLI->>GV: (F) start gvproxy on host
   GV-->>VM: host and VM port mapping ready
   VM->>VM: (G) socket-activated Podman services
-  Note over VM: rootful + rootless sockets ready</pre></div></div>
+  Note over VM: rootful + rootless sockets ready</pre></div>
+ <p class="cap">Source: <a class="ref" href="#ref-1">[1]</a>. In 2026 the VM runner is applehv or libkrun, not QEMU <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-5">[5]</a>.</p></div>
  <div>
   <h2><code>podman machine start</code> — boot and wire up</h2>
   <ol class="steps">
-   <li><span>D</span>Reads the machine config and checks the machine isn't already running.</li>
-   <li><span>→</span>Builds a <code>qemu</code> command line and boots the VM.</li>
+   <li><span>D</span>Reads the machine config and checks the machine isn't already running <a class="ref" href="#ref-1">[1]</a>.</li>
+   <li><span>→</span>Builds a <code>qemu</code> command line and boots the VM (2021).</li>
    <li><span>E</span>On first boot, the Ignition file is injected and applies its configuration.</li>
    <li><span>F</span><b>gvproxy</b> starts on the Mac to manage port mapping between host and VM.</li>
    <li><span>G</span>Podman's socket-activated services come up for both privileged (root) and unprivileged users.</li>
   </ol>
-  <p>“Socket-activated” means systemd listens on the socket and only starts the Podman service when a request arrives — so an idle VM isn't burning a daemon.</p>
+  <p>“Socket-activated” means systemd listens on the socket and starts the Podman service when a client connects. "After some time of inactivity" the service terminates, so "No unnecessary compute resources are wasted" <a class="ref" href="#ref-12">[12]</a>. On our machine, both the root and the user <code>podman.socket</code> were active <a class="ref" href="#ref-2">[2]</a>.</p>
  </div>
 </div></section>
 
 <section class="band" id="run"><div class="wrap">
  <h2>What happens on <code>podman run -dt -p 8080:80 nginx</code></h2>
- <p>The article's worked example. Note the two surprises: image pulls are routed <em>through the host</em>, and the <em>CNI plugin inside the VM</em> is what tells the Mac which port to open.</p>
+ <p>The article's worked example <a class="ref" href="#ref-1">[1]</a>. Two things stand out: "the VM routes its traffic through the host system," and Podman inside the VM tells the host about port mappings "using a custom CNI plugin" <a class="ref" href="#ref-1">[1]</a>.</p>
  <div class="diag"><div class="bar"><b>podman run, end to end</b><button class="btn" data-copy="d4">Copy Mermaid</button></div>
 <div class="mm"><pre class="mermaid" id="d4">sequenceDiagram
   actor You
@@ -248,14 +250,14 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
   CLI->>S: (1) API request over SSH
   S->>S: (2) is nginx image local?
   opt image missing
-    S->>GV: (3) pull, routed through host
-    GV->>R: fetch nginx
+    S->>R: (3) pull, VM traffic goes through the host
     R-->>S: image layers
   end
   S->>C: (4) create + start container
   S->>CNI: (5) set up networking for port 80
   CNI->>GV: (6) map host 8080 to VM
-  Note over GV: Mac now listens on 8080</pre></div></div>
+  Note over GV: Mac now listens on 8080</pre></div>
+ <p class="cap">Source: the 2021 article <a class="ref" href="#ref-1">[1]</a>. Podman 5 turned CNI off by default <a class="ref" href="#ref-3">[3]</a>, so step (5) differs today. Not checked: what tells gvproxy about ports now.</p></div>
 </div></section>
 
 <style>
@@ -264,8 +266,8 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
 <section class="band alt" id="ports"><div class="wrap two">
  <div>
   <h2>Port forwarding: the hop that makes <code>localhost</code> work</h2>
-  <p>Without gvproxy, nginx would be listening on port 80 inside a VM with its own network — invisible to your Mac. The forwarding chain has three hops, and only one of them (Mac → VM) needs a helper process.</p>
-  <p>The flow is <b>pull-based from the VM's side</b>: when a container publishes a port, the custom CNI plugin tells gvproxy, and gvproxy opens the matching port on the Mac.</p>
+  <p>The container's port lives inside the VM. "The gvproxy application manages port mapping between the host and VM" <a class="ref" href="#ref-1">[1]</a>, so the Mac side of the hop is gvproxy.</p>
+  <p>The VM starts it: in the 2021 design, the CNI plugin "sends port information to the host, where gvproxy then does the port mapping" <a class="ref" href="#ref-1">[1]</a>. On our Mac in 2026, publishing a port made <code>gvproxy</code> listen on it, and <code>curl</code> to <code>localhost</code> returned 200 <a class="ref" href="#ref-2">[2]</a>.</p>
   <div class="diag"><div class="bar"><b>Request path</b><button class="btn" data-copy="d5">Copy Mermaid</button></div>
 <div class="mm"><pre class="mermaid" id="d5">flowchart LR
   B["Browser
@@ -273,7 +275,8 @@ localhost:8080"] -- "(1) TCP 8080" --> G["gvproxy
 on Mac"]
   G -- "(2) into VM network" --> V["FCOS VM"]
   V -- "(3) container port 80" --> N["nginx"]
-  CNI["CNI plugin"] -. "registers 8080" .-> G</pre></div></div>
+  CNI["CNI plugin (2021)"] -. "registers 8080" .-> G</pre></div>
+ <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>.</p></div>
  </div>
  <figure class="portfig" style="margin:0">
   <svg viewBox="0 0 520 380" role="img" aria-label="Three nested boundaries: Mac, VM, container. Port 8080 on the Mac crosses into the VM through gvproxy and lands on port 80 in the container.">
@@ -300,8 +303,8 @@ on Mac"]
 <section class="band" id="lifecycle"><div class="wrap two">
  <div>
   <h2>Machine lifecycle</h2>
-  <p>The machine moves through a few states. The one to watch: <b>removing a machine deletes its containers</b>, because they live on the VM's disk, not your Mac's.</p>
-  <p>Updating the VM's OS, per the article, means either following Fedora CoreOS's update docs inside the VM, or removing and re-initializing the machine (and losing what's in it).</p>
+  <p>The machine moves through a few states. The one to watch: "Removing a machine results in losing your containers" <a class="ref" href="#ref-1">[1]</a>. <code>podman machine rm</code> deletes the VM's "image file on the filesystem" <a class="ref" href="#ref-14">[14]</a>, and that's where the containers live. Stopping is safe: a container we created in August 2026 was still there after later machine restarts <a class="ref" href="#ref-2">[2]</a>.</p>
+  <p>Updating the VM's OS, per the 2021 article, meant following Fedora CoreOS's update docs, or removing and re-initializing the machine <a class="ref" href="#ref-1">[1]</a>. Podman 6 added <code>podman machine os update</code> <a class="ref" href="#ref-5">[5]</a>.</p>
  </div>
  <div class="diag"><div class="bar"><b>States</b><button class="btn" data-copy="d6">Copy Mermaid</button></div>
 <div class="mm"><pre class="mermaid" id="d6">stateDiagram-v2
@@ -311,7 +314,8 @@ on Mac"]
   Running --> Stopped: podman machine stop
   Stopped --> Running: podman machine start
   Stopped --> NoMachine: podman machine rm, containers lost
-  Initialized --> NoMachine: podman machine rm</pre></div></div>
+  Initialized --> NoMachine: podman machine rm</pre></div>
+ <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-14">[14]</a>.</p></div>
 </div></section>
 
 <style>
@@ -323,18 +327,19 @@ th{font-family:Outfit;font-weight:600;font-size:15px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
 </style>
 <section class="band alt" id="faq"><div class="wrap">
- <h2>The article's FAQ, at a glance (as of Oct 2021)</h2>
+ <h2>The article's FAQ, then and now</h2>
+ <p>The 2021 answers are from the article <a class="ref" href="#ref-1">[1]</a>. The "Now" column is sourced per row.</p>
  <div class="diag" style="padding:6px 16px"><table class="stack">
-  <thead><tr><th>Question</th><th>2021 answer</th><th>Detail</th></tr></thead>
+  <thead><tr><th>Question</th><th>2021 answer</th><th>Detail (2021)</th><th>Now</th></tr></thead>
   <tbody>
-   <tr><td>Windows?</td><td><span class="pill y">Yes</span></td><td>WSL recommended, or the remote client against a Linux server.</td></tr>
-   <tr><td>Apple silicon?</td><td><span class="pill y">Yes</span></td><td>Supported.</td></tr>
-   <tr><td>Docker socket / docker-compose?</td><td><span class="pill y">Yes</span></td><td>Podman can serve a Docker-compatible API.</td></tr>
-   <tr><td>Bind-mount Mac folders into the VM?</td><td><span class="pill w">In progress</span></td><td>Expected in later releases.</td></tr>
-   <tr><td>Direct host access to service sockets?</td><td><span class="pill w">In progress</span></td><td>“We are working on this.”</td></tr>
-   <tr><td>Install without Homebrew?</td><td><span class="pill w">In progress</span></td><td>Alternative packaging planned, no timetable.</td></tr>
-   <tr><td>GUI / menu bar app?</td><td><span class="pill w">In progress</span></td><td>Cockpit suggested meanwhile.</td></tr>
-   <tr><td>Update the VM OS?</td><td><span class="pill y">Manual</span></td><td>Follow FCOS update docs, or remove and re-init (containers lost).</td></tr>
+   <tr><td data-l="Question">Windows?</td><td data-l="2021"><span class="pill y">Yes</span></td><td data-l="Detail">WSL recommended, or the remote client against a Linux server.</td><td data-l="Now"><code>podman machine</code> runs on Windows with the WSL (default) or Hyper-V provider <a class="ref" href="#ref-9">[9]</a>.</td></tr>
+   <tr><td data-l="Question">Apple silicon?</td><td data-l="2021"><span class="pill y">Yes</span></td><td data-l="Detail">Supported.</td><td data-l="Now">Podman 6 supports only Apple silicon: Intel Mac support was removed <a class="ref" href="#ref-5">[5]</a>.</td></tr>
+   <tr><td data-l="Question">Docker socket / docker-compose?</td><td data-l="2021"><span class="pill y">Yes</span></td><td data-l="Detail">The article answers “Yes.”</td><td data-l="Now">Podman serves a Docker-compatible API <a class="ref" href="#ref-12">[12]</a>, forwarded to a socket on the Mac <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-10">[10]</a>.</td></tr>
+   <tr><td data-l="Question">Bind-mount Mac folders into the VM?</td><td data-l="2021"><span class="pill w">In progress</span></td><td data-l="Detail">Expected in later releases.</td><td data-l="Now"><code>podman machine init --volume</code> mounts a host directory into the machine <a class="ref" href="#ref-10">[10]</a>.</td></tr>
+   <tr><td data-l="Question">Direct host access to service sockets?</td><td data-l="2021"><span class="pill w">In progress</span></td><td data-l="Detail">“We are working on this.”</td><td data-l="Now">The machine's API socket is on the Mac, under the user's temporary folder <a class="ref" href="#ref-2">[2]</a>.</td></tr>
+   <tr><td data-l="Question">Install without Homebrew?</td><td data-l="2021"><span class="pill w">In progress</span></td><td data-l="Detail">Alternative packaging planned, no timetable.</td><td data-l="Now">A pkg installer; Podman's docs list Homebrew as “Not recommended” <a class="ref" href="#ref-13">[13]</a>.</td></tr>
+   <tr><td data-l="Question">GUI / menu bar app?</td><td data-l="2021"><span class="pill w">In progress</span></td><td data-l="Detail">Cockpit suggested meanwhile.</td><td data-l="Now">Podman Desktop can create and manage machines <a class="ref" href="#ref-11">[11]</a>.</td></tr>
+   <tr><td data-l="Question">Update the VM OS?</td><td data-l="2021"><span class="pill y">Manual</span></td><td data-l="Detail">Follow FCOS update docs, or remove and re-init (containers lost).</td><td data-l="Now"><code>podman machine os update</code>, added in Podman 6 <a class="ref" href="#ref-5">[5]</a>.</td></tr>
   </tbody></table></div>
 </div></section>
 
@@ -343,25 +348,26 @@ th{font-family:Outfit;font-weight:600;font-size:15px}
 </style>
 <section class="band" id="since"><div class="wrap">
  <h2>What's changed since 2021</h2>
- <p>The article is a snapshot. The overall shape — a Linux VM, a remote client, a port-forwarding helper — still holds, but the VM engine underneath has been swapped twice.</p>
+ <p>The article is a snapshot. The overall shape (a Linux VM, a remote client over SSH, gvproxy for ports) still held on our Mac in 2026 <a class="ref" href="#ref-2">[2]</a>, but the default VM provider has changed twice <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-5">[5]</a>.</p>
  <div class="diag"><div class="bar"><b>macOS VM provider over time</b><button class="btn" data-copy="d7">Copy Mermaid</button></div>
 <div class="mm"><pre class="mermaid" id="d7">flowchart LR
   A["2021 article
 QEMU + HVF
-CNI networking"] --> B["Podman 5
-Apple Hypervisor
-(applehv / vfkit)
+CNI networking"] --> B["Podman 5.0 (Mar 2024)
+applehv
 CNI off by default"]
-  B --> C["Podman 6
+  B --> K["Podman 5.2 (Aug 2024)
+libkrun optional"]
+  K --> C["Podman 6.0 (Jun 2026)
 libkrun default
-on Apple Silicon
-Intel Macs dropped"]</pre></div></div>
- <div class="callout"><b>Why it matters to you:</b> if you upgraded across Podman 5, your old QEMU machine was left behind and still uses disk space. The libkrun provider is the one marketed as “GPU enabled,” which is what makes containerized AI workloads on a Mac practical. You can still pick a provider with <code>[machine] provider="..."</code> in <code>~/.config/containers/containers.conf</code>.</div>
+Intel Macs dropped"]</pre></div>
+ <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-8">[8]</a>.</p></div>
+ <div class="callout"><b>Why it matters to you:</b> Podman 5 rewrote <code>podman machine</code>, and "VMs from Podman 4.x and earlier are no longer usable" <a class="ref" href="#ref-3">[3]</a>. The libkrun provider can pass the Mac's GPU through to the VM, which Baude says "makes containerized AI workloads on MacOS realistic" <a class="ref" href="#ref-6">[6]</a>; Podman Desktop calls it "GPU enabled (LibKrun)" <a class="ref" href="#ref-11">[11]</a>. Pick a provider with <code>--provider</code> on <code>init</code> <a class="ref" href="#ref-10">[10]</a> or <code>[machine] provider</code> in <code>containers.conf</code> <a class="ref" href="#ref-7">[7]</a>. The setting only applies to new machines <a class="ref" href="#ref-5">[5]</a>: ours was created with applehv in December 2025 and still runs on it under Podman 6.2.0 <a class="ref" href="#ref-2">[2]</a>.</div>
  <ul>
-  <li>Podman 5 moved macOS from QEMU to AppleHV, which orphaned existing QEMU machines.</li>
-  <li>libkrun arrived as an optional macOS provider in April 2024.</li>
-  <li>Podman 6 dropped Intel Mac support and made libkrun the default macOS provider.</li>
-  <li>Podman Desktop defaults Apple Silicon to “GPU enabled (LibKrun)”, with Apple HyperVisor as the alternative; Intel Macs only get Apple HyperVisor.</li>
+  <li>Podman 5.0 (March 2024): "QEMU is no longer a supported VM provider for <code>podman machine</code> on Mac"; the native Apple hypervisor replaces it <a class="ref" href="#ref-3">[3]</a>.</li>
+  <li>Baude added libkrun support in April 2024 <a class="ref" href="#ref-6">[6]</a>. It shipped in Podman 5.2 (August 2024), and "The default backend remains <code>applehv</code>" <a class="ref" href="#ref-4">[4]</a>.</li>
+  <li>Podman 6.0 (June 2026) removed Intel Mac support and changed the default Mac provider to <code>libkrun</code> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-8">[8]</a>.</li>
+  <li>Podman Desktop defaults to "GPU enabled (LibKrun)" on macOS ARM64, with Apple HyperVisor as the alternative; on macOS AMD64 only Apple HyperVisor is available <a class="ref" href="#ref-11">[11]</a>.</li>
  </ul>
 </div></section>
 
@@ -375,17 +381,48 @@ footer{font-size:14px;color:var(--mute)}footer a{color:inherit}
 <section class="band alt" id="cheat"><div class="wrap">
  <h2>Cheat sheet</h2>
  <div class="cheat">
-  <div class="cmd"><code>brew install podman</code><p>Install the client on your Mac.</p></div>
-  <div class="cmd"><code>podman machine init</code><p>Download FCOS, write JSON + Ignition. Nothing boots.</p></div>
-  <div class="cmd"><code>podman machine start</code><p>Boot VM, run Ignition, start gvproxy and sockets.</p></div>
-  <div class="cmd"><code>podman run -dt -p 8080:80 nginx</code><p>Runs in the VM; reachable at localhost:8080.</p></div>
-  <div class="cmd"><code>podman machine stop</code><p>Shut the VM down. Containers persist on its disk.</p></div>
-  <div class="cmd"><code>podman machine rm</code><p>Delete the VM — and every container in it.</p></div>
+  <div class="cmd"><code>brew install podman</code><p>One way to install the client, as in the article <a class="ref" href="#ref-1">[1]</a>. Podman's docs prefer the pkg installer <a class="ref" href="#ref-13">[13]</a>.</p></div>
+  <div class="cmd"><code>podman machine init</code><p>Download the OS image, write JSON + Ignition. Nothing boots <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</p></div>
+  <div class="cmd"><code>podman machine start</code><p>Boot VM, run Ignition, start gvproxy and sockets <a class="ref" href="#ref-1">[1]</a>.</p></div>
+  <div class="cmd"><code>podman run -dt -p 8080:80 nginx</code><p>Runs in the VM; reachable at localhost:8080 <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</p></div>
+  <div class="cmd"><code>podman machine stop</code><p>Shut the VM down. Containers stay on its disk <a class="ref" href="#ref-2">[2]</a>.</p></div>
+  <div class="cmd"><code>podman machine rm</code><p>Delete the VM and every container in it <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-14">[14]</a>.</p></div>
  </div>
 </div></section>
 
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://www.redhat.com/en/blog/podman-mac-machine-architecture">How Podman runs on Macs</a><span>The 2021 article this page explains.</span></li>
+  <li><a href="https://blog.podman.io/2025/10/podman-6-machine-usability-improvements/">Podman 6: machine usability improvements</a><span>Machines from every provider in one list.</span></li>
+  <li><a href="https://docs.podman.io/en/latest/markdown/podman-machine.1.html">podman-machine(1)</a><span>Every machine command and provider.</span></li>
+  <li><a href="../podman-on-windows/">How Podman runs on Windows</a><span>The same idea with WSL and Hyper-V.</span></li>
+  <li><a href="../get-podman-running/">Get Podman running</a><span>Install steps for every OS.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Brent Baude, “How Podman runs on Macs and other container FAQs,” Red Hat blog, October 18, 2021. https://www.redhat.com/en/blog/podman-mac-machine-architecture</li>
+  <li id="ref-2">Checked on an Apple Silicon Mac, 5 December 2026: Podman 6.2.0 client (Homebrew), machine <code>podman-machine-default</code> (provider applehv, created 31 December 2025), machine OS Fedora CoreOS 43 (<code>VERSION="43.20251110.3.1 (CoreOS)"</code>) booted from <code>quay.io/podman/machine-os:5.7</code>, Podman 5.7.1 inside. Checked: <code>podman machine ls</code> and <code>inspect</code>; <code>podman system connection ls</code> (ssh:// URIs for <code>core</code> and <code>root</code>); the files in the machine's config and data folders (<code>.json</code>, <code>.ign</code>, disk image); running processes (<code>gvproxy</code>, <code>vfkit</code>); <code>podman.socket</code> for root and the user; <code>podman run -p 18080:80 nginx</code>, then <code>lsof</code> (gvproxy listening on 18080) and <code>curl</code> (200); a container created in August 2026 still present after the machine's last start on 25 November 2026. Not checked: the libkrun provider, Intel Macs, QEMU, <code>podman machine os update</code>, what notifies gvproxy of ports today.</li>
+  <li id="ref-3">Podman v5.0.0 release notes (March 19, 2024). https://github.com/podman-container-tools/podman/releases/tag/v5.0.0</li>
+  <li id="ref-4">Podman v5.2.0 release notes (August 2, 2024). https://github.com/podman-container-tools/podman/releases/tag/v5.2.0</li>
+  <li id="ref-5">Podman v6.0.0 release notes (June 24, 2026). https://github.com/podman-container-tools/podman/releases/tag/v6.0.0</li>
+  <li id="ref-6">Brent Baude, “Podman and Libkrun,” Podman blog, July 12, 2024. https://blog.podman.io/2024/07/podman-and-libkrun/</li>
+  <li id="ref-7">Brent Baude, “Podman 6: machine usability improvements,” Podman blog, October 31, 2025. https://blog.podman.io/2025/10/podman-6-machine-usability-improvements/</li>
+  <li id="ref-8">Podman pull request #27546, “machine: change default macOS provider to libkrun”. https://github.com/podman-container-tools/podman/pull/27546</li>
+  <li id="ref-9">Podman, podman-machine(1): providers by platform. https://docs.podman.io/en/latest/markdown/podman-machine.1.html</li>
+  <li id="ref-10">Podman, podman-machine-init(1): --provider, --volume, --image. https://docs.podman.io/en/latest/markdown/podman-machine-init.1.html</li>
+  <li id="ref-11">Podman Desktop, “Creating a Podman machine”. https://podman-desktop.io/docs/podman/creating-a-podman-machine</li>
+  <li id="ref-12">Podman, podman-system-service(1). https://docs.podman.io/en/latest/markdown/podman-system-service.1.html</li>
+  <li id="ref-13">Podman, “Podman Installation Instructions”. https://podman.io/docs/installation</li>
+  <li id="ref-14">Podman, podman-machine-rm(1). https://docs.podman.io/en/latest/markdown/podman-machine-rm.1.html</li>
+ </ol>
+</div></section>
+
 <footer class="band"><div class="wrap">
- <p>Sources: <a href="https://www.redhat.com/en/blog/podman-mac-machine-architecture">Red Hat blog — How Podman runs on Macs</a> · <a href="https://blog.podman.io/2025/10/podman-6-machine-usability-improvements/">Podman 6 machine improvements</a> · <a href="https://github.com/containers/podman/pull/27546">PR #27546: libkrun default</a> · <a href="https://blog.podman.io/2024/07/podman-and-libkrun/">Podman and libkrun</a> · <a href="https://access.redhat.com/node/7063123">Red Hat KB: old QEMU machine after Podman 5</a> · <a href="https://podman-desktop.io/docs/podman/creating-a-podman-machine">Podman Desktop docs</a></p>
+ <p>Sources: <a href="https://www.redhat.com/en/blog/podman-mac-machine-architecture">Red Hat blog: How Podman runs on Macs</a> · <a href="https://github.com/podman-container-tools/podman/releases/tag/v6.0.0">Podman 6.0 release notes</a> · <a href="https://blog.podman.io/2024/07/podman-and-libkrun/">Podman and Libkrun</a> · <a href="https://podman-desktop.io/docs/podman/creating-a-podman-machine">Podman Desktop docs</a> · full list in <a href="#references">References</a>.</p>
 </div></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
