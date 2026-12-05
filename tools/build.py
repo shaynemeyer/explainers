@@ -88,6 +88,7 @@ def load_explainers():
             if t not in TAGS:
                 warn(f"{slug}: unknown tag '{t}' (add it to the tags list in src/taxonomy.json)")
         text = page.read_text()
+        check_citations(slug, text)
         meta["_html"] = text
         meta["_stats"] = stats(text)
         meta["_headings"] = [re.sub(r"<[^>]+>", "", h).strip() for h in re.findall(r"<h2[^>]*>(.*?)</h2>", text, re.S)]
@@ -105,6 +106,21 @@ def load_explainers():
         s["items"] = [r for r in s["items"] if r in known]
     items.sort(key=lambda x: (x["date"], x["sequence"]), reverse=True)
     return items
+
+
+def check_citations(slug, text):
+    """Warn unless every [n] link resolves, every reference is cited, and references run 1..n."""
+    defined = [int(n) for n in re.findall(r'<li id="ref-(\d+)"', text)]
+    cited = {int(n) for n in re.findall(r'href="#ref-(\d+)"', text)}
+    if not defined:
+        warn(f"{slug}: no References list (<li id=\"ref-n\">)")
+        return
+    if defined != list(range(1, len(defined) + 1)):
+        warn(f"{slug}: references are not numbered 1..{len(defined)}")
+    for n in sorted(cited - set(defined)):
+        warn(f"{slug}: citation [{n}] has no reference")
+    for n in sorted(set(defined) - cited):
+        warn(f"{slug}: reference [{n}] is never cited")
 
 
 def stats(text):
