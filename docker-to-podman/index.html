@@ -23,6 +23,13 @@ h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px}
 .band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
 code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere;background:var(--skyd);padding:1px 6px;border-radius:5px}
 pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}.ref:hover,.ref:focus-visible{text-decoration:underline}
+.hero .ref{color:#10223a}.col.d .ref{color:#9fb3c8}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{margin:4px 0;overflow-wrap:anywhere}.refs li:target{background:var(--skyd);border-radius:6px}
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}.alt .callout{background:var(--bg)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -33,13 +40,14 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
 <div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
 <button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
 <button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
-</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/infrastructure/">Infrastructure</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/containers/">Containers</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/containers/podman/">Podman</a><i aria-hidden="true">›</i><span aria-current="page">Docker to Podman</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">Docker to Podman</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#same">What carries over, and what changes</a></li><li><a href="#route">The route map: seven stops from Docker to Podman</a></li><li><a href="#compat">Which compatibility layer do you need?</a></li><li><a href="#socket">The socket bridge</a></li><li><a href="#compose">Compose: three ways to keep your YAML</a></li><li><a href="#gotchas">The six gotchas everyone hits</a></li><li><a href="#boot">Restarts and boot: from daemon to systemd</a></li><li><a href="#pods">Pods: the thing Docker doesn&#x27;t have</a></li><li><a href="#cheat">Command map: Docker habit → Podman equivalent</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/infrastructure/">Infrastructure</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/containers/">Containers</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/containers/podman/">Podman</a><i aria-hidden="true">›</i><span aria-current="page">Docker to Podman</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">Docker to Podman</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#same">What carries over, and what changes</a></li><li><a href="#route">The route map: seven stops from Docker to Podman</a></li><li><a href="#compat">Which compatibility layer do you need?</a></li><li><a href="#socket">The socket bridge</a></li><li><a href="#compose">Compose: three ways to keep your YAML</a></li><li><a href="#gotchas">The six gotchas everyone hits</a></li><li><a href="#boot">Restarts and boot: from daemon to systemd</a></li><li><a href="#pods">Pods: grouping containers the Kubernetes way</a></li><li><a href="#cheat">Command map: Docker habit → Podman equivalent</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
 
 <style>
 .hero{background:var(--sky);color:#10223a}
 .hero h1{font-size:clamp(34px,4.6vw,52px);max-width:22ch}
 .hero .lede{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:end;margin-bottom:22px}
-.hero p{font-size:17px;margin:0}.hero .src{font-size:14px;opacity:.85}
+.hero p{font-size:17px;margin:0}.hero .src{font-size:14px}
+.hero a{color:#10223a}.hero code{background:#ffffff;color:#10223a}
 .hero svg{width:100%;height:auto;display:block}
 .pulse{animation:pulse 2.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.55}}
 @media(max-width:860px){.hero .lede{grid-template-columns:minmax(0,1fr)}}
@@ -48,8 +56,8 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
  <div class="lede">
   <h1>Docker to Podman: same images, same commands, no daemon</h1>
   <div>
-   <p>Podman runs the same OCI images and accepts almost the same CLI. What changes is <b>underneath</b>: there's no always-on root daemon. Each container is a child process you own. Most of the migration is pointing your tools at the right place and learning what replaced the daemon's jobs.</p>
-   <p class="src">Part 3 of the Podman series, after the Mac and Windows explainers.</p>
+   <p>Podman runs OCI and Docker images and offers a Docker-compatible CLI <a class="ref" href="#ref-1">[1]</a>. What changes is <b>underneath</b>: there's no manager daemon <a class="ref" href="#ref-1">[1]</a>. Each container gets its own small <code>conmon</code> monitor <a class="ref" href="#ref-2">[2]</a>, which in our run belonged to the user, not root <a class="ref" href="#ref-3">[3]</a>. Most of the migration is pointing your tools at the right place and learning what replaced the daemon's jobs.</p>
+   <p class="src">Part 1 of the Docker to Podman series. Why the daemonless, rootless design is safer: <a href="../why-podman-is-more-secure/">Why Podman is safer by default</a>.</p>
   </div>
  </div>
  <figure style="margin:0">
@@ -68,12 +76,12 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
   <text x="202" y="110" text-anchor="middle" font-family="Inter" font-size="11" fill="#4a5d75">socket</text>
   <rect x="236" y="88" width="264" height="64" rx="12" fill="#ff7a1a" class="pulse"/>
   <text x="368" y="116" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="17" fill="#10223a">dockerd</text>
-  <text x="368" y="136" text-anchor="middle" font-family="Inter" font-size="12" fill="#10223a">always running · as root</text>
-  <g fill="none" stroke="#10223a" stroke-width="2"><path d="M300 152 V210 H90 V236"/><path d="M368 152 V236"/><path d="M436 152 V210 H600" opacity="0"/><path d="M436 152 V210 H452 V236"/><path d="M368 210 H230 V236"/></g>
+  <text x="368" y="136" text-anchor="middle" font-family="Inter" font-size="12" fill="#10223a">long-running · root by default</text>
+  <g fill="none" stroke="#10223a" stroke-width="2"><path d="M300 152 V210 H90 V236"/><path d="M368 152 V236"/><path d="M436 152 V210 H600" opacity="0"/><path d="M436 152 V210 H468 V236"/><path d="M368 210 H230 V236"/></g>
   <use href="#ctr" x="42" y="238"/><use href="#ctr" x="182" y="238"/><use href="#ctr" x="320" y="238"/><use href="#ctr" x="404" y="238" opacity="0"/>
-  <rect x="404" y="238" width="96" height="58" rx="8" fill="#ffffff" stroke="#10223a" stroke-width="1.5" stroke-dasharray="4 3"/><text x="452" y="272" text-anchor="middle" font-family="Inter" font-size="11.5" fill="#4a5d75">+ more</text>
-  <text x="266" y="338" text-anchor="middle" font-family="Inter" font-size="13" fill="#10223a">Daemon dies → every container goes with it.</text>
-  <text x="266" y="358" text-anchor="middle" font-family="Inter" font-size="13" fill="#10223a">Socket access ≈ root on the host.</text>
+  <rect x="420" y="238" width="96" height="58" rx="8" fill="#ffffff" stroke="#10223a" stroke-width="1.5" stroke-dasharray="4 3"/><text x="468" y="272" text-anchor="middle" font-family="Inter" font-size="11.5" fill="#4a5d75">+ more</text>
+  <text x="266" y="338" text-anchor="middle" font-family="Inter" font-size="13" fill="#10223a">By default, stopping the daemon stops its containers.</text>
+  <text x="266" y="358" text-anchor="middle" font-family="Inter" font-size="13" fill="#10223a">docker group = root-level privileges.</text>
   <!-- middle -->
   <path d="M540 200 H630" stroke="#ff7a1a" stroke-width="4" marker-end="url(#a2)"/>
   <text x="585" y="186" text-anchor="middle" font-family="JetBrains Mono" font-weight="500" font-size="12" fill="#10223a">alias</text>
@@ -81,31 +89,24 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
   <!-- Podman panel -->
   <rect x="652" y="10" width="520" height="374" rx="20" fill="#10223a"/>
   <text x="678" y="48" font-family="Outfit" font-weight="700" font-size="22" fill="#fff">Podman</text>
-  <text x="678" y="70" font-family="Inter" font-size="13" fill="#9fb3c8">no daemon · each container is your child process</text>
+  <text x="678" y="70" font-family="Inter" font-size="13" fill="#9fb3c8">no daemon · one conmon per container</text>
   <rect x="678" y="96" width="140" height="48" rx="10" fill="#4fb3e8"/><text x="748" y="125" text-anchor="middle" font-family="JetBrains Mono" font-size="13" fill="#10223a">podman CLI</text>
   <circle cx="1100" cy="120" r="24" fill="#4fb3e8"/><circle cx="1100" cy="112" r="8" fill="#10223a"/><path d="M1086 134 a14 12 0 0 1 28 0" fill="#10223a"/>
   <text x="1100" y="164" text-anchor="middle" font-family="Inter" font-size="11.5" fill="#e6eef7">you, not root</text>
   <g fill="none" stroke="#4fb3e8" stroke-width="2"><path d="M748 144 V200 H736 V214"/><path d="M748 200 H876 V214"/><path d="M748 200 H1016 V214"/></g>
-  <text x="900" y="194" font-family="Inter" font-size="11" fill="#9fb3c8">fork / exec, then exit</text>
+  <text x="900" y="194" font-family="Inter" font-size="11" fill="#9fb3c8">starts conmon, then exits</text>
   <g font-family="JetBrains Mono" font-size="11" fill="#10223a">
    <rect x="688" y="214" width="96" height="22" rx="6" fill="#ff7a1a"/><text x="736" y="229" text-anchor="middle" fill="#10223a">conmon</text>
    <rect x="828" y="214" width="96" height="22" rx="6" fill="#ff7a1a"/><text x="876" y="229" text-anchor="middle" fill="#10223a">conmon</text>
    <rect x="968" y="214" width="96" height="22" rx="6" fill="#ff7a1a"/><text x="1016" y="229" text-anchor="middle" fill="#10223a">conmon</text>
   </g>
   <use href="#ctr" x="688" y="238"/><use href="#ctr" x="828" y="238"/><use href="#ctr" x="968" y="238"/>
-  <text x="912" y="338" text-anchor="middle" font-family="Inter" font-size="13" fill="#e6eef7">A tiny monitor per container; nothing central to crash.</text>
-  <text x="912" y="358" text-anchor="middle" font-family="Inter" font-size="13" fill="#e6eef7">Rootless by default.</text>
+  <text x="912" y="338" text-anchor="middle" font-family="Inter" font-size="13" fill="#e6eef7">A small monitor per container; no central daemon.</text>
+  <text x="912" y="358" text-anchor="middle" font-family="Inter" font-size="13" fill="#e6eef7">Rootless when run as your user.</text>
  </svg>
+ <figcaption class="src" style="margin-top:6px">Docker: <a class="ref" href="#ref-43">[43]</a>, <a class="ref" href="#ref-42">[42]</a>, <a class="ref" href="#ref-15">[15]</a>, <a class="ref" href="#ref-44">[44]</a>. Podman: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>.</figcaption>
  </figure>
 </div></header>
-
-<style>
-.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
-.nav .scroll{display:flex;gap:6px;padding:10px max(5vw,16px);max-width:1240px;margin:0 auto}
-.nav a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:99px;font-size:14px;font-weight:500;min-height:40px;display:inline-flex;align-items:center}
-.nav a:hover,.nav a:focus-visible{background:var(--skyd);outline:none}
-@media(max-width:900px){.nav{position:static}}
-</style>
 
 
 <style>
@@ -128,22 +129,22 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
 </style>
 <section class="band" id="same"><div class="wrap">
  <h2>What carries over, and what changes</h2>
- <p>The good news first: your images, Dockerfiles and muscle memory transfer. The changes are all about who runs the containers and who looks after them.</p>
+ <p>The good news first: your images, Dockerfiles and most commands transfer. The changes are about who runs the containers and who looks after them.</p>
  <div class="split">
   <div class="col s"><h3><i style="background:var(--sky)"></i>Carries over</h3><ul>
-   <li><b>Images.</b> Both use the OCI image format, so Docker Hub images run unchanged.</li>
-   <li><b>Dockerfiles.</b> <code>podman build</code> reads a <code>Dockerfile</code> (or the neutral name <code>Containerfile</code>).</li>
-   <li><b>CLI verbs.</b> <code>pull</code>, <code>push</code>, <code>build</code>, <code>run</code>, <code>exec</code>, <code>ps</code>, <code>logs</code>, <code>tag</code>… same flags in most cases.</li>
+   <li><b>Images.</b> Podman supports "multiple container image formats, including OCI and Docker images" <a class="ref" href="#ref-1">[1]</a>. We pulled and ran Docker Hub images such as nginx and redis as-is <a class="ref" href="#ref-3">[3]</a>.</li>
+   <li><b>Dockerfiles.</b> <code>podman build</code> builds "using instructions from one or more Containerfiles or Dockerfiles" <a class="ref" href="#ref-4">[4]</a>.</li>
+   <li><b>The CLI.</b> Podman supports "a Docker-compatible CLI interface" <a class="ref" href="#ref-1">[1]</a>, which is why <code>alias docker=podman</code> is a common first step <a class="ref" href="#ref-19">[19]</a>.</li>
    <li><b>Compose files.</b> Your <code>docker-compose.yml</code> can keep running (three ways, below).</li>
-   <li><b>Docker API clients.</b> Podman can serve a Docker-compatible REST API on a socket.</li>
+   <li><b>Docker API clients.</b> Podman's REST API includes "a compatibility layer offering support for the Docker v1.40 API" <a class="ref" href="#ref-6">[6]</a>.</li>
   </ul></div>
   <div class="col d"><h3><i style="background:var(--or)"></i>Changes</h3><ul>
-   <li><b>No daemon.</b> Nothing restarts containers after reboot unless you hand that job to systemd (Quadlet).</li>
-   <li><b>Rootless by default.</b> Containers run as you, which affects low ports and bind-mount file ownership.</li>
-   <li><b>Short image names.</b> <code>nginx</code> isn't automatically <code>docker.io/library/nginx</code>.</li>
-   <li><b>Pods.</b> A Kubernetes-style grouping Docker doesn't have.</li>
-   <li><b>Build engine.</b> Builds go through Buildah rather than BuildKit.</li>
-   <li><b>On Mac/Windows:</b> a <code>podman machine</code> VM instead of Docker Desktop's VM.</li>
+   <li><b>No daemon.</b> Restarts after a reboot come from systemd: Quadlet units, or <code>podman-restart.service</code> for <code>--restart</code> policies <a class="ref" href="#ref-7">[7]</a>.</li>
+   <li><b>Rootless as your user.</b> Containers run under your own UID <a class="ref" href="#ref-8">[8]</a>, which affects ports below 1024 <a class="ref" href="#ref-9">[9]</a> and bind-mount file ownership <a class="ref" href="#ref-8">[8]</a>.</li>
+   <li><b>Short image names.</b> <code>nginx</code> is resolved through aliases and a list of search registries <a class="ref" href="#ref-10">[10]</a>, not always Docker Hub <a class="ref" href="#ref-11">[11]</a>.</li>
+   <li><b>Pods.</b> Groups of containers sharing namespaces, with defaults that "match Kubernetes default" <a class="ref" href="#ref-12">[12]</a>.</li>
+   <li><b>Build engine.</b> <code>podman build</code> "uses code sourced from the Buildah project" <a class="ref" href="#ref-4">[4]</a>; Docker's default builder is BuildKit <a class="ref" href="#ref-5">[5]</a>.</li>
+   <li><b>On Mac/Windows:</b> Podman needs a Linux virtual machine, the Podman machine <a class="ref" href="#ref-13">[13]</a>.</li>
   </ul></div>
  </div>
  <div class="diag"><div class="bar"><b>Engine architecture side by side</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
@@ -156,14 +157,14 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
     R1 --> C1["containers"]
   end
   subgraph P["Podman"]
-    PC["podman CLI"] -- "fork / exec" --> CM["conmon
+    PC["podman CLI"] -- "starts" --> CM["conmon
 (one per container)"]
     CM --> R2["crun or runc"]
     R2 --> C2["containers"]
     API["podman system service
-(optional, on demand)"] -. "Docker-compatible API" .-> CM
+(socket-activated)"] -. "Docker-compatible API" .-> CM
   end</pre></div></div>
- <p class="cap">Podman only runs an API service when something asks for one — that's what Docker-API tools like Compose and Testcontainers connect to.</p>
+ <p class="cap">Docker: containerd manages the container lifecycle and uses runc by default <a class="ref" href="#ref-14">[14]</a>. Podman: conmon sits between Podman and the OCI runtime (runc or crun) for one container <a class="ref" href="#ref-2">[2]</a>. The API service supports systemd socket activation and exits after a period of inactivity <a class="ref" href="#ref-6">[6]</a>. That API is what Docker-API tools like Compose and Testcontainers connect to <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-28">[28]</a>.</p>
 </div></section>
 
 <style>
@@ -179,15 +180,15 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
 </style>
 <section class="band alt" id="route"><div class="wrap">
  <h2>The route map: seven stops from Docker to Podman</h2>
- <p>Ride it in order. Each stop is useful on its own — plenty of teams stop at stop 4 for local dev and only go further for servers.</p>
+ <p>Ride it in order. Each stop is useful on its own, and you only need the later stops for CI and servers.</p>
  <ol class="route">
-  <li><span>1</span><b>Install</b><p><code>brew install podman</code>, then <code>podman machine init</code> + <code>start</code>. On Linux, install the package — no VM needed. Step-by-step for every OS: <a href="../get-podman-running/">Get Podman running</a>.</p></li>
-  <li><span>2</span><b>Keep typing docker</b><p><code>alias docker=podman</code>, or install <code>podman-docker</code> so scripts calling <code>docker</code> keep working.</p></li>
-  <li><span>3</span><b>Bring images</b><p>Re-pull from registries, or move local-only ones with <code>docker save … | podman load</code>.</p></li>
-  <li><span>4</span><b>Point tools at the socket</b><p>Set <code>DOCKER_HOST</code> to Podman's socket so IDEs, SDKs and Compose talk to Podman.</p></li>
-  <li><span>5</span><b>Compose</b><p><code>podman compose</code>, <code>podman-compose</code>, or plain <code>docker-compose</code> over the socket.</p></li>
-  <li><span>6</span><b>CI and tests</b><p>Testcontainers and friends: socket env vars, plus usually disabling Ryuk when rootless.</p></li>
-  <li><span>7</span><b>Servers</b><p>Replace restart policies with Quadlet units; optionally move to pods and Kubernetes YAML.</p></li>
+  <li><span>1</span><b>Install</b><p>The installer (Mac, Windows) or your distro's package (Linux), then <code>podman machine init</code> and <code>start</code> on Mac and Windows only <a class="ref" href="#ref-18">[18]</a> <a class="ref" href="#ref-13">[13]</a>. Step-by-step for every OS: <a href="../get-podman-running/">Get Podman running</a>.</p></li>
+  <li><span>2</span><b>Keep typing docker</b><p><code>alias docker=podman</code> <a class="ref" href="#ref-19">[19]</a>, or install <code>podman-docker</code> so scripts calling <code>docker</code> keep working <a class="ref" href="#ref-20">[20]</a>.</p></li>
+  <li><span>3</span><b>Bring images</b><p>Re-pull from registries. For local-only images, <code>docker save … | podman load</code> is <b>Unverified</b>: <code>podman load</code> reads tar archives <a class="ref" href="#ref-23">[23]</a> and <code>docker save</code> writes one <a class="ref" href="#ref-22">[22]</a>, but neither page says they interoperate in this direction, and we didn't test it.</p></li>
+  <li><span>4</span><b>Point tools at the socket</b><p>Set <code>DOCKER_HOST</code> to Podman's socket so Docker API tools talk to Podman <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-25">[25]</a>.</p></li>
+  <li><span>5</span><b>Compose</b><p><code>podman compose</code>, <code>podman-compose</code>, or <code>docker-compose</code> over the socket <a class="ref" href="#ref-26">[26]</a> <a class="ref" href="#ref-27">[27]</a> <a class="ref" href="#ref-6">[6]</a>.</p></li>
+  <li><span>6</span><b>CI and tests</b><p>Testcontainers: set <code>DOCKER_HOST</code>, and disable Ryuk when rootless <a class="ref" href="#ref-28">[28]</a>.</p></li>
+  <li><span>7</span><b>Servers</b><p>Run containers as Quadlet units under systemd <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-33">[33]</a>; optionally move to pods and Kubernetes YAML <a class="ref" href="#ref-36">[36]</a> <a class="ref" href="#ref-37">[37]</a>.</p></li>
  </ol>
  <div class="diag"><div class="bar"><b>Same route as a flowchart</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
 <div class="mm"><pre class="mermaid" id="d2">flowchart LR
@@ -203,7 +204,8 @@ to Podman socket"]
 Testcontainers"]
   F --> G["(7) Quadlet, pods,
 kube YAML"]
-  D -. "local dev often stops here" .-> H(["Done for laptops"])</pre></div></div>
+  D -. "enough for many tools" .-> H(["Docker API tools work"])</pre></div></div>
+ <p class="cap">Sources: <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-13">[13]</a>, <a class="ref" href="#ref-18">[18]</a>, <a class="ref" href="#ref-19">[19]</a>, <a class="ref" href="#ref-20">[20]</a>, <a class="ref" href="#ref-25">[25]</a>–<a class="ref" href="#ref-28">[28]</a>, <a class="ref" href="#ref-33">[33]</a>, <a class="ref" href="#ref-36">[36]</a>.</p>
 </div></section>
 
 <section class="band" id="compat"><div class="wrap two">
@@ -211,25 +213,26 @@ kube YAML"]
   <h2>Which compatibility layer do you need?</h2>
   <p>“Make Podman look like Docker” means different things depending on <em>who</em> is calling. A human typing, a shell script, and a program speaking the Docker API each need a different shim.</p>
   <ul>
-   <li><b>You, typing:</b> a shell alias is enough.</li>
-   <li><b>Scripts and Makefiles</b> that exec a <code>docker</code> binary: install <code>podman-docker</code> (Linux) or symlink <code>docker</code> → <code>podman</code>. Aliases don't apply inside scripts.</li>
-   <li><b>Programs that speak the Docker API</b> (Compose v2, VS Code Dev Containers, Testcontainers, SDKs): they ignore the CLI entirely and need a <b>socket</b>.</li>
-   <li><b>On a Mac with Podman Desktop:</b> its Docker Compatibility setting maps the default <code>/var/run/docker.sock</code> to Podman, and is on by default.</li>
+   <li><b>You, typing:</b> a shell alias is enough <a class="ref" href="#ref-19">[19]</a>.</li>
+   <li><b>Scripts and Makefiles</b> that run a <code>docker</code> binary: Bash doesn't expand aliases "when the shell is not interactive" <a class="ref" href="#ref-21">[21]</a>. On Fedora, the <code>podman-docker</code> package "installs a script named docker that emulates the Docker CLI" <a class="ref" href="#ref-20">[20]</a>.</li>
+   <li><b>Programs that speak the Docker API</b>, such as <code>docker-compose</code> and Testcontainers: they need a <b>socket</b>, found through <code>DOCKER_HOST</code> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-28">[28]</a>.</li>
+   <li><b>On a Mac with Podman Desktop:</b> its "Third-Party Docker Tool Compatibility" setting serves Podman on the default <code>/var/run/docker.sock</code>, and "On macOS ... is enabled by default" <a class="ref" href="#ref-24">[24]</a>.</li>
   </ul>
  </div>
  <div class="diag"><div class="bar"><b>Decision tree</b><button class="btn" data-copy="d3">Copy Mermaid</button></div>
 <div class="mm"><pre class="mermaid" id="d3">flowchart TD
   Q{"Who is calling docker?"}
   Q -- "me, in a terminal" --> A["alias docker=podman"]
-  Q -- "a script or Makefile" --> B["podman-docker package
-or symlink"]
+  Q -- "a script or Makefile" --> B["podman-docker
+package"]
   Q -- "a tool using the
 Docker API" --> C{"Mac with
 Podman Desktop?"}
-  C -- "yes" --> D["Docker Compatibility on:
-/var/run/docker.sock mapped"]
+  C -- "yes" --> D["Third-Party Docker Tool
+Compatibility (default on)"]
   C -- "no" --> E["export DOCKER_HOST=
-unix://(podman socket)"]</pre></div></div>
+unix://(podman socket)"]</pre></div>
+ <p class="cap">Sources: <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-19">[19]</a>, <a class="ref" href="#ref-20">[20]</a>, <a class="ref" href="#ref-21">[21]</a>, <a class="ref" href="#ref-24">[24]</a>, <a class="ref" href="#ref-25">[25]</a>.</p></div>
 </div></section>
 
 <style>
@@ -250,17 +253,18 @@ pre.code .c{color:#7f97b2}pre.code .k{color:#4fb3e8}
   S->>M: (3) forwarded by the machine
   M->>A: (4) same call, inside the VM
   A->>C: (5) create and start
-  A-->>T: (6) response back the same way</pre></div></div>
+  A-->>T: (6) response back the same way</pre></div>
+ <p class="cap">Sources: <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-25">[25]</a>, <a class="ref" href="#ref-41">[41]</a>, <a class="ref" href="#ref-3">[3]</a>.</p></div>
  <div>
   <h2>The socket bridge</h2>
-  <p>This is the single most important step for tools. Docker API clients look for <code>DOCKER_HOST</code> first. Point it at Podman's socket and they never know the difference.</p>
-  <p>On a Mac, <code>podman machine start</code> creates an <b>API forwarding</b> socket on the host that tunnels into the VM — the same SSH pipe from the Mac explainer, now carrying Docker-shaped requests.</p>
+  <p>Docker's CLI documents <code>DOCKER_HOST</code> as the "Daemon socket to connect to" <a class="ref" href="#ref-16">[16]</a>, and it overrides the default context <a class="ref" href="#ref-17">[17]</a>. Podman's docs say to point it "to the Podman socket so that it can be used via Docker API tools like docker-compose" <a class="ref" href="#ref-6">[6]</a>.</p>
+  <p>On a Mac, the Podman machine provides an <b>API forwarding</b> socket on the host <a class="ref" href="#ref-41">[41]</a>. <code>podman machine inspect</code> prints its path, and on our Mac it was a socket file under the user's temporary folder <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-25">[25]</a>.</p>
   <div class="cbox"><button class="btn" data-copy-text="sock">Copy</button>
 <pre class="code" id="sock"><span class="c"># macOS: ask the machine where its socket is</span>
 <span class="k">export</span> DOCKER_HOST="unix://$(podman machine inspect \
   --format '{{.ConnectionInfo.PodmanSocket.Path}}')"
 
-<span class="c"># Linux, rootless: turn on the user socket first</span>
+<span class="c"># Linux, rootless: turn on the user socket first (podman-system-service(1))</span>
 systemctl --user enable --now podman.socket
 <span class="k">export</span> DOCKER_HOST="unix://$XDG_RUNTIME_DIR/podman/podman.sock"
 
@@ -274,9 +278,9 @@ docker context create podman --docker "host=$DOCKER_HOST"</pre></div>
   <h2>Compose: three ways to keep your YAML</h2>
   <p>You don't rewrite <code>docker-compose.yml</code>. You pick who reads it.</p>
   <ol>
-   <li><b><code>podman compose</code></b> — a thin wrapper. It runs an external provider (<code>docker-compose</code> or <code>podman-compose</code>) and wires it to the Podman socket for you. Override with <code>PODMAN_COMPOSE_PROVIDER</code>.</li>
-   <li><b><code>podman-compose</code></b> — a Python reimplementation that turns Compose services into <code>podman</code> commands. No socket needed.</li>
-   <li><b><code>docker-compose</code> over the socket</b> — the real Docker Compose v2, talking to Podman via <code>DOCKER_HOST</code>. Best fidelity for complex files.</li>
+   <li><b><code>podman compose</code></b> is "a thin wrapper around an external compose provider such as docker-compose or podman-compose," set up to "communicate transparently with the local Podman socket." If installed, docker-compose "takes precedence," and <code>PODMAN_COMPOSE_PROVIDER</code> overrides the choice <a class="ref" href="#ref-26">[26]</a>.</li>
+   <li><b><code>podman-compose</code></b> is "An implementation of Compose Spec with Podman backend," with a "daemon-less process model" that runs <code>podman</code> directly <a class="ref" href="#ref-27">[27]</a>.</li>
+   <li><b><code>docker-compose</code> over the socket</b>: Docker's own Compose, talking to Podman through <code>DOCKER_HOST</code> <a class="ref" href="#ref-6">[6]</a>.</li>
   </ol>
  </div>
  <div class="diag"><div class="bar"><b>Who reads your compose file</b><button class="btn" data-copy="d5">Copy Mermaid</button></div>
@@ -291,7 +295,8 @@ docker context create podman --docker "host=$DOCKER_HOST"</pre></div>
   DCP -- "Docker API via socket" --> API["Podman API service"]
   PCP -- "runs podman commands" --> CLI["podman CLI"]
   API --> R["containers + networks"]
-  CLI --> R</pre></div></div>
+  CLI --> R</pre></div>
+ <p class="cap">Sources: <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-26">[26]</a>, <a class="ref" href="#ref-27">[27]</a>.</p></div>
 </div></section>
 
 <style>
@@ -302,14 +307,14 @@ docker context create podman --docker "host=$DOCKER_HOST"</pre></div>
 </style>
 <section class="band alt" id="gotchas"><div class="wrap">
  <h2>The six gotchas everyone hits</h2>
- <p>These are where “it worked in Docker” turns into a support ticket. Each one traces back to <em>no daemon</em> or <em>not root</em>.</p>
+ <p>These are where “it worked in Docker” stops working. Most trace back to <em>no daemon</em> or <em>not root</em>.</p>
  <div class="gg">
-  <div class="g"><span class="tag">Image names</span><h3>Short names aren't docker.io</h3><p>Docker always expands <code>nginx</code> to Docker Hub. Podman searches a list of registries from <code>registries.conf</code>, and may prompt you to pick one.</p><p class="fix"><b>Fix:</b> use fully qualified names like <code>docker.io/library/nginx</code> — especially in CI, where there's no terminal to prompt.</p></div>
-  <div class="g"><span class="tag">Rootless · Linux</span><h3>Ports below 1024</h3><p>An unprivileged user can't bind port 80 on a Linux host, so <code>-p 80:80</code> fails rootless.</p><p class="fix"><b>Fix:</b> map a high host port (<code>-p 8080:80</code>), or deliberately lower <code>net.ipv4.ip_unprivileged_port_start</code>.</p></div>
-  <div class="g"><span class="tag">Rootless</span><h3>Bind-mount file ownership</h3><p>Inside a rootless container, “root” maps to <em>your</em> user on the host, and other container UIDs map to a range of sub-UIDs. Files can show odd owners.</p><p class="fix"><b>Fix:</b> <code>--userns=keep-id</code> to run as your own UID inside; inspect with <code>podman unshare</code>.</p></div>
-  <div class="g"><span class="tag">Linux with SELinux</span><h3>“Permission denied” on volumes</h3><p>Fedora/RHEL hosts block containers from reading unlabeled host directories.</p><p class="fix"><b>Fix:</b> add <code>:Z</code> (private) or <code>:z</code> (shared) to the volume, e.g. <code>-v ./data:/data:Z</code>.</p></div>
-  <div class="g"><span class="tag">No daemon</span><h3>Containers don't come back after reboot</h3><p><code>--restart=always</code> relied on dockerd starting at boot. Podman has nothing running at boot to honor it.</p><p class="fix"><b>Fix:</b> a Quadlet unit, so systemd starts it (next section).</p></div>
-  <div class="g"><span class="tag">Testcontainers</span><h3>Ryuk the reaper fails</h3><p>Testcontainers' cleanup container often can't work against rootless Podman or the Mac VM.</p><p class="fix"><b>Fix:</b> set <code>DOCKER_HOST</code> and <code>TESTCONTAINERS_RYUK_DISABLED=true</code>, or run the machine rootful with <code>ryuk.container.privileged=true</code>.</p></div>
+  <div class="g"><span class="tag">Image names</span><h3>Short names aren't docker.io</h3><p>"By default, <code>docker pull</code> pulls images from Docker Hub" <a class="ref" href="#ref-11">[11]</a>. Podman first checks short-name aliases, then a list of search registries. In <code>enforcing</code> mode it prompts when several match, and without a terminal "the ambiguity cannot be resolved which will lead to an error" <a class="ref" href="#ref-10">[10]</a>. Red Hat explains why: a short name could be squatted on another registry by an attacker <a class="ref" href="#ref-29">[29]</a>.</p><p class="fix"><b>Fix:</b> use fully qualified names like <code>docker.io/library/nginx</code>, especially in CI. On our Podman machine, <code>busybox</code> resolved through a shipped alias to Docker Hub with no prompt <a class="ref" href="#ref-3">[3]</a>.</p></div>
+  <div class="g"><span class="tag">Rootless · Linux</span><h3>Ports below 1024</h3><p>Rootless "Podman can not create containers that bind to ports &lt; 1024" <a class="ref" href="#ref-9">[9]</a>. Linux reserves those ports for "root or CAP_NET_BIND_SERVICE" <a class="ref" href="#ref-30">[30]</a>.</p><p class="fix"><b>Fix:</b> map a high host port (<code>-p 8080:80</code>), or deliberately lower <code>net.ipv4.ip_unprivileged_port_start</code> (default 1024) <a class="ref" href="#ref-30">[30]</a>.</p></div>
+  <div class="g"><span class="tag">Rootless</span><h3>Bind-mount file ownership</h3><p>Rootless Podman uses "a user namespace to shift the UIDs and GIDs" it is given <a class="ref" href="#ref-8">[8]</a>: container root is <em>your</em> user, and other container UIDs map to your sub-UID range <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-3">[3]</a>. Files can show unexpected owners.</p><p class="fix"><b>Fix:</b> <code>--userns=keep-id</code> maps your UID:GID to the same values in the container <a class="ref" href="#ref-7">[7]</a>; <code>podman unshare</code> opens a shell in the user namespace to inspect files <a class="ref" href="#ref-38">[38]</a>.</p></div>
+  <div class="g"><span class="tag">Linux with SELinux</span><h3>“Permission denied” on volumes</h3><p>"Without a label, the security system might prevent the processes running inside the container from using the content" <a class="ref" href="#ref-7">[7]</a>.</p><p class="fix"><b>Fix:</b> add <code>:Z</code> (private, unshared label) or <code>:z</code> (shared between containers) to the volume <a class="ref" href="#ref-7">[7]</a>, e.g. <code>-v ./data:/data:Z</code>.</p></div>
+  <div class="g"><span class="tag">No daemon</span><h3>Containers don't come back after reboot</h3><p>Docker's restart policies are applied by the daemon, including "when Docker restarts" <a class="ref" href="#ref-31">[31]</a>. Podman's <code>--restart</code> relies on <code>podman-restart.service</code> after a reboot <a class="ref" href="#ref-7">[7]</a>, and that service was disabled on our Podman machine <a class="ref" href="#ref-3">[3]</a>.</p><p class="fix"><b>Fix:</b> a Quadlet unit, so systemd starts it (next section) <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-33">[33]</a>, or enable <code>podman-restart.service</code>.</p></div>
+  <div class="g"><span class="tag">Testcontainers</span><h3>Ryuk the reaper</h3><p>Testcontainers' docs say: "If you're running Podman in rootless mode, ensure to include the following line to disable Ryuk" <a class="ref" href="#ref-28">[28]</a>.</p><p class="fix"><b>Fix:</b> set <code>DOCKER_HOST</code> and <code>TESTCONTAINERS_RYUK_DISABLED=true</code>. Since version 1.19.0 the old privileged setting for rootful mode "is no longer required" <a class="ref" href="#ref-28">[28]</a>.</p></div>
  </div>
  <div class="diag"><div class="bar"><b>How Podman resolves a short name like “nginx”</b><button class="btn" data-copy="d6">Copy Mermaid</button></div>
 <div class="mm"><pre class="mermaid" id="d6">flowchart LR
@@ -321,13 +326,15 @@ registries?"}
   D -- "one" --> E["pull from it"]
   D -- "several, terminal" --> F["prompt you,
 then record alias"]
-  D -- "several, no terminal" --> G["error, common in CI"]
-  H["docker pull nginx"] --> I["always docker.io/library/nginx"]</pre></div></div>
+  D -- "several, no terminal" --> G["enforcing: error
+permissive: try all"]
+  H["docker pull nginx"] --> I["Docker Hub by default"]</pre></div>
+ <p class="cap">Sources: <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-11">[11]</a>, <a class="ref" href="#ref-29">[29]</a>. <code>permissive</code> is the default when no mode is set <a class="ref" href="#ref-10">[10]</a>; Fedora's <code>registries.conf</code> sets <code>enforcing</code>, and the Podman machine searches only <code>docker.io</code> <a class="ref" href="#ref-3">[3]</a>.</p></div>
 </div></section>
 
 <section class="band" id="boot"><div class="wrap">
  <h2>Restarts and boot: from daemon to systemd</h2>
- <p>In Docker, the daemon is the supervisor. In Podman, the supervisor is <b>systemd</b> — the same thing that already manages every other service on a Linux server. Quadlet (Podman 4.6+) lets you describe a container in a small unit-like file; systemd generates the real service from it. It replaces the older, now-deprecated <code>podman generate systemd</code>.</p>
+ <p>In Docker, the daemon applies restart policies <a class="ref" href="#ref-31">[31]</a>. In Podman, the supervisor is <b>systemd</b>: Podman's docs say "When running containers in systemd services, use the restart functionality provided by systemd" <a class="ref" href="#ref-7">[7]</a>. Quadlet, introduced in Podman 4.4 <a class="ref" href="#ref-32">[32]</a>, lets you describe a container in a small unit file, and "a systemd generator" turns it into a service <a class="ref" href="#ref-33">[33]</a>. It's the recommended replacement for <code>podman generate systemd</code>, which is deprecated <a class="ref" href="#ref-34">[34]</a>.</p>
  <div class="two">
   <div class="diag"><div class="bar"><b>Who restarts the container?</b><button class="btn" data-copy="d7">Copy Mermaid</button></div>
 <div class="mm"><pre class="mermaid" id="d7">flowchart TB
@@ -341,8 +348,9 @@ then record alias"]
 reads web.container"]
     G2 --> S2["web.service"]
     S2 --> C2["podman run, container runs"]
-    S2 -. "restarts on failure" .-> C2
-  end</pre></div></div>
+    S2 -. "Restart= policy" .-> C2
+  end</pre></div>
+ <p class="cap">Sources: <a class="ref" href="#ref-31">[31]</a>, <a class="ref" href="#ref-33">[33]</a>.</p></div>
   <div>
    <h3>A Quadlet file, start to finish</h3>
    <div class="cbox"><button class="btn" data-copy-text="quad">Copy</button>
@@ -359,24 +367,25 @@ WantedBy=default.target</pre></div>
    <div class="cbox"><button class="btn" data-copy-text="quad2">Copy</button>
 <pre class="code" id="quad2">systemctl --user daemon-reload
 systemctl --user start web.service
-<span class="c"># rootless services survive logout with:</span>
+<span class="c"># keep user services running after logout (loginctl(1)):</span>
 loginctl enable-linger $USER</pre></div>
-   <p class="cap">This is a Linux-server concern. On a Mac laptop the containers live in the podman machine, and you mostly just start them when you need them.</p>
+   <p class="cap">We ran this exact file on a Podman machine (Podman 5.7.1): <code>web.service</code> started, <code>curl localhost:8080</code> returned 200, and systemd reported <code>Restart=always</code> <a class="ref" href="#ref-3">[3]</a>. File location and <code>[Install]</code> handling: <a class="ref" href="#ref-33">[33]</a>. Lingering: <a class="ref" href="#ref-35">[35]</a>.</p>
   </div>
  </div>
 </div></section>
 
 <section class="band alt" id="pods"><div class="wrap two">
  <div>
-  <h2>Pods: the thing Docker doesn't have</h2>
-  <p>A pod is a group of containers that share one network namespace — so they reach each other on <code>localhost</code>, exactly like a Kubernetes pod. A small <b>infra container</b> holds the shared namespace open.</p>
-  <p>That makes Podman a stepping stone to Kubernetes: <code>podman kube generate</code> writes Kubernetes YAML from running pods, and <code>podman kube play</code> runs Kubernetes YAML locally. Quadlet can even run that YAML as a service via a <code>.kube</code> unit.</p>
+  <h2>Pods: grouping containers the Kubernetes way</h2>
+  <p>A pod is a "unit of multiple containers" <a class="ref" href="#ref-12">[12]</a>. By default its containers share the ipc, net and uts namespaces, which the man page notes "match Kubernetes default" <a class="ref" href="#ref-12">[12]</a>, so they reach each other on <code>localhost</code>. "An infra container is a lightweight container used to coordinate the shared kernel namespace of a pod" <a class="ref" href="#ref-12">[12]</a>.</p>
+  <p>That makes Podman a stepping stone to Kubernetes: <code>podman kube generate</code> "generates Kubernetes YAML" from containers and pods <a class="ref" href="#ref-36">[36]</a>, <code>podman kube play</code> runs Kubernetes YAML <a class="ref" href="#ref-37">[37]</a>, and a Quadlet <code>.kube</code> unit runs it under systemd <a class="ref" href="#ref-33">[33]</a>.</p>
   <div class="cbox"><button class="btn" data-copy-text="pod">Copy</button>
 <pre class="code" id="pod">podman pod create --name app -p 8080:80
 podman run -d --pod app docker.io/library/nginx
 podman run -d --pod app docker.io/library/redis
 podman kube generate app &gt; app.yaml
-podman kube play app.yaml</pre></div>
+podman kube play --replace app.yaml   # --replace: the pod "app" already exists</pre></div>
+  <p class="cap">We ran these on a Podman machine <a class="ref" href="#ref-3">[3]</a>: nginx reached redis on <code>localhost:6379</code>. A plain <code>podman kube play app.yaml</code> failed with <code>name "app" is in use: pod already exists</code>, hence <code>--replace</code>, which "tears down the pods ... and recreates" them <a class="ref" href="#ref-37">[37]</a>.</p>
  </div>
  <div class="diag"><div class="bar"><b>A pod, and the road to Kubernetes</b><button class="btn" data-copy="d8">Copy Mermaid</button></div>
 <div class="mm"><pre class="mermaid" id="d8">flowchart TB
@@ -388,10 +397,11 @@ holds namespace"]
     N -- "localhost:6379" --> R
   end
   H["host :8080"] --> N
-  POD -- "podman kube generate" --> Y["app.yaml"]
-  Y -- "podman kube play" --> POD
-  Y -- "kubectl apply" --> K["Kubernetes cluster"]
-  Y -- ".kube Quadlet unit" --> S["systemd service"]</pre></div></div>
+  POD <-- "kube generate
+kube play" --> Y["app.yaml"]
+  Y -- "kubectl create -f" --> K["Kubernetes cluster"]
+  Y -- ".kube Quadlet unit" --> S["systemd service"]</pre></div>
+ <p class="cap">Sources: <a class="ref" href="#ref-12">[12]</a>, <a class="ref" href="#ref-33">[33]</a>, <a class="ref" href="#ref-36">[36]</a>, <a class="ref" href="#ref-37">[37]</a>. The generated file itself says to "use kubectl create -f to import" it <a class="ref" href="#ref-3">[3]</a>.</p></div>
 </div></section>
 
 <style>
@@ -409,19 +419,81 @@ footer{font-size:14px;color:var(--mute)}footer a{color:inherit}
   <tbody>
    <tr><td>Run a container</td><td><code>docker run -d -p 8080:80 nginx</code></td><td><code>podman run -d -p 8080:80 docker.io/library/nginx</code></td></tr>
    <tr><td>Build an image</td><td><code>docker build -t app .</code></td><td><code>podman build -t app .</code></td></tr>
-   <tr><td>Move a local image</td><td><code>docker save app</code></td><td><code>docker save app | podman load</code></td></tr>
+   <tr><td>Move a local image</td><td><code>docker save app</code></td><td><code>docker save app | podman load</code> (<b>Unverified</b>, see stop 3)</td></tr>
    <tr><td>Start Compose</td><td><code>docker compose up -d</code></td><td><code>podman compose up -d</code></td></tr>
-   <tr><td>Start the engine</td><td>Docker Desktop / <code>systemctl start docker</code></td><td><code>podman machine start</code> (Mac) · nothing (Linux)</td></tr>
-   <tr><td>Expose the API</td><td><code>/var/run/docker.sock</code></td><td><code>systemctl --user enable --now podman.socket</code></td></tr>
-   <tr><td>Auto-restart at boot</td><td><code>--restart=always</code></td><td>Quadlet <code>.container</code> file + systemd</td></tr>
-   <tr><td>Group containers</td><td>Compose network</td><td><code>podman pod create</code></td></tr>
-   <tr><td>Export to Kubernetes</td><td>(third-party tools)</td><td><code>podman kube generate</code></td></tr>
-   <tr><td>Check where things point</td><td><code>docker context ls</code></td><td><code>podman system connection ls</code></td></tr>
+   <tr><td>Start the engine</td><td>Docker Desktop / <code>systemctl enable docker.service</code> <a class="ref" href="#ref-40">[40]</a></td><td><code>podman machine start</code> (Mac, Windows) · nothing (Linux) <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-1">[1]</a></td></tr>
+   <tr><td>Expose the API</td><td><code>/var/run/docker.sock</code></td><td><code>systemctl --user enable --now podman.socket</code> <a class="ref" href="#ref-6">[6]</a></td></tr>
+   <tr><td>Auto-restart at boot</td><td><code>--restart=always</code></td><td>Quadlet <code>.container</code> file + systemd <a class="ref" href="#ref-33">[33]</a></td></tr>
+   <tr><td>Export to Kubernetes</td><td>not built in; tools like Kompose <a class="ref" href="#ref-39">[39]</a></td><td><code>podman kube generate</code> <a class="ref" href="#ref-36">[36]</a></td></tr>
+   <tr><td>Check where things point</td><td><code>docker context ls</code></td><td><code>podman system connection ls</code> <a class="ref" href="#ref-3">[3]</a></td></tr>
   </tbody></table></div>
+ <p class="cap">Commands without a citation are the same verb in both tools <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-4">[4]</a>.</p>
+</div></section>
+
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://podman-desktop.io/docs/migrating-from-docker/using-the-docker_host-environment-variable">Using DOCKER_HOST with Podman</a><span>Socket paths for each operating system.</span></li>
+  <li><a href="https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html">Quadlet: podman-systemd.unit(5)</a><span>Every unit type and key.</span></li>
+  <li><a href="https://www.redhat.com/en/blog/container-image-short-names">Container image short names</a><span>Why Podman resolves names the way it does.</span></li>
+  <li><a href="https://java.testcontainers.org/supported_docker_environment/">Testcontainers with Podman</a><span>The environment variables to set.</span></li>
+  <li><a href="../why-podman-is-more-secure/">Why Podman is safer by default</a><span>Rootless and daemonless, compared with Docker.</span></li>
+  <li><a href="../docker-desktop-to-podman-desktop/">Docker Desktop to Podman Desktop</a><span>The app side of the move.</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Podman README. https://github.com/podman-container-tools/podman</li>
+  <li id="ref-2">conmon README. https://github.com/containers/conmon</li>
+  <li id="ref-3">Checked on an Apple Silicon Mac, 5 December 2026: Podman 6.2.0 client (Homebrew) and Podman 5.7.1 in the Podman machine (Fedora CoreOS). Ran <code>ps</code> for conmon and its parent; pulled and ran docker.io nginx, redis, alpine and busybox (busybox resolved through <code>000-shortnames.conf</code>, with no terminal); read <code>/etc/containers/registries.conf</code> and its drop-ins; checked <code>podman.socket</code>, <code>podman-restart.service</code> and lingering; <code>podman machine inspect</code> and <code>podman info</code> socket paths; <code>podman system connection ls</code>; the Quadlet file on this page; and the pod and <code>kube</code> commands on this page. Not checked: Docker (not installed), Windows, Linux hosts outside the Podman machine, <code>docker save | podman load</code>.</li>
+  <li id="ref-4">Podman, podman-build(1). https://docs.podman.io/en/latest/markdown/podman-build.1.html</li>
+  <li id="ref-5">Docker, “BuildKit”. https://docs.docker.com/build/buildkit/</li>
+  <li id="ref-6">Podman, podman-system-service(1). https://docs.podman.io/en/latest/markdown/podman-system-service.1.html</li>
+  <li id="ref-7">Podman, podman-run(1): --restart, --userns, labeling volume mounts. https://docs.podman.io/en/latest/markdown/podman-run.1.html</li>
+  <li id="ref-8">Podman, “Basic Setup and Use of Podman in a Rootless environment”. https://github.com/podman-container-tools/podman/blob/main/docs/tutorials/rootless_tutorial.md</li>
+  <li id="ref-9">Podman, “Shortcomings of Rootless Podman”. https://github.com/podman-container-tools/podman/blob/main/rootless.md</li>
+  <li id="ref-10">containers-registries.conf(5): short-name aliasing and modes. https://github.com/podman-container-tools/container-libs/blob/main/image/docs/containers-registries.conf.5.md</li>
+  <li id="ref-11">Docker, docker image pull reference. https://docs.docker.com/reference/cli/docker/image/pull/</li>
+  <li id="ref-12">Podman, podman-pod-create(1). https://docs.podman.io/en/latest/markdown/podman-pod-create.1.html</li>
+  <li id="ref-13">Podman, podman-machine(1). https://docs.podman.io/en/latest/markdown/podman-machine.1.html</li>
+  <li id="ref-14">Docker, “Alternative container runtimes”. https://docs.docker.com/engine/daemon/alternative-runtimes/</li>
+  <li id="ref-15">Docker, “Live restore”. https://docs.docker.com/engine/daemon/live-restore/</li>
+  <li id="ref-16">Docker, docker CLI reference: environment variables. https://docs.docker.com/reference/cli/docker/</li>
+  <li id="ref-17">Docker, “Docker contexts”. https://docs.docker.com/engine/manage-resources/contexts/</li>
+  <li id="ref-18">Podman, “Podman Installation Instructions”. https://podman.io/docs/installation</li>
+  <li id="ref-19">Cedric Clyburn, “How to transition from Docker to Podman,” Red Hat Developer, November 19, 2020. https://developers.redhat.com/blog/2020/11/19/transitioning-from-docker-to-podman</li>
+  <li id="ref-20">Fedora packages, podman-docker. https://packages.fedoraproject.org/pkgs/podman/podman-docker/</li>
+  <li id="ref-21">GNU Bash manual, “Aliases”. https://www.gnu.org/software/bash/manual/html_node/Aliases.html</li>
+  <li id="ref-22">Docker, docker image save reference. https://docs.docker.com/reference/cli/docker/image/save/</li>
+  <li id="ref-23">Podman, podman-load(1). https://docs.podman.io/en/latest/markdown/podman-load.1.html</li>
+  <li id="ref-24">Podman Desktop, “Managing Docker compatibility”. https://podman-desktop.io/docs/migrating-from-docker/managing-docker-compatibility</li>
+  <li id="ref-25">Podman Desktop, “Using the DOCKER_HOST environment variable”. https://podman-desktop.io/docs/migrating-from-docker/using-the-docker_host-environment-variable</li>
+  <li id="ref-26">Podman, podman-compose(1). https://docs.podman.io/en/latest/markdown/podman-compose.1.html</li>
+  <li id="ref-27">podman-compose README. https://github.com/containers/podman-compose</li>
+  <li id="ref-28">Testcontainers for Java, “Supported Docker environment”: Podman. https://java.testcontainers.org/supported_docker_environment/</li>
+  <li id="ref-29">Valentin Rothberg, “Container image short names,” Red Hat blog, November 24, 2020. https://www.redhat.com/en/blog/container-image-short-names</li>
+  <li id="ref-30">Linux kernel documentation, IP sysctl: ip_unprivileged_port_start. https://docs.kernel.org/networking/ip-sysctl.html</li>
+  <li id="ref-31">Docker, “Start containers automatically”. https://docs.docker.com/engine/containers/start-containers-automatically/</li>
+  <li id="ref-32">Podman v4.4.0 release notes. https://github.com/podman-container-tools/podman/releases/tag/v4.4.0</li>
+  <li id="ref-33">Podman, podman-systemd.unit(5) (Quadlet). https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html</li>
+  <li id="ref-34">Podman, podman-generate-systemd(1). https://docs.podman.io/en/latest/markdown/podman-generate-systemd.1.html</li>
+  <li id="ref-35">systemd, loginctl(1). https://www.freedesktop.org/software/systemd/man/latest/loginctl.html</li>
+  <li id="ref-36">Podman, podman-kube-generate(1). https://docs.podman.io/en/latest/markdown/podman-kube-generate.1.html</li>
+  <li id="ref-37">Podman, podman-kube-play(1). https://docs.podman.io/en/latest/markdown/podman-kube-play.1.html</li>
+  <li id="ref-38">Podman, podman-unshare(1). https://docs.podman.io/en/latest/markdown/podman-unshare.1.html</li>
+  <li id="ref-39">Kompose. https://kompose.io/</li>
+  <li id="ref-40">Docker, “Linux post-installation steps for Docker Engine”. https://docs.docker.com/engine/install/linux-postinstall/</li>
+  <li id="ref-41">Podman, podman-machine-init(1): --rootful and API forwarding. https://docs.podman.io/en/latest/markdown/podman-machine-init.1.html</li>
+  <li id="ref-42">Docker, “Docker Engine security”: Docker daemon attack surface. https://docs.docker.com/engine/security/</li>
+  <li id="ref-43">Docker, “Docker Engine overview”. https://docs.docker.com/engine/</li>
+  <li id="ref-44">Docker, “Linux post-installation steps”: the docker group. https://docs.docker.com/engine/install/linux-postinstall/#manage-docker-as-a-non-root-user</li>
+ </ol>
 </div></section>
 
 <footer class="band"><div class="wrap">
- <p>Sources: <a href="https://developers.redhat.com/blog/2020/11/19/transitioning-from-docker-to-podman">Red Hat Developer — Transitioning from Docker to Podman</a> · <a href="https://podman-desktop.io/docs/migrating-from-docker/using-the-docker_host-environment-variable">Podman Desktop — DOCKER_HOST</a> · <a href="https://podman-desktop.io/docs/migrating-from-docker/managing-docker-compatibility">Podman Desktop — Docker compatibility</a> · <a href="https://docs.podman.io/en/v5.8.0/markdown/podman-compose.1.html">podman-compose(1)</a> · <a href="https://www.redhat.com/en/blog/container-image-short-names">Red Hat — Container image short names</a> · <a href="https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/html/building_running_and_managing_containers/porting-containers-to-systemd-using-podman">RHEL — Porting containers to systemd (Quadlet)</a> · <a href="https://podman-desktop.io/tutorial/testcontainers-with-podman">Podman Desktop — Testcontainers</a> · <a href="https://linuxize.com/post/podman-vs-docker/">Linuxize — Podman vs Docker</a></p>
+ <p>Sources: <a href="https://github.com/podman-container-tools/podman">Podman README</a> · <a href="https://docs.podman.io/en/latest/markdown/podman-system-service.1.html">podman-system-service(1)</a> · <a href="https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html">podman-systemd.unit(5)</a> · <a href="https://podman-desktop.io/docs/migrating-from-docker/using-the-docker_host-environment-variable">Podman Desktop: DOCKER_HOST</a> · <a href="https://docs.docker.com/engine/daemon/alternative-runtimes/">Docker: container runtimes</a> · full list in <a href="#references">References</a>.</p>
 </div></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
