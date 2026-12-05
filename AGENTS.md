@@ -29,6 +29,7 @@
 - Each `src/<slug>/page.html` is a complete, self-contained page. Diagrams are Mermaid (loaded from cdnjs, pinned version) or inline SVG.
 - In Mermaid: never use `\n` in node labels (use a real line break inside the quotes), and never use `1.` `2.` list syntax in edge labels (use `(1)` `(2)`).
 - Give every Mermaid diagram a "Copy Mermaid" button, as the existing explainers do.
+- Wrap each part of the page in `<section id="...">` with an `<h2>`. The build turns these into the left "Contents" sidebar, so don't add a section nav of your own (any `<nav class="nav">` is removed from the built page).
 - Cite sources in a "Learn more" section and a "Sources" footer line.
 
 ## Sourcing and Validation

@@ -88,6 +88,55 @@
     if (first) { e.preventDefault(); first.focus(); }
   });
 
+  /* ---------- contents sidebar (explainer pages) ---------- */
+  const toc = document.getElementById('xtoc');
+  if (toc) {
+    // The top-bar button shows and hides the sidebar (wide screens) or opens and closes the drawer (narrow).
+    // Its icon follows aria-expanded: a hamburger while closed, an X while open.
+    const btn = document.querySelector('.xtoc-open'), closeBtn = toc.querySelector('.xtoc-close');
+    const wide = matchMedia('(min-width: 1100px)');
+    const isOpen = () => (wide.matches ? root.dataset.toc !== 'hidden' : toc.classList.contains('open'));
+    const sync = () => {
+      btn?.setAttribute('aria-expanded', String(isOpen()));
+      btn?.setAttribute('aria-label', isOpen() ? 'Close contents' : 'Open contents');
+    };
+    const setHidden = v => {
+      if (v) root.dataset.toc = 'hidden'; else delete root.dataset.toc;
+      try { localStorage.setItem('toc', v ? 'hidden' : 'shown'); } catch (e) {}
+      sync();
+    };
+    const setOpen = v => { toc.classList.toggle('open', v); sync(); };
+    sync(); wide.addEventListener('change', () => { setOpen(false); sync(); });
+    btn?.addEventListener('click', () => {
+      if (wide.matches) setHidden(isOpen());
+      else { setOpen(!isOpen()); if (isOpen()) closeBtn?.focus(); }
+    });
+    closeBtn?.addEventListener('click', () => { setOpen(false); btn?.focus(); });
+    toc.addEventListener('click', e => { if (e.target.closest('a')) setOpen(false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') setOpen(false); });
+
+    // Highlight the first section that is in the reading zone near the top of the screen.
+    const links = [...toc.querySelectorAll('ol a')];
+    const visible = new Map();
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(en => visible.set(en.target.id, en.isIntersecting));
+      const cur = links.find(a => visible.get(decodeURIComponent(a.hash.slice(1))));
+      if (cur) links.forEach(a => (a === cur ? a.setAttribute('aria-current', 'location') : a.removeAttribute('aria-current')));
+    }, { rootMargin: '-10% 0px -60% 0px' });
+    links.forEach(a => { const el = document.getElementById(decodeURIComponent(a.hash.slice(1))); if (el) io.observe(el); });
+
+    const top = document.querySelector('.xtop');
+    if (top) {
+      addEventListener('scroll', () => top.classList.toggle('show', scrollY > innerHeight), { passive: true });
+      top.addEventListener('click', () => {
+        history.pushState(null, '', location.pathname);
+        const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
+        toc.querySelector('.xtoc-title')?.focus();
+      });
+    }
+  }
+
   /* ---------- browse filters ---------- */
   const list = document.getElementById('f-list');
   if (!list) return;

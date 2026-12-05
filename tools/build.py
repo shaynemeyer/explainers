@@ -173,6 +173,32 @@ ICON = {
 }
 
 THEME_BOOT = ("<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>")
+# Explainer pages also restore a hidden contents sidebar, using the same "toc" key as the books site.
+EXPLAINER_BOOT = ("<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;"
+                  "if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden'}catch(e){}</script>")
+ICON["menu"] = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>'
+ICON["close"] = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>'
+
+
+def page_sections(text):
+    """(id, heading text) for each <section id=...> whose first <h2> names it, in page order."""
+    out = []
+    starts = [m for m in re.finditer(r'<section\b[^>]*\bid="([^"]+)"[^>]*>', text)]
+    for i, m in enumerate(starts):
+        end = starts[i + 1].start() if i + 1 < len(starts) else len(text)
+        h = re.search(r"<h2[^>]*>(.*?)</h2>", text[m.end():end], re.S)
+        if h:
+            out.append((m.group(1), re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", h.group(1))).strip()))
+    return out
+
+
+def contents_nav(title, sections, crumbs=""):
+    """The left contents sidebar for one explainer page."""
+    items = "".join(f'<li><a href="#{E(sid)}">{E(head)}</a></li>' for sid, head in sections)
+    return (f'<nav class="xtoc" id="xtoc" aria-label="On this page"><p class="xtoc-bc">{crumbs}</p><div class="xtoc-head"><a class="xtoc-title" href="#">{E(title)}</a>'
+            f'<button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents">{ICON["close"]}</button></div>'
+            f'<ol>{items}</ol></nav>'
+            '<button class="xtop" type="button">Back to top</button>')
 
 
 def header(d, active=""):
@@ -263,11 +289,12 @@ def explainer_pages():
         memberships = series_of(x["slug"])
         crumbs = "".join(f'<a href="{r}topics/{p}/">{E(CATS[p]["name"])}</a><i aria-hidden="true">›</i>' for p in ancestors(x["category"]))
         top = f'''<!-- site:top -->{BAR_CSS.format(r=r)}<div class="xb" data-root="{r}"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open">{ICON["menu"]}</span><span class="i-close">{ICON["close"]}</span></button>
 <a class="xb-brand" href="{r}"><img src="{r}assets/favicon.svg" alt="" width="24" height="24"><span>{E(SITE["short"])}</span></a>
 <nav class="xb-bc" aria-label="Breadcrumb">{crumbs}<span>{E(x["title"])}</span></nav>
 <div class="xb-tools"><div class="xs" role="search"><label class="xs-box">{ICON["search"]}<input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
 <button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode">{ICON["theme"]}</button></div>
-</div></div><!-- /site:top -->'''
+</div></div>{contents_nav(x["title"], page_sections(x["_html"]), crumbs)}<!-- /site:top -->'''
         # Footer: series, related, more in this topic.
         blocks = []
         for sid, s in memberships:
@@ -291,11 +318,13 @@ def explainer_pages():
         also = "".join(f'<a href="{r}topics/{c}/">{" › ".join(E(n) for n in crumb_names(c))}</a>' for c in x["also_in"])
         blocks.append(f'''<section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="{r}topics/{x["category"]}/">{" › ".join(E(n) for n in crumb_names(x["category"]))}</a>{also}</p></div>
 <div><h2>Tags</h2><p class="xp-links">{tags}</p></div>
-<div><h2>About</h2><p>Writer: {E(x.get("written_with", "Claude"))} · Editor: {E(x.get("author", "Shayne Meyer"))} · Updated {long_date(x["date"])}.<a href="{E(SITE["repo"])}/issues">Report a mistake</a>.</p></div></section>''')
+<div><h2>About</h2><p>Writer: {E(x.get("written_with", "Claude"))} · Editor: {E(x.get("author", "Shayne Meyer"))} · Updated {long_date(x["date"])}. <a href="{E(SITE["repo"])}/issues">Report a mistake</a>.</p></div></section>''')
         bottom = f'<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in">{"".join(blocks)}</div></aside><script src="{r}assets/site.js"></script><!-- /site:bottom -->'
 
         text = x["_html"]
-        text = text.replace("<head>", "<head>\n" + THEME_BOOT + f'\n<link rel="icon" href="{r}assets/favicon.svg" type="image/svg+xml">', 1)
+        # The sidebar replaces the page's own horizontal section nav, which ran off narrow screens.
+        text = re.sub(r'<nav class="nav"[^>]*>.*?</nav>', "", text, count=1, flags=re.S)
+        text = text.replace("<head>", "<head>\n" + EXPLAINER_BOOT + f'\n<link rel="icon" href="{r}assets/favicon.svg" type="image/svg+xml">', 1)
         text = text.replace("<body>", "<body>\n" + top, 1)
         # Put the footer before the page's own <script> tags so it renders even if they fail.
         idx = text.rfind("</body>")

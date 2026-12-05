@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden'}catch(e){}</script>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -92,11 +92,12 @@ footer{font-size:14px;color:var(--mute)}
 </head>
 <body>
 <!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
 <a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
 <nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/infrastructure/">Infrastructure</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/containers/">Containers</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/containers/podman/">Podman</a><i aria-hidden="true">›</i><span>Get Podman running: install, first container, fixes</span></nav>
 <div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
 <button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
-</div></div><!-- /site:top -->
+</div></div><nav class="xtoc" id="xtoc" aria-label="On this page"><p class="xtoc-bc"><a href="../topics/infrastructure/">Infrastructure</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/containers/">Containers</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/containers/podman/">Podman</a><i aria-hidden="true">›</i></p><div class="xtoc-head"><a class="xtoc-title" href="#">Get Podman running: install, first container, fixes</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#path">Pick your path</a></li><li><a href="#mac">Install on a Mac</a></li><li><a href="#windows">Install on Windows</a></li><li><a href="#linux">Install on Linux</a></li><li><a href="#first-run">First run</a></li><li><a href="#daily">Daily commands</a></li><li><a href="#troubleshooting">Troubleshooting</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
 
 <header class="band hero">
  <div class="wrap">
@@ -128,9 +129,7 @@ footer{font-size:14px;color:var(--mute)}
  </div>
 </header>
 
-<nav class="nav" aria-label="On this page"><div class="scroll">
- <a href="#path">Pick your path</a><a href="#mac">Mac</a><a href="#windows">Windows</a><a href="#linux">Linux</a><a href="#first-run">First run</a><a href="#daily">Daily commands</a><a href="#troubleshooting">Troubleshooting</a><a href="#learn-more">Learn more</a><a href="#references">References</a>
-</div></nav>
+
 
 <section class="band" id="path"><div class="wrap">
  <h2>Pick your path</h2>
@@ -360,6 +359,6 @@ podman system migrate</pre><button type="button">Copy</button></div></td></tr>
 </script>
 <!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section class="xp-series"><h2>Part 1 of 3 in <a href="../series/podman-under-the-hood/">Podman under the hood</a></h2><ol><li aria-current=step><a href="../get-podman-running/"><b>1</b>Get Podman running: install, first container, fixes</a></li><li><a href="../podman-on-mac/"><b>2</b>How Podman runs on Macs</a></li><li><a href="../podman-on-windows/"><b>3</b>How Podman runs on Windows</a></li></ol><div class="xp-pn"><span></span><a class="xp-btn next" href="../podman-on-mac/">How Podman runs on Macs →</a></div></section><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../docker-to-podman/"><small>Infrastructure › Containers › Podman</small><b>Docker to Podman</b><span>Daemonless architecture, the docker alias, DOCKER_HOST, Compose, Quadlet, pods, and the six gotchas everyone hits.</span></a><a class="xp-card" href="../docker-desktop-to-podman-desktop/"><small>Infrastructure › Containers › Podman</small><b>Docker Desktop to Podman Desktop</b><span>A five-phase switch: run both apps, move images and volumes, hand over the Docker socket, then uninstall.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/infrastructure/containers/podman/">Infrastructure › Containers › Podman</a></p></div>
 <div><h2>Tags</h2><p class="xp-links"><a href="../tags/containers/">containers</a><a href="../tags/macos/">macos</a><a href="../tags/windows/">windows</a><a href="../tags/linux/">linux</a><a href="../tags/cli/">cli</a><a href="../tags/beginner/">beginner</a></p></div>
-<div><h2>About</h2><p>Writer: Claude Opus 5.5 · Editor: Shayne Meyer · Updated December 5, 2026.<a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+<div><h2>About</h2><p>Writer: Claude Opus 5.5 · Editor: Shayne Meyer · Updated December 5, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
 </body>
 </html>

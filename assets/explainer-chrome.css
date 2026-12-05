@@ -17,7 +17,6 @@
 .xb-btn{width:38px;height:38px;display:grid;place-items:center;border-radius:9px;border:1px solid var(--x-line);background:transparent;color:var(--x-mist);cursor:pointer}
 .xb-btn svg{width:18px;height:18px}
 .xb a:focus-visible,.xb button:focus-visible,.xp a:focus-visible,.xs input:focus-visible{outline:3px solid var(--x-sky);outline-offset:2px;border-radius:6px}
-@media (max-width:700px){.xb-bc{order:3;width:100%}}
 
 .xb .xs{position:relative}
 .xb .xs-box{display:flex;align-items:center;gap:8px;background:var(--x-deeper);border:1px solid var(--x-line);border-radius:9px;padding:0 10px;height:38px;width:min(220px,48vw);color:var(--x-mist);cursor:text}
@@ -55,3 +54,52 @@
 .xp-links a{font-weight:600;font-size:13px;padding:4px 10px;border-radius:99px;background:var(--x-card);text-decoration:none}
 .xp-links a:hover{background:var(--x-orange);color:#fff}
 .xp-meta p a{color:var(--x-sky)}
+
+/* Contents sidebar: built from the page's sections. Sticky column on wide screens, a drawer on narrow ones. */
+.xtoc{--t-bg:light-dark(#F4F8FB,#0E1E33);--t-ink:light-dark(#10223A,#E6EEF7);--t-line:light-dark(#D5E1EC,#22405E);--t-act:light-dark(#E3F3FC,#173A5C);
+  position:fixed;top:0;left:0;bottom:0;width:260px;overflow-y:auto;z-index:30;box-sizing:border-box;padding:20px 12px 40px;
+  background:var(--t-bg);border-right:1px solid var(--t-line);color:var(--t-ink);font:14px/1.35 "Archivo","Helvetica Neue",Arial,sans-serif}
+.xtoc ol{list-style:none;margin:0;padding:0}
+.xtoc a{display:block;padding:7px 10px;border-radius:6px;color:var(--t-ink);text-decoration:none}
+.xtoc a:hover{background:var(--t-act)}
+.xtoc a[aria-current]{background:var(--t-act);font-weight:700;box-shadow:inset 3px 0 0 #FF7A1A}
+.xtoc-bc{display:none;margin:0 0 14px;font-size:13px;line-height:1.6}
+.xtoc-bc a{display:inline;padding:0;color:var(--t-ink);text-decoration:underline}
+.xtoc-bc i{font-style:normal;margin:0 4px;opacity:.6}
+.xtoc-head{display:flex;align-items:flex-start;gap:8px;margin-bottom:12px}
+.xtoc .xtoc-title{flex:1;font-weight:800;font-size:16px;line-height:1.2}
+.xtoc-close{display:none;flex:none;width:34px;height:34px;place-items:center;padding:0;border:1px solid var(--t-line);border-radius:8px;background:transparent;color:var(--t-ink);cursor:pointer}
+.xtoc-close svg{width:18px;height:18px}
+.xtoc a:focus-visible,.xtoc-close:focus-visible{outline:3px solid #4FB3E8;outline-offset:1px}
+/* Top-bar toggle: hamburger while the contents are closed, X while open. Sticky bar keeps it in reach. */
+.xb{position:sticky;top:0}
+.xb .xtoc-open span{display:contents}
+.xb .xtoc-open .i-close,.xb .xtoc-open[aria-expanded=true] .i-open{display:none}
+.xb .xtoc-open[aria-expanded=true] .i-close{display:block}
+@media (min-width:1100px){
+  body{padding-left:260px}
+  :root[data-toc=hidden] body{padding-left:0}
+  :root[data-toc=hidden] .xtoc{display:none}
+  /* Pin the toggle to the bar's left edge so it doesn't move with the centered content. */
+  .xb .xtoc-open{position:absolute;left:12px;top:8px}
+  .xb-in{padding-left:max(4vw,64px)}
+}
+@media (max-width:1099px){
+  .xtoc{z-index:50;width:min(300px,86vw);transform:translateX(-102%);visibility:hidden;transition:transform .2s,visibility .2s;box-shadow:0 0 40px rgba(0,0,0,.3)}
+  .xtoc.open{transform:none;visibility:visible;transition:transform .2s,visibility 0s}
+  .xtoc-close{display:grid}
+}
+/* Phones: keep the sticky bar to one row (menu, logo, search, theme); the breadcrumbs move into the drawer. */
+@media (max-width:700px){
+  .xb-in{flex-wrap:nowrap}
+  .xb-brand span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .xb-bc{display:none}
+  .xb .xs{margin-left:auto}
+  .xtoc-bc{display:block}
+}
+/* Back to top: appears after one screen of scrolling, like the books site. */
+.xtop{position:fixed;right:12px;bottom:12px;z-index:51;border:0;border-radius:8px;padding:10px 14px;background:#10223A;color:#fff;
+  font:600 14px "Archivo",Arial,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
+.xtop.show{opacity:1;visibility:visible}
+.xtop:focus-visible{outline:3px solid #4FB3E8;outline-offset:1px}
+@media print{.xtoc,.xtoc-open,.xtop{display:none}body{padding-left:0}.xb{position:static}}
