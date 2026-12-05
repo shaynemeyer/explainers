@@ -58,8 +58,8 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
   <path d="M172 120 H232" stroke="#10223a" stroke-width="2.5" marker-end="url(#a1)"/>
   <text x="202" y="110" text-anchor="middle" font-family="Inter" font-size="11" fill="#4a5d75">socket</text>
   <rect x="236" y="88" width="264" height="64" rx="12" fill="#ff7a1a" class="pulse"/>
-  <text x="368" y="116" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="17" fill="#fff">dockerd</text>
-  <text x="368" y="136" text-anchor="middle" font-family="Inter" font-size="12" fill="#fff">always running · as root</text>
+  <text x="368" y="116" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="17" fill="#10223a">dockerd</text>
+  <text x="368" y="136" text-anchor="middle" font-family="Inter" font-size="12" fill="#10223a">always running · as root</text>
   <g fill="none" stroke="#10223a" stroke-width="2"><path d="M300 152 V210 H90 V236"/><path d="M368 152 V236"/><path d="M436 152 V210 H600" opacity="0"/><path d="M436 152 V210 H452 V236"/><path d="M368 210 H230 V236"/></g>
   <use href="#ctr" x="42" y="238"/><use href="#ctr" x="182" y="238"/><use href="#ctr" x="320" y="238"/><use href="#ctr" x="404" y="238" opacity="0"/>
   <rect x="404" y="238" width="96" height="58" rx="8" fill="#ffffff" stroke="#10223a" stroke-width="1.5" stroke-dasharray="4 3"/><text x="452" y="272" text-anchor="middle" font-family="Inter" font-size="11.5" fill="#4a5d75">+ more</text>
@@ -79,9 +79,9 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
   <g fill="none" stroke="#4fb3e8" stroke-width="2"><path d="M748 144 V200 H736 V214"/><path d="M748 200 H876 V214"/><path d="M748 200 H1016 V214"/></g>
   <text x="900" y="194" font-family="Inter" font-size="11" fill="#9fb3c8">fork / exec, then exit</text>
   <g font-family="JetBrains Mono" font-size="11" fill="#10223a">
-   <rect x="688" y="214" width="96" height="22" rx="6" fill="#ff7a1a"/><text x="736" y="229" text-anchor="middle" fill="#fff">conmon</text>
-   <rect x="828" y="214" width="96" height="22" rx="6" fill="#ff7a1a"/><text x="876" y="229" text-anchor="middle" fill="#fff">conmon</text>
-   <rect x="968" y="214" width="96" height="22" rx="6" fill="#ff7a1a"/><text x="1016" y="229" text-anchor="middle" fill="#fff">conmon</text>
+   <rect x="688" y="214" width="96" height="22" rx="6" fill="#ff7a1a"/><text x="736" y="229" text-anchor="middle" fill="#10223a">conmon</text>
+   <rect x="828" y="214" width="96" height="22" rx="6" fill="#ff7a1a"/><text x="876" y="229" text-anchor="middle" fill="#10223a">conmon</text>
+   <rect x="968" y="214" width="96" height="22" rx="6" fill="#ff7a1a"/><text x="1016" y="229" text-anchor="middle" fill="#10223a">conmon</text>
   </g>
   <use href="#ctr" x="688" y="238"/><use href="#ctr" x="828" y="238"/><use href="#ctr" x="968" y="238"/>
   <text x="912" y="338" text-anchor="middle" font-family="Inter" font-size="13" fill="#e6eef7">A tiny monitor per container; nothing central to crash.</text>
@@ -174,7 +174,7 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
  <h2>The route map: seven stops from Docker to Podman</h2>
  <p>Ride it in order. Each stop is useful on its own — plenty of teams stop at stop 4 for local dev and only go further for servers.</p>
  <ol class="route">
-  <li><span>1</span><b>Install</b><p><code>brew install podman</code>, then <code>podman machine init</code> + <code>start</code>. On Linux, install the package — no VM needed.</p></li>
+  <li><span>1</span><b>Install</b><p><code>brew install podman</code>, then <code>podman machine init</code> + <code>start</code>. On Linux, install the package — no VM needed. Step-by-step for every OS: <a href="../get-podman-running/">Get Podman running</a>.</p></li>
   <li><span>2</span><b>Keep typing docker</b><p><code>alias docker=podman</code>, or install <code>podman-docker</code> so scripts calling <code>docker</code> keep working.</p></li>
   <li><span>3</span><b>Bring images</b><p>Re-pull from registries, or move local-only ones with <code>docker save … | podman load</code>.</p></li>
   <li><span>4</span><b>Point tools at the socket</b><p>Set <code>DOCKER_HOST</code> to Podman's socket so IDEs, SDKs and Compose talk to Podman.</p></li>
@@ -434,8 +434,8 @@ footer{font-size:14px;color:var(--mute)}footer a{color:inherit}
   const dark=rootT?rootT==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
   if(window.mermaid){
     mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
-      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',secondaryColor:'#12304a',tertiaryColor:'#0b1726',noteBkgColor:'#ff7a1a',noteTextColor:'#ffffff',actorBkg:'#1d3a5c',actorTextColor:'#e6eef7',actorBorder:'#4fb3e8',signalColor:'#e6eef7',signalTextColor:'#e6eef7',labelBoxBkgColor:'#1d3a5c',labelTextColor:'#e6eef7',loopTextColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',edgeLabelBackground:'#102238',textColor:'#e6eef7'}
-      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',secondaryColor:'#ffe5d0',tertiaryColor:'#ffffff',noteBkgColor:'#ff7a1a',noteTextColor:'#ffffff',actorBkg:'#10223a',actorTextColor:'#ffffff',actorBorder:'#10223a',signalColor:'#10223a',signalTextColor:'#10223a',labelBoxBkgColor:'#e3f3fc',labelTextColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',edgeLabelBackground:'#ffffff',textColor:'#10223a'}});
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',secondaryColor:'#12304a',tertiaryColor:'#0b1726',noteBkgColor:'#ff7a1a',noteTextColor:'#10223a',actorBkg:'#1d3a5c',actorTextColor:'#e6eef7',actorBorder:'#4fb3e8',signalColor:'#e6eef7',signalTextColor:'#e6eef7',labelBoxBkgColor:'#1d3a5c',labelTextColor:'#e6eef7',loopTextColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',edgeLabelBackground:'#102238',textColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',secondaryColor:'#ffe5d0',tertiaryColor:'#ffffff',noteBkgColor:'#ff7a1a',noteTextColor:'#10223a',actorBkg:'#e3f3fc',actorTextColor:'#10223a',loopTextColor:'#10223a',actorBorder:'#10223a',signalColor:'#10223a',signalTextColor:'#10223a',labelBoxBkgColor:'#e3f3fc',labelTextColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',edgeLabelBackground:'#ffffff',textColor:'#10223a'}});
     mermaid.run({querySelector:'pre.mermaid'}).catch(e=>console.log(e));
   }
 }

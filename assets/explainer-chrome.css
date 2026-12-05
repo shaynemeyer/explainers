@@ -44,7 +44,7 @@
 .xp-series li[aria-current] b{background:var(--x-deep);color:#fff}
 .xp-pn{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}
 .xp-btn{display:inline-flex;align-items:center;padding:10px 16px;border-radius:10px;border:1px solid var(--x-line);text-decoration:none;font-weight:600;min-height:44px}
-.xp-btn.next{background:var(--x-orange);border-color:var(--x-orange);color:#fff}
+.xp-btn.next{background:var(--x-orange);border-color:var(--x-orange);color:#10223a}
 .xp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
 .xp-card{display:grid;gap:4px;padding:16px;border-radius:12px;background:var(--x-card);text-decoration:none;border:1px solid var(--x-line)}
 .xp-card:hover{border-color:var(--x-sky)}

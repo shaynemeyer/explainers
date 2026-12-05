@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Get Podman Running: Install, First Container, Fixes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm checklist; every command is copy-paste ready and every claim cites a numbered reference
+   LAYOUT: pick your path, install per OS, first run, troubleshooting table, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1100px;margin:0 auto}
+.alt{background:var(--skyd)}
+p,li{max-width:72ch}
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:20ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.nav .scroll{display:flex;gap:6px;padding:10px max(5vw,16px);max-width:1100px;margin:0 auto;overflow-x:auto}
+.nav a{flex:none;text-decoration:none;padding:8px 14px;border-radius:99px;font-size:14px;font-weight:500;min-height:40px;display:inline-flex;align-items:center}
+.nav a:hover,.nav a:focus-visible{background:var(--skyd);outline:none}
+@media(max-width:900px){.nav{position:static}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.os{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;font:13.5px/1.5 "JetBrains Mono",monospace;white-space:pre;overflow-x:auto;color:var(--ink)}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0;max-width:820px}
+.alt .callout{background:var(--bg)}
+.steps{list-style:none;padding:0;margin:14px 0 0;counter-reset:s}
+.steps>li{position:relative;padding:12px 0 12px 52px;border-bottom:1px solid var(--line);max-width:none;counter-increment:s}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:12px;width:36px;height:36px;border-radius:50%;background:var(--or);color:#10223a;font:700 16px Outfit;display:grid;place-items:center}
+.steps h3{margin:4px 0 4px}
+
+.fix{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.fix th,.fix td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.fix th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.fix td:first-child{width:32%}.fix td:nth-child(2){width:22%}
+.fix .where{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;background:var(--skyd);margin:0 4px 4px 0}
+.fix .sh{margin:4px 0}
+@media(max-width:760px){.fix thead{display:none}.fix tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.fix td{display:block;width:auto!important;border:0;padding:6px 0}}
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Get Podman running: install, first container, fixes</h1>
+   <p>Every command on this page is copy-paste ready, and every claim links to the source behind it. Pick your operating system, install Podman, run one test container, and keep the troubleshooting table handy.</p>
+   <p>On a Mac or a Windows PC, Podman needs a Linux virtual machine, called a <b>Podman machine</b>. On Linux it's optional, and you can run containers directly <a class="ref" href="#ref-9">[9]</a>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 420 300" role="img" aria-label="Three steps: install Podman, create and start a Podman machine on Mac or Windows only, then run a container.">
+    <rect x="10" y="20" width="400" height="260" rx="18" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+    <g font-family="Outfit" font-weight="700" font-size="16" fill="#10223a">
+     <circle cx="60" cy="80" r="20" fill="#ff7a1a"/><text x="60" y="86" text-anchor="middle">1</text>
+     <circle cx="60" cy="150" r="20" fill="#ff7a1a"/><text x="60" y="156" text-anchor="middle">2</text>
+     <circle cx="60" cy="220" r="20" fill="#ff7a1a"/><text x="60" y="226" text-anchor="middle">3</text>
+     <text x="96" y="78">Install Podman</text>
+     <text x="96" y="148">Start a Podman machine</text>
+     <text x="96" y="218">Run a container</text>
+    </g>
+    <g font-family="Inter" font-size="13" fill="#4a5d75">
+     <text x="96" y="98">installer, Homebrew or your distro</text>
+     <text x="96" y="168">Mac and Windows only</text>
+     <text x="96" y="238">podman run --rm quay.io/podman/hello</text>
+    </g>
+    <path d="M60 100 V130 M60 170 V200" stroke="#10223a" stroke-width="2" stroke-dasharray="4 4"/>
+   </svg>
+   <figcaption>Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-20">[20]</a>.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<nav class="nav" aria-label="On this page"><div class="scroll">
+ <a href="#path">Pick your path</a><a href="#mac">Mac</a><a href="#windows">Windows</a><a href="#linux">Linux</a><a href="#first-run">First run</a><a href="#daily">Daily commands</a><a href="#troubleshooting">Troubleshooting</a><a href="#learn-more">Learn more</a><a href="#references">References</a>
+</div></nav>
+
+<section class="band" id="path"><div class="wrap">
+ <h2>Pick your path</h2>
+ <p>Follow the install steps for your operating system, then everyone meets at <a href="#first-run">First run</a>.</p>
+ <div class="diag"><div class="bar"><b>Install paths</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">flowchart LR
+  START["Which OS?"] --> MAC["macOS
+(Apple Silicon)"]
+  START --> WIN["Windows 11"]
+  START --> LIN["Linux"]
+  MAC -- "official .pkg
+or Homebrew" --> M["podman machine init
+podman machine start"]
+  WIN -- "official .msi
++ WSL 2.5.1 or later" --> M
+  LIN -- "distro package" --> RUN["podman run --rm
+quay.io/podman/hello"]
+  M --> RUN</pre></div></div>
+ <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-9">[9]</a>.</p>
+ <div class="callout"><b>Daemonless, and able to run without root.</b> Podman has no background daemon, and containers can run as an ordinary, non-privileged user <a class="ref" href="#ref-13">[13]</a>. That's called <b>rootless</b>. Podman machines on Windows are rootless by default <a class="ref" href="#ref-7">[7]</a>, and so was the Mac machine we checked <a class="ref" href="#ref-21">[21]</a>. Rootless containers can't use host ports below 1024 <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-16">[16]</a>, which is why the examples use port 8080. Why rootless matters for security gets its own explainer.</div>
+</div></section>
+
+<section class="band alt" id="mac"><div class="wrap">
+ <h2>Install on a Mac</h2>
+ <p>Podman's docs list two methods: the official installer, which they recommend, and Homebrew <a class="ref" href="#ref-1">[1]</a>.</p>
+ <div class="callout"><b>Intel Macs:</b> Podman 6 removed support for running on Intel Macs <a class="ref" href="#ref-2">[2]</a>. Current releases ship only an Apple Silicon installer, and the 5.8.x releases still ship <code>podman-installer-macos-amd64.pkg</code> <a class="ref" href="#ref-3">[3]</a>. Homebrew's Podman builds for macOS are Apple Silicon only <a class="ref" href="#ref-5">[5]</a>.</div>
+ <div class="os">
+  <div class="card">
+   <span class="tag rec">Recommended by Podman</span>
+   <h3>Official installer (.pkg)</h3>
+   <ol>
+    <li>Download <code>podman-installer-macos-arm64.pkg</code> from the latest release <a class="ref" href="#ref-3">[3]</a>.</li>
+    <li>Open it and follow the prompts. It installs Podman under <code>/opt/podman</code>, adds <code>/opt/podman/bin</code> to your PATH, and runs <code>podman-mac-helper install</code> for you <a class="ref" href="#ref-4">[4]</a>.</li>
+    <li>Open a <b>new</b> terminal so the PATH change applies, then check:</li>
+   </ol>
+   <div class="sh"><pre>which podman
+podman --version</pre><button type="button">Copy</button></div>
+   <p><code>which</code> should print <code>/opt/podman/bin/podman</code> <a class="ref" href="#ref-4">[4]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Alternative</span>
+   <h3>Homebrew</h3>
+   <p>Podman's docs say Homebrew is “not recommended” because it's community-maintained and they “cannot guarantee the stability” of that install <a class="ref" href="#ref-1">[1]</a>.</p>
+   <div class="sh"><pre>brew install podman
+podman --version</pre><button type="button">Copy</button></div>
+   <p>Upgrade later with <code>brew upgrade podman</code> <a class="ref" href="#ref-6">[6]</a>. If <code>podman machine start</code> later says “The system helper service is not installed,” see <a href="#troubleshooting">Troubleshooting</a>.</p>
+  </div>
+ </div>
+ <p>Next: <a href="#first-run">First run</a>.</p>
+</div></section>
+
+<section class="band" id="windows"><div class="wrap">
+ <h2>Install on Windows</h2>
+ <p>You need <b>Windows 11 or later</b> and <b>WSL 2.5.1 or later</b> <a class="ref" href="#ref-7">[7]</a>. The Podman installer no longer installs WSL for you, so do that first <a class="ref" href="#ref-7">[7]</a>.</p>
+ <ol class="steps">
+  <li><h3>Install WSL</h3>
+   <p>In <b>PowerShell as Administrator</b>. Reboot if it asks you to <a class="ref" href="#ref-7">[7]</a>.</p>
+   <div class="sh"><pre>wsl --install</pre><button type="button">Copy</button></div>
+   <p>Then check the version <a class="ref" href="#ref-8">[8]</a>. It needs to be 2.5.1 or later <a class="ref" href="#ref-7">[7]</a>, and <code>wsl --update</code> updates it <a class="ref" href="#ref-8">[8]</a>.</p>
+   <div class="sh"><pre>wsl --version</pre><button type="button">Copy</button></div></li>
+  <li><h3>Run the Podman installer</h3>
+   <p>Download <code>podman-installer-windows-amd64.msi</code>, or <code>podman-installer-windows-arm64.msi</code> on an Arm PC, from the latest release <a class="ref" href="#ref-3">[3]</a>. The default user-scope install doesn't need admin rights <a class="ref" href="#ref-7">[7]</a>. The installer asks which machine provider to use: WSL, or Hyper-V, which needs Windows Pro, Enterprise or Education <a class="ref" href="#ref-7">[7]</a>.</p></li>
+  <li><h3>Open a new terminal and check</h3>
+   <p>The guide says to open a new terminal after installing <a class="ref" href="#ref-7">[7]</a>.</p>
+   <div class="sh"><pre>podman --version</pre><button type="button">Copy</button></div></li>
+ </ol>
+ <p>Next: <a href="#first-run">First run</a>.</p>
+</div></section>
+
+<section class="band alt" id="linux"><div class="wrap">
+ <h2>Install on Linux</h2>
+ <p>Install the package from your distro's repositories <a class="ref" href="#ref-1">[1]</a>. You don't need a Podman machine on Linux <a class="ref" href="#ref-9">[9]</a>.</p>
+ <div class="os">
+  <div class="card"><h3>Fedora, CentOS Stream 9+</h3><div class="sh"><pre>sudo dnf -y install podman</pre><button type="button">Copy</button></div></div>
+  <div class="card"><h3>Ubuntu 20.10+</h3><div class="sh"><pre>sudo apt-get update
+sudo apt-get -y install podman</pre><button type="button">Copy</button></div></div>
+  <div class="card"><h3>Debian 11+</h3><div class="sh"><pre>sudo apt-get -y install podman</pre><button type="button">Copy</button></div></div>
+  <div class="card"><h3>Arch, Manjaro</h3><div class="sh"><pre>sudo pacman -S podman</pre><button type="button">Copy</button></div></div>
+  <div class="card"><h3>openSUSE</h3><div class="sh"><pre>sudo zypper install podman</pre><button type="button">Copy</button></div></div>
+ </div>
+ <p>All commands and minimum versions are from Podman's install page <a class="ref" href="#ref-1">[1]</a>. On RHEL, it points to <a href="https://access.redhat.com/solutions/3650231">Red Hat's instructions</a>. Fedora CoreOS and Fedora Silverblue have Podman built in <a class="ref" href="#ref-1">[1]</a>. Then skip to step 3 of <a href="#first-run">First run</a>.</p>
+</div></section>
+
+<section class="band" id="first-run"><div class="wrap">
+ <h2>First run</h2>
+ <ol class="steps">
+  <li><h3>Create the machine <small>(Mac and Windows)</small></h3>
+   <p>This initializes a new Linux virtual machine, downloading its image from the internet <a class="ref" href="#ref-10">[10]</a>.</p>
+   <div class="sh"><pre>podman machine init</pre><button type="button">Copy</button></div>
+   <p>Memory is set in MiB <a class="ref" href="#ref-10">[10]</a>, and the default is 2048 MiB <a class="ref" href="#ref-21">[21]</a>. You can set more, for example <code>podman machine init --cpus 4 --memory 4096</code>. Adding <code>--now</code> starts the machine right after it's created <a class="ref" href="#ref-10">[10]</a>.</p></li>
+  <li><h3>Start the machine <small>(Mac and Windows)</small></h3>
+   <div class="sh"><pre>podman machine start</pre><button type="button">Copy</button></div>
+   <p>Podman 6 may ask whether to make this machine your default connection <a class="ref" href="#ref-2">[2]</a>. Read the last lines it prints. On a Mac, that's where the helper note appears <a class="ref" href="#ref-11">[11]</a>. On Windows, it's where the Docker pipe note appears <a class="ref" href="#ref-7">[7]</a>.</p></li>
+  <li><h3>Check that the engine answers</h3>
+   <p>Podman's install page uses this to verify the installation <a class="ref" href="#ref-1">[1]</a>.</p>
+   <div class="sh"><pre>podman info</pre><button type="button">Copy</button></div></li>
+  <li><h3>Run a test container</h3>
+   <div class="sh"><pre>podman run --rm quay.io/podman/hello</pre><button type="button">Copy</button></div>
+   <p>It pulls Podman's hello image <a class="ref" href="#ref-20">[20]</a> and prints a greeting. <code>--rm</code> removes the container when it exits <a class="ref" href="#ref-14">[14]</a>. Output when we ran it <a class="ref" href="#ref-21">[21]</a>:</p>
+   <div class="out">Trying to pull quay.io/podman/hello:latest...
+...
+!... Hello Podman World ...!</div></li>
+  <li><h3>Reach a container from your browser</h3>
+   <p>This is the port test from Podman's Windows guide <a class="ref" href="#ref-7">[7]</a>. We also ran it on a Mac <a class="ref" href="#ref-21">[21]</a>.</p>
+   <div class="sh"><pre>podman run --rm -d -p 8080:80 --name httpd docker.io/library/httpd</pre><button type="button">Copy</button></div>
+   <p>Open <a href="http://localhost:8080">http://localhost:8080</a>. You should see “It works!” <a class="ref" href="#ref-21">[21]</a>. Stop it with <code>podman stop httpd</code>, and <code>--rm</code> removes it.</p></li>
+ </ol>
+</div></section>
+
+<section class="band alt" id="daily"><div class="wrap">
+ <h2>Daily commands</h2>
+ <p>We checked every command and flag here against Podman 6.2.0's built-in help <a class="ref" href="#ref-21">[21]</a>.</p>
+ <div class="os">
+  <div class="card"><h3>Containers</h3><div class="sh"><pre>podman ps -a              <span class="c"># all, not just running</span>
+podman logs -f httpd      <span class="c"># follow logs</span>
+podman stop httpd
+podman rm httpd</pre><button type="button">Copy</button></div></div>
+  <div class="card"><h3>Images</h3><div class="sh"><pre>podman images
+podman pull docker.io/library/alpine
+podman rmi docker.io/library/alpine
+podman image prune        <span class="c"># remove unused</span></pre><button type="button">Copy</button></div></div>
+  <div class="card"><h3>The machine (Mac, Windows)</h3><div class="sh"><pre>podman machine list
+podman machine stop
+podman machine start
+podman machine ssh        <span class="c"># shell inside the VM</span></pre><button type="button">Copy</button></div></div>
+ </div>
+ <p>Coming from Docker? Podman's docs say “most users can simply alias Docker to Podman (<code>alias docker=podman</code>) without any problems” <a class="ref" href="#ref-13">[13]</a>. The <a href="../docker-to-podman/">Docker to Podman</a> explainer covers the exceptions.</p>
+</div></section>
+
+<section class="band" id="troubleshooting"><div class="wrap">
+ <h2>Troubleshooting</h2>
+ <p>Common errors from Podman's own troubleshooting guide, error messages and setup guides, with the fix each source gives.</p>
+ <table class="fix">
+  <thead><tr><th>You see</th><th>Why</th><th>Fix</th></tr></thead>
+  <tbody>
+   <tr><td><span class="where">Mac</span><span class="where">Windows</span><br><code>Cannot connect to Podman. Please verify your connection to the Linux system…</code></td><td>The <code>podman</code> command can't reach the Linux system that runs your containers <a class="ref" href="#ref-15">[15]</a>.</td><td>The message suggests checking your connections, or creating and starting a machine <a class="ref" href="#ref-15">[15]</a>:<div class="sh"><pre>podman system connection list
+podman machine init
+podman machine start</pre><button type="button">Copy</button></div></td></tr>
+   <tr><td><span class="where">Mac</span><span class="where">Windows</span><br><code>podman version</code> shows a newer <b>Client</b> version than <b>Server</b></td><td>The machine's OS is older than your <code>podman</code> command. We saw a 6.2.0 client with a 5.7.1 machine <a class="ref" href="#ref-21">[21]</a>.</td><td>Check for an upgrade, then apply it and restart the VM. The two options can't be combined <a class="ref" href="#ref-12">[12]</a>.<div class="sh"><pre>podman machine os upgrade --dry-run
+podman machine os upgrade --restart</pre><button type="button">Copy</button></div></td></tr>
+   <tr><td><span class="where">Mac</span><br><code>The system helper service is not installed; the default Docker API socket address can't be used by podman.</code></td><td>Docker API clients can't use the default socket until <code>podman-mac-helper</code> is installed <a class="ref" href="#ref-11">[11]</a>. The .pkg installer installs it <a class="ref" href="#ref-4">[4]</a>.</td><td>Run the exact <code>sudo …/podman-mac-helper install</code> command the message prints, then restart the machine <a class="ref" href="#ref-11">[11]</a>:<div class="sh"><pre>podman machine stop
+podman machine start</pre><button type="button">Copy</button></div>Or set <code>DOCKER_HOST</code> to the socket path the message shows <a class="ref" href="#ref-11">[11]</a>.</td></tr>
+   <tr><td><span class="where">Windows</span><br><code>podman machine start</code> says another process is using the Docker API pipe</td><td>Another program holds <code>docker_engine</code>, the default pipe <a class="ref" href="#ref-7">[7]</a>.</td><td>Stop the other service and restart the machine, or point Docker clients at Podman in PowerShell <a class="ref" href="#ref-7">[7]</a>:<div class="sh"><pre>$Env:DOCKER_HOST = 'npipe:////./pipe/podman-machine-default'</pre><button type="button">Copy</button></div></td></tr>
+   <tr><td><span class="where">Windows</span><br><code>podman machine init</code> fails because WSL isn't installed</td><td>WSL 2 or Hyper-V must be installed before you create machines, and the installer no longer installs WSL <a class="ref" href="#ref-7">[7]</a>.</td><td>In PowerShell as Administrator, run the command below, reboot if asked, then run <code>podman machine init</code> again <a class="ref" href="#ref-7">[7]</a>:<div class="sh"><pre>wsl --install</pre><button type="button">Copy</button></div></td></tr>
+   <tr><td><span class="where">Linux</span><br><code>Listen failed for HOST TCP port */80: Permission denied</code></td><td>Unprivileged users can't bind ports below 1024 by default <a class="ref" href="#ref-16">[16]</a>.</td><td>Use a higher host port, like <code>-p 8080:80</code>, or lower the limit <a class="ref" href="#ref-16">[16]</a>:<div class="sh"><pre>sudo sh -c "echo 80 > /proc/sys/net/ipv4/ip_unprivileged_port_start"</pre><button type="button">Copy</button></div></td></tr>
+   <tr><td><span class="where">Mac</span><span class="where">Windows</span><br>Can't publish a port below 1024</td><td>Rootless machines need a host port above 1023 <a class="ref" href="#ref-7">[7]</a>.</td><td>Use a higher host port, or switch the machine to rootful <a class="ref" href="#ref-7">[7]</a>:<div class="sh"><pre>podman machine stop
+podman machine set --rootful
+podman machine start</pre><button type="button">Copy</button></div></td></tr>
+   <tr><td><span class="where">All</span><br><code>no such image "alpine" in registry: image not known</code>, or a prompt to choose a registry</td><td>Short names like <code>alpine</code> are resolved through <code>registries.conf</code> <a class="ref" href="#ref-16">[16]</a>, which can prompt when several registries match <a class="ref" href="#ref-17">[17]</a>.</td><td>Use the full name, including the registry, as <code>registries.conf</code>'s documentation recommends <a class="ref" href="#ref-17">[17]</a>: <code>docker.io/library/alpine</code>, not <code>alpine</code>.</td></tr>
+   <tr><td><span class="where">All</span><br><code>unable to retrieve auth token: invalid username/password</code> on a public image</td><td>Stale credentials saved for that registry <a class="ref" href="#ref-16">[16]</a>.</td><td>Log out of that registry <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-18">[18]</a>, then pull again:<div class="sh"><pre>podman logout docker.io</pre><button type="button">Copy</button></div></td></tr>
+   <tr><td><span class="where">Linux</span><br><code>there might not be enough IDs available in the namespace</code></td><td>Your user's ID ranges in <code>/etc/subuid</code> and <code>/etc/subgid</code> are missing or not applied <a class="ref" href="#ref-16">[16]</a>.</td><td>Check both files. If your user is missing, an admin adds a range with <code>usermod --add-subuids</code> and <code>--add-subgids</code>. Then migrate <a class="ref" href="#ref-16">[16]</a>:<div class="sh"><pre>grep $USER /etc/subuid /etc/subgid
+podman system migrate</pre><button type="button">Copy</button></div></td></tr>
+   <tr><td><span class="where">Linux</span><br><code>"newuidmap": executable file not found in $PATH</code></td><td><code>newuidmap</code> and <code>newgidmap</code> aren't installed <a class="ref" href="#ref-16">[16]</a>.</td><td>Install a version of <code>shadow-utils</code> that includes them <a class="ref" href="#ref-16">[16]</a>.</td></tr>
+   <tr><td><span class="where">Linux</span><br>Rootless containers exit when you log out</td><td>Lingering isn't enabled for your user <a class="ref" href="#ref-16">[16]</a>.</td><td>Enable lingering. With no user named, it applies to you <a class="ref" href="#ref-19">[19]</a>:<div class="sh"><pre>loginctl enable-linger</pre><button type="button">Copy</button></div></td></tr>
+  </tbody>
+ </table>
+ <p>Not listed? Search Podman's own troubleshooting guide <a class="ref" href="#ref-16">[16]</a>.</p>
+</div></section>
+
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://podman.io/docs/installation">Podman installation</a><span>The official install steps for every platform.</span></li>
+  <li><a href="https://github.com/podman-container-tools/podman/blob/main/docs/tutorials/podman-for-windows.md">Podman for Windows tutorial</a><span>Requirements, WSL and Hyper-V providers, the Docker pipe.</span></li>
+  <li><a href="https://github.com/podman-container-tools/podman/blob/main/troubleshooting.md">Podman troubleshooting guide</a><span>The full list of known problems and fixes.</span></li>
+  <li><a href="https://docs.podman.io/en/latest/markdown/podman-machine.1.html">podman machine reference</a><span>Every machine subcommand and option.</span></li>
+  <li><a href="../podman-on-mac/">How Podman runs on Macs</a><span>What the machine is doing under the hood.</span></li>
+  <li><a href="../podman-on-windows/">How Podman runs on Windows</a><span>WSL, named pipes and networking.</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Podman, “Podman Installation Instructions.” https://podman.io/docs/installation</li>
+  <li id="ref-2">Podman, “v6.0.0” release notes, GitHub. https://github.com/podman-container-tools/podman/releases/tag/v6.0.0</li>
+  <li id="ref-3">Podman, Releases (installer files per release), GitHub. https://github.com/podman-container-tools/podman/releases</li>
+  <li id="ref-4">Podman, macOS installer post-install script, <code>contrib/pkginstaller/scripts/postinstall</code>. https://github.com/podman-container-tools/podman/blob/main/contrib/pkginstaller/scripts/postinstall</li>
+  <li id="ref-5">Homebrew Formulae, “podman” (available bottles). https://formulae.brew.sh/formula/podman</li>
+  <li id="ref-6">Homebrew Documentation, “FAQ: How do I update my local packages?” https://docs.brew.sh/FAQ</li>
+  <li id="ref-7">Podman, “Podman for Windows” tutorial. https://github.com/podman-container-tools/podman/blob/main/docs/tutorials/podman-for-windows.md</li>
+  <li id="ref-8">Microsoft Learn, “Basic commands for WSL.” https://learn.microsoft.com/en-us/windows/wsl/basic-commands</li>
+  <li id="ref-9">Podman documentation, podman-machine(1). https://docs.podman.io/en/latest/markdown/podman-machine.1.html</li>
+  <li id="ref-10">Podman documentation, podman-machine-init(1). https://docs.podman.io/en/latest/markdown/podman-machine-init.1.html</li>
+  <li id="ref-11">Podman documentation, podman-machine-start(1). https://docs.podman.io/en/latest/markdown/podman-machine-start.1.html</li>
+  <li id="ref-12">Podman documentation, podman-machine-os-upgrade(1). https://docs.podman.io/en/latest/markdown/podman-machine-os-upgrade.1.html</li>
+  <li id="ref-13">Podman documentation, “What is Podman?” (landing page). https://docs.podman.io/en/latest/</li>
+  <li id="ref-14">Podman documentation, podman-run(1), <code>--rm</code>. https://docs.podman.io/en/latest/markdown/podman-run.1.html</li>
+  <li id="ref-15">Podman source, <code>cmd/podman/root.go</code> (the “Cannot connect to Podman” message). https://github.com/podman-container-tools/podman/blob/main/cmd/podman/root.go</li>
+  <li id="ref-16">Podman, “A list of common issues and solutions for Podman” (troubleshooting.md), entries 3, 9, 10, 12, 17, 19 and 48. https://github.com/podman-container-tools/podman/blob/main/troubleshooting.md</li>
+  <li id="ref-17">containers/image, containers-registries.conf(5) (repository archived November 2026, still the published reference). https://github.com/containers/image/blob/main/docs/containers-registries.conf.5.md</li>
+  <li id="ref-18">Podman documentation, podman-logout(1). https://docs.podman.io/en/latest/markdown/podman-logout.1.html</li>
+  <li id="ref-19">systemd, loginctl(1), <code>enable-linger</code>. https://www.freedesktop.org/software/systemd/man/latest/loginctl.html</li>
+  <li id="ref-20">Quay.io, <code>podman/hello</code> image repository. https://quay.io/repository/podman/hello</li>
+  <li id="ref-21">Checked on an Apple Silicon Mac with Podman 6.2.0 from Homebrew, 5 December 2026: <code>podman machine init --help</code> (memory default), <code>podman info</code> (rootless machine), <code>podman version</code>, <code>podman run --rm quay.io/podman/hello</code>, the httpd port test, and <code>--help</code> for each daily command. Not checked on Windows or Linux.</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://podman.io/docs/installation">Podman installation</a> · <a href="https://github.com/podman-container-tools/podman/blob/main/docs/tutorials/podman-for-windows.md">Podman for Windows tutorial</a> · <a href="https://github.com/podman-container-tools/podman/blob/main/troubleshooting.md">Podman troubleshooting guide</a> · <a href="https://docs.podman.io/en/latest/markdown/podman-machine.1.html">podman machine docs</a> · <a href="https://github.com/podman-container-tools/podman/releases/tag/v6.0.0">Podman 6.0.0 release notes</a> · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').map(l => l.replace(/\s+#.*$/, '')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>
+</html>

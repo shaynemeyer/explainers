@@ -64,12 +64,13 @@ def ancestors(path):
 
 
 def load_explainers():
-    items = []
+    items, drafts = [], set()
     for meta_file in sorted(SRC.glob("*/explainer.json")):
         slug = meta_file.parent.name
         meta = json.loads(meta_file.read_text())
         if meta.get("draft"):
             print("skip draft:", slug)
+            drafts.add(slug)
             continue
         page = meta_file.parent / "page.html"
         if not page.exists():
@@ -96,10 +97,12 @@ def load_explainers():
         for r in x["related"]:
             if r not in known:
                 warn(f"{x['slug']}: related '{r}' not found")
+    # Drafts can sit in a series while under review; leave them out until published.
     for sid, s in SERIES.items():
         for r in s["items"]:
-            if r not in known:
+            if r not in known and r not in drafts:
                 warn(f"series {sid}: '{r}' not found")
+        s["items"] = [r for r in s["items"] if r in known]
     items.sort(key=lambda x: (x["date"], x["sequence"]), reverse=True)
     return items
 

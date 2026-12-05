@@ -1,0 +1,23 @@
+{
+  "title": "Get Podman running: install, first container, fixes",
+  "summary": "Copy-paste steps to install Podman on a Mac, Windows or Linux, run your first container, and fix the errors people hit first.",
+  "category": "infrastructure/containers/podman",
+  "also_in": [],
+  "tags": [
+    "containers",
+    "macos",
+    "windows",
+    "linux",
+    "cli",
+    "beginner"
+  ],
+  "related": [
+    "podman-on-mac",
+    "podman-on-windows",
+    "docker-to-podman"
+  ],
+  "sequence": 5,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-05"
+}

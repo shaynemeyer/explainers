@@ -31,6 +31,16 @@
 - Give every Mermaid diagram a "Copy Mermaid" button, as the existing explainers do.
 - Cite sources in a "Learn more" section and a "Sources" footer line.
 
+## Sourcing and Validation
+
+Follow the same standard as the books repo: nothing is made up.
+
+- Every factual claim gets a numbered citation (`[n]`, linking to `#ref-n`) to a numbered "References" list. Diagram captions list their sources too.
+- Prefer primary sources: official docs, man pages, release notes, source code. Quote exact error messages from the source.
+- Run commands yourself where possible and cite that as its own reference, saying what was checked, on what version and platform, and what was not checked.
+- If a claim can't be backed by a reliable source, remove it or mark it **Unverified** on the page. Never present opinion or memory as fact.
+- Before handing over: check every `[n]` resolves and every reference is cited, every link returns 200, and contrast passes WCAG 2.1 AA in light and dark themes.
+
 ## Workflow for a New Explainer
 
 Claude writes; the editor (the `author` in `explainer.json`) chooses the topic and reviews before publishing.

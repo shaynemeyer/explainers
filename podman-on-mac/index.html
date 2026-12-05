@@ -35,7 +35,7 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
 </div></div><!-- /site:top -->
 
 <style>
-.hero{background:var(--sky);color:#10223a}
+.hero{background:var(--sky);color:#10223a}.hero code{background:#e3f3fc;color:#10223a}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:center}
 .hero h1{font-size:clamp(34px,4.6vw,52px)}
 .hero p{font-size:17px}.src{font-size:14px;opacity:.85}.src a{color:inherit}
@@ -74,8 +74,8 @@ pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
    <text x="44" y="330" font-family="Inter" font-weight="600" font-size="12.5" fill="#10223a">your browser</text>
    <!-- gvproxy -->
    <rect x="262" y="246" width="96" height="104" rx="10" fill="#ff7a1a"/>
-   <text x="310" y="292" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="15" fill="#fff">gvproxy</text>
-   <text x="310" y="312" text-anchor="middle" font-family="Inter" font-size="11" fill="#fff">port mapper</text>
+   <text x="310" y="292" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="15" fill="#10223a">gvproxy</text>
+   <text x="310" y="312" text-anchor="middle" font-family="Inter" font-size="11" fill="#10223a">port mapper</text>
    <!-- VM -->
    <rect x="386" y="58" width="222" height="304" rx="16" fill="url(#vmg)"/>
    <text x="402" y="84" font-family="Outfit" font-weight="600" font-size="14.5" fill="#fff">Fedora CoreOS VM</text>
@@ -292,9 +292,9 @@ on Mac"]
    <text x="220" y="88" font-family="Outfit" font-weight="600" font-size="14" fill="#e6eef7">VM network</text>
    <rect x="320" y="120" width="150" height="170" rx="12" fill="#4fb3e8"/>
    <text x="336" y="146" font-family="Outfit" font-weight="600" font-size="13.5" fill="#10223a">container netns</text>
-   <circle cx="44" cy="200" r="22" fill="#ff7a1a"/><text x="44" y="205" text-anchor="middle" font-family="JetBrains Mono" font-weight="500" font-size="11" fill="#fff">8080</text>
+   <circle cx="44" cy="200" r="22" fill="#ff7a1a"/><text x="44" y="205" text-anchor="middle" font-family="JetBrains Mono" font-weight="500" font-size="11" fill="#10223a">8080</text>
    <text x="44" y="242" text-anchor="middle" font-family="Inter" font-size="11.5" fill="currentColor">host port</text>
-   <rect x="160" y="178" width="80" height="44" rx="10" fill="#ff7a1a"/><text x="200" y="205" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="13" fill="#fff">gvproxy</text>
+   <rect x="160" y="178" width="80" height="44" rx="10" fill="#ff7a1a"/><text x="200" y="205" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="13" fill="#10223a">gvproxy</text>
    <circle cx="400" cy="210" r="22" fill="#10223a"/><text x="400" y="215" text-anchor="middle" font-family="JetBrains Mono" font-weight="500" font-size="12" fill="#fff">80</text>
    <text x="400" y="256" text-anchor="middle" font-family="Inter" font-size="11.5" fill="#10223a">nginx</text>
    <path d="M66 200 H158" stroke="#ff7a1a" stroke-width="3" fill="none" marker-end="url(#po)"/>
@@ -410,13 +410,13 @@ footer{font-size:14px;color:var(--mute)}footer a{color:inherit}
   const dark=rootT?rootT==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
   if(window.mermaid){
     mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
-      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',secondaryColor:'#12304a',tertiaryColor:'#0b1726',noteBkgColor:'#ff7a1a',noteTextColor:'#ffffff',actorBkg:'#1d3a5c',actorTextColor:'#e6eef7',actorBorder:'#4fb3e8',signalColor:'#e6eef7',signalTextColor:'#e6eef7',labelBoxBkgColor:'#1d3a5c',labelTextColor:'#e6eef7',loopTextColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',edgeLabelBackground:'#102238',textColor:'#e6eef7'}
-      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',secondaryColor:'#ffe5d0',tertiaryColor:'#ffffff',noteBkgColor:'#ff7a1a',noteTextColor:'#ffffff',actorBkg:'#10223a',actorTextColor:'#ffffff',actorBorder:'#10223a',signalColor:'#10223a',signalTextColor:'#10223a',labelBoxBkgColor:'#e3f3fc',labelTextColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',edgeLabelBackground:'#ffffff',textColor:'#10223a'}});
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',secondaryColor:'#12304a',tertiaryColor:'#0b1726',noteBkgColor:'#ff7a1a',noteTextColor:'#10223a',actorBkg:'#1d3a5c',actorTextColor:'#e6eef7',actorBorder:'#4fb3e8',signalColor:'#e6eef7',signalTextColor:'#e6eef7',labelBoxBkgColor:'#1d3a5c',labelTextColor:'#e6eef7',loopTextColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',edgeLabelBackground:'#102238',textColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',secondaryColor:'#ffe5d0',tertiaryColor:'#ffffff',noteBkgColor:'#ff7a1a',noteTextColor:'#10223a',actorBkg:'#e3f3fc',actorTextColor:'#10223a',loopTextColor:'#10223a',actorBorder:'#10223a',signalColor:'#10223a',signalTextColor:'#10223a',labelBoxBkgColor:'#e3f3fc',labelTextColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',edgeLabelBackground:'#ffffff',textColor:'#10223a'}});
     mermaid.run({querySelector:'pre.mermaid'}).catch(e=>console.log(e));
   }
 }
 </script>
-<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section class="xp-series"><h2>Part 1 of 2 in <a href="../series/podman-under-the-hood/">Podman under the hood</a></h2><ol><li aria-current=step><a href="../podman-on-mac/"><b>1</b>How Podman runs on Macs</a></li><li><a href="../podman-on-windows/"><b>2</b>How Podman runs on Windows</a></li></ol><div class="xp-pn"><span></span><a class="xp-btn next" href="../podman-on-windows/">How Podman runs on Windows →</a></div></section><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../docker-desktop-to-podman-desktop/"><small>Infrastructure › Containers › Podman</small><b>Docker Desktop to Podman Desktop</b><span>A five-phase switch: run both apps, move images and volumes, hand over the Docker socket, then uninstall.</span></a><a class="xp-card" href="../docker-to-podman/"><small>Infrastructure › Containers › Podman</small><b>Docker to Podman</b><span>Daemonless architecture, the docker alias, DOCKER_HOST, Compose, Quadlet, pods, and the six gotchas everyone hits.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/infrastructure/containers/podman/">Infrastructure › Containers › Podman</a></p></div>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section class="xp-series"><h2>Part 2 of 3 in <a href="../series/podman-under-the-hood/">Podman under the hood</a></h2><ol><li><a href="../get-podman-running/"><b>1</b>Get Podman running: install, first container, fixes</a></li><li aria-current=step><a href="../podman-on-mac/"><b>2</b>How Podman runs on Macs</a></li><li><a href="../podman-on-windows/"><b>3</b>How Podman runs on Windows</a></li></ol><div class="xp-pn"><a class="xp-btn" href="../get-podman-running/">← Get Podman running: install, first container, fixes</a><a class="xp-btn next" href="../podman-on-windows/">How Podman runs on Windows →</a></div></section><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../docker-desktop-to-podman-desktop/"><small>Infrastructure › Containers › Podman</small><b>Docker Desktop to Podman Desktop</b><span>A five-phase switch: run both apps, move images and volumes, hand over the Docker socket, then uninstall.</span></a><a class="xp-card" href="../docker-to-podman/"><small>Infrastructure › Containers › Podman</small><b>Docker to Podman</b><span>Daemonless architecture, the docker alias, DOCKER_HOST, Compose, Quadlet, pods, and the six gotchas everyone hits.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/infrastructure/containers/podman/">Infrastructure › Containers › Podman</a></p></div>
 <div><h2>Tags</h2><p class="xp-links"><a href="../tags/containers/">containers</a><a href="../tags/macos/">macos</a><a href="../tags/virtualization/">virtualization</a><a href="../tags/networking/">networking</a><a href="../tags/beginner/">beginner</a></p></div>
 <div><h2>About</h2><p>Writer: Claude Opus 5.5 · Editor: Shayne Meyer · Updated December 5, 2026.<a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
 </body>

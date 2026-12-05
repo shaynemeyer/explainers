@@ -134,8 +134,9 @@
   "series": {
     "podman-under-the-hood": {
       "title": "Podman under the hood",
-      "blurb": "How Podman gets Linux containers onto a Mac and a Windows machine: the VM, the pipes and sockets, and the port forwarding.",
+      "blurb": "Get Podman installed, then see how it gets Linux containers onto a Mac and a Windows machine: the VM, the pipes and sockets, and the port forwarding.",
       "items": [
+        "get-podman-running",
         "podman-on-mac",
         "podman-on-windows"
       ]
