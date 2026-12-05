@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden'}catch(e){}</script>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -20,9 +20,9 @@ h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
 a{color:inherit}
 .ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
 .ref:hover,.ref:focus-visible{text-decoration:underline}
-.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1100px;margin:0 auto}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
 .alt{background:var(--skyd)}
-p,li{max-width:72ch}
+
 code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
 .alt code{background:var(--bg)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -67,7 +67,7 @@ pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wra
 .sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
 .sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
 .out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;font:13.5px/1.5 "JetBrains Mono",monospace;white-space:pre;overflow-x:auto;color:var(--ink)}
-.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0;max-width:820px}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
 .alt .callout{background:var(--bg)}
 .steps{list-style:none;padding:0;margin:14px 0 0;counter-reset:s}
 .steps>li{position:relative;padding:12px 0 12px 52px;border-bottom:1px solid var(--line);max-width:none;counter-increment:s}
@@ -94,10 +94,10 @@ footer{font-size:14px;color:var(--mute)}
 <!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
 <button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
 <a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
-<nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/infrastructure/">Infrastructure</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/containers/">Containers</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/containers/podman/">Podman</a><i aria-hidden="true">›</i><span>Get Podman running: install, first container, fixes</span></nav>
 <div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
 <button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
-</div></div><nav class="xtoc" id="xtoc" aria-label="On this page"><p class="xtoc-bc"><a href="../topics/infrastructure/">Infrastructure</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/containers/">Containers</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/containers/podman/">Podman</a><i aria-hidden="true">›</i></p><div class="xtoc-head"><a class="xtoc-title" href="#">Get Podman running: install, first container, fixes</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#path">Pick your path</a></li><li><a href="#mac">Install on a Mac</a></li><li><a href="#windows">Install on Windows</a></li><li><a href="#linux">Install on Linux</a></li><li><a href="#first-run">First run</a></li><li><a href="#daily">Daily commands</a></li><li><a href="#troubleshooting">Troubleshooting</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/infrastructure/">Infrastructure</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/containers/">Containers</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/containers/podman/">Podman</a><i aria-hidden="true">›</i><span aria-current="page">Get Podman running: install, first container, fixes</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">Get Podman running: install, first container, fixes</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#path">Pick your path</a></li><li><a href="#mac">Install on a Mac</a></li><li><a href="#windows">Install on Windows</a></li><li><a href="#linux">Install on Linux</a></li><li><a href="#first-run">First run</a></li><li><a href="#daily">Daily commands</a></li><li><a href="#troubleshooting">Troubleshooting</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
 
 <header class="band hero">
  <div class="wrap">

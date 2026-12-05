@@ -18,8 +18,8 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0 0 .4em}
 h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px}
-.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
-p{max-width:68ch}code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.92em}code{overflow-wrap:anywhere;background:var(--skyd);padding:1px 6px;border-radius:5px}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.92em}code{overflow-wrap:anywhere;background:var(--skyd);padding:1px 6px;border-radius:5px}
 pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -339,7 +339,7 @@ th{font-family:Outfit;font-weight:600;font-size:15px}
 </div></section>
 
 <style>
-.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0;max-width:820px}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
 </style>
 <section class="band" id="since"><div class="wrap">
  <h2>What's changed since 2021</h2>

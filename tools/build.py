@@ -175,8 +175,12 @@ ICON = {
 THEME_BOOT = ("<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>")
 # Explainer pages also restore a hidden contents sidebar, using the same "toc" key as the books site.
 EXPLAINER_BOOT = ("<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;"
-                  "if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden'}catch(e){}</script>")
+                  "if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';"
+                  "if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>")
 ICON["menu"] = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>'
+# Same icons and "width" setting as the books site's wide-layout toggle.
+ICON["widen"] = '<svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg>'
+ICON["narrow"] = '<svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg>'
 ICON["close"] = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>'
 
 
@@ -192,10 +196,10 @@ def page_sections(text):
     return out
 
 
-def contents_nav(title, sections, crumbs=""):
+def contents_nav(title, sections):
     """The left contents sidebar for one explainer page."""
     items = "".join(f'<li><a href="#{E(sid)}">{E(head)}</a></li>' for sid, head in sections)
-    return (f'<nav class="xtoc" id="xtoc" aria-label="On this page"><p class="xtoc-bc">{crumbs}</p><div class="xtoc-head"><a class="xtoc-title" href="#">{E(title)}</a>'
+    return (f'<nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">{E(title)}</a>'
             f'<button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents">{ICON["close"]}</button></div>'
             f'<ol>{items}</ol></nav>'
             '<button class="xtop" type="button">Back to top</button>')
@@ -291,10 +295,10 @@ def explainer_pages():
         top = f'''<!-- site:top -->{BAR_CSS.format(r=r)}<div class="xb" data-root="{r}"><div class="xb-in">
 <button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open">{ICON["menu"]}</span><span class="i-close">{ICON["close"]}</span></button>
 <a class="xb-brand" href="{r}"><img src="{r}assets/favicon.svg" alt="" width="24" height="24"><span>{E(SITE["short"])}</span></a>
-<nav class="xb-bc" aria-label="Breadcrumb">{crumbs}<span>{E(x["title"])}</span></nav>
 <div class="xb-tools"><div class="xs" role="search"><label class="xs-box">{ICON["search"]}<input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false">{ICON["widen"]}{ICON["narrow"]}</button>
 <button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode">{ICON["theme"]}</button></div>
-</div></div>{contents_nav(x["title"], page_sections(x["_html"]), crumbs)}<!-- /site:top -->'''
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb">{crumbs}<span aria-current="page">{E(x["title"])}</span></nav></div>{contents_nav(x["title"], page_sections(x["_html"]))}<!-- /site:top -->'''
         # Footer: series, related, more in this topic.
         blocks = []
         for sid, s in memberships:

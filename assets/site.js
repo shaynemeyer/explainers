@@ -137,6 +137,21 @@
     }
   }
 
+  /* ---------- width toggle (explainer pages) ---------- */
+  document.querySelectorAll('.width-toggle').forEach(b => {
+    const sync = () => {
+      const wide = root.dataset.width === 'wide', l = wide ? 'Use standard layout' : 'Use wide layout';
+      b.setAttribute('aria-label', l); b.title = l; b.setAttribute('aria-pressed', String(wide));
+    };
+    sync();
+    b.addEventListener('click', () => {
+      const wide = root.dataset.width !== 'wide';
+      if (wide) root.dataset.width = 'wide'; else delete root.dataset.width;
+      try { wide ? localStorage.setItem('width', 'wide') : localStorage.removeItem('width'); } catch (e) {}
+      sync();
+    });
+  });
+
   /* ---------- browse filters ---------- */
   const list = document.getElementById('f-list');
   if (!list) return;

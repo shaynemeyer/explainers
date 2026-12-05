@@ -2,21 +2,26 @@
    Everything is scoped to .xb, .xp and .xs, with its own --x-* variables, so it cannot
    clash with an explainer's own styles. */
 @font-face{font-family:"Archivo";src:url(fonts/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
-.xb,.xp{--x-deep:#10223A;--x-deeper:#0A1828;--x-mist:#E6F2FB;--x-sky:#4FB3E8;--x-orange:#FF7A1A;--x-line:#2B4D72;--x-card:#1B3352;
+.xb,.xp,.xbc{--x-deep:#10223A;--x-deeper:#0A1828;--x-mist:#E6F2FB;--x-sky:#4FB3E8;--x-orange:#FF7A1A;--x-line:#2B4D72;--x-card:#1B3352;
   font:15px/1.5 "Archivo","Helvetica Neue",Arial,sans-serif;color:var(--x-mist);-webkit-font-smoothing:antialiased}
-.xb *,.xp *{box-sizing:border-box}
-.xb a,.xp a{color:inherit}
+.xb *,.xp *,.xbc *{box-sizing:border-box}
+.xb a,.xp a,.xbc a{color:inherit}
 .xb{background:var(--x-deep);border-bottom:1px solid var(--x-line);position:relative;z-index:40}
-.xb-in{max-width:1240px;margin:0 auto;padding:8px max(4vw,16px);display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
-.xb-brand{display:flex;align-items:center;gap:8px;text-decoration:none;font-weight:700;font-stretch:85%;color:#fff}
+.xb-in{margin:0 auto;padding:8px max(4vw,16px);display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.xb-brand{flex:none;white-space:nowrap;display:flex;align-items:center;gap:8px;text-decoration:none;font-weight:700;font-stretch:85%;color:#fff}
 .xb-brand img{border-radius:6px}
-.xb-bc{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-right:auto;font-size:14px}
+/* Breadcrumbs: their own line under the sticky bar, scrolling with the page, wrapping if long. */
+/* Same side padding as the explainer pages (.band padding max(5vw,16px)), so the crumbs line up with the content. */
+.xbc{background:var(--x-deep);border-bottom:1px solid var(--x-line);padding:0 max(5vw,16px)}
+.xb-bc{max-width:var(--read-width);margin:0 auto;padding:8px 0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:14px}
 .xb-bc a{text-decoration:none;color:rgba(230,242,251,.8)}.xb-bc a:hover{color:#fff;text-decoration:underline}
 .xb-bc i{font-style:normal;opacity:.45}.xb-bc span{color:#fff;font-weight:600}
+/* Keep the sticky bar one row: the crumb trail shrinks and the page title gets an ellipsis. */
+.xb-in{flex-wrap:nowrap}.xb-tools{margin-left:auto}
 .xb-tools{display:flex;gap:8px;align-items:center}
 .xb-btn{width:38px;height:38px;display:grid;place-items:center;border-radius:9px;border:1px solid var(--x-line);background:transparent;color:var(--x-mist);cursor:pointer}
 .xb-btn svg{width:18px;height:18px}
-.xb a:focus-visible,.xb button:focus-visible,.xp a:focus-visible,.xs input:focus-visible{outline:3px solid var(--x-sky);outline-offset:2px;border-radius:6px}
+.xb a:focus-visible,.xbc a:focus-visible,.xb button:focus-visible,.xp a:focus-visible,.xs input:focus-visible{outline:3px solid var(--x-sky);outline-offset:2px;border-radius:6px}
 
 .xb .xs{position:relative}
 .xb .xs-box{display:flex;align-items:center;gap:8px;background:var(--x-deeper);border:1px solid var(--x-line);border-radius:9px;padding:0 10px;height:38px;width:min(220px,48vw);color:var(--x-mist);cursor:text}
@@ -55,6 +60,15 @@
 .xp-links a:hover{background:var(--x-orange);color:#fff}
 .xp-meta p a{color:var(--x-sky)}
 
+/* Reading width: each page's .wrap uses --read-width, so every section shares one column (880px, like the books site).
+   The width toggle switches to the full window and is remembered under the books site's "width" key. */
+:root{--read-width:880px}
+:root[data-width=wide]{--read-width:none}
+.width-toggle .i-narrow,:root[data-width=wide] .width-toggle .i-widen{display:none}
+:root[data-width=wide] .width-toggle .i-narrow{display:block}
+.xb .width-toggle[aria-pressed=true]{background:var(--x-sky);border-color:var(--x-sky);color:var(--x-deep)}
+@media (max-width:1099px){.xb .width-toggle{display:none}}
+
 /* Contents sidebar: built from the page's sections. Sticky column on wide screens, a drawer on narrow ones. */
 .xtoc{--t-bg:light-dark(#F4F8FB,#0E1E33);--t-ink:light-dark(#10223A,#E6EEF7);--t-line:light-dark(#D5E1EC,#22405E);--t-act:light-dark(#E3F3FC,#173A5C);
   position:fixed;top:0;left:0;bottom:0;width:260px;overflow-y:auto;z-index:30;box-sizing:border-box;padding:20px 12px 40px;
@@ -63,9 +77,6 @@
 .xtoc a{display:block;padding:7px 10px;border-radius:6px;color:var(--t-ink);text-decoration:none}
 .xtoc a:hover{background:var(--t-act)}
 .xtoc a[aria-current]{background:var(--t-act);font-weight:700;box-shadow:inset 3px 0 0 #FF7A1A}
-.xtoc-bc{display:none;margin:0 0 14px;font-size:13px;line-height:1.6}
-.xtoc-bc a{display:inline;padding:0;color:var(--t-ink);text-decoration:underline}
-.xtoc-bc i{font-style:normal;margin:0 4px;opacity:.6}
 .xtoc-head{display:flex;align-items:flex-start;gap:8px;margin-bottom:12px}
 .xtoc .xtoc-title{flex:1;font-weight:800;font-size:16px;line-height:1.2}
 .xtoc-close{display:none;flex:none;width:34px;height:34px;place-items:center;padding:0;border:1px solid var(--t-line);border-radius:8px;background:transparent;color:var(--t-ink);cursor:pointer}
@@ -89,13 +100,9 @@
   .xtoc.open{transform:none;visibility:visible;transition:transform .2s,visibility 0s}
   .xtoc-close{display:grid}
 }
-/* Phones: keep the sticky bar to one row (menu, logo, search, theme); the breadcrumbs move into the drawer. */
+/* Phones: hide the site name (kept for screen readers) so menu, logo, search and theme fit one row. */
 @media (max-width:700px){
-  .xb-in{flex-wrap:nowrap}
   .xb-brand span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  .xb-bc{display:none}
-  .xb .xs{margin-left:auto}
-  .xtoc-bc{display:block}
 }
 /* Back to top: appears after one screen of scrolling, like the books site. */
 .xtop{position:fixed;right:12px;bottom:12px;z-index:51;border:0;border-radius:8px;padding:10px 14px;background:#10223A;color:#fff;
