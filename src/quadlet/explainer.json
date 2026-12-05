@@ -1,0 +1,21 @@
+{
+  "title": "Quadlet: run Podman containers as systemd services",
+  "summary": "Write a short .container file and systemd runs your Podman container as a service: boot, restarts, auto-updates and debugging, checked on a real Podman machine.",
+  "category": "infrastructure/containers/podman",
+  "also_in": [],
+  "tags": [
+    "containers",
+    "linux",
+    "systemd",
+    "cli"
+  ],
+  "related": [
+    "docker-to-podman",
+    "get-podman-running",
+    "why-podman-is-more-secure"
+  ],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-05"
+}

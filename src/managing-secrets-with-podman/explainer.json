@@ -1,0 +1,21 @@
+{
+  "title": "Secrets in Podman: create, use, rotate",
+  "summary": "Create Podman secrets, hand them to containers as files or environment variables, and rotate them, with what the file driver really stores and what a restart really changes.",
+  "category": "infrastructure/containers/podman",
+  "also_in": [],
+  "tags": [
+    "containers",
+    "security",
+    "linux",
+    "cli"
+  ],
+  "related": [
+    "deploying-with-podman",
+    "quadlet",
+    "why-podman-is-more-secure"
+  ],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-05"
+}

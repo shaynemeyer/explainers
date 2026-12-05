@@ -1,0 +1,22 @@
+{
+  "title": "Deploying with Podman: from a unit file to a running server",
+  "summary": "Run Podman containers on a Linux server: manage it from your laptop, ship Quadlet units and images, health checks that restart, secrets, auto-update and rollback.",
+  "category": "infrastructure/containers/podman",
+  "also_in": [],
+  "tags": [
+    "containers",
+    "linux",
+    "systemd",
+    "cli",
+    "kubernetes"
+  ],
+  "related": [
+    "quadlet",
+    "get-podman-running",
+    "docker-to-podman"
+  ],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-05"
+}

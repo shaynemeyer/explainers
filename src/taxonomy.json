@@ -143,11 +143,14 @@
     },
     "docker-to-podman": {
       "title": "Docker to Podman",
-      "blurb": "Moving a team off Docker: the engine and CLI, why Podman's defaults are safer, then the Docker Desktop app.",
+      "blurb": "Moving a team off Docker: the engine and CLI, why Podman's defaults are safer, the Docker Desktop app, then running containers as systemd services with Quadlet.",
       "items": [
         "docker-to-podman",
         "why-podman-is-more-secure",
-        "docker-desktop-to-podman-desktop"
+        "docker-desktop-to-podman-desktop",
+        "quadlet",
+        "deploying-with-podman",
+        "managing-secrets-with-podman"
       ]
     }
   },

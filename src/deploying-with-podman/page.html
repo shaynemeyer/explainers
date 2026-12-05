@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deploying with Podman: From a Unit File to a Running Server</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical and exact; every claim cites a numbered reference, and local checks say what was run
+   LAYOUT: shape of a deployment, server prep, remote connections, shipping units, health checks, secrets, updates, Kubernetes YAML, checklist, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:20ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.nav .scroll{display:flex;gap:6px;padding:10px max(5vw,16px);max-width:1100px;margin:0 auto;overflow-x:auto}
+.nav a{flex:none;text-decoration:none;padding:8px 14px;border-radius:99px;font-size:14px;font-weight:500;min-height:40px;display:inline-flex;align-items:center}
+.nav a:hover,.nav a:focus-visible{background:var(--skyd);outline:none}
+@media(max-width:900px){.nav{position:static}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.os{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;font:13.5px/1.5 "JetBrains Mono",monospace;white-space:pre;overflow-x:auto;color:var(--ink)}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+.steps{list-style:none;padding:0;margin:14px 0 0;counter-reset:s}
+.steps>li{position:relative;padding:12px 0 12px 52px;border-bottom:1px solid var(--line);max-width:none;counter-increment:s}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:12px;width:36px;height:36px;border-radius:50%;background:var(--or);color:#10223a;font:700 16px Outfit;display:grid;place-items:center}
+.steps h3{margin:4px 0 4px}
+
+.fix{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.fix th,.fix td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.fix th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.fix td:first-child{width:32%}.fix td:nth-child(2){width:22%}
+.fix .where{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;background:var(--skyd);margin:0 4px 4px 0}
+.fix .sh{margin:4px 0}
+@media(max-width:760px){.fix thead{display:none}.fix tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.fix td{display:block;width:auto!important;border:0;padding:6px 0}}
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+.sh pre,code,.out{font-variant-ligatures:none}
+.out.gen{white-space:pre-wrap;overflow-wrap:anywhere}
+.tl{list-style:none;padding:0;margin:14px 0 0}
+.tl li{padding:10px 0 10px 16px;border-left:3px solid var(--sky);margin-left:6px;max-width:none}
+.tl li b{font-family:Outfit;font-size:16px}.tl li span{color:var(--mute);font-size:14px;margin:0 8px 0 6px}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Deploying with Podman: from a unit file to a running server</h1>
+   <p>Podman has no deploy command and no cluster. A Podman deployment is a Linux server, a Quadlet unit file that tells systemd how to run your container, and an image in a registry. This page connects those pieces: managing the server from your laptop, getting files and images onto it, health checks, secrets, updates and rollback.</p>
+   <p>It builds on <a href="../quadlet/">Quadlet</a>. We tested the server side on a Podman machine, not on a fleet of real servers, and the References say exactly what was checked <a class="ref" href="#ref-1">[1]</a>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 420 300" role="img" aria-label="Your laptop pushes an image to a registry and sends a Quadlet file to the server. On the server, systemd runs the container and podman auto-update pulls new images from the registry.">
+    <rect x="10" y="10" width="400" height="280" rx="18" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+    <g font-family="Outfit" font-weight="700" font-size="16" fill="#10223a" text-anchor="middle">
+     <rect x="30" y="40" width="150" height="60" rx="10" fill="#e3f3fc" stroke="#10223a"/><text x="105" y="76">Your laptop</text>
+     <rect x="240" y="40" width="150" height="60" rx="10" fill="#e3f3fc" stroke="#10223a"/><text x="315" y="76">Registry</text>
+     <rect x="30" y="180" width="360" height="90" rx="10" fill="#ff7a1a" stroke="#10223a"/><text x="210" y="208">Linux server</text>
+    </g>
+    <g font-family="Inter" font-size="13" fill="#10223a" text-anchor="middle">
+     <text x="210" y="232">Quadlet unit, run by systemd</text>
+     <text x="210" y="254">podman auto-update pulls new images</text>
+     <text x="210" y="62">push</text>
+     <text x="72" y="150">.container</text><text x="72" y="166">file</text>
+     <text x="355" y="150">pull</text>
+    </g>
+    <path d="M180 70 H238 M105 100 V178 M315 100 V178" stroke="#10223a" stroke-width="2"/>
+   </svg>
+   <figcaption>Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="shape"><div class="wrap">
+ <h2>The shape of a deployment</h2>
+ <p>Everything on the server is ordinary Podman and systemd. A Quadlet file becomes a systemd service that runs your container <a class="ref" href="#ref-2">[2]</a>. <code>podman auto-update</code> pulls newer images and restarts the services that use them <a class="ref" href="#ref-3">[3]</a>. You can copy images straight to a server with <code>podman image scp</code>, but its own docs say that for regular workflows, “using a registry (push from source, pull on destination) is often preferable” <a class="ref" href="#ref-4">[4]</a>.</p>
+ <div class="diag"><div class="bar"><b>From your laptop to a running service</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="d1">flowchart TD
+  B["podman build, then podman push
+(your laptop or CI)"] --> R["registry"]
+  U["web.container file"] -- "ssh / scp, or
+podman quadlet install URL" --> Q["~/.config/containers/systemd/
+on the server"]
+  Q -- "systemctl --user daemon-reload" --> S["web.service"]
+  R -- "first start pulls the image" --> S
+  S --> C["container systemd-web"]
+  A["podman-auto-update.timer"] -- "newer image in registry?" --> R
+  A -- "restart" --> S</pre></div>
+ </div>
+ <p class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-5">[5]</a>.</p>
+</div></section>
+
+<section class="band alt" id="server"><div class="wrap">
+ <h2>Prepare the server</h2>
+ <p>Install Podman from your distribution (see <a href="../get-podman-running/#linux">Get Podman running</a>). Then, as the user that will run the containers:</p>
+ <ol class="steps">
+  <li><h3>Turn on the Podman API socket</h3>
+   <p>The remote client talks to this socket. For a rootless user, it listens at <code>/run/user/${UID}/podman/podman.sock</code> <a class="ref" href="#ref-6">[6]</a>.</p>
+   <div class="sh"><pre>systemctl --user enable --now podman.socket</pre><button type="button">Copy</button></div></li>
+  <li><h3>Enable linger</h3>
+   <p>Without it, the socket doesn't work when the user isn't logged in <a class="ref" href="#ref-6">[6]</a>. It also keeps the user's services running after logout and starts them at boot <a class="ref" href="#ref-7">[7]</a>.</p>
+   <div class="sh"><pre>sudo loginctl enable-linger $USER</pre><button type="button">Copy</button></div></li>
+  <li><h3>Make sure sshd is running</h3>
+   <p>The remote client connects over SSH <a class="ref" href="#ref-6">[6]</a>.</p>
+   <div class="sh"><pre>sudo systemctl enable --now sshd</pre><button type="button">Copy</button></div></li>
+ </ol>
+</div></section>
+
+<section class="band" id="connect"><div class="wrap">
+ <h2>Manage the server from your laptop</h2>
+ <p>The Podman client can run commands on another machine. It connects over SSH, reaches the Podman service through systemd socket activation, and the commands run on the server <a class="ref" href="#ref-6">[6]</a>. The tutorial recommends an <code>ed25519</code> key, because “in some instances, using a <code>rsa</code> key will cause connection issues” <a class="ref" href="#ref-6">[6]</a>.</p>
+ <div class="sh"><pre>ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519
+ssh-copy-id -i ~/.ssh/id_ed25519.pub deploy@server.example.com
+podman system connection add prod --identity ~/.ssh/id_ed25519 \
+  ssh://deploy@server.example.com/run/user/1000/podman/podman.sock
+podman --connection prod ps</pre><button type="button">Copy</button></div>
+ <p>The first connection you add becomes the default <a class="ref" href="#ref-6">[6]</a>. <code>--connection</code> picks one for a single command <a class="ref" href="#ref-8">[8]</a>. Replace <code>1000</code> with the server user's UID, since the path is <code>/run/user/${UID}/podman/podman.sock</code> <a class="ref" href="#ref-6">[6]</a>.</p>
+ <div class="callout"><b>You've already used this.</b> On a Mac, the Podman machine is a connection like any other. On ours, <code>podman system connection list</code> showed <code>podman-machine-default</code> as <code>ssh://core@127.0.0.1:…/run/user/501/podman/podman.sock</code>, with a second <code>-root</code> connection for rootful <a class="ref" href="#ref-1">[1]</a>.</div>
+ <p><b>One limit:</b> the <code>podman quadlet</code> commands don't work through the remote client <a class="ref" href="#ref-9">[9]</a>. Manage unit files on the server itself, as the next section shows.</p>
+</div></section>
+
+<section class="band alt" id="ship"><div class="wrap">
+ <h2>Get the unit file onto the server</h2>
+ <div class="os">
+  <div class="card"><span class="tag">Option 1</span><h3>Copy it over SSH</h3>
+   <p>Rootless units go in <code>~/.config/containers/systemd/</code> <a class="ref" href="#ref-2">[2]</a>. Copy the file there, then reload systemd so the generator creates the service <a class="ref" href="#ref-2">[2]</a>.</p>
+   <div class="sh"><pre>ssh deploy@server.example.com 'mkdir -p ~/.config/containers/systemd'
+scp web.container deploy@server.example.com:.config/containers/systemd/
+ssh deploy@server.example.com 'systemctl --user daemon-reload &amp;&amp; systemctl --user restart web.service'</pre><button type="button">Copy</button></div></div>
+  <div class="card"><span class="tag">Option 2</span><h3>podman quadlet install</h3>
+   <p>Run it on the server. It accepts a local file, a directory, or a web URL, and reloads systemd for you <a class="ref" href="#ref-5">[5]</a>. Since Podman 5.8, one file can hold several Quadlets separated by <code>---</code>, each starting with a <code># FileName=</code> line <a class="ref" href="#ref-10">[10]</a>.</p>
+   <div class="sh"><pre>podman quadlet install https://example.com/deploy/web.container
+podman quadlet install --replace web.container   # update an existing one</pre><button type="button">Copy</button></div></div>
+ </div>
+ <p>We tested <code>podman quadlet install</code> and <code>print</code> with a local file <a class="ref" href="#ref-1">[1]</a>, not with a URL.</p>
+ <h3>Per-server settings without editing the file</h3>
+ <p>Quadlet supports drop-ins like systemd does. For <code>web.container</code>, any <code>.conf</code> file in <code>web.container.d/</code> is merged into it <a class="ref" href="#ref-2">[2]</a>. That lets every server share the same unit while one server, for example, changes its port or restart delay.</p>
+</div></section>
+
+<section class="band" id="health"><div class="wrap">
+ <h2>Health checks that restart the container</h2>
+ <p>A health check runs a command inside the container. <code>HealthOnFailure=</code> says what happens when it fails. The man page says “kill” works best with systemd: the container is killed, and systemd restarts the service <a class="ref" href="#ref-2">[2]</a>. The <code>podman run</code> docs agree: under systemd, use kill or stop instead of restart, so systemd's restart policy takes over <a class="ref" href="#ref-11">[11]</a>.</p>
+ <div class="sh"><pre>[Container]
+Image=docker.io/library/httpd:latest
+HealthCmd=bash -c 'exec 3&lt;&gt;/dev/tcp/127.0.0.1/80'
+HealthInterval=30s
+HealthOnFailure=kill
+
+[Service]
+Restart=always
+RestartSec=10s</pre><button type="button">Copy</button></div>
+ <p class="cap">The <code>httpd</code> image has no <code>curl</code> or <code>wget</code>, so this check uses bash to open a TCP connection to port 80. With it, our test container reported <code>healthy</code> <a class="ref" href="#ref-1">[1]</a>. Use a command that exists in your image.</p>
+ <p><b>Watch the quotes.</b> With double quotes around the <code>bash -c</code> argument, the generator dropped the closing quote, and the check could never pass. With single quotes, the command came through intact <a class="ref" href="#ref-1">[1]</a>. We saw this with Podman 5.7.1, and the man page doesn't describe quoting for <code>HealthCmd</code> <a class="ref" href="#ref-2">[2]</a>. Check what your version generates with the dry run from the <a href="../quadlet/#debug">Quadlet page</a>.</p>
+ <div class="callout"><b>Gotcha: a container that's always unhealthy stops being restarted.</b> We made a health check that always fails. systemd restarted the container 5 times within a few seconds, then logged “Start request repeated too quickly” and marked the service failed <a class="ref" href="#ref-1">[1]</a>. That's systemd's start limit: by default, a unit can start at most 5 times in 10 seconds <a class="ref" href="#ref-12">[12]</a>, and <code>RestartSec</code> waits only 100ms between restarts <a class="ref" href="#ref-13">[13]</a>. With <code>RestartSec=10s</code> added in a drop-in, it kept retrying instead <a class="ref" href="#ref-1">[1]</a>. Units started more often than the limit “are not permitted to start any more” <a class="ref" href="#ref-14">[14]</a>, so set <code>RestartSec</code> on anything with a health check.</div>
+ <p>To clear a failed unit after fixing it, run <code>systemctl --user reset-failed web.service</code>, then start it. We used this in our test <a class="ref" href="#ref-1">[1]</a>.</p>
+</div></section>
+
+<section class="band alt" id="secrets"><div class="wrap">
+ <h2>Secrets</h2>
+ <p>Keep passwords and tokens out of the image and the unit file. Store them with <code>podman secret create</code>, which reads from a file or from standard input <a class="ref" href="#ref-15">[15]</a>. Then reference the secret in the unit with <code>Secret=</code> <a class="ref" href="#ref-2">[2]</a>:</p>
+ <div class="sh"><pre>printf '%s' "$API_TOKEN" | podman secret create api_token -</pre><button type="button">Copy</button></div>
+ <div class="sh"><pre>[Container]
+Secret=api_token,type=env,target=API_TOKEN</pre><button type="button">Copy</button></div>
+ <p>By default a secret is mounted as a file, at <code>/run/secrets/&lt;name&gt;</code>. <code>type=env</code> exposes it as an environment variable instead, named by <code>target</code> <a class="ref" href="#ref-11">[11]</a>. In our test, the value reached the container, and it wasn't in the environment list that <code>podman inspect</code> shows <a class="ref" href="#ref-1">[1]</a>.</p>
+ <p><b>Know where it's stored.</b> We didn't pick a driver, and our secret used the <code>file</code> driver. <code>podman secret inspect --showsecret</code> printed the value in plain text <a class="ref" href="#ref-1">[1]</a>. Anyone who can run Podman as that user can read it.</p>
+ <p>Drivers, rotation, build-time secrets and Kubernetes Secrets are covered in <a href="../managing-secrets-with-podman/">Secrets in Podman</a>.</p>
+</div></section>
+
+<section class="band" id="updates"><div class="wrap">
+ <h2>Updates and rollback</h2>
+ <p>Add <code>AutoUpdate=registry</code> to the unit and push new images under the same tag. <code>podman auto-update</code> pulls an image when the registry's digest differs, then restarts the unit <a class="ref" href="#ref-3">[3]</a>. The image must be a fully qualified reference, like <code>docker.io/library/httpd:latest</code> <a class="ref" href="#ref-3">[3]</a>. Podman ships a timer that runs it daily at midnight <a class="ref" href="#ref-3">[3]</a>, but it was disabled on our machine <a class="ref" href="#ref-1">[1]</a>:</p>
+ <div class="sh"><pre>systemctl --user enable --now podman-auto-update.timer
+podman auto-update --dry-run      # what would update</pre><button type="button">Copy</button></div>
+ <p><b>Rollback is on by default.</b> If restarting the unit fails after an update, Podman goes back to the previous image and restarts again <a class="ref" href="#ref-3">[3]</a>. There's a catch, though. Without a readiness signal, a restart “may succeed even if the container has failed shortly after.” The docs say failure is best detected when the container itself sends the READY message via sd_notify <a class="ref" href="#ref-3">[3]</a>. In Quadlet, <code>Notify=true</code> passes the notification to the container. <code>Notify=healthy</code> waits until the health check passes <a class="ref" href="#ref-2">[2]</a>.</p>
+ <p><b>Unverified:</b> whether <code>Notify=healthy</code> makes <code>podman auto-update</code> roll back when a new image fails its health check. The auto-update docs only mention the container's own READY message. We didn't test rollback.</p>
+</div></section>
+
+<section class="band alt" id="kube"><div class="wrap">
+ <h2>Deploying Kubernetes YAML instead</h2>
+ <p>If you already describe your app as Kubernetes YAML, a <code>.kube</code> Quadlet runs it as a service. Its one required key is <code>Yaml</code>, and the service runs <code>podman kube play</code> <a class="ref" href="#ref-2">[2]</a>. <code>podman kube generate</code> writes that YAML from containers or pods you already run <a class="ref" href="#ref-16">[16]</a>.</p>
+ <div class="sh"><pre># ~/.config/containers/systemd/web.kube
+[Kube]
+Yaml=web.yaml</pre><button type="button">Copy</button></div>
+ <p>We tested this with a one-container Pod in <code>web.yaml</code> next to the unit file. The service started a pod with two containers (Podman's infra container plus ours) and served the page. The generated service used <code>podman kube play --replace</code> to start and <code>podman kube down</code> to stop <a class="ref" href="#ref-1">[1]</a>.</p>
+</div></section>
+
+<section class="band" id="checklist"><div class="wrap">
+ <h2>Deployment checklist</h2>
+ <table class="fix">
+  <thead><tr><th scope="col">Check</th><th scope="col">How</th></tr></thead>
+  <tbody>
+   <tr><td>The server user can run services without being logged in</td><td><code>loginctl enable-linger</code> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-7">[7]</a></td></tr>
+   <tr><td>You can reach the server's Podman</td><td><code>podman --connection prod info</code> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-8">[8]</a></td></tr>
+   <tr><td>The unit file generates a service</td><td><code>systemd-analyze --user --generators=true verify web.service</code> <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td>The image name is fully qualified</td><td>Required for <code>AutoUpdate=registry</code> <a class="ref" href="#ref-3">[3]</a></td></tr>
+   <tr><td>The service starts at boot</td><td><code>[Install]</code> with <code>WantedBy=default.target</code> <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td>Failures are retried, not abandoned</td><td><code>Restart=always</code> plus <code>RestartSec=</code> <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-12">[12]</a></td></tr>
+   <tr><td>Slow image pulls don't time out</td><td>Pre-pull the image, or set <code>TimeoutStartSec=900</code> <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td>Secrets aren't in the unit or the image</td><td><code>podman secret create</code> and <code>Secret=</code> <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td>Updates actually run</td><td><code>systemctl --user is-enabled podman-auto-update.timer</code> <a class="ref" href="#ref-1">[1]</a></td></tr>
+  </tbody>
+ </table>
+</div></section>
+
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="../quadlet/">Quadlet</a><span>Unit files, where they go, boot and restarts.</span></li>
+  <li><a href="https://github.com/podman-container-tools/podman/blob/main/docs/tutorials/remote_client.md">Podman remote-client tutorial</a><span>Socket, SSH keys and connections, step by step.</span></li>
+  <li><a href="https://docs.podman.io/en/latest/markdown/podman-auto-update.1.html">podman-auto-update(1)</a><span>Policies, the timer and rollback.</span></li>
+  <li><a href="https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html">podman-systemd.unit(5)</a><span>Every Quadlet key, including health checks and secrets.</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Checked on an Apple Silicon Mac, 5 December 2026. On the Mac (Podman 6.2.0 client): <code>podman system connection list</code>. Inside the Podman machine (Fedora CoreOS 43.20251110.3.1, Podman 5.7.1), as the rootless user <code>core</code>: <code>podman secret create</code> (driver <code>file</code>); <code>podman quadlet install</code> and <code>print</code> with a local <code>.container</code> file using <code>Secret=…,type=env</code> and a health check of <code>/bin/false</code> with <code>HealthOnFailure=kill</code> and <code>Restart=always</code> (exit 137, 5 restarts, then “Start request repeated too quickly”; <code>StartLimitBurst=5</code>, <code>StartLimitIntervalUSec=10s</code>, <code>RestartUSec=100ms</code>); the same unit with a <code>RestartSec=10s</code> drop-in (kept retrying past 6 restarts); <code>reset-failed</code>; the secret visible to <code>printenv</code> but not in <code>podman inspect</code>’s environment list, and printed by <code>podman secret inspect --showsecret</code>; a bash TCP health check (healthy with single quotes; with double quotes the generated <code>--health-cmd</code> lost its closing quote); the <code>httpd</code> image has no <code>curl</code> or <code>wget</code>; a <code>.kube</code> unit with a relative <code>Yaml=</code> (pod with 2 containers, served “It works!”, generated <code>podman kube play --replace</code> and <code>podman kube down</code>); <code>is-enabled podman-auto-update.timer</code> (disabled). Not checked: a real remote server, <code>podman system connection add</code>, <code>podman.socket</code> on a server, sshd, <code>podman image scp</code>, registry push and pull, <code>podman quadlet install</code> from a URL or a multi-Quadlet file, <code>systemd-analyze verify</code>, auto-update and rollback, <code>Notify=</code>, and Podman 6 on the server side.</li>
+  <li id="ref-2">Podman documentation, podman-systemd.unit(5). https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html</li>
+  <li id="ref-3">Podman documentation, podman-auto-update(1), including <code>--rollback</code>. https://docs.podman.io/en/latest/markdown/podman-auto-update.1.html</li>
+  <li id="ref-4">Podman documentation, podman-image-scp(1). https://docs.podman.io/en/latest/markdown/podman-image-scp.1.html</li>
+  <li id="ref-5">Podman documentation, podman-quadlet-install(1). https://docs.podman.io/en/latest/markdown/podman-quadlet-install.1.html</li>
+  <li id="ref-6">Podman, “Podman remote-client tutorial” (docs/tutorials/remote_client.md). https://github.com/podman-container-tools/podman/blob/main/docs/tutorials/remote_client.md</li>
+  <li id="ref-7">systemd, loginctl(1), <code>enable-linger</code>. https://www.freedesktop.org/software/systemd/man/latest/loginctl.html</li>
+  <li id="ref-8">Podman documentation, podman(1), <code>--connection</code>. https://docs.podman.io/en/latest/markdown/podman.1.html</li>
+  <li id="ref-9">Podman v5.6.0 release notes (August 15, 2025). https://github.com/podman-container-tools/podman/releases/tag/v5.6.0</li>
+  <li id="ref-10">Podman v5.8.0 release notes (February 12, 2026). https://github.com/podman-container-tools/podman/releases/tag/v5.8.0</li>
+  <li id="ref-11">Podman documentation, podman-run(1), <code>--health-on-failure</code> and <code>--secret</code>. https://docs.podman.io/en/latest/markdown/podman-run.1.html</li>
+  <li id="ref-12">systemd, systemd-system.conf(5), <code>DefaultStartLimitIntervalSec=</code> and <code>DefaultStartLimitBurst=</code>. https://www.freedesktop.org/software/systemd/man/latest/systemd-system.conf.html</li>
+  <li id="ref-13">systemd, systemd.service(5), <code>Restart=</code> and <code>RestartSec=</code>. https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html</li>
+  <li id="ref-14">systemd, systemd.unit(5), <code>StartLimitIntervalSec=</code> and <code>StartLimitBurst=</code>. https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html</li>
+  <li id="ref-15">Podman documentation, podman-secret-create(1). https://docs.podman.io/en/latest/markdown/podman-secret-create.1.html</li>
+  <li id="ref-16">Podman documentation, podman-kube-generate(1). https://docs.podman.io/en/latest/markdown/podman-kube-generate.1.html</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html">podman-systemd.unit(5)</a> · <a href="https://github.com/podman-container-tools/podman/blob/main/docs/tutorials/remote_client.md">Podman remote-client tutorial</a> · <a href="https://docs.podman.io/en/latest/markdown/podman-auto-update.1.html">podman-auto-update(1)</a> · systemd documentation · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').map(l => l.replace(/\s+#.*$/, '')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>
+</html>
