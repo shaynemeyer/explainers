@@ -1,0 +1,23 @@
+{
+  "title": "Why Podman is safer by default: rootless and daemonless",
+  "summary": "Docker and Podman can both run rootless. The difference is the default: no root daemon, root in the container mapped to you on the host, and fewer capabilities. Shown with commands and cited to the docs.",
+  "category": "infrastructure/containers/podman",
+  "also_in": [
+    "infrastructure/containers/docker"
+  ],
+  "tags": [
+    "containers",
+    "security",
+    "linux",
+    "deep-dive"
+  ],
+  "related": [
+    "docker-to-podman",
+    "get-podman-running",
+    "podman-on-mac"
+  ],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-05"
+}

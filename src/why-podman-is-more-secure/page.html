@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Why Podman Is Safer by Default: Rootless and Daemonless</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: fair and evidence-first; every claim cites a numbered reference, and our own command output is shown verbatim
+   LAYOUT: the default difference, the daemon, user namespaces, rootful contrast, breakouts, capabilities, fairness, costs, check yours */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:20ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.os{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;font:13.5px/1.5 "JetBrains Mono",monospace;white-space:pre;overflow-x:auto;color:var(--ink)}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+.steps{list-style:none;padding:0;margin:14px 0 0;counter-reset:s}
+.steps>li{position:relative;padding:12px 0 12px 52px;border-bottom:1px solid var(--line);max-width:none;counter-increment:s}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:12px;width:36px;height:36px;border-radius:50%;background:var(--or);color:#10223a;font:700 16px Outfit;display:grid;place-items:center}
+.steps h3{margin:4px 0 4px}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:24%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.card .out{margin-top:8px}
+.out .hl{background:var(--or);color:#10223a;border-radius:3px;padding:0 2px}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Why Podman is safer by default: rootless and daemonless</h1>
+   <p>Docker Engine is built around a long-running daemon, <code>dockerd</code> <a class="ref" href="#ref-1">[1]</a>, and Docker's own docs say it "requires root privileges unless you opt-in" to rootless mode <a class="ref" href="#ref-2">[2]</a>. Podman describes itself as "a simple daemonless tool," and most of its commands "can be run as a regular user, without requiring additional privileges" <a class="ref" href="#ref-5">[5]</a>.</p>
+   <p>Both engines can run either way: Docker has a rootless mode <a class="ref" href="#ref-14">[14]</a>, and Podman can run as root <a class="ref" href="#ref-8">[8]</a>. So the real difference is <b>what you get if you change nothing</b>. This page shows that difference with commands we ran, and cites the docs for everything else.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 440 320" role="img" aria-label="Docker by default: you, then the docker CLI, then dockerd running as root, then a container whose root is root on the host. Podman by default: you, then podman, then conmon running as you, then a container whose root is you on the host.">
+    <rect x="6" y="10" width="208" height="300" rx="16" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+    <rect x="226" y="10" width="208" height="300" rx="16" fill="#10223a"/>
+    <g font-family="Outfit" font-weight="700" font-size="17">
+     <text x="110" y="40" text-anchor="middle" fill="#10223a">Docker default</text>
+     <text x="330" y="40" text-anchor="middle" fill="#ffffff">Podman default</text>
+    </g>
+    <g font-family="Inter" font-size="13" text-anchor="middle">
+     <rect x="30" y="58" width="160" height="38" rx="8" fill="#e3f3fc"/><text x="110" y="82" fill="#10223a">you: docker CLI</text>
+     <rect x="30" y="126" width="160" height="44" rx="8" fill="#ff7a1a"/><text x="110" y="146" fill="#10223a" font-weight="600">dockerd</text><text x="110" y="162" fill="#10223a">runs as root</text>
+     <rect x="30" y="200" width="160" height="58" rx="8" fill="#e3f3fc"/><text x="110" y="222" fill="#10223a">container</text><text x="110" y="240" fill="#10223a">root inside = root</text><text x="110" y="254" fill="#10223a">on the host</text>
+     <path d="M110 96 V122 M110 170 V196" stroke="#10223a" stroke-width="2"/>
+     <text x="110" y="290" fill="#10223a" font-size="12">talks to the daemon's socket</text>
+     <rect x="250" y="58" width="160" height="38" rx="8" fill="#e3f3fc"/><text x="330" y="82" fill="#10223a">you: podman</text>
+     <rect x="250" y="126" width="160" height="44" rx="8" fill="#4fb3e8"/><text x="330" y="146" fill="#10223a" font-weight="600">conmon</text><text x="330" y="162" fill="#10223a">runs as you</text>
+     <rect x="250" y="200" width="160" height="58" rx="8" fill="#e3f3fc"/><text x="330" y="222" fill="#10223a">container</text><text x="330" y="240" fill="#10223a">root inside = you</text><text x="330" y="254" fill="#10223a">on the host</text>
+     <path d="M330 96 V122 M330 170 V196" stroke="#e6eef7" stroke-width="2"/>
+     <text x="330" y="290" fill="#e6eef7" font-size="12">no daemon in between</text>
+    </g>
+   </svg>
+   <figcaption>Docker: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>. Podman: <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-8">[8]</a>. Docker side from its docs; Podman side from our own run.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Three defaults differ. Each gets its own section below.</p>
+ <table class="cmp">
+  <thead><tr><th></th><th>Docker Engine, out of the box</th><th>Podman, run as your user</th></tr></thead>
+  <tbody>
+   <tr><td>Background service</td><td data-h="Docker">A long-running daemon, <code>dockerd</code>, that the CLI talks to through its API <a class="ref" href="#ref-1">[1]</a>. It requires root unless you opt into rootless mode <a class="ref" href="#ref-2">[2]</a>.</td><td data-h="Podman">No daemon <a class="ref" href="#ref-5">[5]</a>. Each container is watched by its own small <code>conmon</code> process <a class="ref" href="#ref-7">[7]</a>, which in our run belonged to the user, not root <a class="ref" href="#ref-8">[8]</a>.</td></tr>
+   <tr><td>Who "root" in a container is on the host</td><td data-h="Docker">User namespaces are "available but not enabled by default" <a class="ref" href="#ref-2">[2]</a>, so container root is not re-mapped unless you set that up <a class="ref" href="#ref-13">[13]</a>.</td><td data-h="Podman">A user namespace is "automatically created for the user" <a class="ref" href="#ref-5">[5]</a>. In our run, container root was the user's own UID on the host <a class="ref" href="#ref-8">[8]</a>.</td></tr>
+   <tr><td>Default capabilities</td><td data-h="Docker">14 <a class="ref" href="#ref-17">[17]</a></td><td data-h="Podman">11 <a class="ref" href="#ref-18">[18]</a>, confirmed in our run <a class="ref" href="#ref-8">[8]</a></td></tr>
+  </tbody>
+ </table>
+ <div class="callout"><b>Scope.</b> Everything here happens on a Linux host. On a Mac or Windows PC, Podman runs containers inside a Linux virtual machine, the Podman machine <a class="ref" href="#ref-22">[22]</a>. Our commands ran in that machine on a Mac <a class="ref" href="#ref-8">[8]</a>. We didn't run Docker; its column comes from Docker's docs and source code.</div>
+</div></section>
+
+<section class="band alt" id="daemon"><div class="wrap">
+ <h2>A root daemon is a big target</h2>
+ <p>With Docker, the <code>docker</code> command is a client. It sends requests to the daemon, and the daemon creates and manages the containers <a class="ref" href="#ref-1">[1]</a>. That makes whoever can talk to the daemon very powerful, and Docker's docs say so directly:</p>
+ <ul>
+  <li>"only trusted users should be allowed to control your Docker daemon" <a class="ref" href="#ref-2">[2]</a>.</li>
+  <li>In a standard install, "The Docker daemon always runs as the root user," and adding yourself to the <code>docker</code> group is one of "two ways to run docker commands without sudo" <a class="ref" href="#ref-3">[3]</a>. The same guide warns: "The <code>docker</code> group grants root-level privileges to the user" <a class="ref" href="#ref-3">[3]</a>.</li>
+  <li>If you start a container with the host's <code>/</code> mounted inside, "the container can alter your host filesystem without any restriction" <a class="ref" href="#ref-2">[2]</a>.</li>
+  <li>By default the daemon listens on "a non-networked UNIX socket," and it can optionally be reached over SSH or TLS <a class="ref" href="#ref-4">[4]</a>.</li>
+ </ul>
+ <p>Podman calls itself "A daemonless, open-source, Linux-native container engine" <a class="ref" href="#ref-6">[6]</a>. The <code>podman</code> command sets up the container and hands it to <code>conmon</code>, "a monitoring program and communication tool between a container manager (like Podman ...) and an OCI runtime (like runc or crun) for a single container" <a class="ref" href="#ref-7">[7]</a>. When we listed the processes in a rootless container, both <code>conmon</code> and the container's process belonged to the ordinary user <code>core</code>. Their parent was that user's own <code>systemd --user</code>, not a root service <a class="ref" href="#ref-8">[8]</a>:</p>
+ <div class="out">USER         PID    PPID COMMAND
+core      698865    1188 conmon
+core      698867  698865 sleep
+
+USER         PID    PPID COMMAND
+core        1188       1 /usr/lib/systemd/systemd --user</div>
+ <div class="diag"><div class="bar"><b>Who starts the container</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">flowchart TB
+  subgraph D["Docker (default)"]
+    DC["docker CLI
+(you)"] -- "API over a socket" --> DD["dockerd
+(root)"]
+    DD --> DX["container"]
+  end
+  subgraph P["Podman (rootless)"]
+    PC["podman
+(you)"] --> PM["conmon
+(you)"]
+    PM --> PX["container"]
+  end</pre></div></div>
+ <p class="cap">Sources: Docker <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>; Podman <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-8">[8]</a>.</p>
+</div></section>
+
+<section class="band" id="user-namespaces"><div class="wrap">
+ <h2>Rootless: root in the container, you on the host</h2>
+ <p>The trick is a Linux feature called a <b>user namespace</b>. "User namespaces isolate security-related identifiers and attributes, in particular, user IDs and group IDs," and "a process can have a normal unprivileged user ID outside a user namespace while at the same time having a user ID of 0 inside the namespace" <a class="ref" href="#ref-9">[9]</a>.</p>
+ <p>Rootless Podman needs a block of spare user IDs to map into the container. They're listed in <code>/etc/subuid</code> (and <code>/etc/subgid</code> for groups) <a class="ref" href="#ref-5">[5]</a>, one line per user in the form <code>USERNAME:UID:RANGE</code> <a class="ref" href="#ref-11">[11]</a> <a class="ref" href="#ref-10">[10]</a>. On the machine we checked it said <code>core:100000:1000000</code> <a class="ref" href="#ref-8">[8]</a>.</p>
+ <p>Here's what a rootless container sees, run as the user <code>core</code> (UID 501) <a class="ref" href="#ref-8">[8]</a>:</p>
+ <div class="sh"><pre>podman run --rm docker.io/library/alpine sh -c 'id; cat /proc/self/uid_map'</pre><button type="button">Copy</button></div>
+ <div class="out">uid=<span class="hl">0(root)</span> gid=0(root) groups=0(root),1(bin),...
+         0        <span class="hl">501</span>          1
+         1     100000    1000000</div>
+ <p>Each <code>uid_map</code> line is three numbers: the first ID inside, the first ID outside, and how many IDs the range covers <a class="ref" href="#ref-9">[9]</a>. So the container's root (0) is UID 501 on the host, the user who ran it. Container UIDs 1 and up land in the spare range from <code>/etc/subuid</code>.</p>
+ <p><code>podman top</code> can show both views at once: <code>user</code> is the user inside the container and <code>huser</code> shows the "user of the processes in the host context" <a class="ref" href="#ref-12">[12]</a>:</p>
+ <div class="out">USER        HUSER       PID         HPID        COMMAND
+root        <span class="hl">501</span>         1           698867      sleep 120</div>
+ <p>The Podman tutorial puts the result plainly: "Rootless Podman is not, and will never be, root; it's not a <code>setuid</code> binary, and gains no privileges when it runs" <a class="ref" href="#ref-11">[11]</a>.</p>
+</div></section>
+
+<section class="band alt" id="rootful"><div class="wrap">
+ <h2>The same check, rootful</h2>
+ <p>For contrast, we ran the same container through the machine's <b>rootful</b> connection, where Podman runs as root <a class="ref" href="#ref-8">[8]</a>:</p>
+ <div class="two">
+  <div class="card"><b>Rootless</b>
+   <div class="out">0        501          1
+1     100000    1000000
+
+USER   HUSER
+root   501</div></div>
+  <div class="card"><b>Rootful</b>
+   <div class="out">0          0 4294967295
+
+USER   HUSER
+root   root</div></div>
+ </div>
+ <p>Rootful, the map is the identity: container root is host root <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-9">[9]</a>. Docker's default is the rootful kind. Its user-namespace support is "available but not enabled by default" <a class="ref" href="#ref-2">[2]</a>. You can turn on <code>userns-remap</code> to "re-map this user to a less-privileged user on the Docker host" <a class="ref" href="#ref-13">[13]</a>, but even then "the daemon itself is running with root privileges" <a class="ref" href="#ref-14">[14]</a>. We didn't run Docker to show its map.</p>
+</div></section>
+
+<section class="band" id="breakouts"><div class="wrap">
+ <h2>Why it matters when something breaks out</h2>
+ <p>Container escapes do happen. On January 31, 2024, runc, one of the OCI runtimes that run containers <a class="ref" href="#ref-7">[7]</a>, published an advisory for "several container breakouts due to internally leaked fds," and it says "all four attacks can lead to full control of the host system" <a class="ref" href="#ref-15">[15]</a>.</p>
+ <p>A user namespace limits what an escaped process starts with: unprivileged outside, even if it's root inside <a class="ref" href="#ref-9">[9]</a>. That's Docker's own reason for offering rootless mode: it exists "to mitigate potential vulnerabilities in the daemon and the container runtime" <a class="ref" href="#ref-14">[14]</a>.</p>
+ <div class="callout"><b>What we can't claim.</b> The runc advisory doesn't say whether rootless containers block those particular attacks <a class="ref" href="#ref-15">[15]</a>, and we didn't test it. For an older runc escape, CVE-2019-5736, Red Hat says the flaw "is mitigated on Red Hat Enterprise Linux 7 if SELinux is in enforcing mode" <a class="ref" href="#ref-16">[16]</a>. Rootless is one layer of defense. It doesn't replace the others or patching.</div>
+</div></section>
+
+<section class="band alt" id="capabilities"><div class="wrap">
+ <h2>Fewer capabilities by default</h2>
+ <p>Linux "divides the privileges traditionally associated with superuser into distinct units, known as capabilities" <a class="ref" href="#ref-19">[19]</a>, and both engines give containers only some of them. "By default Docker drops all capabilities except" a short list <a class="ref" href="#ref-2">[2]</a>. Docker's source code lists 14 <a class="ref" href="#ref-17">[17]</a>. Podman's default list, in <code>containers.conf</code>, has 11 <a class="ref" href="#ref-18">[18]</a>. Our rootless and rootful containers both reported exactly those 11 (<code>CapEff: 00000000800405fb</code>) <a class="ref" href="#ref-8">[8]</a>.</p>
+ <table class="cmp">
+  <thead><tr><th>In Docker's default, not Podman's</th><th>What it allows <a class="ref" href="#ref-19">[19]</a></th></tr></thead>
+  <tbody>
+   <tr><td><code>CAP_MKNOD</code></td><td>"Create special files using mknod(2)."</td></tr>
+   <tr><td><code>CAP_NET_RAW</code></td><td>"Use RAW and PACKET sockets"; "bind to any address for transparent proxying."</td></tr>
+   <tr><td><code>CAP_AUDIT_WRITE</code></td><td>"Write records to kernel auditing log."</td></tr>
+  </tbody>
+ </table>
+ <p class="cap">The other 11 are the same in both: CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_BIND_SERVICE, SETFCAP, SETGID, SETPCAP, SETUID, SYS_CHROOT <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-18">[18]</a>.</p>
+ <p>Either engine lets you undo all this. Podman's docs warn that "Granting additional capabilities increases the privileges of the processes running inside the container," and that "A privileged container turns off the security features that isolate the container from the host" <a class="ref" href="#ref-20">[20]</a>.</p>
+</div></section>
+
+<section class="band" id="fair"><div class="wrap">
+ <h2>Being fair: either engine can do either</h2>
+ <div class="two">
+  <div class="card"><h3>Docker can run rootless</h3>
+   <p>"Rootless mode lets you run the Docker daemon and containers as a non-root user" <a class="ref" href="#ref-14">[14]</a>. You set it up as a separate step with <code>dockerd-rootless-setuptool.sh install</code>, and it needs <code>newuidmap</code>, <code>newgidmap</code> and <code>/etc/subuid</code> entries, the same building blocks Podman uses <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-11">[11]</a>.</p></div>
+  <div class="card"><h3>Podman can run as root</h3>
+   <p>Rootless is how Podman runs for an ordinary user; it "can also be used as non-root user" <a class="ref" href="#ref-5">[5]</a>, which means it can also run as root. Run it with <code>sudo</code>, or use a Podman machine's rootful connection. Then container root is host root, as the rootful check above shows <a class="ref" href="#ref-8">[8]</a>. A Podman machine can be set to prefer rootful with <code>--rootful</code> <a class="ref" href="#ref-22">[22]</a>.</p></div>
+ </div>
+ <p>So "Podman is more secure" is really about defaults. With no extra setup, Podman as your user has no root daemon, maps container root to you, and starts with fewer capabilities. Docker can run rootless too, but you opt in and set it up <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-14">[14]</a>.</p>
+</div></section>
+
+<section class="band alt" id="costs"><div class="wrap">
+ <h2>What rootless costs you</h2>
+ <p>The Podman project keeps a list called "Shortcomings of Rootless Podman" <a class="ref" href="#ref-21">[21]</a>. The ones you're most likely to hit:</p>
+ <ul>
+  <li>"Podman can not create containers that bind to ports &lt; 1024." <a class="ref" href="#ref-21">[21]</a></li>
+  <li>"No support for setting resource limits on systems using cgroups v1." <a class="ref" href="#ref-21">[21]</a></li>
+  <li>"Container images cannot easily be shared with other users." <a class="ref" href="#ref-21">[21]</a></li>
+  <li>"Does not work on NFS or parallel filesystem homedirs (e.g. GPFS)." <a class="ref" href="#ref-21">[21]</a></li>
+  <li>Networking goes through a user-mode tool: "Podman uses pasta (provided by passt) for rootless networking." <a class="ref" href="#ref-11">[11]</a></li>
+ </ul>
+ <p>Docker's rootless mode needs the same user-namespace setup <a class="ref" href="#ref-14">[14]</a>. We haven't compared its limits item by item.</p>
+</div></section>
+
+<section class="band" id="check"><div class="wrap">
+ <h2>Check your own setup</h2>
+ <h3>Podman</h3>
+ <div class="sh"><pre>podman info --format '{{.Host.Security.Rootless}}'   # true means rootless
+podman run --rm docker.io/library/alpine cat /proc/self/uid_map
+podman run -d --name t docker.io/library/alpine sleep 60
+podman top t user huser                                # inside user vs host user
+podman rm -f t</pre><button type="button">Copy</button></div>
+ <p class="cap">We ran these against a Podman machine on a Mac <a class="ref" href="#ref-8">[8]</a>. <code>huser</code> is described in <a class="ref" href="#ref-12">[12]</a>.</p>
+ <h3>Docker</h3>
+ <div class="sh"><pre>docker info   # look under "Security Options" for: rootless</pre><button type="button">Copy</button></div>
+ <p class="cap">Docker's docs show <code>rootless</code> listed under Security Options when connected to a rootless daemon <a class="ref" href="#ref-14">[14]</a>. Not run by us: Docker wasn't installed on the test machine.</p>
+</div></section>
+
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://github.com/podman-container-tools/podman/blob/main/docs/tutorials/rootless_tutorial.md">Podman rootless tutorial</a><span>Setting up /etc/subuid, volumes and networking.</span></li>
+  <li><a href="https://github.com/podman-container-tools/podman/blob/main/rootless.md">Shortcomings of rootless Podman</a><span>The full list of limits.</span></li>
+  <li><a href="https://docs.docker.com/engine/security/">Docker Engine security</a><span>Docker's own account of the daemon attack surface.</span></li>
+  <li><a href="https://docs.docker.com/engine/security/rootless/">Docker rootless mode</a><span>How to run Docker without root.</span></li>
+  <li><a href="https://man7.org/linux/man-pages/man7/user_namespaces.7.html">user_namespaces(7)</a><span>How UID mapping works in the kernel.</span></li>
+  <li><a href="../docker-to-podman/">Docker to Podman</a><span>Moving your workflow across.</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Docker, "Docker Engine overview." https://docs.docker.com/engine/</li>
+  <li id="ref-2">Docker, "Docker Engine security": daemon attack surface, capabilities, other kernel security features. https://docs.docker.com/engine/security/</li>
+  <li id="ref-3">Docker, "Linux post-installation steps for Docker Engine," Manage Docker as a non-root user. https://docs.docker.com/engine/install/linux-postinstall/</li>
+  <li id="ref-4">Docker, "Protect the Docker daemon socket." https://docs.docker.com/engine/security/protect-access/</li>
+  <li id="ref-5">Podman, podman(1), Description and Rootless mode. https://docs.podman.io/en/latest/markdown/podman.1.html</li>
+  <li id="ref-6">Podman project home page. https://podman.io/</li>
+  <li id="ref-7">conmon README, "An OCI container runtime monitor." https://github.com/containers/conmon</li>
+  <li id="ref-8">Checked on an Apple Silicon Mac, 5 December 2026: Podman 6.2.0 client (Homebrew), Podman 5.7.1 in the Podman machine (Fedora CoreOS 43, kernel 6.17.7). Ran <code>podman info</code> (rootless true), <code>podman system connection list</code> (rootless default, rootful connection available), <code>id</code> and <code>cat /etc/subuid</code> in the machine, <code>id</code>, <code>/proc/self/uid_map</code> and <code>CapEff</code> in an Alpine container over both connections, <code>podman top ... user huser</code>, and <code>ps</code> for conmon and its parent. Not checked: Docker (not installed), Linux hosts outside the Podman machine, Windows.</li>
+  <li id="ref-9">Linux man-pages, user_namespaces(7). https://man7.org/linux/man-pages/man7/user_namespaces.7.html</li>
+  <li id="ref-10">Linux man-pages, subuid(5). https://man7.org/linux/man-pages/man5/subuid.5.html</li>
+  <li id="ref-11">Podman, "Basic Setup and Use of Podman in a Rootless environment." https://github.com/podman-container-tools/podman/blob/main/docs/tutorials/rootless_tutorial.md</li>
+  <li id="ref-12">Podman, podman-top(1). https://docs.podman.io/en/latest/markdown/podman-top.1.html</li>
+  <li id="ref-13">Docker, "Isolate containers with a user namespace." https://docs.docker.com/engine/security/userns-remap/</li>
+  <li id="ref-14">Docker, "Rootless mode." https://docs.docker.com/engine/security/rootless/</li>
+  <li id="ref-15">runc security advisory GHSA-xr7r-f8xq-vfvv (CVE-2024-21626), "several container breakouts due to internally leaked fds." https://github.com/opencontainers/runc/security/advisories/GHSA-xr7r-f8xq-vfvv</li>
+  <li id="ref-16">Red Hat, CVE-2019-5736, Mitigation. https://access.redhat.com/security/cve/cve-2019-5736</li>
+  <li id="ref-17">Moby (Docker Engine) source, <code>daemon/pkg/oci/caps/defaults.go</code> at commit c74ba95. https://github.com/moby/moby/blob/c74ba95583051d0d49280d242b3b72bc3e54693d/daemon/pkg/oci/caps/defaults.go</li>
+  <li id="ref-18">containers.conf(5), <code>default_capabilities</code>. https://github.com/podman-container-tools/container-libs/blob/main/common/docs/containers.conf.5.md</li>
+  <li id="ref-19">Linux man-pages, capabilities(7). https://man7.org/linux/man-pages/man7/capabilities.7.html</li>
+  <li id="ref-20">Podman, podman-run(1), <code>--cap-add</code> and <code>--privileged</code>. https://docs.podman.io/en/latest/markdown/podman-run.1.html</li>
+  <li id="ref-21">Podman, "Shortcomings of Rootless Podman." https://github.com/podman-container-tools/podman/blob/main/rootless.md</li>
+  <li id="ref-22">Podman, podman-machine-init(1), <code>--rootful</code>. https://docs.podman.io/en/latest/markdown/podman-machine-init.1.html</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://docs.docker.com/engine/security/">Docker Engine security</a> · <a href="https://docs.docker.com/engine/security/rootless/">Docker rootless mode</a> · <a href="https://docs.podman.io/en/latest/markdown/podman.1.html">podman(1)</a> · <a href="https://github.com/podman-container-tools/podman/blob/main/rootless.md">Shortcomings of rootless Podman</a> · <a href="https://man7.org/linux/man-pages/man7/user_namespaces.7.html">user_namespaces(7)</a> · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').map(l => l.replace(/\s+#.*$/, '')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>
+</html>
