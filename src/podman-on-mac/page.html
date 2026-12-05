@@ -304,7 +304,7 @@ on Mac"]
  <div>
   <h2>Machine lifecycle</h2>
   <p>The machine moves through a few states. The one to watch: "Removing a machine results in losing your containers" <a class="ref" href="#ref-1">[1]</a>. <code>podman machine rm</code> deletes the VM's "image file on the filesystem" <a class="ref" href="#ref-14">[14]</a>, and that's where the containers live. Stopping is safe: a container we created in August 2026 was still there after later machine restarts <a class="ref" href="#ref-2">[2]</a>.</p>
-  <p>Updating the VM's OS, per the 2021 article, meant following Fedora CoreOS's update docs, or removing and re-initializing the machine <a class="ref" href="#ref-1">[1]</a>. Podman 6 added <code>podman machine os update</code> <a class="ref" href="#ref-5">[5]</a>.</p>
+  <p>Updating the VM's OS, per the 2021 article, meant following Fedora CoreOS's update docs, or removing and re-initializing the machine <a class="ref" href="#ref-1">[1]</a>. Podman 6 added a command for it <a class="ref" href="#ref-5">[5]</a>: <code>podman machine os upgrade</code> <a class="ref" href="#ref-15">[15]</a>. The 6.0 release notes call it <code>os update</code>, but on our Mac only <code>upgrade</code> exists <a class="ref" href="#ref-2">[2]</a>.</p>
  </div>
  <div class="diag"><div class="bar"><b>States</b><button class="btn" data-copy="d6">Copy Mermaid</button></div>
 <div class="mm"><pre class="mermaid" id="d6">stateDiagram-v2
@@ -339,7 +339,7 @@ th{font-family:Outfit;font-weight:600;font-size:15px}
    <tr><td data-l="Question">Direct host access to service sockets?</td><td data-l="2021"><span class="pill w">In progress</span></td><td data-l="Detail">“We are working on this.”</td><td data-l="Now">The machine's API socket is on the Mac, under the user's temporary folder <a class="ref" href="#ref-2">[2]</a>.</td></tr>
    <tr><td data-l="Question">Install without Homebrew?</td><td data-l="2021"><span class="pill w">In progress</span></td><td data-l="Detail">Alternative packaging planned, no timetable.</td><td data-l="Now">A pkg installer; Podman's docs list Homebrew as “Not recommended” <a class="ref" href="#ref-13">[13]</a>.</td></tr>
    <tr><td data-l="Question">GUI / menu bar app?</td><td data-l="2021"><span class="pill w">In progress</span></td><td data-l="Detail">Cockpit suggested meanwhile.</td><td data-l="Now">Podman Desktop can create and manage machines <a class="ref" href="#ref-11">[11]</a>.</td></tr>
-   <tr><td data-l="Question">Update the VM OS?</td><td data-l="2021"><span class="pill y">Manual</span></td><td data-l="Detail">Follow FCOS update docs, or remove and re-init (containers lost).</td><td data-l="Now"><code>podman machine os update</code>, added in Podman 6 <a class="ref" href="#ref-5">[5]</a>.</td></tr>
+   <tr><td data-l="Question">Update the VM OS?</td><td data-l="2021"><span class="pill y">Manual</span></td><td data-l="Detail">Follow FCOS update docs, or remove and re-init (containers lost).</td><td data-l="Now"><code>podman machine os upgrade</code> <a class="ref" href="#ref-15">[15]</a>, added in Podman 6 <a class="ref" href="#ref-5">[5]</a>.</td></tr>
   </tbody></table></div>
 </div></section>
 
@@ -405,7 +405,7 @@ footer{font-size:14px;color:var(--mute)}footer a{color:inherit}
  <h2>References</h2>
  <ol class="refs">
   <li id="ref-1">Brent Baude, “How Podman runs on Macs and other container FAQs,” Red Hat blog, October 18, 2021. https://www.redhat.com/en/blog/podman-mac-machine-architecture</li>
-  <li id="ref-2">Checked on an Apple Silicon Mac, 5 December 2026: Podman 6.2.0 client (Homebrew), machine <code>podman-machine-default</code> (provider applehv, created 31 December 2025), machine OS Fedora CoreOS 43 (<code>VERSION="43.20251110.3.1 (CoreOS)"</code>) booted from <code>quay.io/podman/machine-os:5.7</code>, Podman 5.7.1 inside. Checked: <code>podman machine ls</code> and <code>inspect</code>; <code>podman system connection ls</code> (ssh:// URIs for <code>core</code> and <code>root</code>); the files in the machine's config and data folders (<code>.json</code>, <code>.ign</code>, disk image); running processes (<code>gvproxy</code>, <code>vfkit</code>); <code>podman.socket</code> for root and the user; <code>podman run -p 18080:80 nginx</code>, then <code>lsof</code> (gvproxy listening on 18080) and <code>curl</code> (200); a container created in August 2026 still present after the machine's last start on 25 November 2026. Not checked: the libkrun provider, Intel Macs, QEMU, <code>podman machine os update</code>, what notifies gvproxy of ports today.</li>
+  <li id="ref-2">Checked on an Apple Silicon Mac, 5 December 2026: Podman 6.2.0 client (Homebrew), machine <code>podman-machine-default</code> (provider applehv, created 31 December 2025), machine OS Fedora CoreOS 43 (<code>VERSION="43.20251110.3.1 (CoreOS)"</code>) booted from <code>quay.io/podman/machine-os:5.7</code>, Podman 5.7.1 inside. Checked: <code>podman machine ls</code> and <code>inspect</code>; <code>podman system connection ls</code> (ssh:// URIs for <code>core</code> and <code>root</code>); the files in the machine's config and data folders (<code>.json</code>, <code>.ign</code>, disk image); running processes (<code>gvproxy</code>, <code>vfkit</code>); <code>podman.socket</code> for root and the user; <code>podman run -p 18080:80 nginx</code>, then <code>lsof</code> (gvproxy listening on 18080) and <code>curl</code> (200); a container created in August 2026 still present after the machine's last start on 25 November 2026. Not checked: the libkrun provider, Intel Macs, QEMU, running <code>podman machine os upgrade</code> (we only checked <code>podman machine os --help</code>, which lists <code>apply</code> and <code>upgrade</code>, and that <code>os update</code> is rejected), what notifies gvproxy of ports today.</li>
   <li id="ref-3">Podman v5.0.0 release notes (March 19, 2024). https://github.com/podman-container-tools/podman/releases/tag/v5.0.0</li>
   <li id="ref-4">Podman v5.2.0 release notes (August 2, 2024). https://github.com/podman-container-tools/podman/releases/tag/v5.2.0</li>
   <li id="ref-5">Podman v6.0.0 release notes (June 24, 2026). https://github.com/podman-container-tools/podman/releases/tag/v6.0.0</li>
@@ -418,6 +418,7 @@ footer{font-size:14px;color:var(--mute)}footer a{color:inherit}
   <li id="ref-12">Podman, podman-system-service(1). https://docs.podman.io/en/latest/markdown/podman-system-service.1.html</li>
   <li id="ref-13">Podman, “Podman Installation Instructions”. https://podman.io/docs/installation</li>
   <li id="ref-14">Podman, podman-machine-rm(1). https://docs.podman.io/en/latest/markdown/podman-machine-rm.1.html</li>
+  <li id="ref-15">Podman, podman-machine-os-upgrade(1). https://docs.podman.io/en/latest/markdown/podman-machine-os-upgrade.1.html</li>
  </ol>
 </div></section>
 

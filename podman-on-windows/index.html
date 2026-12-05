@@ -423,7 +423,7 @@ virtualization"]
 .cheat{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px}
 .cmd{background:#10223a;color:#e6eef7;border-radius:12px;padding:14px 16px}
 .cmd code{background:none;color:#4fb3e8;padding:0;font-size:13.5px;display:block;margin-bottom:6px}
-.cmd p{margin:0;font-size:14.5px;color:#b8c8da}.cmd .ref{color:#b8c8da}
+.cmd p{margin:0;font-size:14.5px;color:#b8c8da}.cmd .ref{color:#b8c8da}.cmd .mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.92em;color:#e6eef7}
 </style>
 <section class="band" id="cheat"><div class="wrap">
  <h2>Cheat sheet</h2>
@@ -436,7 +436,7 @@ virtualization"]
   <div class="cmd"><code>wsl -l -v</code><p>List WSL distros and whether each is running.</p></div>
   <div class="cmd"><code>podman machine ssh</code><p>Open a shell inside the Podman distro.</p></div>
   <div class="cmd"><code>podman machine rm</code><p>Delete the machine and its files (asks first).</p></div>
-  <div class="cmd"><code>wsl --update</code><p>Update WSL <a class="ref" href="#ref-7">[7]</a>; Podman needs v2.5.1 or later <a class="ref" href="#ref-1">[1]</a>. The machine OS update command isn't supported on WSL <a class="ref" href="#ref-19">[19]</a>.</p></div>
+  <div class="cmd"><code>wsl --update</code><p>Update WSL <a class="ref" href="#ref-7">[7]</a>; Podman needs v2.5.1 or later <a class="ref" href="#ref-1">[1]</a>. The <span class="mono">podman machine os upgrade</span> command isn't supported on WSL <a class="ref" href="#ref-20">[20]</a>.</p></div>
  </div>
  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-19">[19]</a>.</p>
 </div></section>
@@ -494,6 +494,7 @@ footer{font-size:14px;color:var(--mute)}footer a{color:inherit}
   <li id="ref-17">Podman documentation, podman-volume-create(1), <code>local</code> driver. https://docs.podman.io/en/latest/markdown/podman-volume-create.1.html</li>
   <li id="ref-18">Checked on an Apple Silicon Mac with Podman 6.2.0, 5 December 2026: <code>podman system connection list</code> (rootless and rootful connections, user <code>core</code>) and a named volume's mount point inside the VM. Nothing on this page was run on Windows.</li>
   <li id="ref-19">Podman v6.0.0 release notes (June 24, 2026). https://github.com/podman-container-tools/podman/releases/tag/v6.0.0</li>
+  <li id="ref-20">Podman, podman-machine-os-upgrade(1) (“not supported with the WSL machine provider”). https://docs.podman.io/en/latest/markdown/podman-machine-os-upgrade.1.html</li>
  </ol>
 </div></section>
 

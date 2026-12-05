@@ -175,7 +175,7 @@ podman --version</pre><button type="button">Copy</button></div>
    <p>Podman's docs say Homebrew is “not recommended” because it's community-maintained and they “cannot guarantee the stability” of that install <a class="ref" href="#ref-1">[1]</a>.</p>
    <div class="sh"><pre>brew install podman
 podman --version</pre><button type="button">Copy</button></div>
-   <p>Upgrade later with <code>brew upgrade podman</code> <a class="ref" href="#ref-6">[6]</a>. If <code>podman machine start</code> later says “The system helper service is not installed,” see <a href="#troubleshooting">Troubleshooting</a>.</p>
+   <p>Upgrade later with <code>brew update</code>, then <code>brew upgrade podman</code> <a class="ref" href="#ref-6">[6]</a>. If <code>podman machine start</code> later says “The system helper service is not installed,” see <a href="#troubleshooting">Troubleshooting</a>.</p>
   </div>
  </div>
  <p>Next: <a href="#first-run">First run</a>.</p>
@@ -320,7 +320,7 @@ podman system migrate</pre><button type="button">Copy</button></div></td></tr>
   <li id="ref-14">Podman documentation, podman-run(1), <code>--rm</code>. https://docs.podman.io/en/latest/markdown/podman-run.1.html</li>
   <li id="ref-15">Podman source, <code>cmd/podman/root.go</code> (the “Cannot connect to Podman” message). https://github.com/podman-container-tools/podman/blob/main/cmd/podman/root.go</li>
   <li id="ref-16">Podman, “A list of common issues and solutions for Podman” (troubleshooting.md), entries 3, 9, 10, 12, 17, 19 and 48. https://github.com/podman-container-tools/podman/blob/main/troubleshooting.md</li>
-  <li id="ref-17">containers/image, containers-registries.conf(5) (repository archived November 2026, still the published reference). https://github.com/containers/image/blob/main/docs/containers-registries.conf.5.md</li>
+  <li id="ref-17">container-libs, containers-registries.conf(5) (the current copy; the older containers/image repository is archived). https://github.com/podman-container-tools/container-libs/blob/main/image/docs/containers-registries.conf.5.md</li>
   <li id="ref-18">Podman documentation, podman-logout(1). https://docs.podman.io/en/latest/markdown/podman-logout.1.html</li>
   <li id="ref-19">systemd, loginctl(1), <code>enable-linger</code>. https://www.freedesktop.org/software/systemd/man/latest/loginctl.html</li>
   <li id="ref-20">Quay.io, <code>podman/hello</code> image repository. https://quay.io/repository/podman/hello</li>
