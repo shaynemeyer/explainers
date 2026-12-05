@@ -4,12 +4,12 @@ Short, visual deep dives into cloud, infrastructure and developer tooling, hoste
 [shaynemeyer.github.io/explainers](https://shaynemeyer.github.io/explainers/). The companion to
 [the books site](https://shaynemeyer.github.io/books/).
 
-| Explainer | Topic | Series |
-| --- | --- | --- |
-| How Podman runs on Macs | Infrastructure › Containers › Podman | Podman under the hood, part 1 |
-| How Podman runs on Windows | Infrastructure › Containers › Podman | Podman under the hood, part 2 |
-| Docker to Podman | Infrastructure › Containers › Podman (also Docker) | Docker to Podman, part 1 |
-| Docker Desktop to Podman Desktop | Infrastructure › Containers › Podman (also Docker) | Docker to Podman, part 2 |
+| Explainer                        | Topic                                              | Series                        |
+| -------------------------------- | -------------------------------------------------- | ----------------------------- |
+| How Podman runs on Macs          | Infrastructure › Containers › Podman               | Podman under the hood, part 1 |
+| How Podman runs on Windows       | Infrastructure › Containers › Podman               | Podman under the hood, part 2 |
+| Docker to Podman                 | Infrastructure › Containers › Podman (also Docker) | Docker to Podman, part 1      |
+| Docker Desktop to Podman Desktop | Infrastructure › Containers › Podman (also Docker) | Docker to Podman, part 2      |
 
 ## How the site fits together
 
@@ -119,14 +119,14 @@ cd .. && python3 -m http.server 8000
 }
 ```
 
-| Field | Meaning |
-| --- | --- |
-| `category` | The one home topic: a path from `taxonomy.json`. Sets breadcrumbs. |
-| `also_in` | Other topics where it's cross-listed. Optional. |
-| `tags` | From the vocabulary in `taxonomy.json`. |
-| `related` | Slugs to suggest in the footer. Optional; the footer fills in by shared tags. |
-| `date`, `sequence` | Newest first; `sequence` breaks ties on the same day. |
-| `draft` | `true` keeps it out of the build. |
+| Field              | Meaning                                                                       |
+| ------------------ | ----------------------------------------------------------------------------- |
+| `category`         | The one home topic: a path from `taxonomy.json`. Sets breadcrumbs.            |
+| `also_in`          | Other topics where it's cross-listed. Optional.                               |
+| `tags`             | From the vocabulary in `taxonomy.json`.                                       |
+| `related`          | Slugs to suggest in the footer. Optional; the footer fills in by shared tags. |
+| `date`, `sequence` | Newest first; `sequence` breaks ties on the same day.                         |
+| `draft`            | `true` keeps it out of the build.                                             |
 
 ## Publish
 

@@ -14,9 +14,11 @@
 ## Building the Site
 
 - After changing anything in `src/` or `tools/`, rebuild with:
-  ```sh
+
+  ```shell
   python3 tools/build.py --strict
   ```
+
 - Never edit generated files (`index.html`, `<slug>/index.html`, `topics/`, `tags/`, `series/`, `browse/`, `search.json`, `404.html`) by hand. Edit `src/` and rebuild.
 
 ## Organizing Explainers
