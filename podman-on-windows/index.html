@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How Podman Runs on Windows</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clear engineering explainer, mirror of the Mac page
+   IDEA: a cutaway of Windows — WSL2's one shared Linux VM, with Podman's distro living inside it
+   PICTURE: Windows host > WSL2 utility VM (shared kernel) > podman-machine-default distro > container, named pipes on the left
+   COLOR and TYPE: sky band, deep ink, orange for traffic; Outfit + Inter
+   LAYOUT: hero cutaway, five parts, then one section per command and per boundary */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+p{max-width:68ch}code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere;background:var(--skyd);padding:1px 6px;border-radius:5px}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/infrastructure/">Infrastructure</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/containers/">Containers</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/containers/podman/">Podman</a><i aria-hidden="true">›</i><span>How Podman runs on Windows</span></nav>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><!-- /site:top -->
+
+<style>
+.hero{background:var(--sky);color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(34px,4.6vw,52px)}.hero p{font-size:17px}.src{font-size:14px;opacity:.85}
+.hero svg{width:100%;height:auto;display:block}
+.flow{stroke-dasharray:6 6;animation:dash 1.4s linear infinite}@keyframes dash{to{stroke-dashoffset:-24}}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band hero"><div class="wrap">
+ <div>
+  <h1>On Windows, Podman moves into WSL2</h1>
+  <p>Same problem as on a Mac — containers need Linux — but a different answer. Instead of booting its own VM, Podman imports a small Fedora distribution into <b>WSL2</b>, the Linux layer already built into Windows. A helper called <b>win-sshproxy</b> exposes it on Windows named pipes, including Docker's own pipe, so Docker tools work without setting <code>DOCKER_HOST</code>.</p>
+  <p class="src">Part 2 of the Podman series — the Windows twin of “How Podman runs on Macs.”</p>
+ </div>
+ <figure style="margin:0">
+ <svg viewBox="0 0 640 450" role="img" aria-label="Cutaway: the Windows host runs PowerShell and win-sshproxy, which listens on named pipes. Inside WSL2's single utility VM, a shared Linux kernel hosts the podman-machine-default distribution and any other distributions such as Ubuntu. Containers run inside podman-machine-default, and their ports reach Windows localhost.">
+  <defs>
+   <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#10223a"/></marker>
+   <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff7a1a"/></marker>
+  </defs>
+  <rect x="14" y="22" width="612" height="390" rx="16" fill="#10223a" opacity=".12"/>
+  <rect x="8" y="12" width="612" height="390" rx="16" fill="#fff" stroke="#10223a" stroke-width="2"/>
+  <g fill="#4fb3e8"><rect x="26" y="26" width="9" height="9"/><rect x="37" y="26" width="9" height="9"/><rect x="26" y="37" width="9" height="9"/><rect x="37" y="37" width="9" height="9"/></g>
+  <text x="58" y="42" font-family="Outfit" font-weight="600" font-size="15" fill="#10223a">Windows host</text>
+  <!-- PowerShell -->
+  <rect x="26" y="66" width="186" height="76" rx="8" fill="#012456"/>
+  <text x="38" y="90" font-family="JetBrains Mono" font-size="11.5" fill="#e6eef7">PS&gt; podman run -d</text>
+  <text x="38" y="106" font-family="JetBrains Mono" font-size="11.5" fill="#e6eef7">  -p 8080:80 nginx</text>
+  <text x="38" y="130" font-family="Inter" font-weight="600" font-size="12" fill="#4fb3e8">podman.exe / docker.exe</text>
+  <!-- pipes -->
+  <rect x="26" y="164" width="186" height="98" rx="10" fill="#f4f8fb" stroke="#10223a" stroke-width="1.4"/>
+  <text x="38" y="186" font-family="Inter" font-weight="600" font-size="12" fill="#10223a">named pipes</text>
+  <rect x="38" y="196" width="162" height="22" rx="11" fill="#fff" stroke="#c5d4e3"/><text x="48" y="211" font-family="JetBrains Mono" font-size="10.5" fill="#10223a">podman-machine-default</text>
+  <rect x="38" y="226" width="162" height="22" rx="11" fill="#ffe5d0" stroke="#ff7a1a"/><text x="48" y="241" font-family="JetBrains Mono" font-size="10.5" fill="#8a3a06">docker_engine</text>
+  <rect x="226" y="190" width="70" height="56" rx="10" fill="#10223a"/><text x="261" y="214" text-anchor="middle" font-family="Inter" font-weight="600" font-size="11" fill="#fff">win-ssh</text><text x="261" y="229" text-anchor="middle" font-family="Inter" font-weight="600" font-size="11" fill="#fff">proxy</text>
+  <!-- browser -->
+  <rect x="26" y="292" width="186" height="86" rx="10" fill="#f4f8fb" stroke="#10223a" stroke-width="1.4"/>
+  <rect x="38" y="304" width="162" height="22" rx="11" fill="#fff" stroke="#c5d4e3"/><text x="50" y="319" font-family="JetBrains Mono" font-size="11" fill="#10223a">localhost:8080</text>
+  <text x="38" y="360" font-family="Inter" font-weight="600" font-size="12" fill="#10223a">your browser</text>
+  <!-- WSL2 VM -->
+  <rect x="318" y="56" width="288" height="330" rx="14" fill="#10223a"/>
+  <text x="334" y="80" font-family="Outfit" font-weight="600" font-size="14.5" fill="#fff">WSL2 utility VM</text>
+  <rect x="334" y="352" width="256" height="24" rx="6" fill="#1d3a5c"/><text x="462" y="368" text-anchor="middle" font-family="Inter" font-size="11.5" fill="#9fb3c8">one shared Linux kernel</text>
+  <rect x="334" y="92" width="170" height="252" rx="10" fill="#4fb3e8"/>
+  <text x="346" y="112" font-family="Outfit" font-weight="600" font-size="12.5" fill="#10223a">podman-machine-default</text>
+  <text x="346" y="128" font-family="Inter" font-size="10.5" fill="#10223a">Fedora distro</text>
+  <rect x="346" y="140" width="146" height="30" rx="6" fill="#10223a"/><text x="419" y="160" text-anchor="middle" font-family="Inter" font-size="11" fill="#e6eef7">podman.sock</text>
+  <rect x="346" y="186" width="146" height="146" rx="8" fill="#fff"/>
+  <text x="358" y="206" font-family="Inter" font-size="10.5" fill="#4a5d75">container</text>
+  <g fill="#10223a"><rect x="358" y="214" width="56" height="14" rx="3"/><rect x="420" y="214" width="60" height="14" rx="3" opacity=".6"/><rect x="358" y="234" width="44" height="14" rx="3" opacity=".6"/><rect x="408" y="234" width="72" height="14" rx="3"/></g>
+  <text x="358" y="318" font-family="JetBrains Mono" font-weight="500" font-size="12.5" fill="#10223a">nginx :80</text>
+  <rect x="514" y="92" width="76" height="252" rx="10" fill="#1d3a5c" stroke="#4fb3e8" stroke-dasharray="4 3"/>
+  <text x="552" y="208" text-anchor="middle" font-family="Inter" font-size="11" fill="#9fb3c8">Ubuntu</text><text x="552" y="224" text-anchor="middle" font-family="Inter" font-size="11" fill="#9fb3c8">(your other</text><text x="552" y="240" text-anchor="middle" font-family="Inter" font-size="11" fill="#9fb3c8">distros)</text>
+  <!-- arrows -->
+  <path class="flow" d="M118 142 V164" stroke="#10223a" stroke-width="2.2" fill="none" marker-end="url(#ah)"/>
+  <path class="flow" d="M200 218 H226" stroke="#10223a" stroke-width="2.2" fill="none" marker-end="url(#ah)"/>
+  <path class="flow" d="M296 218 C320 218 320 155 344 155" stroke="#10223a" stroke-width="2.2" fill="none" marker-end="url(#ah)"/>
+  <rect x="282" y="166" width="34" height="18" rx="9" fill="#fff"/><text x="299" y="179" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-weight="600" font-size="11" fill="#10223a">SSH</text>
+  <path class="flow" d="M212 316 H356" stroke="#ff7a1a" stroke-width="2.6" fill="none" marker-end="url(#ao)"/>
+  <text x="262" y="306" font-family="Inter" font-weight="600" font-size="11" fill="#b4520a">WSL forwards</text>
+  <text x="314" y="432" text-anchor="middle" font-family="Inter" font-size="12" fill="#10223a">Black = commands · Orange = container traffic</text>
+ </svg>
+ </figure>
+</div></header>
+
+<style>
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.nav .scroll{display:flex;gap:6px;padding:10px max(5vw,16px);max-width:1240px;margin:0 auto}
+.nav a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:99px;font-size:14px;font-weight:500;min-height:40px;display:inline-flex;align-items:center}
+.nav a:hover,.nav a:focus-visible{background:var(--skyd);outline:none}
+@media(max-width:900px){.nav{position:static}}
+</style>
+<nav class="nav"><div class="scroll">
+ <a href="#parts">The 5 parts</a><a href="#vs-mac">Windows vs Mac</a><a href="#big-picture">Big picture</a><a href="#init">machine init</a><a href="#start">machine start</a><a href="#pipes">Named pipes</a><a href="#network">Networking</a><a href="#files">Files</a><a href="#provider">WSL or Hyper-V</a><a href="#gotchas">Gotchas</a><a href="#cheat">Cheat sheet</a><a href="#learn-more">Learn more</a>
+</div></nav>
+
+<style>
+.parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-top:22px}
+.part{background:var(--card);border-radius:14px;padding:18px;border:1px solid var(--line)}
+.part svg{width:44px;height:44px;display:block;margin-bottom:10px}
+.part h3{font-size:18px;margin-bottom:4px}.part p{margin:0;font-size:15px;color:var(--mute)}
+.where{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:99px;margin-bottom:8px;background:var(--skyd)}
+.where.vm{background:#10223a;color:#e6eef7}
+</style>
+<section class="band" id="parts"><div class="wrap">
+ <h2>Five parts make it work</h2>
+ <p>Compare with the Mac version: the VM and the networking helper change, the remote-client-over-SSH idea stays the same.</p>
+ <div class="parts">
+  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><rect x="4" y="8" width="36" height="28" rx="5" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M4 30h36" stroke="#4fb3e8" stroke-width="3"/></svg><span class="where">Built into Windows</span><h3>WSL2</h3><p>Microsoft's Linux layer: one lightweight utility VM with one real Linux kernel, shared by every WSL distribution you install.</p></div>
+  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="17" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M14 22h16M22 14v16" stroke="#4fb3e8" stroke-width="3"/></svg><span class="where vm">Inside WSL2</span><h3>podman-machine-default</h3><p>A minimal Fedora distribution that <code>podman machine init</code> imports into WSL and customizes to run Podman. Its default user is <code>user</code>.</p></div>
+  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M6 16h12v12H6zM26 16h12v12H26z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M18 22h8" stroke="#ff7a1a" stroke-width="3"/></svg><span class="where">On Windows</span><h3>win-sshproxy</h3><p>Listens on Windows named pipes and relays every API call over SSH to the Podman socket inside the distro.</p></div>
+  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><rect x="6" y="14" width="32" height="16" rx="8" fill="none" stroke="#ff7a1a" stroke-width="2.5"/><circle cx="14" cy="22" r="3" fill="currentColor"/></svg><span class="where">On Windows</span><h3>Named pipes</h3><p>Windows' version of a Unix socket. Podman claims <code>\\.\pipe\podman-machine-default</code> and, if free, Docker's <code>\\.\pipe\docker_engine</code>.</p></div>
+  <div class="part"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M4 22h36M30 12l10 10-10 10" stroke="currentColor" stroke-width="2.5" fill="none"/></svg><span class="where">The boundary</span><h3>WSL networking</h3><p>By default, WSL's own localhost forwarding carries container ports to Windows. Optionally, gvproxy takes over (user-mode networking).</p></div>
+ </div>
+</div></section>
+
+<style>
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.diag .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.diag .bar b{font-family:Outfit;font-size:15px}
+.diag .mm{overflow-x:auto;text-align:center;min-height:120px}.diag .mm svg{max-width:100%;height:auto}
+.diag pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.alt{background:var(--skyd)}.alt .diag{background:var(--bg)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:Outfit;font-weight:600}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+pre.code{background:#10223a;color:#e6eef7;border-radius:12px;padding:16px 18px;font:13.5px/1.6 "JetBrains Mono",monospace;margin:12px 0 0}
+pre.code .c{color:#7f97b2}
+.cbox{position:relative}.cbox .btn{position:absolute;top:10px;right:10px;background:#1d3a5c;color:#e6eef7;border-color:#2b4d72}
+</style>
+<section class="band alt" id="vs-mac"><div class="wrap">
+ <h2>Windows vs Mac, piece by piece</h2>
+ <p>If you've read part 1, this table is the shortcut: every row is a part that swapped out.</p>
+ <div class="diag" style="padding:6px 16px"><table class="stack">
+  <thead><tr><th>Job</th><th>On a Mac</th><th>On Windows (WSL provider)</th></tr></thead>
+  <tbody>
+   <tr><td>Run Linux</td><td>A dedicated VM per machine (libkrun or Apple Hypervisor today; QEMU in 2021)</td><td>A <b>distro inside WSL2's shared VM</b></td></tr>
+   <tr><td>Guest OS</td><td>Fedora CoreOS</td><td>Minimal Fedora</td></tr>
+   <tr><td>First-boot setup</td><td>Ignition file</td><td>Podman customizes the imported distro</td></tr>
+   <tr><td>Host-side API endpoint</td><td>A Unix socket file</td><td><b>Named pipes</b> via win-sshproxy</td></tr>
+   <tr><td>Docker tools find it via</td><td><code>DOCKER_HOST</code> or a mapped <code>/var/run/docker.sock</code></td><td><code>\\.\pipe\docker_engine</code> — no setting needed</td></tr>
+   <tr><td>Port forwarding</td><td>gvproxy, always</td><td>WSL's localhost forwarding by default; gvproxy optional</td></tr>
+   <tr><td>Your files</td><td>Home folder shared into the VM</td><td>Windows drives under <code>/mnt/c</code>, <code>/mnt/d</code>…</td></tr>
+   <tr><td>Alternative provider</td><td>Apple Hypervisor ↔ libkrun</td><td>Hyper-V (a full VM using gvproxy)</td></tr>
+  </tbody></table></div>
+</div></section>
+
+<section class="band" id="big-picture"><div class="wrap">
+ <h2>The big picture: who talks to whom</h2>
+ <p>Again two channels: commands go through pipes and SSH into the distro; container traffic crosses the WSL boundary through port forwarding.</p>
+ <div class="diag"><div class="bar"><b>Architecture</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">flowchart LR
+  subgraph WIN["Windows host"]
+    CLI["podman.exe
+or docker.exe"]
+    P1["pipe: podman-machine-default"]
+    P2["pipe: docker_engine"]
+    WSP["win-sshproxy"]
+    BR["browser / curl"]
+  end
+  subgraph WSL["WSL2 utility VM (shared kernel)"]
+    subgraph PMD["podman-machine-default distro"]
+      SOCK["podman.sock"]
+      CTR["containers"]
+    end
+    UB["your other distros
+(Ubuntu, etc.)"]
+  end
+  CLI --> P1
+  CLI --> P2
+  P1 --> WSP
+  P2 --> WSP
+  WSP -- "SSH" --> SOCK
+  SOCK -- "create / run" --> CTR
+  BR -- "localhost:8080" --> CTR
+  UB -. "/mnt/wsl/podman-sockets" .-> SOCK</pre></div></div>
+ <p class="cap">The dotted line: other WSL distros can reach the same Podman through sockets shared under <code>/mnt/wsl/podman-sockets/</code>.</p>
+</div></section>
+
+<style>
+.steps{list-style:none;padding:0;margin:14px 0 0}
+.steps li{position:relative;padding:10px 0 10px 48px;border-bottom:1px solid var(--line)}
+.steps li span{position:absolute;left:0;top:9px;width:34px;height:34px;border-radius:50%;background:var(--or);color:#fff;font:700 15px Outfit;display:grid;place-items:center}
+</style>
+<section class="band alt" id="init"><div class="wrap two">
+ <div>
+  <h2><code>podman machine init</code> — import a distro</h2>
+  <ol class="steps">
+   <li><span>1</span>If WSL isn't installed, the first <code>init</code> offers to install it automatically. That needs admin rights and usually a reboot.</li>
+   <li><span>2</span>Podman downloads a minimal Fedora image.</li>
+   <li><span>3</span>It imports that image into WSL as a new distribution named <code>podman-machine-default</code> (this can take several minutes the first time).</li>
+   <li><span>4</span>It customizes the distro to run Podman, generates SSH keys, and adds rootless and rootful connections.</li>
+  </ol>
+  <p>Unlike the Mac, nothing has to “boot a VM” here in the usual sense: WSL2's VM is shared and starts on demand.</p>
+ </div>
+ <div class="diag"><div class="bar"><b>init sequence</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d2">sequenceDiagram
+  actor You
+  participant CLI as podman.exe
+  participant WSL as WSL2
+  participant Net as image download
+  You->>CLI: podman machine init
+  alt WSL not installed
+    CLI->>You: (1) offer automatic WSL install
+    You->>WSL: approve (admin), reboot
+  end
+  CLI->>Net: (2) fetch minimal Fedora
+  CLI->>WSL: (3) import as podman-machine-default
+  CLI->>WSL: (4) customize for Podman
+  CLI->>CLI: SSH keys + connections
+  Note over CLI,WSL: Machine created, not started</pre></div></div>
+</div></section>
+
+<section class="band" id="start"><div class="wrap two">
+ <div class="diag"><div class="bar"><b>start sequence</b><button class="btn" data-copy="d3">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d3">sequenceDiagram
+  actor You
+  participant CLI as podman.exe
+  participant D as podman-machine-default
+  participant W as win-sshproxy
+  participant P as named pipes
+  You->>CLI: podman machine start
+  CLI->>D: (1) start the WSL distro
+  D->>D: (2) Podman services ready
+  CLI->>W: (3) launch win-sshproxy
+  W->>P: (4) listen on podman-machine-default
+  W->>P: (5) try docker_engine
+  alt docker_engine is free
+    P-->>You: Docker tools work, no DOCKER_HOST
+  else another app owns it
+    P-->>You: use DOCKER_HOST with the podman pipe
+  end</pre></div></div>
+ <div>
+  <h2><code>podman machine start</code> — wake the distro, open the pipes</h2>
+  <ol class="steps">
+   <li><span>1</span>Starts the <code>podman-machine-default</code> WSL distro.</li>
+   <li><span>2</span>Podman's services come up inside it.</li>
+   <li><span>3</span>Launches <code>win-sshproxy.exe</code> on Windows.</li>
+   <li><span>4</span>Listens on <code>\\.\pipe\podman-machine-default</code> — always.</li>
+   <li><span>5</span>Tries to claim <code>\\.\pipe\docker_engine</code>. If nothing else holds it, start prints that Docker API clients default to it and you don't need <code>DOCKER_HOST</code>.</li>
+  </ol>
+ </div>
+</div></section>
+
+<section class="band alt" id="pipes"><div class="wrap two">
+ <div>
+  <h2>Named pipes: Windows' answer to the socket</h2>
+  <p>On Linux and Mac, Docker tools look for a Unix socket. On Windows they look for a <b>named pipe</b> called <code>docker_engine</code>. Podman's trick is to answer on that pipe, so the Docker CLI, Compose and SDKs reach Podman with zero configuration.</p>
+  <p>The catch: only one process can own <code>docker_engine</code>. If Docker Desktop is running, it wins, and Podman falls back to its own pipe. Then point tools at it explicitly:</p>
+  <div class="cbox"><button class="btn" data-copy-text="pipe">Copy</button>
+<pre class="code" id="pipe"><span class="c"># PowerShell (keep the quotes)</span>
+$env:DOCKER_HOST="npipe:////./pipe/podman-machine-default"
+
+<span class="c"># cmd</span>
+set DOCKER_HOST=npipe:////./pipe/podman-machine-default
+
+<span class="c"># Git Bash</span>
+export DOCKER_HOST=npipe:////./pipe/podman-machine-default</pre></div>
+ </div>
+ <div class="diag"><div class="bar"><b>Which pipe does a Docker tool hit?</b><button class="btn" data-copy="d4">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d4">flowchart TD
+  T["docker CLI, Compose,
+VS Code, SDKs"] --> Q{"DOCKER_HOST set?"}
+  Q -- "yes" --> X["use that pipe"]
+  Q -- "no" --> DE["\\.\pipe\docker_engine"]
+  DE --> O{"who owns it?"}
+  O -- "Podman (win-sshproxy)" --> PM["Podman machine"]
+  O -- "Docker Desktop" --> DD["Docker Desktop"]
+  X --> PM</pre></div></div>
+</div></section>
+
+<style>
+.nets{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:18px}
+@media(max-width:760px){.nets{grid-template-columns:minmax(0,1fr)}}
+.nets figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.nets svg{width:100%;height:auto;display:block}.nets h3{font-size:17px}.nets figcaption{font-size:14.5px;color:var(--mute);margin-top:8px}
+</style>
+<section class="band" id="network"><div class="wrap">
+ <h2>Networking: two modes, one choice</h2>
+ <p>Run <code>podman run -p 8080:80 nginx</code> and open <code>localhost:8080</code>: ports are bound on <code>127.0.0.1</code> and it just works. <em>How</em> the traffic crosses into WSL depends on one init flag.</p>
+ <div class="nets">
+  <figure><h3>Default: WSL networking</h3>
+   <svg viewBox="0 0 460 170" role="img" aria-label="Default mode: Windows localhost port 8080 is carried by WSL's built-in localhost forwarding into the Podman distro and on to the container's port 80.">
+    <defs><marker id="n1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff7a1a"/></marker></defs>
+    <rect x="6" y="40" width="110" height="80" rx="12" fill="none" stroke="currentColor" stroke-width="1.8"/><text x="61" y="76" text-anchor="middle" font-family="Inter" font-size="12" fill="currentColor">Windows</text><text x="61" y="96" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="currentColor">:8080</text>
+    <rect x="160" y="56" width="130" height="48" rx="24" fill="#4fb3e8"/><text x="225" y="76" text-anchor="middle" font-family="Inter" font-weight="600" font-size="11.5" fill="#10223a">WSL localhost</text><text x="225" y="92" text-anchor="middle" font-family="Inter" font-weight="600" font-size="11.5" fill="#10223a">forwarding</text>
+    <rect x="334" y="40" width="120" height="80" rx="12" fill="#10223a"/><text x="394" y="76" text-anchor="middle" font-family="Inter" font-size="12" fill="#fff">container</text><text x="394" y="96" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#4fb3e8">:80</text>
+    <path d="M116 80 H156" stroke="#ff7a1a" stroke-width="3" marker-end="url(#n1)"/><path d="M290 80 H330" stroke="#ff7a1a" stroke-width="3" marker-end="url(#n1)"/>
+    <text x="230" y="150" text-anchor="middle" font-family="Inter" font-size="12" fill="currentColor">VM traffic leaves through WSL's own network adapter</text>
+   </svg>
+   <figcaption>Standard WSL setup. Fine on most networks.</figcaption></figure>
+  <figure><h3>Opt-in: user-mode networking (gvproxy)</h3>
+   <svg viewBox="0 0 460 170" role="img" aria-label="User-mode networking: gvproxy on Windows relays the traffic, so the VPN sees it as coming from the Windows host itself. It applies to all running WSL distributions.">
+    <defs><marker id="n2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff7a1a"/></marker></defs>
+    <rect x="6" y="40" width="110" height="80" rx="12" fill="none" stroke="currentColor" stroke-width="1.8"/><text x="61" y="76" text-anchor="middle" font-family="Inter" font-size="12" fill="currentColor">Windows</text><text x="61" y="96" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="currentColor">:8080</text>
+    <rect x="160" y="56" width="130" height="48" rx="12" fill="#ff7a1a"/><text x="225" y="85" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="14" fill="#fff">gvproxy</text>
+    <rect x="334" y="40" width="120" height="80" rx="12" fill="#10223a"/><text x="394" y="76" text-anchor="middle" font-family="Inter" font-size="12" fill="#fff">container</text><text x="394" y="96" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#4fb3e8">:80</text>
+    <path d="M116 80 H156" stroke="#ff7a1a" stroke-width="3" marker-end="url(#n2)"/><path d="M290 80 H330" stroke="#ff7a1a" stroke-width="3" marker-end="url(#n2)"/>
+    <text x="230" y="150" text-anchor="middle" font-family="Inter" font-size="12" fill="currentColor">VPN sees all traffic as coming from the host</text>
+   </svg>
+   <figcaption><code>podman machine init --user-mode-networking</code>. Fixes VPNs that drop VM traffic.</figcaption></figure>
+ </div>
+ <div class="diag"><div class="bar"><b>Choosing a networking mode</b><button class="btn" data-copy="d5">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d5">flowchart LR
+  A{"On a corporate VPN that
+breaks container pulls?"}
+  A -- "no" --> B["Keep the default:
+WSL networking"]
+  A -- "yes" --> C["init with
+--user-mode-networking"]
+  C --> D["gvproxy relays traffic
+through the host"]
+  D --> E["Applies to every running
+WSL distro (shared kernel)"]</pre></div></div>
+ <p class="cap">Because all WSL distributions share one kernel, turning on user-mode networking swaps the network for <em>every</em> running distro until the last such machine stops, then the original setup returns.</p>
+</div></section>
+
+<style>
+.files{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:16px}
+@media(max-width:760px){.files{grid-template-columns:minmax(0,1fr)}}
+.lane{border-radius:14px;padding:18px}.lane.slow{background:var(--bg);border:2px dashed var(--or)}.lane.fast{background:#10223a;color:#e6eef7}
+.lane h3{font-size:17px}.lane p{font-size:15px;margin:0 0 8px}.lane.fast code{background:#1d3a5c;color:#bfe6fb}
+.meter{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 10px}.meter i{display:block;height:100%}
+</style>
+<section class="band alt" id="files"><div class="wrap">
+ <h2>Files: where your code lives matters</h2>
+ <p>Your <code>C:</code> drive appears inside the machine at <code>/mnt/c</code>, and your home folder at <code>/mnt/c/Users/&lt;you&gt;</code>. You can even write Windows-style paths like <code>C:\Podman\site</code> in <code>-v</code>. But every file read crosses the Windows↔Linux boundary, which is noticeably slower than Linux-native storage.</p>
+ <div class="files">
+  <div class="lane slow"><h3>Bind-mount from Windows</h3><div class="meter"><i style="width:30%;background:var(--or)"></i></div><p><code>-v C:\code\app:/app</code> or <code>-v /mnt/c/code/app:/app</code></p><p>Easy and editable from Windows tools. Slow for <code>node_modules</code>, big builds and databases.</p></div>
+  <div class="lane fast"><h3>Keep it on the Linux side</h3><div class="meter" style="background:#2b4d72"><i style="width:92%;background:#4fb3e8"></i></div><p><code>podman volume create pgdata</code> · <code>-v pgdata:/var/lib/postgresql/data</code></p><p>Named volumes live in the machine's own filesystem. Use them for databases, caches and dependency folders.</p></div>
+ </div>
+ <div class="diag"><div class="bar"><b>Path from your file to the container</b><button class="btn" data-copy="d6">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d6">flowchart LR
+  W["C:\code\app
+(Windows NTFS)"] -- "crosses the boundary
+(slow)" --> M["/mnt/c/code/app"]
+  M --> C1["container /app"]
+  V["named volume
+(Linux filesystem)"] -- "native (fast)" --> C2["container /data"]</pre></div></div>
+</div></section>
+
+<section class="band" id="provider"><div class="wrap two">
+ <div>
+  <h2>WSL or Hyper-V?</h2>
+  <p>WSL2 is the recommended default for ease of use and performance. Hyper-V is the alternative: a full, separate VM for Podman, managed with native Windows tools, with stronger isolation from your other WSL distros. Because it's a regular VM, it always uses gvproxy for networking — just like the Mac.</p>
+  <p>Either way you need <b>administrator rights</b> once, to enable the Windows feature. If Windows itself runs in a VM (a cloud desktop, say), that VM needs <b>nested virtualization</b>.</p>
+  <div class="cbox"><button class="btn" data-copy-text="prov">Copy</button>
+<pre class="code" id="prov"><span class="c"># WSL (default): enable WSL without a distro, then reboot</span>
+wsl --install --no-distribution
+podman machine init
+
+<span class="c"># Hyper-V instead (admin PowerShell)</span>
+podman machine init --provider hyperv</pre></div>
+ </div>
+ <div class="diag"><div class="bar"><b>Provider decision</b><button class="btn" data-copy="d7">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d7">flowchart TD
+  S["Need Podman on Windows"] --> A{"Admin rights to
+enable a feature?"}
+  A -- "no" --> IT["Ask IT: both need it once"]
+  A -- "yes" --> B{"Want Podman isolated
+from your WSL distros?"}
+  B -- "no" --> WSL["WSL2 provider
+(default, fastest setup)"]
+  B -- "yes" --> HV["Hyper-V provider
+(full VM, gvproxy)"]
+  WSL --> N{"Windows running
+inside a VM?"}
+  HV --> N
+  N -- "yes" --> NV["enable nested
+virtualization"]
+  N -- "no" --> OK["podman machine init"]
+  NV --> OK</pre></div></div>
+</div></section>
+
+<style>
+.gg{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px;margin-top:20px}
+.g{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px}
+.g .tag{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 10px;border-radius:99px;background:#ffe5d0;color:#8a3a06;margin-bottom:8px}
+.g h3{font-size:18px}.g p{margin:0 0 8px;font-size:15px}.g .fix{font-size:14.5px;color:var(--mute)}.g .fix b{color:var(--ink)}
+</style>
+<section class="band alt" id="gotchas"><div class="wrap">
+ <h2>Windows-specific gotchas</h2>
+ <div class="gg">
+  <div class="g"><span class="tag">Pipes</span><h3>Docker Desktop holds docker_engine</h3><p>Start prints that another process was listening on the Docker API pipe; Docker tools keep talking to Docker Desktop.</p><p class="fix"><b>Fix:</b> quit Docker Desktop, then <code>podman machine stop</code> and <code>start</code> to grab the pipe — or set <code>DOCKER_HOST</code> to the Podman pipe.</p></div>
+  <div class="g"><span class="tag">VPN</span><h3>Pulls fail only on VPN</h3><p>Some VPNs drop traffic from VM network interfaces, so image pulls time out.</p><p class="fix"><b>Fix:</b> re-create the machine with <code>--user-mode-networking</code>.</p></div>
+  <div class="g"><span class="tag">Files</span><h3>Builds crawl from C:</h3><p>Bind-mounting a big project from <code>/mnt/c</code> makes installs and test runs slow.</p><p class="fix"><b>Fix:</b> named volumes for dependencies and data; keep hot paths on the Linux side.</p></div>
+  <div class="g"><span class="tag">Rootless</span><h3>Low ports and Docker-only tools</h3><p>Rootless machines can't publish ports below 1024, and a few Docker API clients expect root.</p><p class="fix"><b>Fix:</b> use high ports, or <code>podman machine set --rootful</code>.</p></div>
+  <div class="g"><span class="tag">Memory</span><h3>WSL limits apply to Podman too</h3><p>All WSL distros share one VM, so its memory and CPU caps — and its appetite — cover Podman as well.</p><p class="fix"><b>Fix:</b> set <code>memory</code> and <code>processors</code> under <code>[wsl2]</code> in <code>%USERPROFILE%\.wslconfig</code>.</p></div>
+  <div class="g"><span class="tag">Other distros</span><h3>Using Podman from your Ubuntu distro</h3><p>Installing a second Podman inside Ubuntu gives you a separate, empty engine.</p><p class="fix"><b>Fix:</b> add a connection to <code>/mnt/wsl/podman-sockets/podman-machine-default/podman-root.sock</code> and share one engine.</p></div>
+ </div>
+</div></section>
+
+<style>
+.cheat{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px}
+.cmd{background:#10223a;color:#e6eef7;border-radius:12px;padding:14px 16px}
+.cmd code{background:none;color:#4fb3e8;padding:0;font-size:13.5px;display:block;margin-bottom:6px}
+.cmd p{margin:0;font-size:14.5px;color:#b8c8da}
+</style>
+<section class="band" id="cheat"><div class="wrap">
+ <h2>Cheat sheet</h2>
+ <div class="cheat">
+  <div class="cmd"><code>wsl --install --no-distribution</code><p>Enable WSL once (admin), then reboot.</p></div>
+  <div class="cmd"><code>podman machine init</code><p>Download Fedora, import it as a WSL distro.</p></div>
+  <div class="cmd"><code>podman machine start</code><p>Start the distro, open the named pipes.</p></div>
+  <div class="cmd"><code>podman run -d -p 8080:80 docker.io/library/nginx</code><p>Reachable at localhost:8080 from Windows.</p></div>
+  <div class="cmd"><code>podman machine set --rootful</code><p>Switch to rootful for low ports or picky tools.</p></div>
+  <div class="cmd"><code>wsl -l -v</code><p>See podman-machine-default next to your other distros.</p></div>
+  <div class="cmd"><code>podman machine ssh</code><p>Open a shell inside the Podman distro.</p></div>
+  <div class="cmd"><code>podman machine rm</code><p>Delete the distro — and every container in it.</p></div>
+ </div>
+</div></section>
+
+<style>
+.lm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;margin-top:22px}
+.grp{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:18px 18px 8px}
+.grp h3{font-size:18px;margin-bottom:6px}
+.grp ul{list-style:none;margin:0;padding:0}.grp li{border-top:1px solid var(--line)}.grp li:first-child{border-top:0}
+.grp a{display:block;padding:11px 4px;color:var(--ink);text-decoration:none;border-radius:8px;min-height:44px}
+.grp a:hover,.grp a:focus-visible{background:var(--card);outline:none}
+.grp a b{display:block;font-weight:600;font-size:15.5px}.grp a b::after{content:" ↗";color:var(--or);font-weight:500}
+.grp a span{display:block;font-size:14px;color:var(--mute);line-height:1.45}.grp a em{font-style:normal;font-size:12px;color:var(--mute)}
+footer{font-size:14px;color:var(--mute)}footer a{color:inherit}
+</style>
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <div class="lm">
+  <div class="grp"><h3>Official guides</h3><ul>
+   <li><a href="https://github.com/containers/podman/blob/main/docs/tutorials/podman-for-windows.md"><b>Podman for Windows tutorial</b><span>The Podman team's walkthrough: install, API forwarding, rootful, volumes.</span><em>github.com/containers/podman</em></a></li>
+   <li><a href="https://docs.podman.io/en/stable/markdown/podman-machine-init.1.html"><b>podman machine init reference</b><span>Every flag, including --provider and --user-mode-networking.</span><em>docs.podman.io</em></a></li>
+   <li><a href="https://developers.redhat.com/articles/2023/09/27/how-install-and-use-podman-desktop-windows"><b>Install and use Podman Desktop on Windows</b><span>The GUI route: enabling WSL and onboarding.</span><em>Red Hat Developer</em></a></li>
+  </ul></div>
+  <div class="grp"><h3>Setup and troubleshooting</h3><ul>
+   <li><a href="https://docs.redhat.com/en/documentation/red_hat_build_of_podman_desktop/1.0/html-single/install_on_windows/index"><b>Install on Windows: WSL 2 or Hyper-V</b><span>Requirements and provider setup, step by step.</span><em>Red Hat docs</em></a></li>
+   <li><a href="https://podman-desktop.io/docs/podman/accessing-podman-from-another-wsl-instance"><b>Accessing Podman from another WSL instance</b><span>Share one engine with your Ubuntu (or other) distro.</span><em>podman-desktop.io</em></a></li>
+   <li><a href="https://podman-desktop.io/docs/troubleshooting/troubleshooting-podman-on-windows"><b>Troubleshooting Podman on Windows</b><span>Known issues and fixes from the Podman Desktop team.</span><em>podman-desktop.io</em></a></li>
+  </ul></div>
+  <div class="grp"><h3>Deeper reading</h3><ul>
+   <li><a href="https://www.redhat.com/en/blog/run-podman-windows"><b>How to run Podman on Windows</b><span>A hands-on walk through a web server with a Windows bind mount.</span><em>Red Hat blog</em></a></li>
+   <li><a href="https://github.com/containers/podman/discussions/17835"><b>Why the nested process namespace?</b><span>How WSL2's design shapes the Podman stack.</span><em>GitHub discussion</em></a></li>
+   <li><a href="https://blog.podman.io/2025/10/podman-6-machine-usability-improvements/"><b>Podman 6 machine improvements</b><span>Providers per platform and listing machines across them.</span><em>blog.podman.io</em></a></li>
+  </ul></div>
+ </div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://github.com/containers/podman/blob/main/docs/tutorials/podman-for-windows.md">Podman for Windows tutorial</a> · <a href="https://docs.podman.io/en/stable/markdown/podman-machine-init.1.html">podman-machine-init(1)</a> · <a href="https://docs.redhat.com/en/documentation/red_hat_build_of_podman_desktop/1.0/html-single/install_on_windows/index">Red Hat build of Podman Desktop — Install on Windows</a> · <a href="https://podman-desktop.io/docs/podman/accessing-podman-from-another-wsl-instance">Accessing Podman from another WSL instance</a> · <a href="https://github.com/containers/podman/discussions/17835">containers/podman #17835</a> · <a href="https://www.redhat.com/en/blog/run-podman-windows">Red Hat — Run Podman on Windows</a></p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const src={};
+  document.querySelectorAll('pre.mermaid').forEach(p=>{src[p.id]=p.textContent});
+  const flash=(b,ok,label)=>{b.textContent=ok?'Copied':'Copy failed';setTimeout(()=>{b.textContent=label},1600)};
+  document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText(src[b.dataset.copy]||'');flash(b,true,'Copy Mermaid')}catch(e){flash(b,false,'Copy Mermaid')}
+  }));
+  document.querySelectorAll('[data-copy-text]').forEach(b=>b.addEventListener('click',async()=>{
+    const el=document.getElementById(b.dataset.copyText);
+    try{await navigator.clipboard.writeText(el?el.textContent:'');flash(b,true,'Copy')}catch(e){flash(b,false,'Copy')}
+  }));
+  const rootT=document.documentElement.dataset.theme;
+  const dark=rootT?rootT==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+  if(window.mermaid){
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',secondaryColor:'#12304a',tertiaryColor:'#0b1726',noteBkgColor:'#ff7a1a',noteTextColor:'#ffffff',actorBkg:'#1d3a5c',actorTextColor:'#e6eef7',actorBorder:'#4fb3e8',signalColor:'#e6eef7',signalTextColor:'#e6eef7',labelBoxBkgColor:'#1d3a5c',labelTextColor:'#e6eef7',loopTextColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',edgeLabelBackground:'#102238',textColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',secondaryColor:'#ffe5d0',tertiaryColor:'#ffffff',noteBkgColor:'#ff7a1a',noteTextColor:'#ffffff',actorBkg:'#10223a',actorTextColor:'#ffffff',actorBorder:'#10223a',signalColor:'#10223a',signalTextColor:'#10223a',labelBoxBkgColor:'#e3f3fc',labelTextColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',edgeLabelBackground:'#ffffff',textColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e=>console.log(e));
+  }
+}
+</script>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section class="xp-series"><h2>Part 2 of 2 in <a href="../series/podman-under-the-hood/">Podman under the hood</a></h2><ol><li><a href="../podman-on-mac/"><b>1</b>How Podman runs on Macs</a></li><li aria-current=step><a href="../podman-on-windows/"><b>2</b>How Podman runs on Windows</a></li></ol><div class="xp-pn"><a class="xp-btn" href="../podman-on-mac/">← How Podman runs on Macs</a><a class="xp-btn" href="../series/">More series →</a></div></section><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../docker-desktop-to-podman-desktop/"><small>Infrastructure › Containers › Podman</small><b>Docker Desktop to Podman Desktop</b><span>A five-phase switch: run both apps, move images and volumes, hand over the Docker socket, then uninstall.</span></a><a class="xp-card" href="../docker-to-podman/"><small>Infrastructure › Containers › Podman</small><b>Docker to Podman</b><span>Daemonless architecture, the docker alias, DOCKER_HOST, Compose, Quadlet, pods, and the six gotchas everyone hits.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/infrastructure/containers/podman/">Infrastructure › Containers › Podman</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/containers/">containers</a><a href="../tags/windows/">windows</a><a href="../tags/wsl/">wsl</a><a href="../tags/virtualization/">virtualization</a><a href="../tags/networking/">networking</a><a href="../tags/beginner/">beginner</a></p></div>
+<div><h2>About</h2><p>Writer: Claude Opus 5.5 · Editor: Shayne Meyer · Updated December 5, 2026.<a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>

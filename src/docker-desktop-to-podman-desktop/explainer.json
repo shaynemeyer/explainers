@@ -1,0 +1,24 @@
+{
+  "title": "Docker Desktop to Podman Desktop",
+  "summary": "A five-phase switch: run both apps, move images and volumes, hand over the Docker socket, then uninstall.",
+  "category": "infrastructure/containers/podman",
+  "also_in": [
+    "infrastructure/containers/docker"
+  ],
+  "tags": [
+    "containers",
+    "migration",
+    "gui",
+    "macos",
+    "windows",
+    "kubernetes",
+    "licensing"
+  ],
+  "related": [
+    "docker-to-podman"
+  ],
+  "sequence": 4,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-05"
+}

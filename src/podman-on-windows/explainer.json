@@ -1,0 +1,21 @@
+{
+  "title": "How Podman runs on Windows",
+  "summary": "WSL2, the podman-machine-default distro, win-sshproxy named pipes, networking modes and where your files should live.",
+  "category": "infrastructure/containers/podman",
+  "also_in": [],
+  "tags": [
+    "containers",
+    "windows",
+    "wsl",
+    "virtualization",
+    "networking",
+    "beginner"
+  ],
+  "related": [
+    "podman-on-mac"
+  ],
+  "sequence": 2,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-05"
+}

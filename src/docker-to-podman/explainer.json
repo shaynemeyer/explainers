@@ -1,0 +1,25 @@
+{
+  "title": "Docker to Podman",
+  "summary": "Daemonless architecture, the docker alias, DOCKER_HOST, Compose, Quadlet, pods, and the six gotchas everyone hits.",
+  "category": "infrastructure/containers/podman",
+  "also_in": [
+    "infrastructure/containers/docker"
+  ],
+  "tags": [
+    "containers",
+    "migration",
+    "compose",
+    "systemd",
+    "kubernetes",
+    "linux",
+    "cli",
+    "testing"
+  ],
+  "related": [
+    "docker-desktop-to-podman-desktop"
+  ],
+  "sequence": 3,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-05"
+}

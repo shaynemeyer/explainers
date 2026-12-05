@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Docker to Podman</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical migration field guide, companion to the Podman-on-Mac explainer
+   IDEA: a transit map — you ride from Docker to Podman one station at a time
+   PICTURE: Docker's central root daemon vs Podman's daemonless, per-container processes
+   COLOR and TYPE: sky band, deep ink, orange for what changes; Outfit + Inter
+   LAYOUT: hero comparison, then route map, then one stop per section with Mermaid */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+p{max-width:68ch}code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere;background:var(--skyd);padding:1px 6px;border-radius:5px}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:22ch}
+.hero .lede{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:end;margin-bottom:22px}
+.hero p{font-size:17px;margin:0}.hero .src{font-size:14px;opacity:.85}
+.hero svg{width:100%;height:auto;display:block}
+.pulse{animation:pulse 2.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.55}}
+@media(max-width:860px){.hero .lede{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band hero"><div class="wrap">
+ <div class="lede">
+  <h1>Docker to Podman: same images, same commands, no daemon</h1>
+  <div>
+   <p>Podman runs the same OCI images and accepts almost the same CLI. What changes is <b>underneath</b>: there's no always-on root daemon. Each container is a child process you own. Most of the migration is pointing your tools at the right place and learning what replaced the daemon's jobs.</p>
+   <p class="src">Part 3 of the Podman series, after the Mac and Windows explainers.</p>
+  </div>
+ </div>
+ <figure style="margin:0">
+ <svg viewBox="0 0 1180 400" role="img" aria-label="Left: Docker, where the docker CLI talks to a root daemon that owns every container. Right: Podman, where the podman CLI starts each container directly as your user, each watched by its own small conmon process.">
+  <defs>
+   <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#10223a"/></marker>
+   <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff7a1a"/></marker>
+   <g id="ctr"><rect width="96" height="58" rx="8" fill="#ffffff" stroke="#10223a" stroke-width="1.5"/><rect x="10" y="12" width="34" height="10" rx="2" fill="#10223a"/><rect x="50" y="12" width="36" height="10" rx="2" fill="#10223a" opacity=".6"/><rect x="10" y="28" width="22" height="10" rx="2" fill="#10223a" opacity=".6"/><rect x="38" y="28" width="48" height="10" rx="2" fill="#10223a"/></g>
+  </defs>
+  <!-- Docker panel -->
+  <rect x="6" y="10" width="520" height="374" rx="20" fill="#ffffff" opacity=".9"/>
+  <text x="32" y="48" font-family="Outfit" font-weight="700" font-size="22" fill="#10223a">Docker</text>
+  <text x="32" y="70" font-family="Inter" font-size="13" fill="#4a5d75">one long-running daemon owns everything</text>
+  <rect x="32" y="96" width="140" height="48" rx="10" fill="#10223a"/><text x="102" y="125" text-anchor="middle" font-family="JetBrains Mono" font-size="13" fill="#4fb3e8">docker CLI</text>
+  <path d="M172 120 H232" stroke="#10223a" stroke-width="2.5" marker-end="url(#a1)"/>
+  <text x="202" y="110" text-anchor="middle" font-family="Inter" font-size="11" fill="#4a5d75">socket</text>
+  <rect x="236" y="88" width="264" height="64" rx="12" fill="#ff7a1a" class="pulse"/>
+  <text x="368" y="116" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="17" fill="#fff">dockerd</text>
+  <text x="368" y="136" text-anchor="middle" font-family="Inter" font-size="12" fill="#fff">always running · as root</text>
+  <g fill="none" stroke="#10223a" stroke-width="2"><path d="M300 152 V210 H90 V236"/><path d="M368 152 V236"/><path d="M436 152 V210 H600" opacity="0"/><path d="M436 152 V210 H452 V236"/><path d="M368 210 H230 V236"/></g>
+  <use href="#ctr" x="42" y="238"/><use href="#ctr" x="182" y="238"/><use href="#ctr" x="320" y="238"/><use href="#ctr" x="404" y="238" opacity="0"/>
+  <rect x="404" y="238" width="96" height="58" rx="8" fill="#ffffff" stroke="#10223a" stroke-width="1.5" stroke-dasharray="4 3"/><text x="452" y="272" text-anchor="middle" font-family="Inter" font-size="11.5" fill="#4a5d75">+ more</text>
+  <text x="266" y="338" text-anchor="middle" font-family="Inter" font-size="13" fill="#10223a">Daemon dies → every container goes with it.</text>
+  <text x="266" y="358" text-anchor="middle" font-family="Inter" font-size="13" fill="#10223a">Socket access ≈ root on the host.</text>
+  <!-- middle -->
+  <path d="M540 200 H630" stroke="#ff7a1a" stroke-width="4" marker-end="url(#a2)"/>
+  <text x="585" y="186" text-anchor="middle" font-family="JetBrains Mono" font-weight="500" font-size="12" fill="#10223a">alias</text>
+  <text x="585" y="226" text-anchor="middle" font-family="JetBrains Mono" font-weight="500" font-size="12" fill="#10223a">docker=podman</text>
+  <!-- Podman panel -->
+  <rect x="652" y="10" width="520" height="374" rx="20" fill="#10223a"/>
+  <text x="678" y="48" font-family="Outfit" font-weight="700" font-size="22" fill="#fff">Podman</text>
+  <text x="678" y="70" font-family="Inter" font-size="13" fill="#9fb3c8">no daemon · each container is your child process</text>
+  <rect x="678" y="96" width="140" height="48" rx="10" fill="#4fb3e8"/><text x="748" y="125" text-anchor="middle" font-family="JetBrains Mono" font-size="13" fill="#10223a">podman CLI</text>
+  <circle cx="1100" cy="120" r="24" fill="#4fb3e8"/><circle cx="1100" cy="112" r="8" fill="#10223a"/><path d="M1086 134 a14 12 0 0 1 28 0" fill="#10223a"/>
+  <text x="1100" y="164" text-anchor="middle" font-family="Inter" font-size="11.5" fill="#e6eef7">you, not root</text>
+  <g fill="none" stroke="#4fb3e8" stroke-width="2"><path d="M748 144 V200 H736 V214"/><path d="M748 200 H876 V214"/><path d="M748 200 H1016 V214"/></g>
+  <text x="900" y="194" font-family="Inter" font-size="11" fill="#9fb3c8">fork / exec, then exit</text>
+  <g font-family="JetBrains Mono" font-size="11" fill="#10223a">
+   <rect x="688" y="214" width="96" height="22" rx="6" fill="#ff7a1a"/><text x="736" y="229" text-anchor="middle" fill="#fff">conmon</text>
+   <rect x="828" y="214" width="96" height="22" rx="6" fill="#ff7a1a"/><text x="876" y="229" text-anchor="middle" fill="#fff">conmon</text>
+   <rect x="968" y="214" width="96" height="22" rx="6" fill="#ff7a1a"/><text x="1016" y="229" text-anchor="middle" fill="#fff">conmon</text>
+  </g>
+  <use href="#ctr" x="688" y="238"/><use href="#ctr" x="828" y="238"/><use href="#ctr" x="968" y="238"/>
+  <text x="912" y="338" text-anchor="middle" font-family="Inter" font-size="13" fill="#e6eef7">A tiny monitor per container; nothing central to crash.</text>
+  <text x="912" y="358" text-anchor="middle" font-family="Inter" font-size="13" fill="#e6eef7">Rootless by default.</text>
+ </svg>
+ </figure>
+</div></header>
+
+<style>
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.nav .scroll{display:flex;gap:6px;padding:10px max(5vw,16px);max-width:1240px;margin:0 auto}
+.nav a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:99px;font-size:14px;font-weight:500;min-height:40px;display:inline-flex;align-items:center}
+.nav a:hover,.nav a:focus-visible{background:var(--skyd);outline:none}
+@media(max-width:900px){.nav{position:static}}
+</style>
+<nav class="nav"><div class="scroll">
+ <a href="#same">Same vs different</a><a href="#route">Route map</a><a href="#compat">Compatibility layers</a><a href="#socket">The socket bridge</a><a href="#compose">Compose</a><a href="#gotchas">Gotchas</a><a href="#boot">Restarts and boot</a><a href="#pods">Pods</a><a href="#cheat">Command map</a>
+</div></nav>
+
+<style>
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.diag .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.diag .bar b{font-family:Outfit;font-size:15px}
+.diag .mm{overflow-x:auto;text-align:center;min-height:120px}.diag .mm svg{max-width:100%;height:auto}
+.diag pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.alt{background:var(--skyd)}.alt .diag{background:var(--bg)}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:20px}
+@media(max-width:700px){.split{grid-template-columns:minmax(0,1fr)}}
+.col{border-radius:16px;padding:20px}.col.s{background:var(--card);border:1px solid var(--line)}.col.d{background:#10223a;color:#e6eef7}
+.col h3{display:flex;align-items:center;gap:10px}.col h3 i{width:14px;height:14px;border-radius:50%;display:inline-block;flex:none}
+.col ul{margin:8px 0 0;padding-left:20px}.col li{margin:7px 0}.col.d code{background:#1d3a5c;color:#bfe6fb}
+</style>
+<section class="band" id="same"><div class="wrap">
+ <h2>What carries over, and what changes</h2>
+ <p>The good news first: your images, Dockerfiles and muscle memory transfer. The changes are all about who runs the containers and who looks after them.</p>
+ <div class="split">
+  <div class="col s"><h3><i style="background:var(--sky)"></i>Carries over</h3><ul>
+   <li><b>Images.</b> Both use the OCI image format, so Docker Hub images run unchanged.</li>
+   <li><b>Dockerfiles.</b> <code>podman build</code> reads a <code>Dockerfile</code> (or the neutral name <code>Containerfile</code>).</li>
+   <li><b>CLI verbs.</b> <code>pull</code>, <code>push</code>, <code>build</code>, <code>run</code>, <code>exec</code>, <code>ps</code>, <code>logs</code>, <code>tag</code>… same flags in most cases.</li>
+   <li><b>Compose files.</b> Your <code>docker-compose.yml</code> can keep running (three ways, below).</li>
+   <li><b>Docker API clients.</b> Podman can serve a Docker-compatible REST API on a socket.</li>
+  </ul></div>
+  <div class="col d"><h3><i style="background:var(--or)"></i>Changes</h3><ul>
+   <li><b>No daemon.</b> Nothing restarts containers after reboot unless you hand that job to systemd (Quadlet).</li>
+   <li><b>Rootless by default.</b> Containers run as you, which affects low ports and bind-mount file ownership.</li>
+   <li><b>Short image names.</b> <code>nginx</code> isn't automatically <code>docker.io/library/nginx</code>.</li>
+   <li><b>Pods.</b> A Kubernetes-style grouping Docker doesn't have.</li>
+   <li><b>Build engine.</b> Builds go through Buildah rather than BuildKit.</li>
+   <li><b>On Mac/Windows:</b> a <code>podman machine</code> VM instead of Docker Desktop's VM.</li>
+  </ul></div>
+ </div>
+ <div class="diag"><div class="bar"><b>Engine architecture side by side</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">flowchart LR
+  subgraph D["Docker"]
+    DC["docker CLI"] -- "REST over docker.sock" --> DD["dockerd
+(root daemon)"]
+    DD --> CD["containerd"]
+    CD --> R1["runc"]
+    R1 --> C1["containers"]
+  end
+  subgraph P["Podman"]
+    PC["podman CLI"] -- "fork / exec" --> CM["conmon
+(one per container)"]
+    CM --> R2["crun or runc"]
+    R2 --> C2["containers"]
+    API["podman system service
+(optional, on demand)"] -. "Docker-compatible API" .-> CM
+  end</pre></div></div>
+ <p class="cap">Podman only runs an API service when something asks for one — that's what Docker-API tools like Compose and Testcontainers connect to.</p>
+</div></section>
+
+<style>
+.route{list-style:none;padding:0;margin:22px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0;position:relative}
+.route li{position:relative;padding:58px 16px 8px 0}
+.route li::before{content:"";position:absolute;top:21px;left:0;right:0;height:6px;background:var(--or)}
+.route li:last-child::before{right:auto;width:30px}
+.route li span{position:absolute;top:8px;left:0;width:32px;height:32px;border-radius:50%;background:var(--bg);border:5px solid #10223a;font:700 13px Outfit;display:grid;place-items:center}
+:root[data-theme=dark] .route li span{border-color:#e6eef7}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .route li span{border-color:#e6eef7}}
+.route b{font-family:Outfit;font-size:16.5px;display:block;margin-bottom:3px}.route p{margin:0;font-size:14.5px;color:var(--mute)}
+@media(max-width:700px){.route li{padding:4px 0 18px 50px}.route li::before{top:0;bottom:0;left:13px;right:auto;width:6px;height:auto}.route li:last-child::before{display:none}.route li span{top:0}}
+</style>
+<section class="band alt" id="route"><div class="wrap">
+ <h2>The route map: seven stops from Docker to Podman</h2>
+ <p>Ride it in order. Each stop is useful on its own — plenty of teams stop at stop 4 for local dev and only go further for servers.</p>
+ <ol class="route">
+  <li><span>1</span><b>Install</b><p><code>brew install podman</code>, then <code>podman machine init</code> + <code>start</code>. On Linux, install the package — no VM needed.</p></li>
+  <li><span>2</span><b>Keep typing docker</b><p><code>alias docker=podman</code>, or install <code>podman-docker</code> so scripts calling <code>docker</code> keep working.</p></li>
+  <li><span>3</span><b>Bring images</b><p>Re-pull from registries, or move local-only ones with <code>docker save … | podman load</code>.</p></li>
+  <li><span>4</span><b>Point tools at the socket</b><p>Set <code>DOCKER_HOST</code> to Podman's socket so IDEs, SDKs and Compose talk to Podman.</p></li>
+  <li><span>5</span><b>Compose</b><p><code>podman compose</code>, <code>podman-compose</code>, or plain <code>docker-compose</code> over the socket.</p></li>
+  <li><span>6</span><b>CI and tests</b><p>Testcontainers and friends: socket env vars, plus usually disabling Ryuk when rootless.</p></li>
+  <li><span>7</span><b>Servers</b><p>Replace restart policies with Quadlet units; optionally move to pods and Kubernetes YAML.</p></li>
+ </ol>
+ <div class="diag"><div class="bar"><b>Same route as a flowchart</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d2">flowchart LR
+  A["(1) Install
+podman + machine"] --> B["(2) alias or
+podman-docker"]
+  B --> C["(3) Re-pull or
+save and load images"]
+  C --> D["(4) DOCKER_HOST
+to Podman socket"]
+  D --> E["(5) Compose"]
+  E --> F["(6) CI and
+Testcontainers"]
+  F --> G["(7) Quadlet, pods,
+kube YAML"]
+  D -. "local dev often stops here" .-> H(["Done for laptops"])</pre></div></div>
+</div></section>
+
+<section class="band" id="compat"><div class="wrap two">
+ <div>
+  <h2>Which compatibility layer do you need?</h2>
+  <p>“Make Podman look like Docker” means different things depending on <em>who</em> is calling. A human typing, a shell script, and a program speaking the Docker API each need a different shim.</p>
+  <ul>
+   <li><b>You, typing:</b> a shell alias is enough.</li>
+   <li><b>Scripts and Makefiles</b> that exec a <code>docker</code> binary: install <code>podman-docker</code> (Linux) or symlink <code>docker</code> → <code>podman</code>. Aliases don't apply inside scripts.</li>
+   <li><b>Programs that speak the Docker API</b> (Compose v2, VS Code Dev Containers, Testcontainers, SDKs): they ignore the CLI entirely and need a <b>socket</b>.</li>
+   <li><b>On a Mac with Podman Desktop:</b> its Docker Compatibility setting maps the default <code>/var/run/docker.sock</code> to Podman, and is on by default.</li>
+  </ul>
+ </div>
+ <div class="diag"><div class="bar"><b>Decision tree</b><button class="btn" data-copy="d3">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d3">flowchart TD
+  Q{"Who is calling docker?"}
+  Q -- "me, in a terminal" --> A["alias docker=podman"]
+  Q -- "a script or Makefile" --> B["podman-docker package
+or symlink"]
+  Q -- "a tool using the
+Docker API" --> C{"Mac with
+Podman Desktop?"}
+  C -- "yes" --> D["Docker Compatibility on:
+/var/run/docker.sock mapped"]
+  C -- "no" --> E["export DOCKER_HOST=
+unix://(podman socket)"]</pre></div></div>
+</div></section>
+
+<style>
+pre.code{background:#10223a;color:#e6eef7;border-radius:12px;padding:16px 18px;font:13.5px/1.6 "JetBrains Mono",monospace;margin:12px 0 0;position:relative}
+pre.code .c{color:#7f97b2}pre.code .k{color:#4fb3e8}
+.cbox{position:relative}.cbox .btn{position:absolute;top:10px;right:10px;background:#1d3a5c;color:#e6eef7;border-color:#2b4d72}
+</style>
+<section class="band alt" id="socket"><div class="wrap two">
+ <div class="diag"><div class="bar"><b>How docker-compose reaches Podman on a Mac</b><button class="btn" data-copy="d4">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d4">sequenceDiagram
+  participant T as docker compose (Mac)
+  participant S as podman.sock (Mac)
+  participant M as podman machine forwarding
+  participant A as Podman API (VM)
+  participant C as containers
+  T->>T: (1) read DOCKER_HOST
+  T->>S: (2) Docker-compatible REST call
+  S->>M: (3) forwarded by the machine
+  M->>A: (4) same call, inside the VM
+  A->>C: (5) create and start
+  A-->>T: (6) response back the same way</pre></div></div>
+ <div>
+  <h2>The socket bridge</h2>
+  <p>This is the single most important step for tools. Docker API clients look for <code>DOCKER_HOST</code> first. Point it at Podman's socket and they never know the difference.</p>
+  <p>On a Mac, <code>podman machine start</code> creates an <b>API forwarding</b> socket on the host that tunnels into the VM — the same SSH pipe from the Mac explainer, now carrying Docker-shaped requests.</p>
+  <div class="cbox"><button class="btn" data-copy-text="sock">Copy</button>
+<pre class="code" id="sock"><span class="c"># macOS: ask the machine where its socket is</span>
+<span class="k">export</span> DOCKER_HOST="unix://$(podman machine inspect \
+  --format '{{.ConnectionInfo.PodmanSocket.Path}}')"
+
+<span class="c"># Linux, rootless: turn on the user socket first</span>
+systemctl --user enable --now podman.socket
+<span class="k">export</span> DOCKER_HOST="unix://$XDG_RUNTIME_DIR/podman/podman.sock"
+
+<span class="c"># Or keep it switchable with a docker context</span>
+docker context create podman --docker "host=$DOCKER_HOST"</pre></div>
+ </div>
+</div></section>
+
+<section class="band" id="compose"><div class="wrap two">
+ <div>
+  <h2>Compose: three ways to keep your YAML</h2>
+  <p>You don't rewrite <code>docker-compose.yml</code>. You pick who reads it.</p>
+  <ol>
+   <li><b><code>podman compose</code></b> — a thin wrapper. It runs an external provider (<code>docker-compose</code> or <code>podman-compose</code>) and wires it to the Podman socket for you. Override with <code>PODMAN_COMPOSE_PROVIDER</code>.</li>
+   <li><b><code>podman-compose</code></b> — a Python reimplementation that turns Compose services into <code>podman</code> commands. No socket needed.</li>
+   <li><b><code>docker-compose</code> over the socket</b> — the real Docker Compose v2, talking to Podman via <code>DOCKER_HOST</code>. Best fidelity for complex files.</li>
+  </ol>
+ </div>
+ <div class="diag"><div class="bar"><b>Who reads your compose file</b><button class="btn" data-copy="d5">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d5">flowchart TD
+  Y["docker-compose.yml"]
+  Y --> W["podman compose
+(wrapper)"]
+  W -- "provider" --> DCP["docker-compose"]
+  W -- "provider" --> PCP["podman-compose"]
+  Y --> PCP
+  Y --> DCP
+  DCP -- "Docker API via socket" --> API["Podman API service"]
+  PCP -- "runs podman commands" --> CLI["podman CLI"]
+  API --> R["containers + networks"]
+  CLI --> R</pre></div></div>
+</div></section>
+
+<style>
+.gg{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:20px}
+.g{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px}
+.g .tag{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 10px;border-radius:99px;background:#ffe5d0;color:#8a3a06;margin-bottom:8px}
+.g h3{font-size:18px}.g p{margin:0 0 8px;font-size:15px}.g .fix{font-size:14.5px;color:var(--mute)}.g .fix b{color:var(--ink)}
+</style>
+<section class="band alt" id="gotchas"><div class="wrap">
+ <h2>The six gotchas everyone hits</h2>
+ <p>These are where “it worked in Docker” turns into a support ticket. Each one traces back to <em>no daemon</em> or <em>not root</em>.</p>
+ <div class="gg">
+  <div class="g"><span class="tag">Image names</span><h3>Short names aren't docker.io</h3><p>Docker always expands <code>nginx</code> to Docker Hub. Podman searches a list of registries from <code>registries.conf</code>, and may prompt you to pick one.</p><p class="fix"><b>Fix:</b> use fully qualified names like <code>docker.io/library/nginx</code> — especially in CI, where there's no terminal to prompt.</p></div>
+  <div class="g"><span class="tag">Rootless · Linux</span><h3>Ports below 1024</h3><p>An unprivileged user can't bind port 80 on a Linux host, so <code>-p 80:80</code> fails rootless.</p><p class="fix"><b>Fix:</b> map a high host port (<code>-p 8080:80</code>), or deliberately lower <code>net.ipv4.ip_unprivileged_port_start</code>.</p></div>
+  <div class="g"><span class="tag">Rootless</span><h3>Bind-mount file ownership</h3><p>Inside a rootless container, “root” maps to <em>your</em> user on the host, and other container UIDs map to a range of sub-UIDs. Files can show odd owners.</p><p class="fix"><b>Fix:</b> <code>--userns=keep-id</code> to run as your own UID inside; inspect with <code>podman unshare</code>.</p></div>
+  <div class="g"><span class="tag">Linux with SELinux</span><h3>“Permission denied” on volumes</h3><p>Fedora/RHEL hosts block containers from reading unlabeled host directories.</p><p class="fix"><b>Fix:</b> add <code>:Z</code> (private) or <code>:z</code> (shared) to the volume, e.g. <code>-v ./data:/data:Z</code>.</p></div>
+  <div class="g"><span class="tag">No daemon</span><h3>Containers don't come back after reboot</h3><p><code>--restart=always</code> relied on dockerd starting at boot. Podman has nothing running at boot to honor it.</p><p class="fix"><b>Fix:</b> a Quadlet unit, so systemd starts it (next section).</p></div>
+  <div class="g"><span class="tag">Testcontainers</span><h3>Ryuk the reaper fails</h3><p>Testcontainers' cleanup container often can't work against rootless Podman or the Mac VM.</p><p class="fix"><b>Fix:</b> set <code>DOCKER_HOST</code> and <code>TESTCONTAINERS_RYUK_DISABLED=true</code>, or run the machine rootful with <code>ryuk.container.privileged=true</code>.</p></div>
+ </div>
+ <div class="diag"><div class="bar"><b>How Podman resolves a short name like “nginx”</b><button class="btn" data-copy="d6">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d6">flowchart LR
+  A["podman pull nginx"] --> B{"alias in
+registries.conf?"}
+  B -- "yes" --> C["pull alias target"]
+  B -- "no" --> D{"search
+registries?"}
+  D -- "one" --> E["pull from it"]
+  D -- "several, terminal" --> F["prompt you,
+then record alias"]
+  D -- "several, no terminal" --> G["error, common in CI"]
+  H["docker pull nginx"] --> I["always docker.io/library/nginx"]</pre></div></div>
+</div></section>
+
+<section class="band" id="boot"><div class="wrap">
+ <h2>Restarts and boot: from daemon to systemd</h2>
+ <p>In Docker, the daemon is the supervisor. In Podman, the supervisor is <b>systemd</b> — the same thing that already manages every other service on a Linux server. Quadlet (Podman 4.6+) lets you describe a container in a small unit-like file; systemd generates the real service from it. It replaces the older, now-deprecated <code>podman generate systemd</code>.</p>
+ <div class="two">
+  <div class="diag"><div class="bar"><b>Who restarts the container?</b><button class="btn" data-copy="d7">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d7">flowchart TB
+  subgraph DK["Docker"]
+    B1["host boots"] --> D1["dockerd starts"]
+    D1 --> R1["reads restart=always"]
+    R1 --> C1["container runs"]
+  end
+  subgraph PM["Podman + Quadlet"]
+    B2["host boots"] --> G2["systemd generator
+reads web.container"]
+    G2 --> S2["web.service"]
+    S2 --> C2["podman run, container runs"]
+    S2 -. "restarts on failure" .-> C2
+  end</pre></div></div>
+  <div>
+   <h3>A Quadlet file, start to finish</h3>
+   <div class="cbox"><button class="btn" data-copy-text="quad">Copy</button>
+<pre class="code" id="quad"><span class="c"># ~/.config/containers/systemd/web.container</span>
+[Container]
+Image=docker.io/library/nginx:latest
+PublishPort=8080:80
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target</pre></div>
+   <div class="cbox"><button class="btn" data-copy-text="quad2">Copy</button>
+<pre class="code" id="quad2">systemctl --user daemon-reload
+systemctl --user start web.service
+<span class="c"># rootless services survive logout with:</span>
+loginctl enable-linger $USER</pre></div>
+   <p class="cap">This is a Linux-server concern. On a Mac laptop the containers live in the podman machine, and you mostly just start them when you need them.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band alt" id="pods"><div class="wrap two">
+ <div>
+  <h2>Pods: the thing Docker doesn't have</h2>
+  <p>A pod is a group of containers that share one network namespace — so they reach each other on <code>localhost</code>, exactly like a Kubernetes pod. A small <b>infra container</b> holds the shared namespace open.</p>
+  <p>That makes Podman a stepping stone to Kubernetes: <code>podman kube generate</code> writes Kubernetes YAML from running pods, and <code>podman kube play</code> runs Kubernetes YAML locally. Quadlet can even run that YAML as a service via a <code>.kube</code> unit.</p>
+  <div class="cbox"><button class="btn" data-copy-text="pod">Copy</button>
+<pre class="code" id="pod">podman pod create --name app -p 8080:80
+podman run -d --pod app docker.io/library/nginx
+podman run -d --pod app docker.io/library/redis
+podman kube generate app &gt; app.yaml
+podman kube play app.yaml</pre></div>
+ </div>
+ <div class="diag"><div class="bar"><b>A pod, and the road to Kubernetes</b><button class="btn" data-copy="d8">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d8">flowchart TB
+  subgraph POD["pod: app (one shared network)"]
+    I["infra container
+holds namespace"]
+    N["nginx :80"]
+    R["redis :6379"]
+    N -- "localhost:6379" --> R
+  end
+  H["host :8080"] --> N
+  POD -- "podman kube generate" --> Y["app.yaml"]
+  Y -- "podman kube play" --> POD
+  Y -- "kubectl apply" --> K["Kubernetes cluster"]
+  Y -- ".kube Quadlet unit" --> S["systemd service"]</pre></div></div>
+</div></section>
+
+<style>
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:Outfit;font-weight:600}
+td code{white-space:nowrap}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;font-weight:600}.stack td:empty{display:none}td code{white-space:normal}}
+footer{font-size:14px;color:var(--mute)}footer a{color:inherit}
+</style>
+<section class="band" id="cheat"><div class="wrap">
+ <h2>Command map: Docker habit → Podman equivalent</h2>
+ <div class="diag" style="padding:6px 16px"><table class="stack">
+  <thead><tr><th>You used to…</th><th>Docker</th><th>Podman</th></tr></thead>
+  <tbody>
+   <tr><td>Run a container</td><td><code>docker run -d -p 8080:80 nginx</code></td><td><code>podman run -d -p 8080:80 docker.io/library/nginx</code></td></tr>
+   <tr><td>Build an image</td><td><code>docker build -t app .</code></td><td><code>podman build -t app .</code></td></tr>
+   <tr><td>Move a local image</td><td><code>docker save app</code></td><td><code>docker save app | podman load</code></td></tr>
+   <tr><td>Start Compose</td><td><code>docker compose up -d</code></td><td><code>podman compose up -d</code></td></tr>
+   <tr><td>Start the engine</td><td>Docker Desktop / <code>systemctl start docker</code></td><td><code>podman machine start</code> (Mac) · nothing (Linux)</td></tr>
+   <tr><td>Expose the API</td><td><code>/var/run/docker.sock</code></td><td><code>systemctl --user enable --now podman.socket</code></td></tr>
+   <tr><td>Auto-restart at boot</td><td><code>--restart=always</code></td><td>Quadlet <code>.container</code> file + systemd</td></tr>
+   <tr><td>Group containers</td><td>Compose network</td><td><code>podman pod create</code></td></tr>
+   <tr><td>Export to Kubernetes</td><td>(third-party tools)</td><td><code>podman kube generate</code></td></tr>
+   <tr><td>Check where things point</td><td><code>docker context ls</code></td><td><code>podman system connection ls</code></td></tr>
+  </tbody></table></div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://developers.redhat.com/blog/2020/11/19/transitioning-from-docker-to-podman">Red Hat Developer — Transitioning from Docker to Podman</a> · <a href="https://podman-desktop.io/docs/migrating-from-docker/using-the-docker_host-environment-variable">Podman Desktop — DOCKER_HOST</a> · <a href="https://podman-desktop.io/docs/migrating-from-docker/managing-docker-compatibility">Podman Desktop — Docker compatibility</a> · <a href="https://docs.podman.io/en/v5.8.0/markdown/podman-compose.1.html">podman-compose(1)</a> · <a href="https://www.redhat.com/en/blog/container-image-short-names">Red Hat — Container image short names</a> · <a href="https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/html/building_running_and_managing_containers/porting-containers-to-systemd-using-podman">RHEL — Porting containers to systemd (Quadlet)</a> · <a href="https://podman-desktop.io/tutorial/testcontainers-with-podman">Podman Desktop — Testcontainers</a> · <a href="https://linuxize.com/post/podman-vs-docker/">Linuxize — Podman vs Docker</a></p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const src={};
+  document.querySelectorAll('pre.mermaid').forEach(p=>{src[p.id]=p.textContent});
+  const flash=(b,ok,label)=>{b.textContent=ok?'Copied':'Copy failed';setTimeout(()=>{b.textContent=label},1600)};
+  document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText(src[b.dataset.copy]||'');flash(b,true,'Copy Mermaid')}catch(e){flash(b,false,'Copy Mermaid')}
+  }));
+  document.querySelectorAll('[data-copy-text]').forEach(b=>b.addEventListener('click',async()=>{
+    const el=document.getElementById(b.dataset.copyText);
+    try{await navigator.clipboard.writeText(el?el.textContent:'');flash(b,true,'Copy')}catch(e){flash(b,false,'Copy')}
+  }));
+  const rootT=document.documentElement.dataset.theme;
+  const dark=rootT?rootT==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+  if(window.mermaid){
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',secondaryColor:'#12304a',tertiaryColor:'#0b1726',noteBkgColor:'#ff7a1a',noteTextColor:'#ffffff',actorBkg:'#1d3a5c',actorTextColor:'#e6eef7',actorBorder:'#4fb3e8',signalColor:'#e6eef7',signalTextColor:'#e6eef7',labelBoxBkgColor:'#1d3a5c',labelTextColor:'#e6eef7',loopTextColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',edgeLabelBackground:'#102238',textColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',secondaryColor:'#ffe5d0',tertiaryColor:'#ffffff',noteBkgColor:'#ff7a1a',noteTextColor:'#ffffff',actorBkg:'#10223a',actorTextColor:'#ffffff',actorBorder:'#10223a',signalColor:'#10223a',signalTextColor:'#10223a',labelBoxBkgColor:'#e3f3fc',labelTextColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',edgeLabelBackground:'#ffffff',textColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e=>console.log(e));
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Docker Desktop to Podman Desktop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical switch-over guide, third in the Podman explainer series
+   IDEA: moving house — run both apps side by side, carry your boxes over, then hand back the keys
+   PICTURE: two desktop app windows; Podman Desktop already showing Docker's containers
+   COLOR and TYPE: sky band, deep ink, orange for the moment something switches; Outfit + Inter
+   LAYOUT: hero windows, then phased plan, feature map, and one section per moving step */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:19px}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+p{max-width:68ch}code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere;background:var(--skyd);padding:1px 6px;border-radius:5px}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/infrastructure/">Infrastructure</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/containers/">Containers</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/containers/podman/">Podman</a><i aria-hidden="true">›</i><span>Docker Desktop to Podman Desktop</span></nav>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><!-- /site:top -->
+
+<style>
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:20ch}
+.hero .lede{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:end;margin-bottom:22px}
+.hero p{font-size:17px;margin:0}.hero .src{font-size:14px;opacity:.85;margin-top:10px}
+.hero svg{width:100%;height:auto;display:block}
+.flow{stroke-dasharray:5 5;animation:dash 1.2s linear infinite}@keyframes dash{to{stroke-dashoffset:-20}}
+@media(max-width:860px){.hero .lede{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band hero"><div class="wrap">
+ <div class="lede">
+  <h1>Docker Desktop to Podman Desktop, without a big-bang switch</h1>
+  <div>
+   <p>Podman Desktop is a free, open-source app that does the Docker Desktop job: a GUI, a bundled Linux VM, Compose, local Kubernetes. Its trick for migrations is that it's <b>multi-engine</b>: it can show your existing Docker Desktop containers right next to Podman ones. So you install it first, move over at your own pace, and uninstall Docker Desktop last.</p>
+   <p class="src">Part 4 of the Podman series, after the Mac, Windows and Docker to Podman explainers.</p>
+  </div>
+ </div>
+ <figure style="margin:0">
+ <svg viewBox="0 0 1180 420" role="img" aria-label="Two app windows side by side. Docker Desktop on the left lists containers from the Docker engine only. Podman Desktop on the right lists both Docker engine and Podman engine containers, with an arrow showing a container moving from the Docker group to the Podman group.">
+  <defs>
+   <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff7a1a"/></marker>
+   <g id="row"><rect width="300" height="34" rx="7" fill="#ffffff" stroke="#c5d4e3"/><circle cx="18" cy="17" r="6" fill="#28c840"/></g>
+  </defs>
+  <!-- Docker Desktop window -->
+  <rect x="14" y="22" width="470" height="380" rx="18" fill="#10223a" opacity=".14"/>
+  <rect x="6" y="12" width="470" height="380" rx="18" fill="#ffffff"/>
+  <rect x="6" y="12" width="470" height="40" rx="18" fill="#e6eef7"/><rect x="6" y="36" width="470" height="16" fill="#e6eef7"/>
+  <circle cx="30" cy="32" r="6" fill="#ff5f57"/><circle cx="50" cy="32" r="6" fill="#febc2e"/><circle cx="70" cy="32" r="6" fill="#28c840"/>
+  <text x="241" y="37" text-anchor="middle" font-family="Outfit" font-weight="600" font-size="15" fill="#10223a">Docker Desktop</text>
+  <rect x="6" y="52" width="120" height="340" fill="#f4f8fb"/>
+  <g font-family="Inter" font-size="12.5" fill="#4a5d75"><text x="22" y="84" font-weight="600" fill="#10223a">Containers</text><text x="22" y="110">Images</text><text x="22" y="136">Volumes</text><text x="22" y="162">Extensions</text></g>
+  <text x="146" y="86" font-family="Outfit" font-weight="600" font-size="14" fill="#10223a">Docker engine only</text>
+  <g font-family="JetBrains Mono" font-size="12" fill="#10223a">
+   <use href="#row" x="146" y="100"/><text x="176" y="122">api</text>
+   <use href="#row" x="146" y="142"/><text x="176" y="164">postgres</text>
+   <use href="#row" x="146" y="184"/><text x="176" y="206">redis</text>
+  </g>
+  <rect x="146" y="250" width="300" height="110" rx="12" fill="#ffe5d0"/>
+  <text x="166" y="280" font-family="Outfit" font-weight="600" font-size="14" fill="#8a3a06">Paid seat needed at</text>
+  <text x="166" y="302" font-family="Inter" font-size="13" fill="#8a3a06">250+ employees or $10M+ revenue</text>
+  <text x="166" y="336" font-family="Inter" font-size="12.5" fill="#8a3a06">one engine, one UI</text>
+  <!-- arrow -->
+  <path d="M500 206 H594" stroke="#10223a" stroke-width="3" marker-end="url(#ao)"/>
+  <text x="547" y="192" text-anchor="middle" font-family="Inter" font-weight="600" font-size="12.5" fill="#10223a">install</text>
+  <text x="547" y="232" text-anchor="middle" font-family="Inter" font-weight="600" font-size="12.5" fill="#10223a">alongside</text>
+  <!-- Podman Desktop window -->
+  <rect x="712" y="22" width="460" height="380" rx="18" fill="#10223a" opacity=".2"/>
+  <rect x="610" y="12" width="562" height="380" rx="18" fill="#10223a"/>
+  <circle cx="634" cy="32" r="6" fill="#ff5f57"/><circle cx="654" cy="32" r="6" fill="#febc2e"/><circle cx="674" cy="32" r="6" fill="#28c840"/>
+  <text x="891" y="37" text-anchor="middle" font-family="Outfit" font-weight="600" font-size="15" fill="#fff">Podman Desktop</text>
+  <rect x="610" y="52" width="120" height="340" fill="#1d3a5c"/>
+  <g font-family="Inter" font-size="12.5" fill="#9fb3c8"><text x="626" y="84" font-weight="600" fill="#fff">Containers</text><text x="626" y="110">Pods</text><text x="626" y="136">Images</text><text x="626" y="162">Volumes</text><text x="626" y="188">Kubernetes</text><text x="626" y="214">Extensions</text></g>
+  <text x="750" y="86" font-family="Outfit" font-weight="600" font-size="13.5" fill="#9fb3c8">Docker engine</text>
+  <g font-family="JetBrains Mono" font-size="12" fill="#10223a">
+   <use href="#row" x="750" y="98"/><text x="780" y="120">api</text>
+   <use href="#row" x="750" y="138"/><text x="780" y="160">postgres</text>
+  </g>
+  <text x="750" y="208" font-family="Outfit" font-weight="600" font-size="13.5" fill="#4fb3e8">Podman engine</text>
+  <g font-family="JetBrains Mono" font-size="12" fill="#10223a">
+   <rect x="750" y="220" width="300" height="34" rx="7" fill="#e3f3fc" stroke="#4fb3e8"/><circle cx="768" cy="237" r="6" fill="#28c840"/><text x="780" y="242">redis</text>
+  </g>
+  <path class="flow" d="M1056 155 C1110 170 1110 220 1056 237" stroke="#ff7a1a" stroke-width="2.5" fill="none" marker-end="url(#ao)"/>
+  <text x="1100" y="200" font-family="Inter" font-size="11.5" fill="#ffb27a">moved</text>
+  <rect x="750" y="290" width="400" height="76" rx="12" fill="#4fb3e8"/>
+  <text x="770" y="320" font-family="Outfit" font-weight="600" font-size="14" fill="#10223a">Free and open source (Apache 2.0)</text>
+  <text x="770" y="344" font-family="Inter" font-size="12.5" fill="#10223a">sees several engines at once · move containers one by one</text>
+ </svg>
+ </figure>
+</div></header>
+
+<style>
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.nav .scroll{display:flex;gap:6px;padding:10px max(5vw,16px);max-width:1240px;margin:0 auto}
+.nav a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:99px;font-size:14px;font-weight:500;min-height:40px;display:inline-flex;align-items:center}
+.nav a:hover,.nav a:focus-visible{background:var(--skyd);outline:none}
+@media(max-width:900px){.nav{position:static}}
+</style>
+<nav class="nav"><div class="scroll">
+ <a href="#why">Why switch</a><a href="#phases">Five phases</a><a href="#map">Feature map</a><a href="#engines">Multi-engine</a><a href="#socket">The socket handover</a><a href="#data">Moving data</a><a href="#k8s">Kubernetes</a><a href="#gotchas">Gotchas</a><a href="#checklist">Checklist</a><a href="#learn-more">Learn more</a>
+</div></nav>
+
+<style>
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.diag .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.diag .bar b{font-family:Outfit;font-size:15px}
+.diag .mm{overflow-x:auto;text-align:center;min-height:120px}.diag .mm svg{max-width:100%;height:auto}
+.diag pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.alt{background:var(--skyd)}.alt .diag{background:var(--bg)}
+.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-top:20px}
+.w{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.w svg{width:40px;height:40px;display:block;margin-bottom:8px}.w h3{font-size:18px}.w p{margin:0;font-size:15px;color:var(--mute)}
+</style>
+<section class="band" id="why"><div class="wrap">
+ <h2>Why teams make this move</h2>
+ <p>Usually it starts with a license review. It sticks because the daily workflow barely changes.</p>
+ <div class="why">
+  <div class="w"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="none" stroke="#ff7a1a" stroke-width="2.5"/><path d="M20 10v20M15 15h8a3 3 0 0 1 0 6h-6a3 3 0 0 0 0 6h8" stroke="currentColor" stroke-width="2.2" fill="none"/></svg><h3>Licensing</h3><p>Docker Desktop is free only for organizations under 250 employees <em>and</em> under $10M revenue, and for personal, education and non-commercial open-source use. Larger organizations and government bodies need paid seats. Podman Desktop has no such tiers.</p></div>
+  <div class="w"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="6" y="16" width="28" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 16v-4a8 8 0 0 1 16 0v4" stroke="#4fb3e8" stroke-width="2.5" fill="none"/></svg><h3>Rootless by default</h3><p>Containers run as your user inside the VM, not as root, so a container escape has less to grab.</p></div>
+  <div class="w"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="8" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2.3"/><rect x="22" y="8" width="14" height="10" rx="2" fill="none" stroke="#4fb3e8" stroke-width="2.3"/><rect x="13" y="24" width="14" height="10" rx="2" fill="none" stroke="#ff7a1a" stroke-width="2.3"/></svg><h3>One UI, many engines</h3><p>Podman, Docker, and Kubernetes clusters in the same window, so you can compare before committing.</p></div>
+  <div class="w"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4l14 8v16l-14 8-14-8V12z" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M20 20l14-8M20 20v16M20 20L6 12" stroke="#4fb3e8" stroke-width="2"/></svg><h3>Kubernetes-shaped</h3><p>Pods and Kubernetes YAML are first-class, which shortens the road from laptop to cluster.</p></div>
+ </div>
+</div></section>
+
+<style>
+.ph{list-style:none;padding:0;margin:22px 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.ph li{background:var(--bg);border-radius:14px;padding:16px;border:1px solid var(--line);position:relative}
+.ph li .n{font:700 13px Outfit;color:#fff;background:#10223a;border-radius:99px;padding:3px 10px;display:inline-block;margin-bottom:8px}
+:root[data-theme=dark] .ph li .n{background:#4fb3e8;color:#10223a}
+.ph li.key{border:2px solid var(--or)}.ph li.key .n{background:var(--or);color:#fff}
+.ph b{font-family:Outfit;font-size:17px;display:block;margin-bottom:4px}.ph p{margin:0;font-size:14.5px;color:var(--mute)}
+.lane{display:flex;gap:4px;margin-top:10px;font-size:11.5px;font-weight:600}.lane span{flex:1;border-radius:4px;padding:2px 6px;text-align:center}
+.dk{background:#10223a;color:#fff}.pd{background:#4fb3e8;color:#10223a}.off{background:transparent;border:1px dashed var(--line);color:var(--mute)}
+@media(max-width:980px){.ph{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:560px){.ph{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band alt" id="phases"><div class="wrap">
+ <h2>The switch in five phases</h2>
+ <p>The bars under each card show which app is doing real work. Docker Desktop stays installed until the very end, so there's always a way back.</p>
+ <ol class="ph">
+  <li><span class="n">Phase 1</span><b>Install and look</b><p>Install Podman Desktop. It auto-detects the running Docker engine and lists its containers, images and volumes. No Podman machine needed yet.</p><div class="lane"><span class="dk">Docker</span><span class="off">Podman</span></div></li>
+  <li><span class="n">Phase 2</span><b>Create a machine</b><p>Run the onboarding to install Podman and create a Podman machine (the Linux VM). Size its CPU, memory and disk to match what Docker Desktop had.</p><div class="lane"><span class="dk">Docker</span><span class="pd">Podman</span></div></li>
+  <li><span class="n">Phase 3</span><b>Carry your boxes</b><p>Re-pull images or <code>save</code> and <code>load</code> them. Back up named volumes and restore them. Re-create containers.</p><div class="lane"><span class="dk">Docker</span><span class="pd">Podman</span></div></li>
+  <li class="key"><span class="n">Phase 4</span><b>Hand over the socket</b><p>Quit Docker Desktop, then turn on Docker Compatibility in Podman Desktop so <code>/var/run/docker.sock</code> points at Podman. Your tools now use Podman.</p><div class="lane"><span class="off">Docker</span><span class="pd">Podman</span></div></li>
+  <li><span class="n">Phase 5</span><b>Hand back the keys</b><p>After a week or two with no surprises, uninstall Docker Desktop. Alias <code>docker</code> to Podman if you removed the CLI with it.</p><div class="lane"><span class="pd" style="flex:2">Podman only</span></div></li>
+ </ol>
+ <div class="diag"><div class="bar"><b>Phases as a flowchart, with the way back</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">flowchart LR
+  P1["(1) Install Podman Desktop
+sees Docker engine"] --> P2["(2) Create
+Podman machine"]
+  P2 --> P3["(3) Move images,
+volumes, containers"]
+  P3 --> P4["(4) Quit Docker Desktop,
+Docker Compatibility on"]
+  P4 --> T{"Everything works
+for a week or two?"}
+  T -- "yes" --> P5["(5) Uninstall
+Docker Desktop"]
+  T -- "no" --> RB["Turn compatibility off,
+reopen Docker Desktop"]
+  RB --> P3</pre></div></div>
+</div></section>
+
+<style>
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:Outfit;font-weight:600}
+.m{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;white-space:nowrap}
+.eq{background:#d8f2e2;color:#14532d}.ext{background:#e3f3fc;color:#0b4f8a}.diff{background:#ffe5d0;color:#8a3a06}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style>
+<section class="band" id="map"><div class="wrap">
+ <h2>Feature map: where each Docker Desktop thing lives now</h2>
+ <p><span class="m eq">Built in</span> ships with Podman Desktop. <span class="m ext">Extension</span> one click from the catalog. <span class="m diff">Different</span> a real change in how you work.</p>
+ <div class="diag" style="padding:6px 16px"><table class="stack">
+  <thead><tr><th>In Docker Desktop</th><th>In Podman Desktop</th><th>How</th></tr></thead>
+  <tbody>
+   <tr><td>Containers, images, volumes dashboard</td><td>Same pages, plus a <b>Pods</b> page</td><td><span class="m eq">Built in</span></td></tr>
+   <tr><td>Hidden Linux VM</td><td>A visible <b>Podman machine</b> you can create, size, stop and list</td><td><span class="m diff">Different</span></td></tr>
+   <tr><td>Settings → Resources</td><td>Machine CPU, memory and disk, set per machine</td><td><span class="m eq">Built in</span></td></tr>
+   <tr><td><code>/var/run/docker.sock</code></td><td>Settings → Docker Compatibility maps it to Podman</td><td><span class="m eq">Built in</span></td></tr>
+   <tr><td>Compose</td><td>Runs Compose files against Podman; can install the compose CLI</td><td><span class="m eq">Built in</span></td></tr>
+   <tr><td>Built-in Kubernetes</td><td>Kind, minikube, Lima or MINC clusters, created from the UI</td><td><span class="m ext">Extension</span></td></tr>
+   <tr><td>Extensions Marketplace</td><td>Podman Desktop's own extension catalog</td><td><span class="m ext">Extension</span></td></tr>
+   <tr><td>Local AI models</td><td>Podman AI Lab: run local models and inference servers</td><td><span class="m ext">Extension</span></td></tr>
+   <tr><td>Restart policies and a root daemon</td><td>No daemon; containers run as you</td><td><span class="m diff">Different</span></td></tr>
+   <tr><td>One engine</td><td>Several engines in one UI, including Docker</td><td><span class="m diff">Different</span></td></tr>
+  </tbody></table></div>
+</div></section>
+
+<section class="band alt" id="engines"><div class="wrap two">
+ <div>
+  <h2>How one window shows several engines</h2>
+  <p>Docker Desktop's UI only speaks to its own daemon. Podman Desktop sits <em>above</em> the engines and talks to each in its own language: the Docker API for a Docker engine, the Podman CLI and API for Podman machines, and the Kubernetes API for clusters.</p>
+  <p>That's why Phase 1 needs no setup: a built-in Docker extension finds the running Docker engine's socket and registers it. Every resource then shows up tagged with the engine it lives in.</p>
+ </div>
+ <div class="diag"><div class="bar"><b>Podman Desktop as a multi-engine UI</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d2">flowchart TB
+  UI["Podman Desktop UI"]
+  UI -- "Docker API" --> DE["Docker engine
+(Docker Desktop VM)"]
+  UI -- "Podman CLI and API" --> PM["Podman machine
+(Fedora CoreOS VM)"]
+  UI -- "Kubernetes API" --> K["Kind or minikube
+cluster"]
+  PM -. "hosts the cluster's
+node containers" .-> K
+  DE --> D1["api, postgres"]
+  PM --> P1["redis, pods"]</pre></div></div>
+</div></section>
+
+<style>
+pre.code{background:#10223a;color:#e6eef7;border-radius:12px;padding:16px 18px;font:13.5px/1.6 "JetBrains Mono",monospace;margin:12px 0 0}
+pre.code .c{color:#7f97b2}
+.cbox{position:relative}.cbox .btn{position:absolute;top:10px;right:10px;background:#1d3a5c;color:#e6eef7;border-color:#2b4d72}
+.ba{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+@media(max-width:700px){.ba{grid-template-columns:minmax(0,1fr)}}
+.ba figure{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px}
+.ba svg{width:100%;height:auto;display:block}.ba figcaption{font-size:14px;color:var(--mute);margin-top:6px}
+</style>
+<section class="band" id="socket"><div class="wrap">
+ <h2>The socket handover: the moment your tools switch</h2>
+ <p>Most tools — VS Code Dev Containers, Testcontainers, the <code>docker</code> CLI, Compose — never ask <em>which</em> engine. They just open <code>/var/run/docker.sock</code>. Whoever owns that path owns your tools. Phase 4 moves it.</p>
+ <div class="ba">
+  <figure><svg viewBox="0 0 480 200" role="img" aria-label="Before: tools connect to /var/run/docker.sock, which points to Docker Desktop.">
+   <defs><marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+   <text x="10" y="22" font-family="Outfit" font-weight="600" font-size="15" fill="currentColor">Before</text>
+   <rect x="10" y="44" width="120" height="120" rx="12" fill="none" stroke="currentColor" stroke-width="1.8"/>
+   <g font-family="Inter" font-size="12" fill="currentColor"><text x="24" y="72">docker CLI</text><text x="24" y="98">VS Code</text><text x="24" y="124">Testcontainers</text><text x="24" y="150">Compose</text></g>
+   <path d="M130 104 H172" stroke="currentColor" stroke-width="2.2" marker-end="url(#b1)"/>
+   <rect x="176" y="84" width="140" height="40" rx="20" fill="#e3f3fc" stroke="#4fb3e8"/><text x="246" y="109" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#10223a">docker.sock</text>
+   <path d="M316 104 H346" stroke="currentColor" stroke-width="2.2" marker-end="url(#b1)"/>
+   <rect x="350" y="74" width="120" height="60" rx="12" fill="#10223a"/><text x="410" y="100" text-anchor="middle" font-family="Outfit" font-weight="600" font-size="13" fill="#fff">Docker</text><text x="410" y="118" text-anchor="middle" font-family="Outfit" font-weight="600" font-size="13" fill="#fff">Desktop</text>
+  </svg><figcaption>Docker Desktop owns the socket.</figcaption></figure>
+  <figure><svg viewBox="0 0 480 200" role="img" aria-label="After: the same tools connect to the same socket path, which now points to the Podman machine.">
+   <defs><marker id="b2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff7a1a"/></marker><marker id="b3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+   <text x="10" y="22" font-family="Outfit" font-weight="600" font-size="15" fill="currentColor">After</text>
+   <rect x="10" y="44" width="120" height="120" rx="12" fill="none" stroke="currentColor" stroke-width="1.8"/>
+   <g font-family="Inter" font-size="12" fill="currentColor"><text x="24" y="72">docker CLI</text><text x="24" y="98">VS Code</text><text x="24" y="124">Testcontainers</text><text x="24" y="150">Compose</text></g>
+   <path d="M130 104 H172" stroke="currentColor" stroke-width="2.2" marker-end="url(#b3)"/>
+   <rect x="176" y="84" width="140" height="40" rx="20" fill="#e3f3fc" stroke="#4fb3e8"/><text x="246" y="109" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#10223a">docker.sock</text>
+   <path d="M316 104 H346" stroke="#ff7a1a" stroke-width="3" marker-end="url(#b2)"/>
+   <rect x="350" y="74" width="120" height="60" rx="12" fill="#4fb3e8"/><text x="410" y="100" text-anchor="middle" font-family="Outfit" font-weight="600" font-size="13" fill="#10223a">Podman</text><text x="410" y="118" text-anchor="middle" font-family="Outfit" font-weight="600" font-size="13" fill="#10223a">machine</text>
+   <text x="331" y="180" text-anchor="middle" font-family="Inter" font-size="11.5" fill="#ff7a1a">only this arrow changed</text>
+  </svg><figcaption>Same path, new owner. Tools need no changes.</figcaption></figure>
+ </div>
+ <div class="two" style="margin-top:8px">
+  <div class="diag"><div class="bar"><b>Handover sequence</b><button class="btn" data-copy="d3">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d3">sequenceDiagram
+  actor You
+  participant DD as Docker Desktop
+  participant PD as Podman Desktop
+  participant S as /var/run/docker.sock
+  participant PM as Podman machine
+  You->>DD: (1) Quit Docker Desktop
+  DD-->>S: releases the socket
+  You->>PD: (2) Settings, Docker Compatibility on
+  PD->>S: (3) map socket to Podman
+  S->>PM: (4) Docker API calls now land here
+  You->>PD: (5) pick the Docker CLI context
+  Note over S,PM: Tools unchanged, engine swapped</pre></div></div>
+  <div>
+   <h3>Check it worked</h3>
+   <p>The quickest test: ask the Docker CLI who answered. If it says Podman, every socket-based tool is now on Podman too.</p>
+   <div class="cbox"><button class="btn" data-copy-text="chk">Copy</button>
+<pre class="code" id="chk"><span class="c"># Which engine answered?</span>
+docker version --format '{{.Server.Os}} / {{.Server.Version}}'
+docker info | grep -i -E 'podman|operating system'
+
+<span class="c"># Where does the Podman machine's own socket live?</span>
+podman machine inspect --format '{{.ConnectionInfo.PodmanSocket.Path}}'
+
+<span class="c"># Prefer an explicit switch? Use a Docker context</span>
+docker context ls</pre></div>
+   <p class="cap">On macOS, the “Third-Party Docker Tool Compatibility” setting is on by default; Podman Desktop shows whether the system socket is reachable.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band alt" id="data"><div class="wrap two">
+ <div>
+  <h2>Moving your boxes: images, volumes, containers</h2>
+  <p>The two engines keep data in <b>separate VMs</b>, so nothing moves by itself. Three kinds of thing, three methods:</p>
+  <ul>
+   <li><b>Images from a registry:</b> just pull again in Podman. Fastest and cleanest.</li>
+   <li><b>Images you built locally:</b> pipe <code>docker save</code> into <code>podman load</code>, or rebuild.</li>
+   <li><b>Named volumes</b> (databases, caches): tar them out with a throwaway container in Docker, tar them in with one in Podman.</li>
+   <li><b>Containers</b> themselves don't move. Re-create them from the image, ideally from a Compose file.</li>
+  </ul>
+  <div class="cbox"><button class="btn" data-copy-text="mv">Copy</button>
+<pre class="code" id="mv"><span class="c"># Local images: stream straight across</span>
+docker save myapp:dev | podman load
+
+<span class="c"># Volumes: back up from Docker…</span>
+docker run --rm -v pgdata:/data -v "$PWD":/backup \
+  alpine tar czf /backup/pgdata.tgz -C /data .
+
+<span class="c"># …restore into Podman</span>
+podman volume create pgdata
+podman run --rm -v pgdata:/data -v "$PWD":/backup \
+  docker.io/library/alpine tar xzf /backup/pgdata.tgz -C /data</pre></div>
+  <p class="cap">Run these from a folder in your home directory, which the Podman machine mounts by default on macOS.</p>
+ </div>
+ <div class="diag"><div class="bar"><b>What moves, and how</b><button class="btn" data-copy="d4">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d4">flowchart LR
+  subgraph DV["Docker Desktop VM"]
+    I1["registry images"]
+    I2["locally built images"]
+    V1["named volumes"]
+    C1["containers"]
+  end
+  subgraph PV["Podman machine"]
+    I3["images"]
+    V2["volumes"]
+    C2["containers"]
+  end
+  R[("Registry")]
+  T["pgdata.tgz
+on your Mac"]
+  I1 -. "already there" .-> R
+  R -- "podman pull" --> I3
+  I2 -- "docker save, podman load" --> I3
+  V1 -- "tar out" --> T
+  T -- "tar in" --> V2
+  C1 -. "not moved" .-> X["re-create from
+image or Compose"]
+  X --> C2</pre></div></div>
+</div></section>
+
+<section class="band" id="k8s"><div class="wrap two">
+ <div class="diag"><div class="bar"><b>Local Kubernetes, before and after</b><button class="btn" data-copy="d5">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d5">flowchart TB
+  subgraph BEFORE["Docker Desktop"]
+    S1["Settings: Enable Kubernetes"] --> K1["single built-in cluster"]
+  end
+  subgraph AFTER["Podman Desktop"]
+    E["Extensions catalog"] --> KI["Kind"]
+    E --> MK["minikube"]
+    E --> LI["Lima"]
+    E --> MI["MINC (MicroShift)"]
+    KI --> K2["cluster running on
+the Podman engine"]
+    MK --> K2
+    IMG["local image"] -- "Push image to cluster" --> K2
+  end</pre></div></div>
+ <div>
+  <h2>Kubernetes: a checkbox becomes a choice</h2>
+  <p>Docker Desktop has one built-in cluster behind a checkbox. Podman Desktop asks you to pick a local Kubernetes flavor through an extension. Each runs its cluster as containers on the Podman engine.</p>
+  <ul>
+   <li><b>Kind</b> and <b>minikube</b> are the closest to Docker Desktop's experience. Both need their own CLI installed.</li>
+   <li>From an image's menu, Podman Desktop can push a local image straight into a Kind cluster.</li>
+   <li><b>MINC</b> runs MicroShift and uses images already in Podman's store, so there's no push step at all.</li>
+   <li>A context picker switches <code>kubectl</code> between local and remote clusters.</li>
+  </ul>
+ </div>
+</div></section>
+
+<style>
+.gg{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px;margin-top:20px}
+.g{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px}
+.g .tag{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 10px;border-radius:99px;background:#ffe5d0;color:#8a3a06;margin-bottom:8px}
+.g h3{font-size:18px}.g p{margin:0 0 8px;font-size:15px}.g .fix{font-size:14.5px;color:var(--mute)}.g .fix b{color:var(--ink)}
+</style>
+<section class="band alt" id="gotchas"><div class="wrap">
+ <h2>Desktop-specific gotchas</h2>
+ <p>On top of the general Docker → Podman gotchas from part 3 (Docker to Podman), these come up when swapping the <em>apps</em>.</p>
+ <div class="gg">
+  <div class="g"><span class="tag">Socket</span><h3>Two apps, one socket</h3><p>While both apps are running, they compete for <code>/var/run/docker.sock</code> and tools may hit the “wrong” engine.</p><p class="fix"><b>Fix:</b> quit Docker Desktop (and stop it launching at login) before enabling Docker Compatibility.</p></div>
+  <div class="g"><span class="tag">Resources</span><h3>A smaller VM than you're used to</h3><p>A fresh Podman machine may get less memory or disk than you'd given Docker Desktop, so builds and databases suddenly feel cramped.</p><p class="fix"><b>Fix:</b> set CPU, memory and disk when you create the machine to match your old Docker settings.</p></div>
+  <div class="g"><span class="tag">Data</span><h3>“Where did my database go?”</h3><p>Named volumes live inside Docker Desktop's VM. Uninstalling it can delete them.</p><p class="fix"><b>Fix:</b> back up volumes in Phase 3, <em>before</em> Phase 5.</p></div>
+  <div class="g"><span class="tag">Mac providers</span><h3>libkrun vs Apple Hypervisor</h3><p>On Apple Silicon, Podman Desktop defaults to the GPU-enabled libkrun provider; Apple Hypervisor is the alternative. Intel Macs only get Apple Hypervisor.</p><p class="fix"><b>Fix:</b> stick with the default unless a tool misbehaves, then try the other provider.</p></div>
+  <div class="g"><span class="tag">Kubernetes</span><h3>Some clusters need a rootful machine</h3><p>Kind and minikube on a WSL-based Podman machine require it to run rootful.</p><p class="fix"><b>Fix:</b> follow the extension's setup steps, which switch the machine to rootful.</p></div>
+  <div class="g"><span class="tag">Corporate networks</span><h3>TLS-inspecting proxies</h3><p>Pulls fail with certificate errors when a company proxy re-signs traffic and the VM doesn't trust its CA.</p><p class="fix"><b>Fix:</b> recent Podman Desktop releases can sync host certificates into Podman VMs.</p></div>
+ </div>
+</div></section>
+
+<style>
+.ck{list-style:none;padding:0;margin:18px 0 0;columns:2 320px;column-gap:28px}
+.ck li{break-inside:avoid;margin:0 0 6px}
+.ck label{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:10px;cursor:pointer;min-height:44px}
+.ck label:hover{background:var(--card)}
+.ck input{width:20px;height:20px;accent-color:var(--or);margin-top:2px;flex:none}
+.ck input:checked+span{color:var(--mute);text-decoration:line-through}
+.ck .ph2{font:600 12px Outfit;color:var(--or);display:block;text-decoration:none}
+.prog{display:flex;align-items:center;gap:12px;margin-top:10px;font-weight:600}
+.prog .t{flex:1;height:10px;background:var(--line);border-radius:99px;overflow:hidden;max-width:420px}.prog .t i{display:block;height:100%;width:0;background:var(--or);transition:width .3s}
+footer{font-size:14px;color:var(--mute)}footer a{color:inherit}
+</style>
+<section class="band" id="checklist"><div class="wrap">
+ <h2>Switch-over checklist</h2>
+ <p>Tick as you go. Your progress is kept in this browser only.</p>
+ <div class="prog"><div class="t"><i id="bar"></i></div><span id="cnt">0 of 12</span><button class="btn" id="reset" type="button">Reset</button></div>
+ <ul class="ck" id="ck"></ul>
+</div></section>
+
+<style>
+.lm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;margin-top:22px}
+.grp{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:18px 18px 8px}
+.grp h3{display:flex;align-items:center;gap:10px;font-size:18px;margin-bottom:6px}
+.grp h3 i{width:12px;height:12px;border-radius:3px;flex:none}
+.grp ul{list-style:none;margin:0;padding:0}
+.grp li{border-top:1px solid var(--line)}.grp li:first-child{border-top:0}
+.grp a{display:block;padding:11px 4px;color:var(--ink);text-decoration:none;border-radius:8px;min-height:44px}
+.grp a:hover,.grp a:focus-visible{background:var(--card);outline:none}
+.grp a b{display:block;font-weight:600;font-size:15.5px}
+.grp a b::after{content:" ↗";color:var(--or);font-weight:500}
+.grp a span{display:block;font-size:14px;color:var(--mute);line-height:1.45}
+.grp a em{font-style:normal;font-size:12px;color:var(--mute);opacity:.85}
+</style>
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <p>The official docs and the best deep dives, grouped by what you're trying to do. Start with “Start the switch” — the rest is for when you hit that topic.</p>
+ <div class="lm">
+  <div class="grp"><h3><i style="background:var(--or)"></i>Start the switch</h3><ul>
+   <li><a href="https://podman-desktop.io/docs/migrating-from-docker"><b>Migrating from Docker to Podman Desktop</b><span>The official migration hub: import, Docker Compatibility, settings.</span><em>podman-desktop.io</em></a></li>
+   <li><a href="https://podman-desktop.io/blog/see-docker-containers-in-podman-desktop"><b>See your Docker containers inside Podman Desktop</b><span>Phase 1 in detail: view Docker Desktop's resources with zero setup.</span><em>podman-desktop.io blog</em></a></li>
+   <li><a href="https://podman-desktop.io/blog/5-things-to-know-for-a-docker-user"><b>5 things to know about Podman Desktop for a Docker user</b><span>Multi-engine UI, compatibility mode, Kubernetes, rootless.</span><em>podman-desktop.io blog</em></a></li>
+   <li><a href="https://podman-desktop.io/docs/discover-podman-desktop"><b>Discover Podman Desktop</b><span>A tour of the app's main features.</span><em>podman-desktop.io</em></a></li>
+  </ul></div>
+  <div class="grp"><h3><i style="background:var(--sky)"></i>Machine and socket setup</h3><ul>
+   <li><a href="https://podman-desktop.io/docs/podman/creating-a-podman-machine"><b>Creating a Podman machine</b><span>Provider choices (libkrun vs Apple Hypervisor), CPU, memory, disk.</span><em>podman-desktop.io</em></a></li>
+   <li><a href="https://podman-desktop.io/docs/migrating-from-docker/managing-docker-compatibility"><b>Managing Docker compatibility</b><span>The socket handover: system socket status and Docker CLI context.</span><em>podman-desktop.io</em></a></li>
+   <li><a href="https://podman-desktop.io/docs/migrating-from-docker/using-the-docker_host-environment-variable"><b>Using the DOCKER_HOST environment variable</b><span>Point Docker tools at Podman explicitly, per shell or per context.</span><em>podman-desktop.io</em></a></li>
+   <li><a href="https://docs.podman.io/en/stable/markdown/podman-machine.1.html"><b>podman machine reference</b><span>Every machine subcommand and the containers.conf options behind it.</span><em>docs.podman.io</em></a></li>
+  </ul></div>
+  <div class="grp"><h3><i style="background:#10223a;outline:1px solid var(--sky)"></i>Kubernetes and extensions</h3><ul>
+   <li><a href="https://podman-desktop.io/docs/kubernetes/creating-a-kube-cluster"><b>Creating a Kubernetes cluster using extensions</b><span>Step-by-step for Kind, minikube and Lima.</span><em>podman-desktop.io</em></a></li>
+   <li><a href="https://podman-desktop.io/docs/extensions/install/using-extension"><b>Using extensions</b><span>What's in the catalog: engines, Kubernetes, tools.</span><em>podman-desktop.io</em></a></li>
+   <li><a href="https://developers.redhat.com/articles/2023/11/06/working-kubernetes-podman-desktop"><b>Working with Kubernetes in Podman Desktop</b><span>Contexts, pushing images to clusters, inspecting workloads.</span><em>Red Hat Developer</em></a></li>
+   <li><a href="https://developers.redhat.com/articles/2025/05/21/minc-fast-local-kubernetes-podman-desktop-microshift"><b>MINC: fast local Kubernetes with MicroShift</b><span>A cluster that uses Podman's images directly — no push step.</span><em>Red Hat Developer</em></a></li>
+  </ul></div>
+  <div class="grp"><h3><i style="background:var(--or)"></i>Compose, tests and builds</h3><ul>
+   <li><a href="https://docs.podman.io/en/v5.8.0/markdown/podman-compose.1.html"><b>podman compose reference</b><span>How the wrapper picks a provider, and how to override it.</span><em>docs.podman.io</em></a></li>
+   <li><a href="https://podman-desktop.io/tutorial/testcontainers-with-podman"><b>Testcontainers with Podman</b><span>Socket variables and the Ryuk setting, per OS.</span><em>podman-desktop.io tutorial</em></a></li>
+   <li><a href="https://java.testcontainers.org/supported_docker_environment"><b>Testcontainers: supported container runtimes</b><span>The Java library's own setup notes for Podman.</span><em>testcontainers.org</em></a></li>
+   <li><a href="https://www.redhat.com/en/blog/container-image-short-names"><b>Container image short names</b><span>Why “nginx” doesn't always mean Docker Hub, and how to configure it.</span><em>Red Hat blog</em></a></li>
+  </ul></div>
+  <div class="grp"><h3><i style="background:var(--sky)"></i>Under the hood</h3><ul>
+   <li><a href="https://www.redhat.com/en/blog/podman-mac-machine-architecture"><b>How Podman runs on Macs</b><span>The original architecture article behind part 1 of this series (2021).</span><em>Red Hat blog</em></a></li>
+   <li><a href="https://blog.podman.io/2025/10/podman-6-machine-usability-improvements/"><b>Podman 6 machine usability improvements</b><span>Provider changes and listing machines across providers.</span><em>blog.podman.io</em></a></li>
+   <li><a href="https://developers.redhat.com/articles/2024/05/07/manage-containers-podman-desktop"><b>Manage containers with Podman Desktop</b><span>How the app talks to Docker, Podman and Kubernetes APIs.</span><em>Red Hat Developer</em></a></li>
+   <li><a href="https://podman-desktop.io/blog"><b>Podman Desktop release notes</b><span>What's new each release — certificate sync, Podman 6 support, and more.</span><em>podman-desktop.io blog</em></a></li>
+  </ul></div>
+  <div class="grp"><h3><i style="background:#10223a;outline:1px solid var(--sky)"></i>Licensing and this series</h3><ul>
+   <li><a href="https://docs.docker.com/subscription-billing/desktop-license/"><b>Docker Desktop license agreement</b><span>Who can use it free and who needs a paid subscription.</span><em>docs.docker.com</em></a></li>
+   <li><a href="https://www.docker.com/pricing/faq"><b>Docker pricing FAQ</b><span>Worked examples of when a subscription is required.</span><em>docker.com</em></a></li>
+   <li><a href="../podman-on-mac/"><b>Part 1 · How Podman runs on Macs</b><span>The VM, SSH and gvproxy explained visually.</span><em>this series</em></a></li>
+   <li><a href="../podman-on-windows/"><b>Part 2 · How Podman runs on Windows</b><span>WSL2, named pipes and win-sshproxy.</span><em>this series</em></a></li>
+   <li><a href="../docker-to-podman/"><b>Part 3 · Docker to Podman</b><span>CLI, sockets, Compose, Quadlet and pods.</span><em>this series</em></a></li>
+  </ul></div>
+ </div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://podman-desktop.io/docs/migrating-from-docker">Podman Desktop — Migrating from Docker</a> · <a href="https://podman-desktop.io/blog/see-docker-containers-in-podman-desktop">See your Docker containers in Podman Desktop</a> · <a href="https://podman-desktop.io/docs/migrating-from-docker/managing-docker-compatibility">Managing Docker compatibility</a> · <a href="https://podman-desktop.io/docs/extensions/install/using-extension">Using extensions</a> · <a href="https://podman-desktop.io/docs/kubernetes/creating-a-kube-cluster">Creating a Kubernetes cluster</a> · <a href="https://podman-desktop.io/docs/podman/creating-a-podman-machine">Creating a Podman machine</a> · <a href="https://developers.redhat.com/articles/2024/05/07/manage-containers-podman-desktop">Red Hat Developer — Manage containers with Podman Desktop</a> · <a href="https://developers.redhat.com/articles/2025/05/21/minc-fast-local-kubernetes-podman-desktop-microshift">MINC</a> · <a href="https://podman-desktop.io/blog/podman-desktop-release-1.26">Podman Desktop 1.26</a> · <a href="https://docs.docker.com/subscription-billing/desktop-license/">Docker Desktop license</a></p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const items=[
+    ['1','Install Podman Desktop and confirm it lists your Docker containers'],
+    ['1','Note Docker Desktop CPU, memory and disk settings'],
+    ['2','Run onboarding: install Podman and create a machine with matching resources'],
+    ['2','Install the compose and kubectl CLIs if you use them'],
+    ['3','Re-pull registry images in Podman'],
+    ['3','docker save | podman load any locally built images'],
+    ['3','Back up and restore every named volume'],
+    ['3','Re-create containers from Compose files in Podman'],
+    ['4','Quit Docker Desktop and disable launch at login'],
+    ['4','Turn on Docker Compatibility; verify with docker info'],
+    ['4','Run your IDE, tests and Compose stacks for a week or two'],
+    ['5','Uninstall Docker Desktop; alias docker to podman if needed']
+  ];
+  const KEY='pd-switch-v1';
+  let done=[];try{done=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){done=[]}
+  const ck=document.getElementById('ck'),bar=document.getElementById('bar'),cnt=document.getElementById('cnt');
+  const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  ck.innerHTML=items.map((it,i)=>`<li><label><input type="checkbox" id="c${i}" ${done.includes(i)?'checked':''}><span><span class="ph2">Phase ${it[0]}</span>${esc(it[1])}</span></label></li>`).join('');
+  const upd=()=>{done=[...ck.querySelectorAll('input')].map((x,i)=>x.checked?i:-1).filter(i=>i>=0);
+    bar.style.width=(done.length/items.length*100)+'%';cnt.textContent=done.length+' of '+items.length;
+    try{localStorage.setItem(KEY,JSON.stringify(done))}catch(e){}};
+  ck.addEventListener('change',upd);
+  document.getElementById('reset').addEventListener('click',()=>{ck.querySelectorAll('input').forEach(x=>x.checked=false);upd()});
+  upd();
+
+  const src={};
+  document.querySelectorAll('pre.mermaid').forEach(p=>{src[p.id]=p.textContent});
+  const flash=(b,ok,label)=>{b.textContent=ok?'Copied':'Copy failed';setTimeout(()=>{b.textContent=label},1600)};
+  document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText(src[b.dataset.copy]||'');flash(b,true,'Copy Mermaid')}catch(e){flash(b,false,'Copy Mermaid')}
+  }));
+  document.querySelectorAll('[data-copy-text]').forEach(b=>b.addEventListener('click',async()=>{
+    const el=document.getElementById(b.dataset.copyText);
+    try{await navigator.clipboard.writeText(el?el.textContent:'');flash(b,true,'Copy')}catch(e){flash(b,false,'Copy')}
+  }));
+  const rootT=document.documentElement.dataset.theme;
+  const dark=rootT?rootT==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+  if(window.mermaid){
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',secondaryColor:'#12304a',tertiaryColor:'#0b1726',noteBkgColor:'#ff7a1a',noteTextColor:'#ffffff',actorBkg:'#1d3a5c',actorTextColor:'#e6eef7',actorBorder:'#4fb3e8',signalColor:'#e6eef7',signalTextColor:'#e6eef7',labelBoxBkgColor:'#1d3a5c',labelTextColor:'#e6eef7',loopTextColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',edgeLabelBackground:'#102238',textColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',secondaryColor:'#ffe5d0',tertiaryColor:'#ffffff',noteBkgColor:'#ff7a1a',noteTextColor:'#ffffff',actorBkg:'#10223a',actorTextColor:'#ffffff',actorBorder:'#10223a',signalColor:'#10223a',signalTextColor:'#10223a',labelBoxBkgColor:'#e3f3fc',labelTextColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',edgeLabelBackground:'#ffffff',textColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e=>console.log(e));
+  }
+}
+</script>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section class="xp-series"><h2>Part 2 of 2 in <a href="../series/docker-to-podman/">Docker to Podman</a></h2><ol><li><a href="../docker-to-podman/"><b>1</b>Docker to Podman</a></li><li aria-current=step><a href="../docker-desktop-to-podman-desktop/"><b>2</b>Docker Desktop to Podman Desktop</a></li></ol><div class="xp-pn"><a class="xp-btn" href="../docker-to-podman/">← Docker to Podman</a><a class="xp-btn" href="../series/">More series →</a></div></section><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../podman-on-windows/"><small>Infrastructure › Containers › Podman</small><b>How Podman runs on Windows</b><span>WSL2, the podman-machine-default distro, win-sshproxy named pipes, networking modes and where your files should live.</span></a><a class="xp-card" href="../podman-on-mac/"><small>Infrastructure › Containers › Podman</small><b>How Podman runs on Macs</b><span>The Linux VM behind Podman on macOS: SSH, gvproxy port forwarding, and what each podman machine command does.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/infrastructure/containers/podman/">Infrastructure › Containers › Podman</a><a href="../topics/infrastructure/containers/docker/">Infrastructure › Containers › Docker</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/containers/">containers</a><a href="../tags/migration/">migration</a><a href="../tags/gui/">gui</a><a href="../tags/macos/">macos</a><a href="../tags/windows/">windows</a><a href="../tags/kubernetes/">kubernetes</a><a href="../tags/licensing/">licensing</a></p></div>
+<div><h2>About</h2><p>Writer: Claude Opus 5.5 · Editor: Shayne Meyer · Updated December 5, 2026.<a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>

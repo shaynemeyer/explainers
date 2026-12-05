@@ -1,0 +1,173 @@
+{
+  "site": {
+    "title": "Shayne Meyer's Visual Explainers",
+    "short": "Visual Explainers",
+    "tagline": "Technical topics explained with diagrams first and prose second.",
+    "lead": "Short, visual deep dives into cloud, infrastructure and developer tooling. Each one has diagrams you can copy as Mermaid.",
+    "repo": "https://github.com/shaynemeyer/explainers",
+    "books": "https://shaynemeyer.github.io/books/"
+  },
+  "categories": {
+    "cloud": {
+      "name": "Cloud",
+      "blurb": "Managed services from the big providers, one vendor per branch.",
+      "children": {
+        "aws": {
+          "name": "AWS",
+          "blurb": "Amazon Web Services.",
+          "children": {
+            "ecs": {
+              "name": "ECS",
+              "blurb": "Elastic Container Service."
+            },
+            "eks": {
+              "name": "EKS",
+              "blurb": "Elastic Kubernetes Service."
+            },
+            "s3": {
+              "name": "S3",
+              "blurb": "Simple Storage Service."
+            },
+            "iam": {
+              "name": "IAM",
+              "blurb": "Identity and Access Management."
+            },
+            "bedrock": {
+              "name": "Bedrock",
+              "blurb": "Managed foundation models."
+            }
+          }
+        },
+        "google-cloud": {
+          "name": "Google Cloud",
+          "blurb": "Google Cloud Platform.",
+          "children": {
+            "storage": {
+              "name": "Cloud Storage",
+              "blurb": "Object storage on Google Cloud."
+            },
+            "cloud-run": {
+              "name": "Cloud Run",
+              "blurb": "Serverless containers."
+            }
+          }
+        },
+        "azure": {
+          "name": "Azure",
+          "blurb": "Microsoft Azure.",
+          "children": {}
+        },
+        "cloudflare": {
+          "name": "Cloudflare",
+          "blurb": "Edge network, Workers and storage.",
+          "children": {}
+        }
+      }
+    },
+    "infrastructure": {
+      "name": "Infrastructure",
+      "blurb": "How the systems under your code work: containers, VMs, networks.",
+      "children": {
+        "containers": {
+          "name": "Containers",
+          "blurb": "Engines, runtimes and the tools around them.",
+          "children": {
+            "podman": {
+              "name": "Podman",
+              "blurb": "Daemonless, rootless containers, and the Podman Desktop app."
+            },
+            "docker": {
+              "name": "Docker",
+              "blurb": "Docker Engine, Docker Desktop and BuildKit."
+            },
+            "kubernetes": {
+              "name": "Kubernetes",
+              "blurb": "Clusters, workloads and local Kubernetes."
+            }
+          }
+        },
+        "networking": {
+          "name": "Networking",
+          "blurb": "DNS, proxies, VPNs and how packets move.",
+          "children": {}
+        },
+        "operating-systems": {
+          "name": "Operating systems",
+          "blurb": "Linux, Windows and macOS internals.",
+          "children": {}
+        }
+      }
+    },
+    "ai": {
+      "name": "AI",
+      "blurb": "Models, agents and the tooling to build with them.",
+      "children": {
+        "agents": {
+          "name": "Agents",
+          "blurb": "Agentic systems, tools and MCP.",
+          "children": {}
+        },
+        "models": {
+          "name": "Models",
+          "blurb": "How models work and how to run them.",
+          "children": {}
+        }
+      }
+    },
+    "development": {
+      "name": "Development",
+      "blurb": "Languages, frameworks and developer workflow.",
+      "children": {
+        "tooling": {
+          "name": "Tooling",
+          "blurb": "Editors, CLIs, CI and build tools.",
+          "children": {}
+        },
+        "languages": {
+          "name": "Languages",
+          "blurb": "Rust, TypeScript, Python, C# and friends.",
+          "children": {}
+        }
+      }
+    }
+  },
+  "series": {
+    "podman-under-the-hood": {
+      "title": "Podman under the hood",
+      "blurb": "How Podman gets Linux containers onto a Mac and a Windows machine: the VM, the pipes and sockets, and the port forwarding.",
+      "items": [
+        "podman-on-mac",
+        "podman-on-windows"
+      ]
+    },
+    "docker-to-podman": {
+      "title": "Docker to Podman",
+      "blurb": "Moving a team off Docker: first the engine and CLI, then the Docker Desktop app.",
+      "items": [
+        "docker-to-podman",
+        "docker-desktop-to-podman-desktop"
+      ]
+    }
+  },
+  "tags": {
+    "containers": "Building, running or shipping containers, wherever they run.",
+    "macos": "Runs on, or is specific to, macOS.",
+    "windows": "Runs on, or is specific to, Windows.",
+    "linux": "Runs on, or is specific to, Linux.",
+    "wsl": "Windows Subsystem for Linux.",
+    "migration": "Moving from one tool or platform to another.",
+    "virtualization": "Virtual machines and hypervisors.",
+    "networking": "Ports, proxies, DNS and traffic flow.",
+    "storage": "Files, volumes, object and block storage.",
+    "security": "Isolation, permissions and hardening.",
+    "kubernetes": "Touches Kubernetes, even outside the Kubernetes category.",
+    "compose": "Docker Compose or the Compose spec.",
+    "systemd": "Running services with systemd.",
+    "licensing": "Software licenses and pricing terms.",
+    "gui": "Desktop apps and graphical tools.",
+    "cli": "Command-line workflows.",
+    "testing": "Test frameworks and CI.",
+    "beginner": "Assumes little prior knowledge.",
+    "deep-dive": "Assumes you already use the thing."
+  }
+}
