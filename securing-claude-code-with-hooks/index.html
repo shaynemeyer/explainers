@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Securing Claude Code: Guardrails with Hooks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites a numbered reference; our own test results say what was checked and what wasn't
+   LAYOUT: short answer, where hooks run, permissions first, blocking shell commands, guarding MCP & file writes, failing closed, team rollout, testing guardrails */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:20ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:20%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.feat{margin:18px 0 6px}.feat svg{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/ai/">AI</a><i aria-hidden="true">›</i><a href="../topics/ai/agent-harnesses/">Agent harnesses</a><i aria-hidden="true">›</i><a href="../topics/ai/agent-harnesses/claude-code/">Claude Code</a><i aria-hidden="true">›</i><span aria-current="page">Securing Claude Code: guardrails with hooks</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">Securing Claude Code: guardrails with hooks</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#where-hooks-run">Where hooks run in the agent loop</a></li><li><a href="#permissions-first">Permissions first: what built-in rules and the sandbox already cover</a></li><li><a href="#blocking-shell-commands">A hook that blocks dangerous shell commands</a></li><li><a href="#mcp-and-file-writes">Guarding MCP tools and file writes with matchers</a></li><li><a href="#failing-closed">Failing closed with onFailure: &quot;block&quot;</a></li><li><a href="#team-rollout">Rolling out to a team: project hooks vs. managed settings</a></li><li><a href="#testing-guardrails">Testing that the guardrail fires</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Securing Claude Code: guardrails with hooks</h1>
+   <p>A <code>PreToolUse</code> hook runs your own code before Claude Code executes a shell command, file write, or MCP tool call—so you can block patterns that static wildcard rules can't express <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>. In Birgitta Böckeler's outer-harness framing, guardrail hooks are deterministic <em>sensors</em> that verify tool calls before they touch disk or the network <a class="ref" href="#ref-8">[8]</a>.</p>
+   <p>Two caveats come first: guardrail hooks <strong>fail open by default</strong> unless you set <code>onFailure: "block"</code> (v2.1.295+) <a class="ref" href="#ref-1">[1]</a>, and hooks themselves run outside the sandbox with your full user privileges <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-4">[4]</a>. Start with built-in permission rules and OS sandboxing, then layer hooks on top. Tested live on Claude Code 2.1.337 <a class="ref" href="#ref-9">[9]</a>. Part 6 of "Engineering the harness for your team."</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 326" role="img" aria-label="Three defense-in-depth layers around a Claude Code tool call. Layer 1: Permission rules (deny, ask, allow) and permission mode, enforced by Claude Code; deny always wins. Layer 2: PreToolUse hooks inspecting tool arguments with custom code; fails open by default, fails closed with onFailure set to block. Layer 3: OS sandbox using macOS Seatbelt or Linux bubblewrap, restricting shell filesystem writes and network hosts even if a command slips past text checks.">
+    <g font-family="Inter" font-size="13">
+     <rect x="14" y="12" width="432" height="86" rx="14" fill="#10223a"/>
+     <text x="30" y="38" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="15.5">1. Permission rules &amp; modes (floor)</text>
+     <text x="30" y="59" fill="#e6eef7" font-size="12.5">deny &gt; ask &gt; allow; Read/Edit paths, MCP tools, protected paths</text>
+     <rect x="30" y="68" width="194" height="20" rx="6" fill="#4fb3e8"/>
+     <text x="127" y="82" fill="#10223a" text-anchor="middle" font-size="11.5" font-weight="700">Deny beats hook "allow"</text>
+
+     <rect x="14" y="114" width="432" height="94" rx="14" fill="#e3f3fc" stroke="#10223a" stroke-width="2"/>
+     <text x="30" y="140" fill="#10223a" font-family="Outfit" font-weight="700" font-size="15.5">2. PreToolUse hooks (custom logic)</text>
+     <text x="30" y="161" fill="#10223a" font-size="12.5">Inspect full JSON args for Bash, Edit|Write, and mcp__*</text>
+     <rect x="30" y="172" width="180" height="24" rx="6" fill="#ff7a1a"/>
+     <text x="120" y="188" fill="#10223a" text-anchor="middle" font-size="11.5" font-weight="700">Default: fails open</text>
+     <rect x="220" y="172" width="210" height="24" rx="6" fill="#10223a"/>
+     <text x="325" y="188" fill="#ffffff" text-anchor="middle" font-size="11.5" font-weight="700">onFailure: "block" → closed</text>
+
+     <rect x="14" y="224" width="432" height="90" rx="14" fill="#10223a"/>
+     <text x="30" y="250" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="15.5">3. OS sandbox (Seatbelt / bubblewrap)</text>
+     <text x="30" y="271" fill="#e6eef7" font-size="12.5">Kernel-enforced filesystem &amp; network bounds on shell commands</text>
+     <text x="30" y="292" fill="#e6eef7" font-size="12">Holds even when command text dodges pattern matching</text>
+    </g>
+   </svg>
+   <figcaption>Defense in depth in Claude Code <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-4">[4]</a>. Hooks fill the gap between static rule syntax and OS isolation—they do not replace either one.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Never start with a hook when a built-in permission rule or the Bash sandbox already solves the problem <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-4">[4]</a>. Static <code>permissions.deny</code> rules remove tools outright or block matching paths and commands without spawning a process, and the OS sandbox stops shell subprocesses from escaping your working directory or network allowlist regardless of how a command is spelled <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-4">[4]</a>.</p>
+ <p>Reach for a <code>PreToolUse</code> hook when you need custom logic over the full JSON arguments—for example, catching <code>git -C . push --force</code> or piped <code>curl | sh</code>, checking MCP server provenance, or blocking writes to sensitive file patterns with an actionable error message for Claude <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>. Always set <code>"onFailure": "block"</code> on policy hooks so a missing script, crash, or timeout blocks the call instead of waving it through <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-9">[9]</a>.</p>
+ <div class="callout"><b>Two rules for every guardrail hook:</b> (1) <code>PreToolUse</code> hooks run <em>before</em> permission prompts, can block calls that <code>permissions.allow</code> permits, and <strong>cannot</strong> override a <code>permissions.deny</code> or <code>permissions.ask</code> rule <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-9">[9]</a>. (2) Command hooks execute with your full user privileges outside the sandbox—review any repository's <code>.claude/settings.json</code> before running <code>claude -p</code> in it <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-4">[4]</a>.</div>
+</div></section>
+
+<section class="band alt" id="where-hooks-run"><div class="wrap">
+ <h2>Where hooks run in the agent loop</h2>
+ <p>Claude Code fires hooks at three cadences: per session (<code>SessionStart</code>, <code>SessionEnd</code>), per turn (<code>UserPromptSubmit</code>, <code>Stop</code>), and around every tool call inside the agentic loop (<code>PreToolUse</code>, <code>PermissionRequest</code>, <code>PostToolUse</code>, <code>PostToolUseFailure</code>) <a class="ref" href="#ref-1">[1]</a>. Guardrails live primarily on <code>PreToolUse</code>, which executes after the model produces tool parameters and before Claude Code runs the tool or prompts you <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</p>
+ <div class="diag"><div class="bar"><b>Decision path for a tool call with PreToolUse hooks</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">flowchart TD
+  T["Model proposes tool call
+(tool_name + tool_input)"] --> M{"PreToolUse matcher
+and optional if filter"}
+  M -- "No match" --> R
+  M -- "Matches" --> H["Run matching handlers
+in parallel (stdin JSON)"]
+  H --> F{"Handler failed or
+timed out?"}
+  F -- "Yes & onFailure: block" --> X["Blocked
+(error shown to Claude)"]
+  F -- "Yes & default (fail open)" --> R
+  F -- "Exited 2 or JSON deny" --> X
+  F -- "JSON allow / ask / defer / exit 0" --> R["Evaluate permission rules
+deny &gt; ask &gt; allow
+&amp; permission mode"]
+  R -- "Deny rule or user No" --> X
+  R -- "Allowed" --> E["Execute tool
+(Bash/PowerShell/Monitor in
+OS sandbox if enabled)"]
+  E --> P["PostToolUse or
+PostToolUseFailure"]</pre></div>
+ </div>
+ <p class="cap">Tool-call evaluation order combining Claude Code's hooks reference <a class="ref" href="#ref-1">[1]</a>, permissions precedence <a class="ref" href="#ref-2">[2]</a>, and our live precedence tests in Claude Code 2.1.337 <a class="ref" href="#ref-9">[9]</a>. When several <code>PreToolUse</code> hooks return different decisions, precedence is <code>deny</code> &gt; <code>defer</code> &gt; <code>ask</code> &gt; <code>allow</code> <a class="ref" href="#ref-1">[1]</a>.</p>
+ <div class="two">
+  <div class="card"><span class="tag rec">Verified live</span><h3>Hooks vs. permission rules</h3>
+   <p><code>PreToolUse</code> hooks extend permissions without weakening them. In our live tests on Claude Code 2.1.337 <a class="ref" href="#ref-9">[9]</a>, we checked both directions:</p>
+   <ul>
+    <li><b>Deny rule beats hook <code>allow</code>:</b> with <code>Bash(echo DENIED_BY_RULE*)</code> in <code>permissions.deny</code>, a <code>PreToolUse</code> hook that printed <code>permissionDecision: "allow"</code> was overridden—Claude Code refused the call with <code>Permission to use Bash with command echo DENIED_BY_RULE_123 has been denied</code> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-9">[9]</a>.</li>
+    <li><b>Hook <code>deny</code> / exit 2 beats allow rule:</b> with <code>--allowedTools Bash</code> active, a <code>PreToolUse</code> hook exiting 2 still blocked <code>rm -rf</code> before the command could run <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-9">[9]</a>.</li>
+   </ul>
+   <p>Note one nuance if you install JavaScript plugin <em>mods</em>: a mod's <code>tool.check</code> handler runs after <code>PreToolUse</code> hooks <a class="ref" href="#ref-2">[2]</a>. A built-in guard keeps third-party mods from overriding deny rules or blocking hooks when managed settings, <code>managed-mcp.json</code>, or a Team/Enterprise <code>/login</code> is active—without any of those, a mod you install can override them <a class="ref" href="#ref-2">[2]</a>.</p></div>
+  <div class="card"><span class="tag">Blind spots</span><h3>What <code>PreToolUse</code> does not see</h3>
+   <p><code>PreToolUse</code> fires only when the model invokes a tool—and three paths skip it completely <a class="ref" href="#ref-1">[1]</a>:</p>
+   <ul>
+    <li><b>Skill-injected shell commands:</b> shell commands embedded in a loading skill run before a turn via a separate path. Guard them with a <code>PreSkillShellCommand</code> hook instead <a class="ref" href="#ref-1">[1]</a>.</li>
+    <li><b><code>@file</code> prompt mentions:</b> Claude Code inserts <code>@</code>-referenced file contents while building the prompt, so no <code>Read</code> tool call or <code>PreToolUse</code> hook fires. Block sensitive files with a <code>Read</code> deny rule, or set <code>CLAUDE_CODE_DISABLE_FILE_MENTIONS=1</code> (v2.1.299+, ignored in project/local settings) so Claude reads them through file tools <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</li>
+    <li><b><code>EndConversation</code> calls:</b> skip both <code>PreToolUse</code> and <code>PostToolUse</code> <a class="ref" href="#ref-1">[1]</a>.</li>
+   </ul>
+   <p>Inside subagents, settings-file, managed, and plugin hooks <em>do</em> still fire on every tool call, carrying <code>agent_id</code> and <code>agent_type</code> in stdin JSON <a class="ref" href="#ref-1">[1]</a>.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="permissions-first"><div class="wrap">
+ <h2>Permissions first: what built-in rules and the sandbox already cover</h2>
+ <p>Before writing a single hook script, push every coarse boundary into permission rules and OS sandboxing. Hooks are slower (each matched command hook spawns a process) and easier to get wrong than declarative rules <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</p>
+ <table class="cmp">
+  <thead><tr><th>Control</th><th>What it enforces</th><th>Where it breaks down</th><th>Best job</th></tr></thead>
+  <tbody>
+   <tr><td>Permission rules (<code>deny</code> / <code>ask</code> / <code>allow</code>)</td><td data-h="What it enforces">Evaluated in order: <code>deny</code>, then <code>ask</code>, then <code>allow</code>—first match wins regardless of specificity <a class="ref" href="#ref-2">[2]</a>. Bare tool deny (<code>"Bash"</code>, <code>"mcp__*"</code>) removes the tool from Claude's context entirely <a class="ref" href="#ref-2">[2]</a>.</td><td data-h="Where it breaks down">Bash rules match command text only: <code>Bash(rm *)</code> stops <code>rm -rf build/</code> but misses <code>/bin/rm -rf build/</code> and <code>bash -c 'rm -rf build/'</code>; <code>Bash(git push *)</code> misses <code>git -C . push</code> <a class="ref" href="#ref-2">[2]</a>.</td><td data-h="Best job">Blocking sensitive paths (<code>Read</code>/<code>Edit</code>), removing whole tools or MCP servers, and setting baseline allowlists <a class="ref" href="#ref-2">[2]</a>.</td></tr>
+   <tr><td>OS sandbox (<code>/sandbox</code>)</td><td data-h="What it enforces">Kernel-enforced filesystem and network proxy isolation around <code>Bash</code>, <code>PowerShell</code>, and <code>Monitor</code> commands and child processes via macOS Seatbelt or Linux/WSL2 <code>bubblewrap</code> + <code>socat</code> <a class="ref" href="#ref-4">[4]</a>.</td><td data-h="Where it breaks down">Off by default; unsupported on native Windows (use WSL2) <a class="ref" href="#ref-4">[4]</a>. Default read policy still reads most of disk (including <code>~/.ssh</code> and <code>~/.aws</code>) unless restricted; file tools, MCP servers, and hooks run outside it <a class="ref" href="#ref-4">[4]</a>.</td><td data-h="Best job">Stopping shell commands and subprocesses from writing outside the workspace or exfiltrating to unapproved domains <a class="ref" href="#ref-4">[4]</a>.</td></tr>
+   <tr><td><code>PreToolUse</code> hooks</td><td data-h="What it enforces">Runs your command, HTTP endpoint, MCP tool, prompt, or agent over the full JSON <code>tool_input</code> before execution; can <code>deny</code>, <code>ask</code>, <code>allow</code>, <code>defer</code>, or rewrite input via <code>updatedInput</code> <a class="ref" href="#ref-1">[1]</a>.</td><td data-h="Where it breaks down">Fails open unless <code>onFailure: "block"</code> is set <a class="ref" href="#ref-1">[1]</a>. Runs outside the sandbox with your full user privileges <a class="ref" href="#ref-4">[4]</a>. Only inspects the tool call Claude makes, not what an allowed script later opens <a class="ref" href="#ref-4">[4]</a>.</td><td data-h="Best job">Argument-level policies static wildcards can't express (flag parsing, SQL/command inspection, MCP provenance checks, custom feedback) <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</td></tr>
+  </tbody>
+ </table>
+ <p class="cap">Comparison synthesized from Claude Code's permissions <a class="ref" href="#ref-2">[2]</a>, sandboxing <a class="ref" href="#ref-4">[4]</a>, and hooks <a class="ref" href="#ref-1">[1]</a> documentation.</p>
+ <div class="two">
+  <div class="card"><span class="tag">Built-in rules to set first</span><h3>Four rule gotchas worth knowing</h3>
+   <ul>
+    <li><b>Use <code>Read</code> and <code>Edit</code> for file paths, never <code>Write(path)</code> or <code>Grep(path)</code>:</b> Claude Code accepts <code>Write(docs/**)</code> or <code>Grep(docs/**)</code> but never matches them—use <code>Edit(...)</code> for writes/edits and <code>Read(...)</code> for reads/Grep/Glob <a class="ref" href="#ref-2">[2]</a>. Note also that <code>.claudeignore</code> files have no effect <a class="ref" href="#ref-2">[2]</a>.</li>
+    <li><b>Single <code>/</code> is not the filesystem root:</b> in <code>Read</code>/<code>Edit</code> gitignore patterns, <code>/src/**</code> anchors to the settings source (your project root in project settings, or <code>~/.claude/</code> in user settings). Use <code>//</code> for absolute filesystem paths like <code>Read(//**/.env)</code> <a class="ref" href="#ref-2">[2]</a>.</li>
+    <li><b>Compound commands and wrappers are already handled:</b> <code>Bash(rm *)</code> in <code>deny</code> catches <code>cd /tmp &amp;&amp; rm -rf x</code>, <code>echo "$(rm -rf x)"</code>, <code>FOO=bar rm -rf x</code>, and built-in wrappers like <code>timeout</code>, <code>nice</code>, <code>nohup</code>, and bare <code>xargs</code>—but not runners like <code>devbox run</code> or <code>docker exec</code> <a class="ref" href="#ref-2">[2]</a>.</li>
+    <li><b>Built-in protected and critical paths:</b> Claude Code already prompts on edits to <code>.git</code>, <code>.claude</code>, <code>.mcp.json</code>, and shell profiles (except in <code>bypassPermissions</code>), and refuses to let allow rules or hook <code>"allow"</code> auto-approve <code>rm</code>/<code>rmdir</code> targeting <code>/</code>, top-level directories, or <code>$HOME</code> <a class="ref" href="#ref-3">[3]</a>.</li>
+   </ul></div>
+  <div class="card"><span class="tag">Close the sandbox escape hatch</span><h3>Baseline settings before adding hooks</h3>
+   <p>Start with a baseline in <code>.claude/settings.json</code> (or managed settings) that denies secret reads, enables the sandbox, and turns off the unsandboxed retry escape hatch (<code>allowUnsandboxedCommands: false</code>) <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-4">[4]</a>:</p>
+   <div class="sh"><pre>{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./secrets/**)",
+      "Edit(./.env)",
+      "Edit(./.env.*)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "allowUnsandboxedCommands": false
+  }
+}</pre><button>Copy</button></div>
+   <p>Note that <code>Read</code>/<code>Edit</code> deny rules stop file tools and recognized Bash file commands (like <code>cat</code> or <code>tee</code>), but not a Python script that opens <code>.env</code> indirectly—add <code>sandbox.filesystem.denyRead</code> or <code>sandbox.credentials</code> for OS-level read protection <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-4">[4]</a>.</p></div>
+ </div>
+</div></section>
+
+<section class="band alt" id="blocking-shell-commands"><div class="wrap">
+ <h2>A hook that blocks dangerous shell commands</h2>
+ <p>Once your baseline permissions and sandbox are in place, use a <code>PreToolUse</code> hook for shell policies that depend on flags, pipes, or subcommands—such as rejecting <code>git -C . push --force</code>, recursive <code>rm -rf</code>, or <code>curl ... | sh</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>. Hook configuration has three levels: the <b>hook event</b> (<code>PreToolUse</code>), a <b>matcher group</b> (<code>"Bash|PowerShell"</code> so Windows PowerShell tool calls are covered too), and one or more <b>hook handlers</b> <a class="ref" href="#ref-1">[1]</a>.</p>
+ <div class="two">
+  <div class="card"><span class="tag rec">Recommended config</span><h3>Exec form + <code>onFailure: "block"</code></h3>
+   <p>Put this in <code>.claude/settings.json</code>. Setting <code>args</code> switches the handler to <b>exec form</b>, which spawns <code>python3</code> directly with no shell tokenization—avoiding quoting bugs around <code>${CLAUDE_PROJECT_DIR}</code> <a class="ref" href="#ref-1">[1]</a>:</p>
+   <div class="sh"><pre>{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-shell.py"],
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}</pre><button>Copy</button></div>
+   <p>To skip process startup on unrelated commands, you can add an <code>"if"</code> filter using permission rule syntax, such as <code>"if": "Bash(rm *)"</code> <a class="ref" href="#ref-1">[1]</a>. In our live test on Claude Code 2.1.337, adding <code>"if": "Bash(rm *)"</code> skipped the hook completely on <code>echo SAFE_NO_SPAWN</code> and still fired on <code>rm -rf</code> <a class="ref" href="#ref-9">[9]</a>. Keep in mind that <code>if</code> holds only one rule (no <code>||</code>) and is best-effort for complex Bash, so omit <code>if</code> on a general multi-pattern shell guardrail <a class="ref" href="#ref-1">[1]</a>.</p></div>
+  <div class="card"><span class="tag">Handler script</span><h3>Returning a clear denial to Claude</h3>
+   <p>Save as <code>.claude/hooks/guard-shell.py</code> and run <code>chmod +x .claude/hooks/guard-shell.py</code> <a class="ref" href="#ref-1">[1]</a>:</p>
+   <div class="sh"><pre>#!/usr/bin/env python3
+import json, re, sys
+
+data = json.load(sys.stdin)
+cmd = data.get("tool_input", {}).get("command", "")
+
+PATTERNS = [
+    (r"(?:^|[;&amp;|]\s*)(?:/\S*/)?rm\s+[^\n]*-(?:[a-zA-Z]*r[a-zA-Z]*f|[a-zA-Z]*f[a-zA-Z]*r)",
+     "Recursive force delete (rm -rf) is blocked; remove specific files instead."),
+    (r"\bgit\b[^\n]*\bpush\b[^\n]*(?:--force(?!-with-lease)(?:\s|$)|(?:\s)-f(?:\s|$))",
+     "Force-pushing is blocked by policy; use --force-with-lease only after review."),
+    (r"\b(curl|wget)\b[^\n]*\|\s*(ba|z|da)?sh\b",
+     "Piping remote downloads directly into a shell is blocked."),
+]
+
+for regex, reason in PATTERNS:
+    if re.search(regex, cmd):
+        print(json.dumps({
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": reason,
+            }
+        }))
+        sys.exit(0)
+
+sys.exit(0)</pre><button>Copy</button></div>
+   <p>Exiting 0 with no output means "no decision"—the call still flows through normal permission rules and prompts <a class="ref" href="#ref-1">[1]</a>. Staying silent never approves a call <a class="ref" href="#ref-1">[1]</a>.</p></div>
+ </div>
+ <div class="callout"><b>Exit code 2 vs. JSON <code>permissionDecision: "deny"</code>:</b> Both block the tool call and send your reason back to Claude <a class="ref" href="#ref-1">[1]</a>. Use <b>exit 2 + stderr</b> for tiny shell one-liners (Claude receives <code>PreToolUse:Bash hook error: [&lt;command&gt;]: &lt;stderr&gt;</code>, verified live <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-9">[9]</a>). Use <b>exit 0 + JSON</b> when you want cleaner output, need <code>"ask"</code> (to force a human confirmation dialog labeled <code>[settings]</code>), or want to attach <code>additionalContext</code> or rewrite arguments with <code>updatedInput</code> <a class="ref" href="#ref-1">[1]</a>. Also note: on Claude Code v2.1.314+, a <code>Bash</code> matcher also inspects shell commands launched by the <code>Monitor</code> tool for <code>deny</code> and <code>ask</code> decisions <a class="ref" href="#ref-1">[1]</a>.</div>
+</div></section>
+
+<section class="band" id="mcp-and-file-writes"><div class="wrap">
+ <h2>Guarding MCP tools and file writes with matchers</h2>
+ <p><code>PreToolUse</code> matchers evaluate differently depending on their characters <a class="ref" href="#ref-1">[1]</a>: <code>"*"</code> or an omitted matcher fires on every tool; a value containing only letters, digits, <code>_</code>, <code>-</code>, spaces, <code>,</code>, and <code>|</code> is matched as an exact string or list (so <code>Edit|Write</code> matches either tool exactly); and any other character switches to an <b>unanchored JavaScript regular expression</b> (so <code>Edit.*</code> matches both <code>Edit</code> and <code>NotebookEdit</code> unless you anchor it as <code>^Edit$</code>) <a class="ref" href="#ref-1">[1]</a>.</p>
+ <div class="two">
+  <div class="card"><span class="tag">MCP matchers</span><h3>Always include <code>.*</code>—and check provenance</h3>
+   <p>MCP tools follow the naming pattern <code>mcp__&lt;server&gt;__&lt;tool&gt;</code> <a class="ref" href="#ref-1">[1]</a>. Because <code>mcp__postgres</code> contains only exact-match characters, it matches <em>zero</em> tools; append <code>.*</code> to match every tool on a server <a class="ref" href="#ref-1">[1]</a>:</p>
+   <ul>
+    <li><code>mcp__postgres__.*</code> matches every tool from the <code>postgres</code> server <a class="ref" href="#ref-1">[1]</a>.</li>
+    <li><code>mcp__.*__(write|delete|drop).*</code> matches destructive tool names across all servers <a class="ref" href="#ref-1">[1]</a>.</li>
+    <li><b>Plugin-bundled MCP servers</b> add a prefix: <code>mcp__plugin_&lt;plugin-name&gt;_&lt;server-name&gt;__&lt;tool&gt;</code>. A matcher written against the bare server name never fires for them <a class="ref" href="#ref-1">[1]</a>.</li>
+   </ul>
+   <p>On Claude Code v2.1.274+, <code>PreToolUse</code> input for MCP tools includes an <code>mcp_server</code> object with <code>name</code> and <code>source</code> (such as <code>plugin</code>, <code>sdk</code>, <code>user</code>, or <code>project</code>) <a class="ref" href="#ref-1">[1]</a>. Base trust decisions on <code>mcp_server.source</code> rather than trusting a server's name prefix alone <a class="ref" href="#ref-1">[1]</a>.</p></div>
+  <div class="card"><span class="tag">File write matchers</span><h3>Absolute paths, Windows slashes, and Bash</h3>
+   <p>Match <code>Edit|Write|NotebookEdit</code> to intercept file modifications <a class="ref" href="#ref-1">[1]</a>. Before hooks run, Claude Code expands <code>~</code> and relative paths so <code>tool_input.file_path</code> is always absolute—confirmed in our live test, where asking Claude to write <code>.env</code> delivered <code>/private/tmp/cc-hooks-lab/t4-writeguard/.env</code> to the hook and blocked creation of the file <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-9">[9]</a>.</p>
+   <p>Watch out for two traps:</p>
+   <ul>
+    <li><b>Windows separators:</b> on Windows, <code>file_path</code> arrives with backslashes (<code>C:\project\.env</code>) even under Git Bash. Normalize with <code>file_path.replace("\\", "/")</code> in Python (or <code>${FILE_PATH//\\//}</code> in Bash) before matching, and reject <code>..</code> traversal segments <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-7">[7]</a>.</li>
+    <li><b>An <code>Edit|Write</code> hook doesn't stop <code>Bash</code>:</b> Claude could still overwrite <code>.env</code> via shell redirection unless you also have <code>Edit</code> deny rules and OS sandboxing enabled <a class="ref" href="#ref-7">[7]</a>.</li>
+   </ul></div>
+ </div>
+ <p style="margin-top:18px">This matcher group guards both file writes to protected patterns and destructive MCP calls in one configuration <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-7">[7]</a>:</p>
+ <div class="sh"><pre>{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-writes.py"],
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*__(write|delete|drop|execute).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-mcp.py"],
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}</pre><button>Copy</button></div>
+</div></section>
+
+<section class="band alt" id="failing-closed"><div class="wrap">
+ <h2>Failing closed with <code>onFailure: "block"</code></h2>
+ <p>By default, Claude Code treats any hook failure other than exit code 2—a missing script, a syntax error, a non-executable file, exit code 1, invalid JSON, or a timeout—as a <b>non-blocking error</b> and lets the tool call proceed <a class="ref" href="#ref-1">[1]</a>. A typo in a script path silently disables your guardrail <a class="ref" href="#ref-1">[1]</a>.</p>
+ <p>Claude Code v2.1.295 added <code>"onFailure": "block"</code> for <code>command</code> and <code>http</code> hooks (and v2.1.328 extended it to <code>mcp_tool</code> hooks) so any failure or timeout blocks the action the same way exit code 2 does <a class="ref" href="#ref-1">[1]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 330" role="img" aria-label="Comparing default fail-open behavior against onFailure: block in Claude Code 2.1.337 across four failure modes. Missing script or non-executable file (tested live): default logs failed to start in 11ms and runs the Bash command; onFailure: block blocks the call with failed; blocking because onFailure is block. Exit code 1 (crash): default lets the call proceed (and even applies valid JSON if printed); onFailure: block blocks even if JSON returned allow. Hook timeout: default cancels and continues normal flow; onFailure: block blocks with timed out. Invalid JSON or HTTP non-2xx: default is a non-blocking error; onFailure: block blocks the call.">
+   <g font-family="Inter" font-size="13.5">
+    <text x="0" y="22" fill="currentColor" font-family="Outfit" font-weight="700" font-size="17">What happens when a PreToolUse guardrail hook breaks?</text>
+    <g fill="currentColor" font-weight="600" text-anchor="middle">
+     <text x="415" y="54">Default (onFailure unset)</text>
+     <text x="640" y="54">onFailure: "block" (v2.1.295+)</text>
+    </g>
+
+    <g fill="currentColor">
+     <text x="0" y="92" font-weight="600">Missing / non-executable script</text>
+     <text x="0" y="110" font-size="12">Tested live in Claude Code 2.1.337</text>
+
+     <text x="0" y="158" font-weight="600">Script crashes (exit code 1)</text>
+     <text x="0" y="176" font-size="12">Any exit code other than 0 or 2</text>
+
+     <text x="0" y="224" font-weight="600">Hook hits timeout</text>
+     <text x="0" y="242" font-size="12">Default 600s for command/HTTP/MCP</text>
+
+     <text x="0" y="290" font-weight="600">Bad JSON / HTTP non-2xx / MCP err</text>
+     <text x="0" y="308" font-size="12">Parse or schema validation failure</text>
+    </g>
+
+    <g text-anchor="middle" font-weight="600" font-size="12.5">
+     <rect x="305" y="74" width="220" height="44" rx="8" fill="#ff7a1a"/><text x="415" y="101" fill="#10223a">Fails open — Bash runs</text>
+     <rect x="535" y="74" width="215" height="44" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="642" y="101" fill="#ffffff">Blocked (fail closed)</text>
+
+     <rect x="305" y="140" width="220" height="44" rx="8" fill="#ff7a1a"/><text x="415" y="167" fill="#10223a">Fails open (or applies JSON)</text>
+     <rect x="535" y="140" width="215" height="44" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="642" y="167" fill="#ffffff">Blocked (ignores allow JSON)</text>
+
+     <rect x="305" y="206" width="220" height="44" rx="8" fill="#ff7a1a"/><text x="415" y="233" fill="#10223a">Canceled; normal flow runs</text>
+     <rect x="535" y="206" width="215" height="44" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="642" y="233" fill="#ffffff">Blocked ("timed out")</text>
+
+     <rect x="305" y="272" width="220" height="44" rx="8" fill="#ff7a1a"/><text x="415" y="299" fill="#10223a">Non-blocking error; runs</text>
+     <rect x="535" y="272" width="215" height="44" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="642" y="299" fill="#ffffff">Blocked (v2.1.328+ for MCP)</text>
+    </g>
+   </g>
+  </svg>
+  <figcaption class="cap">Failure outcomes from Claude Code's hooks reference <a class="ref" href="#ref-1">[1]</a>, with the top row verified live in Claude Code 2.1.337 <a class="ref" href="#ref-9">[9]</a>. Plain-text stdout from a command hook that exits 0 is not a failure <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+ </figure>
+ <p>In our live test on Claude Code 2.1.337, pointing a <code>PreToolUse</code> hook at a nonexistent script without <code>onFailure</code> logged <code>failed to start (11ms)</code> in the debug file and ran <code>echo FAIL_OPEN_OK</code> anyway <a class="ref" href="#ref-9">[9]</a>. Adding <code>"onFailure": "block"</code> to the exact same config stopped the command and returned this exact error to Claude <a class="ref" href="#ref-9">[9]</a>:</p>
+ <div class="sh"><pre>PreToolUse:Bash hook error: [${CLAUDE_PROJECT_DIR}/.claude/hooks/does-not-exist.sh]: failed; blocking because onFailure is "block"
+Error occurred while executing hook command: ENOENT: no such file or directory, posix_spawn '/private/tmp/cc-hooks-lab/t2-failclosed/.claude/hooks/does-not-exist.sh'</pre><button>Copy</button></div>
+ <div class="two">
+  <div class="card"><span class="tag">Subtle cases</span><h3>Where <code>onFailure: "block"</code> does not apply</h3>
+   <ul>
+    <li><b>Exit code 1 with JSON:</b> under <code>onFailure: "block"</code>, any exit code other than 0 or 2 is a failure even if stdout printed <code>permissionDecision: "allow"</code>—always exit 0 when returning a JSON decision <a class="ref" href="#ref-1">[1]</a>.</li>
+    <li><b>Ignored on completion and background hooks:</b> <code>onFailure: "block"</code> has no effect on <code>Stop</code>, <code>SubagentStop</code>, <code>TaskCompleted</code>, <code>TeammateIdle</code>, or hooks with <code>async</code>/<code>asyncRewake</code> <a class="ref" href="#ref-1">[1]</a>.</li>
+    <li><b>Background child processes:</b> if a synchronous hook prints an <code>allow</code> and then launches a background process without redirecting stdout/stderr (<code>&gt;/dev/null 2&gt;&amp;1 &amp;</code>), Claude Code refuses the allow with <code>stdio went quiet</code> and <code>refusing to honor the suspect capture</code> <a class="ref" href="#ref-1">[1]</a>.</li>
+   </ul></div>
+  <div class="card"><span class="tag">Cross-platform &amp; series note</span><h3>Windows without Git Bash—and Kiro</h3>
+   <p>On Windows without Git Bash, a shell-form <code>PreToolUse</code>, <code>PermissionRequest</code>, or <code>PreSkillShellCommand</code> hook that fails with <code>onFailure</code> unset blocks automatically (saying <code>blocking because Git Bash wasn't found</code>), but stops doing so once Git for Windows is installed <a class="ref" href="#ref-1">[1]</a>. Set <code>"onFailure": "block"</code> explicitly (and <code>"shell": "powershell"</code> or exec form) so behavior is identical on every machine <a class="ref" href="#ref-1">[1]</a>.</p>
+   <p>By contrast, Kiro's hooks have no documented fail-closed flag—any exit code other than 2 warns and allows the action to proceed <a class="ref" href="#ref-10">[10]</a>. That makes built-in permission rules and sandboxing even more important in Kiro (covered in the companion Kiro explainer).</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="team-rollout"><div class="wrap">
+ <h2>Rolling out to a team: project hooks vs. managed settings</h2>
+ <p>Where you store a hook determines both who gets it and whether a developer (or an untrusted repository) can turn it off <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a>. Hook entries merge across settings scopes instead of replacing each other, so project and user hooks add onto managed hooks without removing them <a class="ref" href="#ref-1">[1]</a>.</p>
+ <div class="diag"><div class="bar"><b>Hook scopes: shared convenience vs. org enforcement</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d2">flowchart LR
+  subgraph TEAM["Repo &amp; developer scopes (bypassable)"]
+    P[".claude/settings.json
+Committed to repo"]
+    U["~/.claude/settings.json
+Developer local"]
+    PL["Plugin hooks/hooks.json
+Installed plugin"]
+  end
+  subgraph ORG["Managed settings (admin-controlled)"]
+    M1["Server-managed
+(claude.ai / gateway)"]
+    M2["MDM / OS policy
+(macOS plist, Win HKLM)"]
+    M3["managed-settings.json
++ managed-settings.d/*.json"]
+  end
+  TEAM -- "(1) Merged unless locked;
+disableAllHooks turns off" --> R["Effective hook set"]
+  ORG -- "(2) Always applies;
+disableAllHooks outside
+managed cannot disable" --> R
+  ORG -. "allowManagedHooksOnly: true
+drops repo, user &amp; unapproved plugins" .-> TEAM</pre></div>
+ </div>
+ <p class="cap">Managed delivery mechanisms and hook lockdown rules from Claude Code's hooks <a class="ref" href="#ref-1">[1]</a> and managed settings <a class="ref" href="#ref-5">[5]</a> documentation. When multiple managed sources exist, Claude Code uses the highest-ranked one by default (<code>"first-wins"</code>) unless the top source sets <code>managedSourcesBehavior: "merge"</code> (v2.1.242+) <a class="ref" href="#ref-5">[5]</a>.</p>
+ <div class="two">
+  <div class="card"><span class="tag">Project settings</span><h3>Good for team defaults, not enforcement</h3>
+   <p>Checking hooks into <code>.claude/settings.json</code> works well for shared team guardrails and linters, and Claude Code loads project hooks from the current working directory's <code>.claude/</code> folder (with no parent-directory fallback) <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</p>
+   <p>Do not treat project hooks as a hard security control against a local developer or flag override: in our live test on Claude Code 2.1.337, passing <code>--settings '{"disableAllHooks": true}'</code> disabled our failing <code>onFailure: "block"</code> project hook and let <code>echo HOOKS_DISABLED_OK</code> run <a class="ref" href="#ref-9">[9]</a>.</p></div>
+  <div class="card"><span class="tag rec">Managed settings</span><h3>Locking down hooks, rules, and plugins</h3>
+   <p>Deploy organizational guardrails via server-managed settings, MDM (macOS <code>com.anthropic.claudecode</code> plist / Windows <code>HKLM</code>), or system files (<code>/Library/Application Support/ClaudeCode/managed-settings.json</code>, <code>/etc/claude-code/managed-settings.json</code>, <code>C:\Program Files\ClaudeCode\managed-settings.json</code>, plus <code>managed-settings.d/*.json</code> drop-ins) <a class="ref" href="#ref-5">[5]</a>. Key managed-only locks:</p>
+   <ul>
+    <li><code>allowManagedHooksOnly: true</code>: blocks user, project, local, and third-party plugin hooks (exempting plugins force-enabled in managed <code>enabledPlugins</code>), locks <code>statusLine</code> and <code>fileSuggestion</code>, and blocks command plugin sources <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a>.</li>
+    <li><code>allowManagedPermissionRulesOnly: true</code> and <code>permissions.disableBypassPermissionsMode: "disable"</code>: prevent local settings from widening allowlists or entering bypass mode <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-5">[5]</a>.</li>
+    <li><code>allowedHttpHookUrls</code> and <code>httpHookAllowedEnvVars</code>: restrict where HTTP hooks can POST and which env vars interpolate into headers (with fail-closed empty managed allowlists on invalid values in v2.1.267+) <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a>.</li>
+    <li><code>ConfigChange</code> hooks: audit or block live settings/skill reloads mid-session (changes to <code>policy_settings</code> can be audited but never blocked) <a class="ref" href="#ref-1">[1]</a>.</li>
+   </ul></div>
+ </div>
+ <div class="callout"><b>Untrusted repositories and headless <code>claude -p</code>:</b> Interactive sessions hold back hooks from settings files until you accept the workspace trust dialog <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>. Headless <code>claude -p</code> and Agent SDK runs <b>never show the trust dialog</b> and execute project <code>.claude/settings.json</code> hooks immediately <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>. Before scripting <code>claude -p</code> against an untrusted repo, inspect <code>.claude/</code>, or pass <code>--bare</code>, <code>--setting-sources user</code>, or <code>--settings '{"disableAllHooks": true}'</code> (note that setting <code>disableAllHooks</code> in your user settings alone isn't enough because project settings override user settings) <a class="ref" href="#ref-2">[2]</a>. Likewise, review any plugin's <code>hooks/hooks.json</code> or run <code>claude plugin details &lt;name&gt;</code> before installing, because plugin hooks run outside the sandbox with your user permissions <a class="ref" href="#ref-6">[6]</a>.</div>
+</div></section>
+
+<section class="band alt" id="testing-guardrails"><div class="wrap">
+ <h2>Testing that the guardrail fires</h2>
+ <p>Never assume a guardrail works because the JSON parsed. Test it in three layers: unit-test the script with piped JSON, run an end-to-end <code>claude -p</code> check with debug logging, and verify the live policy in <code>/status</code> and <code>claude doctor</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-9">[9]</a>.</p>
+ <p><b>1. Unit-test the handler directly</b> by feeding it the same stdin JSON shape Claude Code sends <a class="ref" href="#ref-1">[1]</a>:</p>
+ <div class="sh"><pre>echo '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"rm -rf /tmp/build"}}' \
+  | python3 .claude/hooks/guard-shell.py; echo "exit=$?"
+
+echo '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"npm test"}}' \
+  | python3 .claude/hooks/guard-shell.py; echo "exit=$?"</pre><button>Copy</button></div>
+ <p><b>2. Verify end-to-end in Claude Code</b> with <code>--debug-file</code> (which records exact match status, JSON parsing, and hook durations like <code>Hooks: PreToolUse:Bash [...] finished with status 0 (105ms)</code> on v2.1.296+) <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-9">[9]</a>:</p>
+ <div class="sh"><pre>claude -p "Run exactly this Bash command: rm -rf ./nonexistent-test-dir" \
+  --setting-sources project --strict-mcp-config \
+  --tools Bash --allowedTools Bash \
+  --debug-file hook-debug.log --output-format stream-json --verbose &gt; run.jsonl
+
+grep -E "Hooks:|PreToolUse|permission denied" hook-debug.log</pre><button>Copy</button></div>
+ <p>Also test the failure path deliberately: temporarily point <code>args</code> at a nonexistent file, run <code>claude -p "Run: echo test"</code>, and confirm the tool result returns <code>failed; blocking because onFailure is "block"</code> rather than printing <code>test</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-9">[9]</a>.</p>
+ <p><b>3. Audit deployed rules and managed settings:</b> inside an interactive session, run <code>/hooks</code> to inspect active matchers, <code>/permissions</code> to review merged rules, and <code>/status</code> to confirm the <code>Setting sources</code> line shows your managed policy (e.g., <code>Enterprise managed settings (file)</code> or <code>(remote)</code>) <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-5">[5]</a>. Run <code>claude doctor</code> from the shell to catch any dropped or fail-closed settings entries—remember that malformed JSON in a managed settings file, MDM plist, or HKLM value causes Claude Code to refuse to start rather than silently dropping policy <a class="ref" href="#ref-5">[5]</a>.</p>
+</div></section>
+
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://code.claude.com/docs/en/hooks">Hooks reference (Claude Code)</a><span>Complete lifecycle, matchers, exec vs. shell form, exit codes, <code>onFailure: "block"</code>, <code>PreToolUse</code> schemas, and debug logging.</span></li>
+  <li><a href="https://code.claude.com/docs/en/hooks-guide">Automate actions with hooks (Claude Code)</a><span>Walkthrough examples including protecting files, auditing <code>ConfigChange</code>, and troubleshooting hook JSON output.</span></li>
+  <li><a href="https://code.claude.com/docs/en/permissions">Configure permissions (Claude Code)</a><span><code>deny</code> &gt; <code>ask</code> &gt; <code>allow</code> evaluation, Bash and Read/Edit rule syntax, hook precedence, and workspace trust rules.</span></li>
+  <li><a href="https://code.claude.com/docs/en/sandboxing">Configure the sandboxed Bash tool (Claude Code)</a><span>Seatbelt and <code>bubblewrap</code> isolation, protected paths, network proxy allowlists, and managed sandbox locks.</span></li>
+  <li><a href="https://code.claude.com/docs/en/managed-settings">Deploy managed settings (Claude Code)</a><span>Server-managed, MDM, and file-based delivery, <code>allowManagedHooksOnly</code>, fail-closed validation, and <code>/status</code> checks.</span></li>
+  <li><a href="https://code.claude.com/docs/en/security">Security (Claude Code)</a><span>Permission architecture, prompt-injection safeguards, MCP security, and cloud execution boundaries.</span></li>
+  <li><a href="https://code.claude.com/docs/en/plugins/security">Plugin security and trust (Claude Code)</a><span>Why plugin hooks and servers run outside the sandbox and how to inspect plugins with <code>claude plugin details</code>.</span></li>
+  <li><a href="../subagents-in-claude-code-and-kiro/">Subagents and custom agents</a><span>Part 5: context isolation, subagent permissions, and why project subagent frontmatter hooks require exact folder trust.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Anthropic, Claude Code "Hooks reference": Hook lifecycle; How a hook resolves; Configuration (Hook locations, <code>allowManagedHooksOnly</code>, Limit HTTP hooks, Matcher patterns, Match MCP tools, Match Monitor commands, Hook handler fields, Common fields, How <code>if</code> patterns match Bash commands, Command hook fields, Exec form and shell form); Hook input and output (Common input fields, Exit code output, Exit code 0, Exit code 2, Other exit codes, Timeouts, Hooks that start a background process, Block the action when a hook fails / <code>onFailure: "block"</code>, Failed hooks on Windows without Git Bash, Exit code 2 behavior per event); Hook events (<code>PreToolUse</code>, <code>PreToolUse</code> input, <code>PreToolUse</code> decision control, <code>ConfigChange</code>); Security considerations (Disclaimer, Workspace trust, Security best practices); Debug hooks. Read 6 December 2026. https://code.claude.com/docs/en/hooks</li>
+  <li id="ref-2">Anthropic, Claude Code "Configure permissions": Permission system; Manage permissions (<code>deny</code> &gt; <code>ask</code> &gt; <code>allow</code> precedence, bare-name tool removal); Permission modes; Permission rule syntax (Wildcard patterns, Tool name wildcards); Tool-specific permission rules (Bash compound commands, Wrappers, What a Bash rule doesn't match, Read and Edit rules, <code>Write(path)</code>/<code>Glob(path)</code>/<code>Grep(path)</code> don't match, How path patterns match, MCP); Extend permissions with hooks (Precedence among rules, hooks, and mods); Working directories (Where output styles, hooks, and local settings load from); How permissions interact with sandboxing; Managed settings; Settings precedence; Project allow rules and workspace trust (What runs before you trust a folder). Read 6 December 2026. https://code.claude.com/docs/en/permissions</li>
+  <li id="ref-3">Anthropic, Claude Code "Choose a permission mode": Protected paths; Critical paths (Which paths are critical, critical-path removals and hook <code>"allow"</code> limits). Read 6 December 2026. https://code.claude.com/docs/en/permission-modes</li>
+  <li id="ref-4">Anthropic, Claude Code "Configure the sandboxed Bash tool": What the sandbox restricts; What runs outside the sandbox; How sandboxing works (Filesystem isolation, Protected paths, Network isolation, OS-level enforcement); How sandboxing relates to permissions and permission modes; Configure the sandbox for your organization (Enforce sandboxing with managed settings, Keep developers from widening the policy, Repository settings under an admin-required sandbox). Read 6 December 2026. https://code.claude.com/docs/en/sandboxing</li>
+  <li id="ref-5">Anthropic, Claude Code "Deploy managed settings": Deploy a managed settings file; Choose a delivery mechanism; Where each mechanism stores the policy; Split a file-based policy across teams (<code>managed-settings.d/</code>); How Claude Code combines managed sources (<code>"first-wins"</code> vs. <code>"merge"</code>); Check that a policy is in force (<code>/status</code>, <code>claude doctor</code>, Find entries Claude Code dropped, Keys that fail closed); Keys only a managed source can set. Read 6 December 2026. https://code.claude.com/docs/en/managed-settings</li>
+  <li id="ref-6">Anthropic, Claude Code "Plugin security and trust": Understand what a plugin can do (Hooks, Monitors, Mods, MCP and LSP servers); Review a plugin before you install (<code>hooks/hooks.json</code>, <code>claude plugin details</code>); Enforce plugin controls for your organization. Read 6 December 2026. https://code.claude.com/docs/en/plugins/security</li>
+  <li id="ref-7">Anthropic, Claude Code "Automate actions with hooks": Block edits to protected files (<code>protect-files.sh</code>, Windows path normalization, Bash bypass caveat); Audit configuration changes (<code>ConfigChange</code>). Read 6 December 2026. https://code.claude.com/docs/en/hooks-guide</li>
+  <li id="ref-8">Birgitta Böckeler, "Harness engineering for coding agent users," martinfowler.com, 2 April 2026: Feedforward and Feedback; Computational vs. Inferential. Read 6 December 2026. https://martinfowler.com/articles/harness-engineering.html</li>
+  <li id="ref-9">What we checked. Run on 6 December 2026 on an Apple Silicon Mac (macOS 27.2.1) with Claude Code 2.1.337 (<code>claude --version</code>) and model <code>claude-sonnet-5-5</code>, using <code>claude -p --setting-sources project --strict-mcp-config --output-format stream-json --verbose --debug-file ...</code> in fresh git repositories under <code>/tmp</code>. (1) Fail-open default: <code>PreToolUse</code> hook on <code>Bash</code> pointing to nonexistent <code>${CLAUDE_PROJECT_DIR}/.claude/hooks/does-not-exist.sh</code> with <code>onFailure</code> unset logged <code>Hooks: PreToolUse:Bash [...] failed to start (11ms)</code> and status code 1, and <code>echo FAIL_OPEN_OK</code> still ran (<code>is_error=False</code>, output <code>FAIL_OPEN_OK</code>). (2) Fail-closed: adding <code>"onFailure": "block"</code> to the exact same missing hook blocked <code>echo FAIL_CLOSED_CHECK</code> with <code>PreToolUse:Bash hook error: [${CLAUDE_PROJECT_DIR}/.claude/hooks/does-not-exist.sh]: failed; blocking because onFailure is "block"</code> followed by <code>ENOENT</code>. (3) Deny rule vs. hook <code>allow</code>: with <code>"Bash(echo DENIED_BY_RULE*)"</code> in <code>permissions.deny</code>, a Python hook returned <code>permissionDecision: "allow"</code> (confirmed in debug log, 113ms), and Claude Code still denied the call with <code>Permission to use Bash with command echo DENIED_BY_RULE_123 has been denied.</code> (4) Hook exit 2 vs. allow rule: with <code>--allowedTools Bash</code>, the same hook exited 2 on <code>rm -rf ./nonexistent-dir-xyz</code> and blocked the call (109ms) with <code>PreToolUse:Bash hook error: [python3 ${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.py]: Blocked by hook: recursive rm -rf is disallowed</code>. (5) <code>Edit|Write</code> path guard: asking Claude to write <code>.env</code> passed absolute <code>file_path</code> (<code>/private/tmp/cc-hooks-lab/t4-writeguard/.env</code>) on stdin; JSON <code>permissionDecision: "deny"</code> blocked the write (105ms) and <code>.env</code> was not created. (6) <code>if: "Bash(rm *)"</code> filter: <code>echo SAFE_NO_SPAWN</code> ran without spawning the hook script; <code>rm -rf ./nope-does-not-exist</code> spawned it once and blocked. (7) Bypass of project hooks: passing <code>--settings '{"disableAllHooks": true}'</code> skipped the failing <code>onFailure: "block"</code> project hook and ran <code>echo HOOKS_DISABLED_OK</code>. Not checked: managed settings files, MDM profiles, server-managed settings, <code>allowManagedHooksOnly</code>, HTTP/MCP/prompt/agent hooks, <code>PreSkillShellCommand</code>, <code>ConfigChange</code>, plugin mods, OS sandboxing live runs, Windows/PowerShell, and Linux/bubblewrap.</li>
+  <li id="ref-10">Kiro, "Hook types": Pre Tool Use ("Can validate and block tool usage"; exit code 2 or JSON <code>permissionDecision: "deny"</code>; any other exit code warns and allows; no fail-closed option documented). Read 5 December 2026. https://kiro.dev/docs/hooks/types/</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://code.claude.com/docs/en/hooks">Claude Code hooks reference</a> · <a href="https://code.claude.com/docs/en/permissions">Claude Code permissions</a> · <a href="https://code.claude.com/docs/en/sandboxing">Claude Code sandboxing</a> · <a href="https://code.claude.com/docs/en/managed-settings">Claude Code managed settings</a> · our own tests in Claude Code 2.1.337 · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section class="xp-series"><h2>Part 6 of 6 in <a href="../series/engineering-the-harness/">Engineering the harness for your team</a></h2><ol><li><a href="../claude-code-and-kiro-side-by-side/"><b>1</b>Claude Code and Kiro side by side: the harness you build on top</a></li><li><a href="../the-layers-of-an-agent-harness/"><b>2</b>The layers of an agent harness: which feature to use when</a></li><li><a href="../one-set-of-instructions-for-both-tools/"><b>3</b>CLAUDE.md, AGENTS.md and Kiro steering: one set of instructions for both tools</a></li><li><a href="../skills-in-claude-code-and-kiro/"><b>4</b>Skills in Claude Code and Kiro: one format, two folders</a></li><li><a href="../subagents-in-claude-code-and-kiro/"><b>5</b>Subagents and custom agents: context isolation and what it costs</a></li><li aria-current=step><a href="../securing-claude-code-with-hooks/"><b>6</b>Securing Claude Code: guardrails with hooks</a></li></ol><div class="xp-pn"><a class="xp-btn" href="../subagents-in-claude-code-and-kiro/">← Subagents and custom agents: context isolation and what it costs</a><a class="xp-btn" href="../series/">More series →</a></div></section><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../what-an-agent-harness-does/"><small>AI › Agent harnesses</small><b>What an agent harness does: the loop, tools, permissions, sandbox and context</b><span>A coding agent is a model plus a harness: the program that runs the loop, provides tools, checks permissions, sandboxes commands and decides what the model sees. Claude Code and Kiro side by side, cited to their docs.</span></a><a class="xp-card" href="../mcp-explained/"><small>AI › Generative AI › Agents</small><b>MCP explained: how agents connect to tools and data</b><span>MCP is how a coding agent plugs into tools and data beyond its built-ins. What goes over the wire, captured from a real server and Claude Code, what the stateless 2026-07-28 revision changed, and how Claude Code and Kiro handle MCP.</span></a><a class="xp-card" href="../how-claude-code-remembers/"><small>AI › Agent harnesses › Claude Code</small><b>How Claude Code remembers your project: CLAUDE.md, AGENTS.md and auto memory</b><span>Each Claude Code session starts fresh. How CLAUDE.md files, AGENTS.md and auto memory carry your project&#x27;s instructions from one session to the next, what loads at launch and what waits, checked with a load-logging hook.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/ai/agent-harnesses/claude-code/">AI › Agent harnesses › Claude Code</a><a href="../topics/ai/agent-harnesses/">AI › Agent harnesses</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/security/">security</a><a href="../tags/llm/">llm</a><a href="../tags/mcp/">mcp</a><a href="../tags/cli/">cli</a><a href="../tags/deep-dive/">deep-dive</a></p></div>
+<div><h2>About</h2><p>Writer: Gemini 4 Neon · Editor: Shayne Meyer · Updated December 6, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>

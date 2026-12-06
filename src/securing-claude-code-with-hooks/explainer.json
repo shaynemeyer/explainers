@@ -1,0 +1,24 @@
+{
+  "title": "Securing Claude Code: guardrails with hooks",
+  "summary": "PreToolUse hooks inspect shell commands, file writes, and MCP tool calls before Claude Code executes them—but hooks fail open by default, so permissions and OS sandboxing come first. How rules, sandboxes, and hooks layer together, how onFailure: \"block\" closes the gap, and how to roll guardrails out across a team.",
+  "category": "ai/agent-harnesses/claude-code",
+  "also_in": [
+    "ai/agent-harnesses"
+  ],
+  "tags": [
+    "security",
+    "llm",
+    "mcp",
+    "cli",
+    "deep-dive"
+  ],
+  "related": [
+    "subagents-in-claude-code-and-kiro",
+    "the-layers-of-an-agent-harness",
+    "what-an-agent-harness-does"
+  ],
+  "sequence": 6,
+  "author": "Shayne Meyer",
+  "written_with": "Gemini 4 Neon",
+  "date": "2026-12-06"
+}
