@@ -98,6 +98,6 @@ Outline:
 ## Open questions
 
 - Testing: Claude Code 2.1.337 and Antigravity CLI (`agy`) 1.5.25 are installed on the writing machine; Kiro is not. Kiro is installed on the editor's work machine, so Kiro claims are validated there and the reference says which machine, Kiro version and OS. Until then, Kiro behavior is cited from docs only.
-- Kiro checks to run on the work machine: hook STDIN fields (does any trigger carry usage?), skill file format compared with Claude Code's, steering inclusion modes, AGENTS.md pickup, and whether a `PreToolUse` hook that crashes lets the tool run.
+- Kiro checks to run on the work machine: hook STDIN fields (does any trigger carry usage?), skill file format compared with Claude Code's, steering inclusion modes, AGENTS.md pickup, and whether a `PreToolUse` hook that crashes lets the tool run. For idea 16 (`packaging-plugins-and-powers`): whether Kiro installs the dual plugin/power folder and ignores `.claude-plugin/`, `hooks/` and `agents/`; whether it expands `${PLUGIN_ROOT}` and `${VAR}` env values in a power's `mcp.json`; whether the MCP toggle and registry cover power-bundled servers; how overlapping keywords across powers behave; and whether "Check for updates" compares `version`.
 - Tag vocabulary has no AI tags yet. Add a few (for example `mcp`, `llm`) to `src/taxonomy.json` before the first explainer.
 - Deferred: claim-by-claim source audit of Quadlet, Deploying with Podman, Secrets in Podman and Compose on Podman. Links, contrast and citations already pass (checked 2026-12-05).
