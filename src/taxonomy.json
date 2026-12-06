@@ -196,7 +196,8 @@
         "what-an-agent-harness-does",
         "mcp-explained",
         "how-claude-code-remembers",
-        "spec-driven-development-in-kiro"
+        "spec-driven-development-in-kiro",
+        "claude-code-on-amazon-bedrock"
       ]
     },
     "engineering-the-harness": {
