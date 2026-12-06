@@ -1,0 +1,24 @@
+{
+  "title": "How Google Antigravity works: surfaces, permissions and terminal sandbox",
+  "summary": "One shared agent harness across four surfaces—desktop app, terminal CLI, IDE extensions, and Python SDK—governed by a unified action(target) permission engine and an OS-native terminal sandbox with no VM or Docker overhead.",
+  "category": "ai/agent-harnesses/antigravity",
+  "also_in": [
+    "ai/agent-harnesses"
+  ],
+  "tags": [
+    "llm",
+    "security",
+    "cli",
+    "gui",
+    "beginner"
+  ],
+  "related": [
+    "what-an-agent-harness-does",
+    "the-layers-of-an-agent-harness",
+    "securing-claude-code-with-hooks"
+  ],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Gemini 4 Neon",
+  "date": "2026-12-06"
+}

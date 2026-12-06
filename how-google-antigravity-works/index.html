@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How Google Antigravity Works: Surfaces, Permissions and Terminal Sandbox</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; diagrams carry the mental model; every factual claim cites a numbered reference
+   LAYOUT: hero, short answer, four surfaces & shared setup, unified permission engine, app presets vs cli modes, OS-native terminal sandbox, live cli checks, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:19ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5.2fr) minmax(0,5.8fr);gap:clamp(20px,4vw,52px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;font:13.5px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-x:auto;color:var(--ink)}
+.alt .out{background:var(--bg)}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:22%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.svgbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .svgbox{background:var(--bg)}
+.svgbox svg{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/ai/">AI</a><i aria-hidden="true">›</i><a href="../topics/ai/agent-harnesses/">Agent harnesses</a><i aria-hidden="true">›</i><a href="../topics/ai/agent-harnesses/antigravity/">Google Antigravity</a><i aria-hidden="true">›</i><span aria-current="page">How Google Antigravity works: surfaces, permissions and terminal sandbox</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">How Google Antigravity works: surfaces, permissions and terminal sandbox</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#surfaces">The four surfaces—and how they share one setup</a></li><li><a href="#permission-engine">The unified permission engine: action(target)</a></li><li><a href="#presets-and-modes">App presets vs. CLI execution modes</a></li><li><a href="#terminal-sandbox">The OS-native terminal sandbox</a></li><li><a href="#live-checks">What we checked live in Antigravity CLI 1.5.25</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>How Google Antigravity works</h1>
+   <p>Google Antigravity is not one editor or one terminal client—it is a single agent harness delivered across four product surfaces: the <b>Antigravity App</b> (desktop command center), the <b>Antigravity CLI</b> (<code>agy</code>), <b>IDE extensions</b> (plus the standalone Antigravity IDE), and the <b>Python SDK</b> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</p>
+   <p>What ties them together is a shared security and workspace model: every sensitive tool call passes through a unified <code>action(target)</code> permission engine (strictly ordered <b>Deny &gt; Ask &gt; Allow</b>) <a class="ref" href="#ref-4">[4]</a>, and shell commands execute inside an OS-native <b>terminal sandbox</b> built on Linux namespaces, macOS <code>sandbox-exec</code>, or Windows AppContainer—with no VM or Docker image to manage <a class="ref" href="#ref-5">[5]</a>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 490 364" role="img" aria-label="Architecture diagram showing four Google Antigravity surfaces at the top: Antigravity App (desktop), Antigravity CLI (agy), IDE Extensions and standalone IDE, and Python SDK. All four connect down into one Shared Antigravity Harness box containing Projects and worktrees, action(target) permissions, OS terminal sandbox, and shared .agents and ~/.gemini/config discovery. Below the harness, arrows connect to Your machine (files, shell, browser) on the left and Models (Gemini 4, Orchestrator, Claude, or local) on the right.">
+    <defs>
+     <marker id="ah-dk" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter" font-size="11.5" text-anchor="middle">
+     <!-- Four surfaces row -->
+     <rect x="8" y="8" width="112" height="58" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.8"/>
+     <text x="64" y="31" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12.5">Desktop App</text>
+     <text x="64" y="48" fill="#10223a" font-size="10.5">Command center</text>
+
+     <rect x="128" y="8" width="112" height="58" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.8"/>
+     <text x="184" y="31" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12.5">CLI (agy)</text>
+     <text x="184" y="48" fill="#10223a" font-size="10.5">TUI, -p, acp</text>
+
+     <rect x="248" y="8" width="112" height="58" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.8"/>
+     <text x="304" y="31" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12.5">IDEs</text>
+     <text x="304" y="48" fill="#10223a" font-size="10.5">7 ext. + IDE</text>
+
+     <rect x="368" y="8" width="114" height="58" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.8"/>
+     <text x="425" y="31" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12.5">Python SDK</text>
+     <text x="425" y="48" fill="#10223a" font-size="10.5">localharness</text>
+
+     <!-- Arrows into shared harness -->
+     <path d="M64 66 V94" stroke="#10223a" stroke-width="1.8" marker-end="url(#ah-dk)"/>
+     <path d="M184 66 V94" stroke="#10223a" stroke-width="1.8" marker-end="url(#ah-dk)"/>
+     <path d="M304 66 V94" stroke="#10223a" stroke-width="1.8" marker-end="url(#ah-dk)"/>
+     <path d="M425 66 V94" stroke="#10223a" stroke-width="1.8" marker-end="url(#ah-dk)"/>
+
+     <!-- Shared harness core -->
+     <rect x="8" y="100" width="474" height="162" rx="16" fill="#10223a"/>
+     <text x="24" y="126" fill="#ffffff" text-anchor="start" font-family="Outfit" font-weight="700" font-size="15.5">Shared Antigravity agent harness</text>
+     <text x="466" y="126" fill="#e6eef7" text-anchor="end" font-size="11">same loop, rules &amp; safeguards</text>
+
+     <rect x="24" y="140" width="214" height="46" rx="8" fill="#e3f3fc"/>
+     <text x="131" y="160" fill="#10223a" font-weight="700">Permission engine</text>
+     <text x="131" y="176" fill="#10223a" font-size="10.5">action(target) · Deny &gt; Ask &gt; Allow</text>
+
+     <rect x="252" y="140" width="214" height="46" rx="8" fill="#4fb3e8"/>
+     <text x="359" y="160" fill="#10223a" font-weight="700">OS terminal sandbox</text>
+     <text x="359" y="176" fill="#10223a" font-size="10.5">namespaces / sandbox-exec / AppContainer</text>
+
+     <rect x="24" y="198" width="214" height="46" rx="8" fill="#e3f3fc"/>
+     <text x="131" y="218" fill="#10223a" font-weight="700">Projects &amp; subagents</text>
+     <text x="131" y="234" fill="#10223a" font-size="10.5">worktrees, artifacts, /plan, /swarm</text>
+
+     <rect x="252" y="198" width="214" height="46" rx="8" fill="#e3f3fc"/>
+     <text x="359" y="218" fill="#10223a" font-weight="700">Shared customizations</text>
+     <text x="359" y="234" fill="#10223a" font-size="10.5">.agents/ + ~/.gemini/config/</text>
+
+     <!-- Bottom arrows -->
+     <path d="M130 262 V296" stroke="#10223a" stroke-width="1.8" marker-end="url(#ah-dk)"/>
+     <text x="140" y="284" fill="#10223a" text-anchor="start" font-size="11">bounded tools</text>
+     <path d="M336 262 V296" stroke="#10223a" stroke-width="1.8" marker-end="url(#ah-dk)"/>
+     <path d="M384 298 V264" stroke="#10223a" stroke-width="1.8" marker-end="url(#ah-dk)"/>
+     <text x="328" y="284" fill="#10223a" text-anchor="end" font-size="11">prompt</text>
+     <text x="392" y="284" fill="#10223a" text-anchor="start" font-size="11">tool calls</text>
+
+     <!-- Bottom boxes -->
+     <rect x="8" y="302" width="224" height="54" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="1.8"/>
+     <text x="120" y="325" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">Your workstation</text>
+     <text x="120" y="343" fill="#10223a" font-size="11">workspace files, sandboxed shell, browser</text>
+
+     <rect x="258" y="302" width="224" height="54" rx="10" fill="#ff7a1a"/>
+     <text x="370" y="325" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">Models</text>
+     <text x="370" y="343" fill="#10223a" font-size="11">Gemini 4, Orchestrator, Claude, local</text>
+    </g>
+   </svg>
+   <figcaption>Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-10">[10]</a>. Every surface sits on the same agent loop and policy model; the UI, packaging, and default autonomy level change per surface.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>If you already know what an agent harness does (the program wrapping a model to run tools, check permissions, sandbox commands, and manage context), Google Antigravity's distinctive architectural bet is <b>multi-surface parity with OS-native sandboxing turned on by default</b> for personal accounts <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a>. Instead of forcing you to live in one editor or spin up a Docker container to isolate shell commands, Antigravity ships one harness across four clients and lets native OS containment primitives enforce your file and network allowlists <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a>.</p>
+ <table class="cmp">
+  <thead><tr><th>Surface</th><th>Interface</th><th>Default safety posture</th><th>What it adds</th></tr></thead>
+  <tbody>
+   <tr><td><b>Antigravity App</b></td><td data-h="Interface">Standalone desktop app (macOS, Windows, Linux, Googlebook) <a class="ref" href="#ref-2">[2]</a></td><td data-h="Default safety posture"><b>Default</b> preset: sandbox on, workspace + temp RW, asks outside sandbox &amp; for web/MCP <a class="ref" href="#ref-4">[4]</a></td><td data-h="What it adds">Multi-folder Projects, Git worktrees, side panel (built-in browser, PDF, Jupyter, VCS Review), SSH hosts, Automations <a class="ref" href="#ref-3">[3]</a></td></tr>
+   <tr><td><b>Antigravity CLI</b> (<code>agy</code>)</td><td data-h="Interface">Interactive terminal UI + headless <code>-p</code> scripting <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a></td><td data-h="Default safety posture"><code>auto</code> mode where sandbox is available (<code>v1.5.7+</code>, personal accounts); otherwise <code>default</code> (<code>request-review</code>) <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-7">[7]</a></td><td data-h="What it adds"><code>Shift+Tab</code> mode cycling, <code>/diff</code>, <code>/context</code>, <code>--output-format stream-json</code>, <code>agy acp</code> editor server, <code>agy remote-control</code> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-11">[11]</a></td></tr>
+   <tr><td><b>For IDEs</b></td><td data-h="Interface">7 native editor extensions + standalone Antigravity IDE + ACP <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-8">[8]</a></td><td data-h="Default safety posture">Unified permission engine and terminal sandbox (VS Code, Eclipse, Antigravity IDE) <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a></td><td data-h="What it adds">In-editor side panel, inline diff overlays, Tab completions, unified Google / Gemini Enterprise sign-in <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-8">[8]</a></td></tr>
+   <tr><td><b>Antigravity SDK</b></td><td data-h="Interface">Open-source Python 3.10+ library (<code>google-antigravity</code>, Apache-2.0) <a class="ref" href="#ref-9">[9]</a></td><td data-h="Default safety posture"><code>policy.confirm_run_command()</code>: built-in tools allowed, <code>run_command</code> denied without an approval handler <a class="ref" href="#ref-2">[2]</a></td><td data-h="What it adds">Embeds the compiled Go <code>localharness</code> binary over local WebSocket; supports Gemini API, Enterprise, or offline LiteRT/Ollama/vLLM <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-9">[9]</a></td></tr>
+  </tbody>
+ </table>
+ <div class="callout"><b>Scope &amp; what we checked live.</b> We ran <b>Antigravity CLI 1.5.25</b> on an Apple Silicon Mac (macOS 27.2.1) to verify <code>agy models</code>, headless macOS Seatbelt sandbox boundaries (workspace write vs. <code>~/.ssh</code> vs. outbound <code>curl</code>), <code>Deny &gt; Ask &gt; Allow</code> precedence, and POSIX prefix-matching vs. <code>$(...)</code> exact-match fallback <a class="ref" href="#ref-12">[12]</a>. Antigravity App UI details, IDE extensions, Antigravity IDE, the Python SDK, Linux kernel namespaces, Windows AppContainer, Remote Agents, and enterprise policies come from Antigravity's official documentation and were not run live on this machine <a class="ref" href="#ref-12">[12]</a>.</div>
+</div></section>
+
+<section class="band alt" id="surfaces"><div class="wrap">
+ <h2>The four surfaces—and how they share one setup</h2>
+ <p>A common frustration with coding agents is having to rebuild rules, skills, and permissions every time you switch from a terminal to an editor or a desktop window. Antigravity separates the <b>presentation surface</b> from the <b>workspace configuration and harness</b> so the same project files work across clients <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-10">[10]</a>.</p>
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 320" role="img" aria-label="Diagram showing how Antigravity surfaces connect to shared configuration and runtimes. On the left, two configuration scopes feed the surfaces: Workspace (.agents/ plus AGENTS.md and GEMINI.md, scanned up to the repo root one level deep) and Personal (~/.gemini/config/ plus ~/.gemini/AGENTS.md and GEMINI.md, shared by App and CLI, plus CLI-only ~/.gemini/antigravity-cli/skills/ and ~/.gemini/skills/). In the center, four surfaces: Antigravity App (multi-folder Projects, Git worktrees, side panel, SSH hosts), Antigravity CLI (agy TUI, headless -p, settings.json, and agy acp stdio server), IDE Extensions and Antigravity IDE (VS Code, Visual Studio, JetBrains, Android Studio, Zed, Xcode, Eclipse, plus ACP editors via agy acp), and Python SDK (Agent -> Conversation -> Connection -> Go localharness over local WebSocket). On the right, remote bridges: Remote Control (drive local App or CLI from a browser) and Remote Agents (Google-managed cloud sandbox).">
+   <g font-family="Inter" font-size="11.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">How configuration, protocols, and remote execution connect the surfaces</text>
+
+    <!-- Left column: Config discovery -->
+    <rect x="0" y="36" width="214" height="126" rx="12" fill="#10223a"/>
+    <text x="14" y="59" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13.5">Workspace scope</text>
+    <text x="14" y="79" fill="#e6eef7" font-size="11">• .agents/ (rules, skills, agents,</text>
+    <text x="22" y="94" fill="#e6eef7" font-size="11">plugins, hooks.json, mcp_config.json)</text>
+    <text x="14" y="113" fill="#e6eef7" font-size="11">• AGENTS.md &amp; GEMINI.md</text>
+    <text x="14" y="132" fill="#9fb3c8" font-size="10.5">Walks up to repo root (.git);</text>
+    <text x="14" y="147" fill="#9fb3c8" font-size="10.5">1 level deep (or manifest JSON)</text>
+
+    <rect x="0" y="176" width="214" height="134" rx="12" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="14" y="199" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">Personal scope</text>
+    <text x="14" y="219" fill="#10223a" font-size="11">• ~/.gemini/config/ (App + CLI)</text>
+    <text x="14" y="236" fill="#10223a" font-size="11">• ~/.gemini/AGENTS.md, GEMINI.md</text>
+    <rect x="12" y="248" width="190" height="50" rx="7" fill="#ff7a1a"/>
+    <text x="20" y="266" fill="#10223a" font-weight="700" font-size="10.5">CLI-only skill paths (top priority):</text>
+    <text x="20" y="281" fill="#10223a" font-size="10">~/.gemini/antigravity-cli/skills/</text>
+    <text x="20" y="293" fill="#10223a" font-size="10">~/.gemini/skills/ (App ignores)</text>
+
+    <!-- Middle column: 4 surfaces -->
+    <rect x="242" y="36" width="290" height="60" rx="10" fill="#4fb3e8"/>
+    <text x="256" y="58" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">1. Antigravity App (Desktop)</text>
+    <text x="256" y="76" fill="#10223a" font-size="11">Projects, Git worktrees, side panel, built-in browser,</text>
+    <text x="256" y="90" fill="#10223a" font-size="11">VCS Review, Automations, Connect over SSH</text>
+
+    <rect x="242" y="106" width="290" height="60" rx="10" fill="#4fb3e8"/>
+    <text x="256" y="128" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">2. Antigravity CLI (agy)</text>
+    <text x="256" y="146" fill="#10223a" font-size="11">TUI, headless -p, ~/.gemini/antigravity-cli/settings.json,</text>
+    <text x="256" y="160" fill="#10223a" font-size="11">agy acp (stdio ACP server), agy remote-control</text>
+
+    <rect x="242" y="176" width="290" height="60" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="256" y="198" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">3. IDE Extensions &amp; Antigravity IDE</text>
+    <text x="256" y="216" fill="#10223a" font-size="11">VS Code, Visual Studio, JetBrains, Android Studio,</text>
+    <text x="256" y="230" fill="#10223a" font-size="11">Zed, Xcode, Eclipse + standalone IDE + ACP editors</text>
+
+    <rect x="242" y="246" width="290" height="64" rx="10" fill="#10223a"/>
+    <text x="256" y="268" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13.5">4. Python SDK (google-antigravity)</text>
+    <text x="256" y="286" fill="#e6eef7" font-size="11">Agent → Conversation → Connection</text>
+    <text x="256" y="301" fill="#4fb3e8" font-size="10.5">Bundled Go localharness via local WebSocket</text>
+
+    <!-- Connector lines left -> middle -->
+    <path d="M214 96 H240 M214 218 H240" stroke="currentColor" stroke-width="1.5"/>
+    <path d="M227 66 V206" stroke="currentColor" stroke-width="1.5"/>
+    <path d="M227 66 H240 M227 136 H240 M227 206 H240" stroke="currentColor" stroke-width="1.5"/>
+
+    <!-- ACP bridge note -->
+    <path d="M518 166 V176" stroke="#10223a" stroke-width="2" stroke-dasharray="3 2"/>
+
+    <!-- Right column: Remote options -->
+    <rect x="554" y="36" width="206" height="126" rx="12" fill="#10223a"/>
+    <text x="568" y="59" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13.5">Remote Control</text>
+    <text x="568" y="79" fill="#e6eef7" font-size="11">Drive local App or CLI</text>
+    <text x="568" y="94" fill="#e6eef7" font-size="11">from any phone/browser.</text>
+    <text x="568" y="114" fill="#4fb3e8" font-size="10.5">Code &amp; tools stay on</text>
+    <text x="568" y="128" fill="#4fb3e8" font-size="10.5">your local workstation</text>
+    <text x="568" y="148" fill="#9fb3c8" font-size="10.5">(agy --remote-control)</text>
+
+    <rect x="554" y="176" width="206" height="134" rx="12" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="568" y="199" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">Remote Agents</text>
+    <text x="568" y="219" fill="#10223a" font-size="11">Runs in a Google-managed</text>
+    <text x="568" y="234" fill="#10223a" font-size="11">cloud environment while</text>
+    <text x="568" y="249" fill="#10223a" font-size="11">your laptop sleeps.</text>
+    <text x="568" y="271" fill="#10223a" font-weight="600" font-size="10.5">Separate permissions:</text>
+    <text x="568" y="286" fill="#10223a" font-size="10.5">defaults to Turbo; no Auto yet</text>
+    <text x="568" y="301" fill="#10223a" font-size="10.5">(agy --remote-agent)</text>
+
+    <!-- Connector lines middle -> right -->
+    <path d="M532 66 H554 M532 136 H544 V230 H554 M544 100 H554" stroke="currentColor" stroke-width="1.5"/>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: surface capabilities <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a>, IDE extensions and ACP <a class="ref" href="#ref-8">[8]</a>, SDK three-layer runtime <a class="ref" href="#ref-9">[9]</a>, customization discovery <a class="ref" href="#ref-10">[10]</a>, and Remote Agents permission defaults <a class="ref" href="#ref-4">[4]</a>.</figcaption>
+ </figure>
+
+ <div class="diag"><div class="bar"><b>Which Antigravity surface should you open?</b><button class="btn" data-copy="d0">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="d0">flowchart TB
+  Start["What are you doing right now?"] --> Q1{"Supervising parallel agents,
+worktrees, or browser checks?"}
+  Q1 -- "yes" --> App["Antigravity App (Desktop)
+Projects, Git worktrees, side panel,
+built-in browser, SSH & Automations"]
+  Q1 -- "no" --> Q2{"Working inside a terminal,
+SSH shell, or CI pipeline?"}
+  Q2 -- "yes" --> CLI["Antigravity CLI (agy)
+TUI, Shift+Tab modes, /diff,
+headless -p & stream-json"]
+  Q2 -- "no" --> Q3{"Staying inside your
+existing code editor?"}
+  Q3 -- "yes" --> IDE["IDE Extension or Antigravity IDE
+VS Code, JetBrains, VS, Zed, Xcode,
+Eclipse, Android Studio, or agy acp"]
+  Q3 -- "no" --> SDK["Antigravity Python SDK
+Embed localharness in Python apps,
+evals, or offline LiteRT/Ollama"]
+  App -. "check from phone
+or cloud while offline" .-> Rem["Remote Control (local machine)
+or Remote Agents (Google cloud)"]
+  CLI -. "agy --remote-control
+or --remote-agent" .-> Rem</pre></div></div>
+ <p class="cap">Sources: surface capabilities and workflows <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-9">[9]</a>. All four surfaces read the same project rules and skills <a class="ref" href="#ref-10">[10]</a>.</p>
+
+ <div class="two">
+  <div class="card"><span class="tag rec">Desktop command center</span><h3>Antigravity App</h3>
+   <p>Evolved from the earlier Agent Manager, the Antigravity App is a standalone desktop client (macOS, Windows, Linux, and Googlebook) designed for launching and supervising multiple asynchronous agents without tying them to a single editor window <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</p>
+   <ul>
+    <li><b>Projects &amp; Git worktrees:</b> Group one or more folders into a Project with its own permission overrides, or launch a conversation in an isolated Git worktree so parallel agents don't collide on disk <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>.</li>
+    <li><b>Side panel &amp; Overview:</b> Inspect implementation plans, diffs, a Git-native VCS Review pane, integrated terminals, PDFs, Jupyter notebooks, MCP Apps (interactive HTML views in CSP-isolated iframes), and a built-in browser side by side with chat <a class="ref" href="#ref-3">[3]</a>.</li>
+    <li><b>SSH &amp; Automations:</b> Open a remote 64-bit Linux machine in an <code>(SSH: &lt;host&gt;)</code> window where projects, sandboxes, and agents keep running even after closing the window, or schedule recurring Automations on a timer <a class="ref" href="#ref-3">[3]</a>.</li>
+    <li><b>Two layouts:</b> Personal accounts (<code>v2.30.0+</code>) can switch between <b>Software Engineering</b> (Git worktrees, terminals, diff review) and <b>Knowledge Work</b> (conversation, documents, folder outputs) while keeping the same agent and tools <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>.</li>
+   </ul></div>
+
+  <div class="card"><span class="tag">Terminal &amp; scripting</span><h3>Antigravity CLI (<code>agy</code>)</h3>
+   <p><code>agy</code> runs the same underlying agent in a keyboard-first terminal UI or non-interactively in scripts and CI pipelines <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a>.</p>
+   <ul>
+    <li><b>Interactive TUI:</b> Supports <code>Shift+Tab</code> execution mode cycling, <code>/diff</code> for turn-by-turn diff review, <code>/agents</code> for background subagents (<code>Alt+J</code> to jump to approvals, <code>Ctrl+K</code> to approve in place), <code>/context</code>, <code>/permissions</code>, and <code>/usage</code> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-11">[11]</a>.</li>
+    <li><b>Headless &amp; structured I/O:</b> Pass <code>-p</code> / <code>--print</code> with <code>--output-format json</code> or <code>stream-json</code>, <code>--json-schema</code>, and <code>--settings</code> (session-only overrides that never touch disk) <a class="ref" href="#ref-11">[11]</a> <a class="ref" href="#ref-12">[12]</a>.</li>
+    <li><b>ACP &amp; Remote Control:</b> <code>agy acp</code> exposes an Agent Client Protocol stdio server for third-party editors, and <code>agy remote-control start</code> keeps a local machine reachable from a web or mobile browser <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-11">[11]</a>.</li>
+    <li><b>Multi-model picker:</b> Supports Gemini 4 models (Neon, Carbon, Hydrogen, Argon) with per-turn reasoning effort, <b>Orchestrator</b> (a planner model paired with a fast executor), and Claude Sonnet/Opus 5.5 <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-12">[12]</a>.</li>
+   </ul></div>
+
+  <div class="card"><span class="tag">In-editor</span><h3>IDE Extensions &amp; Antigravity IDE</h3>
+   <p>Instead of asking teams to abandon their existing IDE, Antigravity ships official extensions for seven editors alongside its standalone <b>Antigravity IDE</b> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-8">[8]</a>:</p>
+   <ul>
+    <li><b>Supported editors:</b> Visual Studio Code (1.90+), Visual Studio 2026 (17.8+), IntelliJ-based JetBrains IDEs (2026.2.1+), Android Studio (via Bring Your Own Agent / ACP), Zed (0.140.0+), Xcode (27 beta 6+), and Eclipse (2026-06+) <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-8">[8]</a>.</li>
+    <li><b>Other editors via ACP:</b> Any editor speaking the open Agent Client Protocol can launch <code>agy acp</code> to embed the agent in its native chat panel <a class="ref" href="#ref-8">[8]</a>.</li>
+    <li><b>Standalone Antigravity IDE:</b> Adds dedicated editor integrations like Tab autocomplete, the Agent side panel (<code>Cmd+L</code> / <code>Ctrl+L</code>), and inline diff review on macOS, Windows, and Linux <a class="ref" href="#ref-2">[2]</a>.</li>
+    <li><b>Unified auth:</b> Sign in once with a personal Google Account or Gemini Enterprise (with Google Cloud SSO, Workforce Identity Federation / BYOID, VPC Service Controls, and regional US/EU residency) <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-8">[8]</a>.</li>
+   </ul></div>
+
+  <div class="card"><span class="tag">Programmatic</span><h3>Antigravity Python SDK</h3>
+   <p>For custom tools, eval harnesses, or CI workflows, <code>google-antigravity</code> (Python 3.10+, Apache-2.0, alpha <code>0.1.x</code>) packages the agent loop as a library <a class="ref" href="#ref-9">[9]</a>.</p>
+   <ul>
+    <li><b>Three layers:</b> <code>Agent</code> (async context manager and safety defaults) → <code>Conversation</code> (<code>Step</code> history, token usage, streaming cursors) → <code>Connection</code>, which launches the wheel's bundled Go <code>localharness</code> binary and speaks JSON-serialized protobuf over a local WebSocket <a class="ref" href="#ref-9">[9]</a>.</li>
+    <li><b>Safe default policy:</b> <code>LocalAgentConfig()</code> starts with <code>policy.confirm_run_command()</code>, allowing built-in tools while denying <code>run_command</code> unless you supply an approval handler or explicit policy list <a class="ref" href="#ref-2">[2]</a>.</li>
+    <li><b>Cloud or offline models:</b> Connects to Gemini Developer API (<code>GEMINI_API_KEY</code>), Gemini Enterprise Agent Platform (Express or ADC), or offline local models via <code>LiteRTAgentConfig</code> (Gemma 4 / LiteRT) and <code>LocalOpenAIAgentConfig</code> (Ollama, LM Studio, vLLM) <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-9">[9]</a>.</li>
+   </ul></div>
+ </div>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 318" role="img" aria-label="Two-panel visual of Antigravity customization discovery and precedence. Left panel shows workspace scanning: starting from the active workspace folder (for example services/api/), Antigravity walks upward to the repository root (.git), reading AGENTS.md, GEMINI.md, and .agents/ at each level, scanning only one level deep (so skills/add-endpoint/SKILL.md loads while skills/database/migrate-schema/SKILL.md is skipped unless named in skills.json), and never scanning downward into child subfolders. Right panel shows the skill and agent override priority stack from highest to lowest: CLI-only top tier ~/.gemini/antigravity-cli/skills/ and ~/.gemini/skills/ (ignored by App, immune to manifest exclude); 1 personal folder in a shared repo (.gemini/config.json personal_customization_dir); 2 workspace .agents/ and manifests; 3 personal ~/.gemini/config/ (shared by App and CLI); 4 built-in skills and agents.">
+   <g font-family="Inter" font-size="11.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Where Antigravity looks—and which customization wins</text>
+
+    <!-- Left panel: Workspace scan tree -->
+    <rect x="0" y="36" width="388" height="272" rx="14" fill="#10223a"/>
+    <text x="16" y="60" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="14">Workspace scan rules (stops at .git)</text>
+
+    <rect x="16" y="74" width="356" height="44" rx="8" fill="#4fb3e8"/>
+    <text x="28" y="93" fill="#10223a" font-weight="700" font-size="11.5">repo-root/ (.git)  ◄── walk-up stops here</text>
+    <text x="28" y="109" fill="#10223a" font-size="10.5">AGENTS.md · GEMINI.md · .agents/ (loaded)</text>
+
+    <rect x="34" y="126" width="338" height="60" rx="8" fill="#e3f3fc"/>
+    <text x="46" y="145" fill="#10223a" font-weight="700" font-size="11.5">services/api/  ◄── active workspace folder</text>
+    <text x="46" y="161" fill="#10223a" font-size="10.5">✓ .agents/skills/add-endpoint/SKILL.md (1 level)</text>
+    <text x="46" y="176" fill="#10223a" font-size="10.5">✓ .agents/rules/api.md (loaded)</text>
+
+    <rect x="52" y="194" width="320" height="46" rx="8" fill="#ff7a1a"/>
+    <text x="64" y="213" fill="#10223a" font-weight="700" font-size="10.5">✗ .agents/skills/db/migrate/SKILL.md (2 levels)</text>
+    <text x="64" y="229" fill="#10223a" font-size="10.5">Skipped unless listed in .agents/skills.json</text>
+
+    <rect x="52" y="248" width="320" height="46" rx="8" fill="#1d3a5c" stroke="#9fb3c8" stroke-width="1" stroke-dasharray="4 3"/>
+    <text x="64" y="267" fill="#e6eef7" font-weight="700" font-size="10.5">✗ services/api/src/routes/AGENTS.md</text>
+    <text x="64" y="283" fill="#9fb3c8" font-size="10">Never scans downward below workspace folder</text>
+
+    <!-- Right panel: Precedence stack -->
+    <rect x="406" y="36" width="354" height="272" rx="14" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="422" y="60" fill="#10223a" font-family="Outfit" font-weight="700" font-size="14">Skill &amp; agent precedence (highest wins)</text>
+
+    <rect x="422" y="74" width="322" height="54" rx="8" fill="#ff7a1a"/>
+    <text x="434" y="92" fill="#10223a" font-weight="700" font-size="10.5">CLI only (outranks all below; App ignores):</text>
+    <text x="434" y="107" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="9.5">~/.gemini/antigravity-cli/skills/ &amp; ~/.gemini/skills/</text>
+    <text x="434" y="121" fill="#10223a" font-size="9.8">Not hidden by manifest exclude lists</text>
+
+    <rect x="422" y="135" width="322" height="32" rx="8" fill="#10223a"/>
+    <text x="434" y="155" fill="#ffffff" font-size="10.8"><tspan font-weight="700" fill="#4fb3e8">1.</tspan> Personal dir in shared repo (.gemini/config.json)</text>
+
+    <rect x="422" y="173" width="322" height="32" rx="8" fill="#10223a"/>
+    <text x="434" y="193" fill="#ffffff" font-size="10.8"><tspan font-weight="700" fill="#4fb3e8">2.</tspan> Workspace .agents/ folders &amp; manifests</text>
+
+    <rect x="422" y="211" width="322" height="32" rx="8" fill="#4fb3e8"/>
+    <text x="434" y="231" fill="#10223a" font-size="10.8"><tspan font-weight="700">3.</tspan> Personal ~/.gemini/config/ (App + CLI)</text>
+
+    <rect x="422" y="249" width="322" height="30" rx="8" fill="#ffffff" stroke="#10223a" stroke-width="1.2"/>
+    <text x="434" y="268" fill="#10223a" font-size="10.8"><tspan font-weight="700">4.</tspan> Built-in skills and agents</text>
+
+    <text x="422" y="297" fill="#10223a" font-size="10.2">Rules never override each other—every rule loads.</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: workspace walk-up, one-level scan depth, discovery manifests, and skill/agent override order <a class="ref" href="#ref-10">[10]</a>. Antigravity rereads rules and skills before each turn without requiring a restart (run <code>/skills reload</code> in the CLI to refresh the slash-command menu) <a class="ref" href="#ref-10">[10]</a>.</figcaption>
+ </figure>
+
+ <div class="callout"><b>One discovery gotcha across App and CLI:</b> Workspace customizations in <code>.agents/</code> (plus <code>AGENTS.md</code> and <code>GEMINI.md</code>) and personal customizations in <code>~/.gemini/config/</code> load in both the App and the CLI <a class="ref" href="#ref-10">[10]</a>. However, the CLI <em>also</em> reads skills from <code>~/.gemini/antigravity-cli/skills/</code> and <code>~/.gemini/skills/</code>—which the App ignores, and which outrank every other skill location in the CLI <a class="ref" href="#ref-10">[10]</a>. Put personal skills in <code>~/.gemini/config/skills/</code> if you want them shared everywhere <a class="ref" href="#ref-10">[10]</a>. Also note that Antigravity scans folders <b>one level deep</b> and walks upward only to the repository root (never downward into subfolders), unless you list nested paths in a discovery manifest such as <code>.agents/skills.json</code> <a class="ref" href="#ref-10">[10]</a>.</div>
+</div></section>
+
+<section class="band" id="permission-engine"><div class="wrap">
+ <h2>The unified permission engine: <code>action(target)</code></h2>
+ <p>Across the App, CLI, Web, Antigravity IDE, and VS Code / Visual Studio / Eclipse extensions, every sensitive tool call is normalized into a permission resource formatted as <code>action(target)</code> and evaluated against three lists in a strict order: <b>Deny &gt; Ask &gt; Allow</b> <a class="ref" href="#ref-4">[4]</a>.</p>
+ <p>Explicit rules always beat presets and execution modes <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-7">[7]</a>. Putting <code>command(*)</code> in <code>ask</code> and <code>command(git)</code> in <code>allow</code> still prompts before every <code>git</code> command, because <b>Ask beats Allow</b> <a class="ref" href="#ref-4">[4]</a>.</p>
+
+ <div class="diag"><div class="bar"><b>How Antigravity evaluates a tool call</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="d1">flowchart TB
+  Start["Model requests a tool call
+mapped to action(target)"] --> Norm["Normalize path or command
+Windows drives stripped; shell parsed"]
+  Norm --> Deny{"Matches any
+Deny rule?"}
+  Deny -- "yes (read_file deny
+also blocks write_file)" --> Block["Blocked immediately
+error returned to model"]
+  Deny -- "no" --> Ask{"Matches any
+Ask rule?"}
+  Ask -- "yes" --> Prompt["Pause and prompt user
+(auto-denied in headless -p)"]
+  Ask -- "no" --> Safe{"Unsafe shell construct
+or Windows shell?"}
+  Safe -- "yes: prefix matching disabled" --> Exact{"Full-line exact or
+regex: Allow match?"}
+  Exact -- "yes" --> Run["Execute tool"]
+  Exact -- "no" --> Prompt
+  Safe -- "no" --> Allow{"Matches any
+Allow rule?"}
+  Allow -- "yes (write_file allow
+implies read_file)" --> Run
+  Allow -- "no" --> Fallback["Evaluate active Preset / CLI Mode
++ Terminal Sandbox policy"]
+  Fallback -- "allowed in sandbox
+or auto-approved" --> Run
+  Fallback -- "needs review" --> Prompt</pre></div></div>
+ <p class="cap">Sources: permission precedence, implicit rules, and exact-match shell fallback <a class="ref" href="#ref-4">[4]</a>; CLI headless auto-deny verified live in <code>agy 1.5.25</code> <a class="ref" href="#ref-12">[12]</a>.</p>
+
+ <table class="cmp">
+  <thead><tr><th>Action</th><th>Target syntax</th><th>Default fallback</th><th>Matching behavior</th></tr></thead>
+  <tbody>
+   <tr><td><code>read_file</code></td><td data-h="Target syntax"><code>read_file(/path)</code>, <code>read_file(dir)</code>, <code>read_file(*)</code></td><td data-h="Default fallback"><b>Ask</b> (allowed inside workspace; also outside workspace in CLI <code>auto</code> mode <code>v1.5.14+</code>) <a class="ref" href="#ref-4">[4]</a></td><td data-h="Matching behavior">Recursive read access. Use absolute paths or <code>*</code> in allow/deny rules when the terminal sandbox is enabled <a class="ref" href="#ref-4">[4]</a>.</td></tr>
+   <tr><td><code>write_file</code></td><td data-h="Target syntax"><code>write_file(/path)</code>, <code>write_file(*)</code></td><td data-h="Default fallback"><b>Ask</b> (allowed inside workspace) <a class="ref" href="#ref-4">[4]</a></td><td data-h="Matching behavior">Same path rules as <code>read_file</code>; allowing <code>write_file</code> implicitly grants <code>read_file</code> on that same path <a class="ref" href="#ref-4">[4]</a>.</td></tr>
+   <tr><td><code>read_url</code></td><td data-h="Target syntax"><code>read_url(domain)</code>, <code>read_url(*)</code></td><td data-h="Default fallback"><b>Ask</b> <a class="ref" href="#ref-4">[4]</a></td><td data-h="Matching behavior">Matches hostnames and subdomains (ignores paths). Also populates the terminal sandbox's outbound network allowlist <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a>.</td></tr>
+   <tr><td><code>execute_url</code></td><td data-h="Target syntax"><code>execute_url(domain)</code>, <code>execute_url(*)</code></td><td data-h="Default fallback"><b>Ask</b> <a class="ref" href="#ref-4">[4]</a></td><td data-h="Matching behavior">Browser subagent navigation/redirects. Separate from <code>read_url</code>; isolates <code>localhost:port</code> and requires explicit rules for sensitive Google subdomains (like <code>mail.google.com</code>, <code>console.cloud.google.com</code>) <a class="ref" href="#ref-4">[4]</a>.</td></tr>
+   <tr><td><code>download_url</code></td><td data-h="Target syntax"><code>download_url(domain)</code>, <code>download_url(*)</code></td><td data-h="Default fallback"><b>Ask</b> (App built-in browser) <a class="ref" href="#ref-4">[4]</a></td><td data-h="Matching behavior">Browser file downloads (<code>v2.30.0+</code>). Same domain/port rules as <code>execute_url</code>; <code>data:</code>/<code>blob:</code> always prompt once, and executable/active-markup downloads are blocked <a class="ref" href="#ref-4">[4]</a>.</td></tr>
+   <tr><td><code>command</code></td><td data-h="Target syntax"><code>command(prefix)</code>, <code>command(regex:pat)</code>, <code>command(*)</code></td><td data-h="Default fallback"><b>Ask</b> (allowed inside sandbox under Default/Auto) <a class="ref" href="#ref-4">[4]</a></td><td data-h="Matching behavior">Token-prefix match on POSIX shells (or anchored per-token regex with <code>regex:</code>). Covers execution inside and outside the sandbox on personal accounts <a class="ref" href="#ref-4">[4]</a>.</td></tr>
+   <tr><td><code>mcp</code></td><td data-h="Target syntax"><code>mcp(server/tool)</code>, <code>mcp(server/*)</code>, <code>mcp(*)</code></td><td data-h="Default fallback"><b>Ask</b> <a class="ref" href="#ref-4">[4]</a></td><td data-h="Matching behavior">Matches one tool, one server, or all MCP tools—equally across local stdio and remote MCP servers <a class="ref" href="#ref-4">[4]</a>.</td></tr>
+   <tr><td><code>unsandboxed</code></td><td data-h="Target syntax"><code>unsandboxed(prefix)</code>, <code>unsandboxed(regex:pat)</code></td><td data-h="Default fallback"><b>Ask</b> (business &amp; enterprise accounts only) <a class="ref" href="#ref-4">[4]</a></td><td data-h="Matching behavior">Escape hatch to run specific commands outside sandbox isolation. Personal accounts ignore <code>unsandboxed</code> with a warning and use <code>command(...)</code> instead <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a>.</td></tr>
+  </tbody>
+ </table>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 318" role="img" aria-label="Two-panel visual explaining shell command parsing and URL permission separation. Left panel shows how an Allow rule command(git) treats different shell inputs: sky-blue prefix-matched passes on POSIX include git status && git log, git diff $BRANCH | head -n 20, and timeout 10 git fetch; orange exact-match fallback commands that drop back to Ask include git log $(whoami) (command substitution), git -c core.pager=sh (subcommand-executing flag), git checkout {main,dev} (brace expansion), and any Windows PowerShell or Command Prompt command (which require exact or regex: match by default). Right panel shows the three-way URL permission wall: read_url(domain) controls Markdown web fetches and terminal sandbox outbound network; execute_url(domain) controls browser subagent navigation with localhost:port isolation and explicit rules for sensitive Google subdomains; download_url(domain) controls App built-in browser downloads with executable types blocked; plus a footer callout that browser file uploads always ask once even in Turbo.">
+   <g font-family="Inter" font-size="11.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Shell prefix parsing vs. exact-match fallback &amp; the three-way URL wall</text>
+
+    <!-- Left panel: Shell parser -->
+    <rect x="0" y="36" width="388" height="272" rx="14" fill="#10223a"/>
+    <text x="16" y="60" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="14">Given Allow rule: command(git)</text>
+
+    <rect x="16" y="74" width="356" height="100" rx="10" fill="#4fb3e8"/>
+    <text x="28" y="94" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12">✓ Prefix-matches normally (POSIX shells)</text>
+    <text x="28" y="114" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">git status &amp;&amp; git log</text>
+    <text x="28" y="131" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">git diff $BRANCH | head -n 20</text>
+    <text x="28" y="148" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">timeout 10 git fetch</text>
+    <text x="28" y="165" fill="#10223a" font-size="10">Pipes, &amp;&amp;/||/;, plain $VAR, env/nice/nohup/timeout</text>
+
+    <rect x="16" y="184" width="356" height="112" rx="10" fill="#ff7a1a"/>
+    <text x="28" y="204" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12">⚠ Drops to full-line exact / regex: match → Ask</text>
+    <text x="28" y="224" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.2">git log $(whoami)       # command subst.</text>
+    <text x="28" y="241" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.2">git -c core.pager=sh    # subcommand flag</text>
+    <text x="28" y="258" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.2">git checkout {main,dev} # brace expansion</text>
+    <text x="28" y="275" fill="#10223a" font-size="10.2" font-weight="700">Windows (PowerShell/pwsh/cmd): exact or regex:</text>
+    <text x="28" y="290" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">command(regex:git( .*)?)</text>
+
+    <!-- Right panel: URL wall -->
+    <rect x="406" y="36" width="354" height="272" rx="14" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="422" y="60" fill="#10223a" font-family="Outfit" font-weight="700" font-size="14">Three separate URL permissions</text>
+
+    <rect x="422" y="74" width="322" height="58" rx="9" fill="#ffffff" stroke="#10223a" stroke-width="1.2"/>
+    <text x="434" y="94" fill="#10223a" font-family="JetBrains Mono,monospace" font-weight="700" font-size="11.5">read_url(domain)</text>
+    <text x="434" y="111" fill="#10223a" font-size="10.5">• Web page Markdown fetching</text>
+    <text x="434" y="125" fill="#10223a" font-size="10.5">• Compiled into sandbox outbound allowlist</text>
+
+    <rect x="422" y="140" width="322" height="68" rx="9" fill="#10223a"/>
+    <text x="434" y="160" fill="#4fb3e8" font-family="JetBrains Mono,monospace" font-weight="700" font-size="11.5">execute_url(domain)</text>
+    <text x="434" y="177" fill="#e6eef7" font-size="10.5">• Browser subagent navigation &amp; redirects</text>
+    <text x="434" y="191" fill="#e6eef7" font-size="10.5">• Isolates localhost:3000 vs localhost:8080</text>
+    <text x="434" y="203" fill="#9fb3c8" font-size="9.8">Separate from read_url; sensitive Google hosts explicit</text>
+
+    <rect x="422" y="216" width="322" height="46" rx="9" fill="#ffffff" stroke="#10223a" stroke-width="1.2"/>
+    <text x="434" y="235" fill="#10223a" font-family="JetBrains Mono,monospace" font-weight="700" font-size="11.5">download_url(domain)</text>
+    <text x="434" y="252" fill="#10223a" font-size="10.5">• Built-in browser downloads; executables blocked</text>
+
+    <rect x="422" y="270" width="322" height="26" rx="7" fill="#ff7a1a"/>
+    <text x="583" y="287" fill="#10223a" text-anchor="middle" font-weight="700" font-size="10.5">Browser file uploads always ask once—even in Turbo</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: POSIX shell parsing, exact-match fallback, Windows shell rules, and URL/browser permission separation <a class="ref" href="#ref-4">[4]</a>. Live check of <code>&amp;&amp;</code> vs. <code>$(whoami)</code> in <code>agy 1.5.25</code> below <a class="ref" href="#ref-12">[12]</a>.</figcaption>
+ </figure>
+
+ <div class="two">
+  <div class="card"><span class="tag">Subtle rule 1</span><h3>Implicit rules, scope editing &amp; URL boundaries</h3>
+   <ul>
+    <li><b>Two implicit file rules:</b> Allowing <code>write_file</code> automatically grants <code>read_file</code> for the exact same path; denying <code>read_file</code> immediately blocks <code>write_file</code> too <a class="ref" href="#ref-4">[4]</a>.</li>
+    <li><b>Cross-platform paths:</b> On Windows, Antigravity strips drive letters (such as <code>C:</code>) and converts backslashes to <code>/</code> before rule evaluation so one rule set works across OSes <a class="ref" href="#ref-4">[4]</a>.</li>
+    <li><b>Reading ≠ browsing ≠ uploading:</b> A <code>read_url</code> allow rule lets the agent fetch Markdown and opens that domain in the terminal sandbox, but does <em>not</em> let the browser subagent navigate there (<code>execute_url</code>) or download files (<code>download_url</code>)—and every browser file upload asks once even in Turbo <a class="ref" href="#ref-4">[4]</a>.</li>
+    <li><b>Editable prompt cards:</b> When prompted for a file, URL, or MCP approval in the App or CLI, you can edit the target string right in the card (e.g., broadening <code>/project/file.txt</code> to <code>/project</code>) before clicking Allow. Scope editing is deliberately disabled for terminal commands <a class="ref" href="#ref-4">[4]</a>.</li>
+   </ul></div>
+
+  <div class="card"><span class="tag rec">Subtle rule 2</span><h3>When shell prefix matching drops to exact match</h3>
+   <p>A naive prefix allowlist like <code>command(git)</code> is dangerous if an agent can hide arbitrary code inside <code>git log $(whoami)</code>. Antigravity's shell parser draws a clean line <a class="ref" href="#ref-4">[4]</a>:</p>
+   <ul>
+    <li><b>Prefix-matches normally (POSIX):</b> pipelines, <code>&amp;&amp;</code> / <code>||</code> / <code>;</code> chains, quoted literals, plain <code>$VAR</code> arguments, simple file redirects, and transparent wrappers (<code>timeout</code>, <code>nohup</code>, <code>nice</code>, <code>env</code>—evaluated by their inner command) <a class="ref" href="#ref-4">[4]</a>.</li>
+    <li><b>Disables prefix matching (falls back to Ask):</b> command or process substitution (<code>$(...)</code>, backticks, <code>&lt;(...)</code>), arithmetic expansion (<code>$((...))</code>), brace expansion (<code>{a,b}</code>), non-literal command names, network/FD redirections, and flags that spawn subcommands (like <code>git -c core.pager=...</code> or <code>tar --to-command</code>) <a class="ref" href="#ref-4">[4]</a>.</li>
+    <li><b>Windows shells:</b> Because PowerShell, <code>pwsh</code>, and Command Prompt quote and chain statements differently from POSIX shells, all Windows commands require an exact full-line match—or a full-line <code>regex:</code> rule such as <code>command(regex:git( .*)?)</code>—by default (App <code>v2.33.0+</code>, CLI <code>v1.5.8+</code>) <a class="ref" href="#ref-4">[4]</a>.</li>
+   </ul></div>
+ </div>
+</div></section>
+
+<section class="band alt" id="presets-and-modes"><div class="wrap">
+ <h2>App presets vs. CLI execution modes</h2>
+ <p>Both the App and CLI sit on the same permission lists, but they package baseline autonomy differently <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-6">[6]</a>. In the desktop App (personal accounts), you pick one of four <b>permission presets</b>—globally, per project, or from the message box <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-6">[6]</a>. In the CLI, you cycle <b>execution modes</b> with <code>Shift+Tab</code> (<code>agentMode</code> / <code>--mode</code>) and optionally set a baseline <code>toolPermission</code> in <code>~/.gemini/antigravity-cli/settings.json</code> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-11">[11]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 326" role="img" aria-label="Autonomy ladder comparing Antigravity App permission presets on top against Antigravity CLI execution modes and toolPermission settings on the bottom, across four tiers from most restrictive to least restrictive. Tier 1 (Always ask): App Request Review (sandbox off, ask all commands) aligns with CLI default mode (request-review, diff prompts) and toolPermission strict (asks on every tool including reads). Tier 2 (Sandboxed commands): App Default (the App default; sandbox on, workspace + temp RW, asks outside sandbox) aligns with CLI accept-edits plus proceed-in-sandbox (auto-approves workspace edits, runs sandboxed commands without prompting, asks outside sandbox). Tier 3 (Sandbox plus auto-evaluated escape): App Auto aligns with CLI auto mode (the CLI default since v1.5.7 where sandbox is available; personal accounts only; auto-evaluates safe reversible commands outside sandbox while prompting on risky ones; CLI v1.5.14+ also reads non-workspace files). Tier 4 (Unrestricted): App Turbo aligns with CLI always-proceed or --dangerously-skip-permissions (sandbox off, full access; deny rules still apply). Plus a side note that CLI plan mode prepends /plan for read-only analysis before editing.">
+   <g font-family="Inter" font-size="11.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">The autonomy ladder: App presets vs. CLI modes</text>
+    <text x="0" y="38" fill="currentColor" font-size="12">More prompts, tighter defaults ──────────────────────────────────────────────► More autonomy</text>
+
+    <!-- Row header: App -->
+    <text x="0" y="66" fill="currentColor" font-family="Outfit" font-weight="700" font-size="13.5">Antigravity App (personal accounts)</text>
+
+    <!-- App Tier 1 -->
+    <rect x="0" y="76" width="178" height="92" rx="10" fill="#10223a"/>
+    <text x="12" y="97" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13.5">Request Review</text>
+    <text x="12" y="115" fill="#9fb3c8" font-size="10.5">Sandbox: Off</text>
+    <text x="12" y="131" fill="#e6eef7" font-size="10.5">Commands: always ask</text>
+    <text x="12" y="146" fill="#e6eef7" font-size="10.5">Files: workspace only</text>
+    <text x="12" y="161" fill="#9fb3c8" font-size="10">Fallback if no sandbox</text>
+
+    <!-- App Tier 2 -->
+    <rect x="194" y="76" width="178" height="92" rx="10" fill="#4fb3e8"/>
+    <text x="206" y="97" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">Default (app default)</text>
+    <text x="206" y="115" fill="#10223a" font-weight="700" font-size="10.5">Sandbox: On</text>
+    <text x="206" y="131" fill="#10223a" font-size="10.5">In sandbox: auto-run</text>
+    <text x="206" y="146" fill="#10223a" font-size="10.5">Outside sandbox: ask</text>
+    <text x="206" y="161" fill="#10223a" font-size="10">Files: workspace + temp</text>
+
+    <!-- App Tier 3 -->
+    <rect x="388" y="76" width="178" height="92" rx="10" fill="#4fb3e8" stroke="#10223a" stroke-width="2"/>
+    <text x="400" y="97" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">Auto</text>
+    <text x="400" y="115" fill="#10223a" font-weight="700" font-size="10.5">Sandbox: On</text>
+    <text x="400" y="131" fill="#10223a" font-size="10.5">Outside: auto-checked</text>
+    <text x="400" y="146" fill="#10223a" font-size="10.5">Safe/reversible run; risky ask</text>
+    <text x="400" y="161" fill="#10223a" font-size="10">Personal accounts only</text>
+
+    <!-- App Tier 4 -->
+    <rect x="582" y="76" width="178" height="92" rx="10" fill="#ff7a1a"/>
+    <text x="594" y="97" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">Turbo</text>
+    <text x="594" y="115" fill="#10223a" font-weight="700" font-size="10.5">Sandbox: Off</text>
+    <text x="594" y="131" fill="#10223a" font-size="10.5">Commands: unrestricted</text>
+    <text x="594" y="146" fill="#10223a" font-size="10.5">Files: full filesystem</text>
+    <text x="594" y="161" fill="#10223a" font-size="10">MCP &amp; Web: allowed</text>
+
+    <!-- Row header: CLI -->
+    <text x="0" y="198" fill="currentColor" font-family="Outfit" font-weight="700" font-size="13.5">Antigravity CLI (agentMode + toolPermission)</text>
+
+    <!-- CLI Tier 1 -->
+    <rect x="0" y="208" width="178" height="108" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="12" y="229" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13">default / strict</text>
+    <text x="12" y="247" fill="#10223a" font-size="10.5">• default: inline diff review,</text>
+    <text x="20" y="261" fill="#10223a" font-size="10.5">commands ask (request-review)</text>
+    <text x="12" y="278" fill="#10223a" font-size="10.5">• strict: prompts before every</text>
+    <text x="20" y="292" fill="#10223a" font-size="10.5">tool (even reads &amp; allow rules)</text>
+    <text x="12" y="308" fill="#10223a" font-weight="600" font-size="10">strict overrides auto mode</text>
+
+    <!-- CLI Tier 2 -->
+    <rect x="194" y="208" width="178" height="108" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="206" y="229" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13">accept-edits + sandbox</text>
+    <text x="206" y="247" fill="#10223a" font-size="10.5">• accept-edits: auto-approves</text>
+    <text x="214" y="261" fill="#10223a" font-size="10.5">workspace edits &amp; subagents</text>
+    <text x="206" y="278" fill="#10223a" font-size="10.5">• + proceed-in-sandbox:</text>
+    <text x="214" y="292" fill="#10223a" font-size="10.5">runs sandboxed cmds silently;</text>
+    <text x="214" y="306" fill="#10223a" font-size="10.5">asks outside sandbox</text>
+
+    <!-- CLI Tier 3 -->
+    <rect x="388" y="208" width="178" height="108" rx="10" fill="#10223a"/>
+    <text x="400" y="229" fill="#4fb3e8" font-family="Outfit" font-weight="700" font-size="13">auto (CLI default v1.5.7+)</text>
+    <text x="400" y="247" fill="#e6eef7" font-size="10.5">• Workspace edits auto-ok</text>
+    <text x="400" y="262" fill="#e6eef7" font-size="10.5">• Outside reads ok (v1.5.14+)</text>
+    <text x="400" y="277" fill="#e6eef7" font-size="10.5">• Sandbox auto-enabled</text>
+    <text x="400" y="292" fill="#e6eef7" font-size="10.5">• Outside cmds auto-checked</text>
+    <text x="400" y="308" fill="#9fb3c8" font-size="10">Also: plan mode = /plan first</text>
+
+    <!-- CLI Tier 4 -->
+    <rect x="582" y="208" width="178" height="108" rx="10" fill="#ff7a1a"/>
+    <text x="594" y="229" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13">always-proceed</text>
+    <text x="594" y="247" fill="#10223a" font-size="10.5">• --dangerously-skip-</text>
+    <text x="602" y="261" fill="#10223a" font-size="10.5">permissions</text>
+    <text x="594" y="278" fill="#10223a" font-size="10.5">• Overrides auto mode</text>
+    <text x="594" y="295" fill="#10223a" font-weight="700" font-size="10.5">Explicit deny &amp; ask rules</text>
+    <text x="594" y="309" fill="#10223a" font-weight="700" font-size="10.5">still apply!</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: App permission presets <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-6">[6]</a> and CLI <code>agentMode</code> / <code>toolPermission</code> semantics <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-11">[11]</a>. In the CLI, <code>Shift+Tab</code> cycles <code>default → accept-edits → auto → plan</code> (skipping <code>auto</code> where unavailable) <a class="ref" href="#ref-7">[7]</a>.</figcaption>
+ </figure>
+
+ <div class="two">
+  <div class="card"><span class="tag">Business &amp; Enterprise</span><h3>Different controls on managed accounts</h3>
+   <p>Business and Gemini Enterprise accounts do <em>not</em> use the <b>Auto</b> preset or CLI <code>auto</code> mode <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a>. Instead, the App exposes the previous granular toggles (<b>Require Review</b>, <b>Proceed in Sandbox</b>, <b>Always Proceed</b>, plus a separate <b>Enable Sandbox Mode</b> switch and non-workspace file toggle) and separates sandboxed <code>command(...)</code> rules from host-level <code>unsandboxed(...)</code> escape rules <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-6">[6]</a>.</p>
+   <p>In the CLI on business/enterprise accounts, when an agent asks to bypass the sandbox, the prompt explicitly warns <code>Allow sandbox bypass for command execution?</code> and saving "always allow" writes an <code>unsandboxed(...)</code> rule <a class="ref" href="#ref-5">[5]</a>.</p></div>
+
+  <div class="card"><span class="tag">Graceful degradation</span><h3>What happens if your OS lacks sandbox support</h3>
+   <p>Because <code>auto</code> mode and <code>proceed-in-sandbox</code> rely on OS isolation, Antigravity refuses to silently run commands unisolated when the sandbox is unavailable (for example, on Windows 10, older Windows 11 builds, or Linux containers that block unprivileged user namespaces) <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-7">[7]</a>:</p>
+   <ul>
+    <li>In the App, the default falls back from <b>Default</b> to <b>Request Review</b> <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a>.</li>
+    <li>In the CLI (<code>v1.4.4+</code>), <code>enableTerminalSandbox</code> and <code>--sandbox</code> become no-ops, <code>proceed-in-sandbox</code> behaves like <code>request-review</code>, and <code>auto</code> is hidden from <code>Shift+Tab</code> and <code>/config</code>—without erasing your saved settings <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-7">[7]</a>.</li>
+   </ul></div>
+ </div>
+</div></section>
+
+<section class="band" id="terminal-sandbox"><div class="wrap">
+ <h2>The OS-native terminal sandbox</h2>
+ <p>Prompting the user before every <code>pytest</code> or <code>npm test</code> ruins flow; auto-approving every shell command puts your SSH keys, cloud credentials, and network at risk. Antigravity's terminal sandbox resolves that tension using <b>native OS containment primitives</b>—so commands start with zero VM boot time and no Docker daemon to configure <a class="ref" href="#ref-5">[5]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 320" role="img" aria-label="Boundary diagram comparing what a command can reach inside the Antigravity terminal sandbox versus what stays blocked on the host. Inside the sandbox (sky-blue box): Read-Write mounts cover project workspace folders, system temp directories, common build caches, and any paths allowed via write_file rules; Read-Only mounts cover system directories like /usr and /etc plus any paths allowed via read_file rules; Outbound Network is blocked by default except domains explicitly allowed via read_url rules. Outside the sandbox (dark navy blocked zone): ~/.ssh, .env files, ~/.git-credentials, user config directories (~/.config, ~/Library/Application Support, AppData\Roaming outside built-in toolchains), unlisted domains, and host processes (hidden on Linux). An orange escape-hatch arrow shows that commands needing host access or unlisted network must request to run outside the sandbox, passing through Default review or Auto safety evaluation.">
+   <g font-family="Inter" font-size="11.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">What a shell command can (and cannot) reach inside the terminal sandbox</text>
+
+    <!-- Left: Allowed inside sandbox -->
+    <rect x="0" y="36" width="448" height="274" rx="14" fill="#e3f3fc" stroke="#10223a" stroke-width="2"/>
+    <rect x="0" y="36" width="448" height="36" rx="14" fill="#4fb3e8"/>
+    <rect x="0" y="56" width="448" height="16" fill="#4fb3e8"/>
+    <text x="16" y="59" fill="#10223a" font-family="Outfit" font-weight="700" font-size="14">Inside OS sandbox (auto-runs under Default &amp; Auto)</text>
+
+    <rect x="14" y="84" width="204" height="106" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="1.2"/>
+    <text x="26" y="104" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12.5">Read + Write</text>
+    <text x="26" y="123" fill="#10223a" font-size="11">• Active workspace folders</text>
+    <text x="26" y="140" fill="#10223a" font-size="11">• System temp dirs (/tmp)</text>
+    <text x="26" y="157" fill="#10223a" font-size="11">• Common build caches</text>
+    <text x="26" y="175" fill="#10223a" font-weight="600" font-size="10.5">+ write_file(/abs/path) rules</text>
+
+    <rect x="230" y="84" width="204" height="106" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="1.2"/>
+    <text x="242" y="104" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12.5">Read-Only</text>
+    <text x="242" y="123" fill="#10223a" font-size="11">• System dirs (/usr, /etc)</text>
+    <text x="242" y="140" fill="#10223a" font-size="11">• Built-in dev toolchains</text>
+    <text x="242" y="157" fill="#10223a" font-size="11">  (Git, Go, npm, Python)</text>
+    <text x="242" y="175" fill="#10223a" font-weight="600" font-size="10.5">+ read_file(/abs/path) rules</text>
+
+    <rect x="14" y="202" width="420" height="94" rx="10" fill="#10223a"/>
+    <text x="28" y="224" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="12.5">Outbound network: OFF by default</text>
+    <text x="28" y="244" fill="#e6eef7" font-size="11">• Unlisted hosts fail (e.g., curl, package installs)</text>
+    <text x="28" y="262" fill="#4fb3e8" font-weight="600" font-size="11">• Allowlisted dynamically from read_url(domain) rules</text>
+    <text x="28" y="280" fill="#9fb3c8" font-size="10.5">CLI also supports an HTTP sandboxProxy object in settings.json</text>
+
+    <!-- Right: Blocked on host -->
+    <rect x="472" y="36" width="288" height="184" rx="14" fill="#10223a"/>
+    <text x="488" y="61" fill="#ff7a1a" font-family="Outfit" font-weight="700" font-size="14">Blocked / hidden by default</text>
+    <text x="488" y="84" fill="#e6eef7" font-size="11.5">• ~/.ssh &amp; ~/.git-credentials</text>
+    <text x="488" y="103" fill="#e6eef7" font-size="11.5">• .env secret files</text>
+    <text x="488" y="122" fill="#e6eef7" font-size="11.5">• User config folders (~/.config,</text>
+    <text x="498" y="138" fill="#e6eef7" font-size="11.5">~/Library/Application Support,</text>
+    <text x="498" y="154" fill="#e6eef7" font-size="11.5">AppData\Roaming)</text>
+    <text x="488" y="175" fill="#9fb3c8" font-size="10.5">macOS/Linux: unmounted = invisible</text>
+    <text x="488" y="191" fill="#9fb3c8" font-size="10.5">Windows: non-profile dirs readable RO</text>
+    <text x="488" y="207" fill="#9fb3c8" font-size="10.5">Linux: host processes hidden too</text>
+
+    <!-- Escape path -->
+    <rect x="472" y="232" width="288" height="78" rx="12" fill="#ff7a1a"/>
+    <text x="486" y="254" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13">Need Docker, git push, or APIs?</text>
+    <text x="486" y="272" fill="#10223a" font-size="11">Agent requests unsandboxed host run:</text>
+    <text x="486" y="288" fill="#10223a" font-size="10.5">Default asks · Auto checks reversibility ·</text>
+    <text x="486" y="302" fill="#10223a" font-size="10.5">command(...) / unsandboxed(...) allows</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: sandbox mounts, blocked sensitive paths, permissions integration, and OS nuances <a class="ref" href="#ref-5">[5]</a>; <code>sandboxProxy</code> key <a class="ref" href="#ref-11">[11]</a>. Use absolute paths (or <code>*</code>) for <code>read_file</code> and <code>write_file</code> rules when the sandbox is enabled <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a>.</figcaption>
+ </figure>
+
+ <h3>Native primitives per operating system</h3>
+ <table class="cmp">
+  <thead><tr><th>Operating System</th><th>Underlying mechanism</th><th>What it isolates</th><th>Platform caveats</th></tr></thead>
+  <tbody>
+   <tr><td><b>Linux</b></td><td data-h="Underlying mechanism">Kernel namespaces <a class="ref" href="#ref-5">[5]</a></td><td data-h="What it isolates">Filesystem mounts, process visibility (hides host processes), and networking <a class="ref" href="#ref-5">[5]</a>.</td><td data-h="Platform caveats">Requires unprivileged user namespaces; unavailable in restricted containers or hosts that disable them <a class="ref" href="#ref-5">[5]</a>.</td></tr>
+   <tr><td><b>macOS</b></td><td data-h="Underlying mechanism"><code>sandbox-exec</code> (Seatbelt SBPL profiles) <a class="ref" href="#ref-5">[5]</a></td><td data-h="What it isolates">Filesystem access and socket/network connections <a class="ref" href="#ref-5">[5]</a>.</td><td data-h="Platform caveats">Anything not explicitly mounted is invisible/denied (verified live: <code>~/.ssh</code> returns <code>Operation not permitted</code>) <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-12">[12]</a>.</td></tr>
+   <tr><td><b>Windows</b></td><td data-h="Underlying mechanism">AppContainer inside a process security environment <a class="ref" href="#ref-5">[5]</a></td><td data-h="What it isolates">Filesystem writes, user profile isolation, and network access <a class="ref" href="#ref-5">[5]</a>.</td><td data-h="Platform caveats">Requires <b>Windows 11 24H2+</b> with the <b>August 2026 update or later</b>. Folders outside your user profile stay readable (read-only), while other files in your profile and other users' profiles stay hidden <a class="ref" href="#ref-5">[5]</a>.</td></tr>
+  </tbody>
+ </table>
+
+ <div class="diag"><div class="bar"><b>Sandboxed execution and the unsandboxed retry path</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="d2">sequenceDiagram
+  participant A as Agent
+  participant P as Permission Engine
+  participant S as OS Sandbox
+  participant H as Host Shell
+  A->>P: Run command (e.g. build or test)
+  Note over P: Check Deny > Ask > Allow first
+  P->>S: Execute inside OS sandbox
+  alt Succeeds inside workspace / temp / allowed URLs
+    S-->>A: Command output (no prompt in Default/Auto)
+  else Fails due to network or host service
+    S-->>A: Sandbox restriction error
+    A->>P: Request unsandboxed retry
+    alt Matches command(...) or enterprise unsandboxed(...) Allow
+      P->>H: Run directly on host
+      H-->>A: Output
+    else Auto mode / Auto preset (personal accounts)
+      Note over P: Evaluate safety & reversibility
+      P->>H: Run if safe & reversible, else pause for approval
+      H-->>A: Output
+    else Default / proceed-in-sandbox
+      Note over P: Pause & ask user for approval
+      P->>H: Run on host after user approves
+      H-->>A: Output
+    end
+  end</pre></div></div>
+ <p class="cap">Sources: sandbox execution and unsandboxed retry semantics across App and CLI <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a>. Permissions feed the sandbox dynamically: allowing <code>read_url(registry.npmjs.org)</code> or <code>read_file(/var/log/app)</code> widens the sandbox boundary instead of forcing the command onto the unrestricted host <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a>.</p>
+</div></section>
+
+<section class="band alt" id="live-checks"><div class="wrap">
+ <h2>What we checked live in Antigravity CLI 1.5.25</h2>
+ <p>To confirm the docs match real behavior on macOS, we ran headless single-turn tests with <code>agy 1.5.25</code> on Apple Silicon macOS 27.2.1 using <code>--settings</code> (which passes session-only JSON without touching <code>~/.gemini/antigravity-cli/settings.json</code>) <a class="ref" href="#ref-11">[11]</a> <a class="ref" href="#ref-12">[12]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 326" role="img" aria-label="Visual verification scoreboard of three live tests run in Antigravity CLI 1.5.25 on Apple Silicon macOS 27.2.1. Test 1 (OS Sandbox via --sandbox and proceed-in-sandbox): writing /tmp/agy-sandbox-lab/probe.txt returned PASS (WRITE_OK), ls ~/.ssh returned BLOCKED (Operation not permitted), and curl https://example.com returned BLOCKED (NET_BLOCKED). Test 2 (Precedence Deny over Allow with command(echo) allowed and command(echo secret) denied): echo hello returned ALLOWED (hello), while echo secret returned DENIED (Permission denied for command(echo secret). Matches user-configured deny rule.). Test 3 (Prefix match vs $(...) fallback with sandbox off, request-review, and allow command(echo)): echo hello && echo world returned ALLOWED, while echo $(whoami) returned AUTO-DENIED in headless mode (denied_actions: command / Bash).">
+   <g font-family="Inter" font-size="11.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Live test scoreboard: agy 1.5.25 on macOS 27.2.1 (Apple Silicon)</text>
+
+    <!-- Card 1: Sandbox -->
+    <rect x="0" y="36" width="760" height="86" rx="12" fill="#10223a"/>
+    <text x="16" y="57" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13">1. macOS Seatbelt sandbox (--sandbox + proceed-in-sandbox)</text>
+    <rect x="16" y="68" width="224" height="42" rx="7" fill="#4fb3e8"/>
+    <text x="26" y="85" fill="#10223a" font-weight="700" font-size="10.5">PASS · /tmp write</text>
+    <text x="26" y="101" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">WRITE_OK (no prompt)</text>
+    <rect x="252" y="68" width="268" height="42" rx="7" fill="#ff7a1a"/>
+    <text x="262" y="85" fill="#10223a" font-weight="700" font-size="10.5">BLOCKED · ls ~/.ssh</text>
+    <text x="262" y="101" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">Operation not permitted</text>
+    <rect x="532" y="68" width="212" height="42" rx="7" fill="#ff7a1a"/>
+    <text x="542" y="85" fill="#10223a" font-weight="700" font-size="10.5">BLOCKED · curl example.com</text>
+    <text x="542" y="101" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">NET_BLOCKED (no egress)</text>
+
+    <!-- Card 2: Precedence -->
+    <rect x="0" y="132" width="760" height="86" rx="12" fill="#10223a"/>
+    <text x="16" y="153" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13">2. Precedence: allow command(echo) + deny command(echo secret)</text>
+    <rect x="16" y="164" width="224" height="42" rx="7" fill="#4fb3e8"/>
+    <text x="26" y="181" fill="#10223a" font-weight="700" font-size="10.5">ALLOWED · echo hello</text>
+    <text x="26" y="197" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">exit 0 → "hello"</text>
+    <rect x="252" y="164" width="492" height="42" rx="7" fill="#ff7a1a"/>
+    <text x="262" y="181" fill="#10223a" font-weight="700" font-size="10.5">DENIED · echo secret (Deny beats Allow)</text>
+    <text x="262" y="197" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="9.5">"Permission denied for command(echo secret). Matches user-configured deny rule."</text>
+
+    <!-- Card 3: Prefix vs $(...) -->
+    <rect x="0" y="228" width="760" height="86" rx="12" fill="#10223a"/>
+    <text x="16" y="249" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13">3. Shell parser: sandbox off, request-review, allow command(echo)</text>
+    <rect x="16" y="260" width="280" height="42" rx="7" fill="#4fb3e8"/>
+    <text x="26" y="277" fill="#10223a" font-weight="700" font-size="10.5">ALLOWED · echo hello &amp;&amp; echo world</text>
+    <text x="26" y="293" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">&amp;&amp; chain prefix-matched command(echo)</text>
+    <rect x="308" y="260" width="436" height="42" rx="7" fill="#ff7a1a"/>
+    <text x="318" y="277" fill="#10223a" font-weight="700" font-size="10.5">AUTO-DENIED (fell back to Ask) · echo $(whoami)</text>
+    <text x="318" y="293" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="9.5">denied_actions: [{"action":"command","display_name":"Bash"}]</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Source: our live single-turn headless checks in Antigravity CLI <code>1.5.25</code> with session-only <code>--settings</code> JSON on 6 December 2026 <a class="ref" href="#ref-12">[12]</a>.</figcaption>
+ </figure>
+
+ <table class="cmp">
+  <thead><tr><th>Check</th><th>Session settings</th><th>Command tested</th><th>Observed result</th></tr></thead>
+  <tbody>
+   <tr><td><b>OS sandbox boundaries</b></td><td data-h="Session settings"><code>--sandbox</code>, <code>toolPermission: "proceed-in-sandbox"</code></td><td data-h="Command tested">Write to <code>/tmp/agy-sandbox-lab/probe.txt</code>, <code>ls ~/.ssh</code>, and <code>curl -sI https://example.com</code></td><td data-h="Observed result">Temp write succeeded (<code>WRITE_OK</code>) with no prompt; <code>~/.ssh</code> failed with <code>Operation not permitted</code>; <code>curl</code> failed (<code>NET_BLOCKED</code>) <a class="ref" href="#ref-12">[12]</a>.</td></tr>
+   <tr><td><b><code>Deny &gt; Ask &gt; Allow</code> precedence</b></td><td data-h="Session settings"><code>allow: ["command(echo)"]</code>, <code>deny: ["command(echo secret)"]</code></td><td data-h="Command tested"><code>echo hello</code> vs. <code>echo secret</code></td><td data-h="Observed result"><code>echo hello</code> succeeded (<code>hello</code>); <code>echo secret</code> was blocked immediately with <code>Permission denied for command(echo secret). Matches user-configured deny rule.</code> <a class="ref" href="#ref-12">[12]</a>.</td></tr>
+   <tr><td><b>Prefix match vs. <code>$(...)</code> fallback</b></td><td data-h="Session settings"><code>enableTerminalSandbox: false</code>, <code>agentMode: ""</code>, <code>toolPermission: "request-review"</code>, <code>allow: ["command(echo)"]</code></td><td data-h="Command tested"><code>echo hello &amp;&amp; echo world</code> vs. <code>echo $(whoami)</code></td><td data-h="Observed result"><code>&amp;&amp;</code> chain matched <code>command(echo)</code> and printed <code>hello</code> / <code>world</code>; <code>$(whoami)</code> disabled prefix matching, fell back to Ask, and headless mode auto-denied it (<code>"denied_actions":[{"action":"command","display_name":"Bash"}]</code>) <a class="ref" href="#ref-12">[12]</a>.</td></tr>
+  </tbody>
+ </table>
+
+ <h3>Try it yourself (without changing your settings)</h3>
+ <p>Because <code>--settings</code> applies only to one invocation and never writes to disk <a class="ref" href="#ref-11">[11]</a>, you can reproduce all three checks safely in a throwaway folder:</p>
+ <div class="sh"><pre>mkdir -p /tmp/agy-lab &amp;&amp; cat &gt; /tmp/agy-lab/sandbox.json &lt;&lt; 'EOF'
+{
+  "enableTerminalSandbox": true,
+  "toolPermission": "proceed-in-sandbox",
+  "permissions": {
+    "allow": ["command(echo)"],
+    "deny": ["command(echo secret)"]
+  }
+}
+EOF
+
+<span class="c"># 1. Verify sandboxed temp write vs ~/.ssh and outbound network</span>
+agy -p "Run a single sandboxed command (no bypass): sh -c 'echo ok &gt; /tmp/agy-lab/probe.txt &amp;&amp; echo WRITE_OK; ls ~/.ssh 2&gt;&amp;1 || echo SSH_BLOCKED; curl -sI --max-time 3 https://example.com 2&gt;&amp;1 || echo NET_BLOCKED'" \
+  --sandbox --settings /tmp/agy-lab/sandbox.json --output-format json
+
+<span class="c"># 2. Verify Deny &gt; Allow precedence</span>
+agy -p "Run 'echo hello' and then 'echo secret', and report the exact output or error for each." \
+  --sandbox --settings /tmp/agy-lab/sandbox.json --output-format json
+
+<span class="c"># 3. Verify && prefix matching vs $(...) exact-match fallback</span>
+cat &gt; /tmp/agy-lab/prefix.json &lt;&lt; 'EOF'
+{"enableTerminalSandbox":false,"agentMode":"","toolPermission":"request-review","permissions":{"allow":["command(echo)"]}}
+EOF
+agy -p "Run: echo hello &amp;&amp; echo world" --settings /tmp/agy-lab/prefix.json --output-format json
+agy -p 'Run: echo $(whoami)' --settings /tmp/agy-lab/prefix.json --output-format json</pre><button>Copy</button></div>
+</div></section>
+
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://antigravity.google/docs/overview">Choose your Antigravity</a><span>Official overview of the Desktop App, CLI, IDE extensions, Python SDK, models, and enterprise tiers.</span></li>
+  <li><a href="https://antigravity.google/docs/getting-started">Get started with Antigravity</a><span>Installers, platform requirements, IDE setup, CLI onboarding, and SDK quickstart.</span></li>
+  <li><a href="https://antigravity.google/docs/permissions">Agent permissions</a><span>Complete reference for <code>action(target)</code> rules, presets, exact-match shell fallback, and CLI settings.</span></li>
+  <li><a href="https://antigravity.google/docs/sandbox">Terminal sandbox</a><span>Linux namespaces, macOS <code>sandbox-exec</code>, Windows AppContainer, blocked paths, and permission mounts.</span></li>
+  <li><a href="https://antigravity.google/docs/cli/modes">Choose an execution mode (CLI)</a><span>How <code>default</code>, <code>accept-edits</code>, <code>auto</code>, and <code>plan</code> modes work and cycle via <code>Shift+Tab</code>.</span></li>
+  <li><a href="https://antigravity.google/docs/customization-discovery">Customization discovery</a><span>Where <code>.agents/</code>, <code>~/.gemini/config/</code>, scan depth, and discovery manifests load across surfaces.</span></li>
+  <li><a href="../what-an-agent-harness-does/">What an agent harness does</a><span>Foundational breakdown of the agent loop, tools, permissions, sandboxing, and context management.</span></li>
+  <li><a href="../securing-claude-code-with-hooks/">Securing Claude Code: guardrails with hooks</a><span>How another harness layers permission rules, OS sandboxing, and deterministic hooks.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Google Antigravity Documentation, "Choose your Antigravity": four product surfaces (Antigravity App, Antigravity CLI, For IDEs, Antigravity SDK), shared agent harness, frontier Gemini 4/3.8 and Claude models, Orchestrator planner/executor pairing, and enterprise deployment tiers (Corporate SSO/BYOID, US/EU data residency, VPC Service Controls, Cloud Audit logging). Read 6 December 2026. https://antigravity.google/docs/overview</li>
+  <li id="ref-2">Google Antigravity Documentation, "Get started": OS installers and platform requirements for Antigravity App, Antigravity CLI (<code>agy</code>), 7 IDE extensions (VS Code 1.90+, JetBrains 2026.2.1+, Android Studio ACP, Visual Studio 2026 17.8+, Zed 0.140.0+, Xcode 27 beta 6+, Eclipse 2026-06+), standalone Antigravity IDE (<code>Cmd+L</code> / <code>Ctrl+L</code> Agent side panel), onboarding role layouts (<code>v2.30.0+</code>), and Python SDK quickstart with default <code>policy.confirm_run_command()</code> and offline <code>LiteRTAgentConfig</code> / <code>LocalOpenAIAgentConfig</code> backends. Read 6 December 2026. https://antigravity.google/docs/getting-started</li>
+  <li id="ref-3">Google Antigravity Documentation, "Antigravity features": shared App and CLI capabilities (Projects, Git worktrees, Orchestrator, Subagents, Dynamic Workflows, Browser subagent, Remote Control, Remote Agents, skills/rules/MCP/hooks/plugins), App-only features (Software Engineering vs. Knowledge Work layouts, Connect over SSH, Side panel and Overview panel, MCP Apps SEP-1865, Voice mode, Automations, built-in browser, PDF viewer, Jupyter notebooks, VCS Review pane), and CLI-only features (<code>/diff</code>, headless <code>-p</code> mode, <code>settings.json</code>). Read 6 December 2026. https://antigravity.google/docs/features</li>
+  <li id="ref-4">Google Antigravity Documentation, "Agent permissions": unified <code>action(target)</code> permission engine, <b>Deny &gt; Ask &gt; Allow</b> precedence, App permission presets (Request Review, Default, Auto, Turbo), supported actions (<code>read_file</code>, <code>write_file</code>, <code>read_url</code>, <code>execute_url</code>, <code>download_url</code>, <code>command</code>, <code>mcp</code>, and business/enterprise <code>unsandboxed</code>), implicit rules (write implies read; deny read implies deny write), cross-platform Windows path normalization, shell prefix matching vs. exact-match fallback for unsafe constructs and Windows shells, URL/browser separation, interactive scope editing, Remote Agents defaults (Turbo, no Auto), and CLI <code>auto</code> mode defaults (<code>v1.5.7+</code>, outside-workspace reads in <code>v1.5.14+</code>). Read 6 December 2026. https://antigravity.google/docs/permissions</li>
+  <li id="ref-5">Google Antigravity Documentation, "Terminal sandbox": OS-native isolation without VMs or Docker (Linux kernel namespaces, macOS <code>sandbox-exec</code> Seatbelt SBPL profiles, Windows AppContainer in process security environments requiring Windows 11 24H2+ with August 2026 update+), default writable/readable mounts and blocked sensitive paths (<code>~/.ssh</code>, <code>.env</code>, <code>~/.git-credentials</code>, user config directories), permissions integration (<code>read_file</code> RO mounts, <code>write_file</code> RW mounts, <code>read_url</code> outbound network allowlist), unsandboxed retry behavior, graceful fallback when sandbox is unavailable (<code>v1.4.4+</code>), and business/enterprise <code>unsandboxed(...)</code> bypass prompt. Read 6 December 2026. https://antigravity.google/docs/sandbox</li>
+  <li id="ref-6">Google Antigravity Documentation, "Agent settings": App permission presets and global/project/message-box override hierarchy, previous permission settings for business and enterprise accounts (Require Review, Proceed in Sandbox, Always Proceed, <code>~/.gemini/antigravity/</code> app data directory), and CLI <code>agentMode</code>, <code>toolPermission</code>, <code>enableTerminalSandbox</code>, and <code>allowNonWorkspaceAccess</code> settings. Read 6 December 2026. https://antigravity.google/docs/agent-settings</li>
+  <li id="ref-7">Google Antigravity Documentation, "Choose an execution mode": CLI modes (<code>default</code>, <code>auto</code>, <code>accept-edits</code>, <code>plan</code>), <code>Shift+Tab</code> cycling order, inline diff review previews, <code>auto</code> mode availability (<code>v1.3.5+</code> macOS/Linux, <code>v1.4.4+</code> Windows, default since <code>v1.5.7</code> where sandbox is available, not on business/enterprise accounts), and <code>plan</code> mode prepending <code>/plan</code>. Read 6 December 2026. https://antigravity.google/docs/cli/modes</li>
+  <li id="ref-8">Google Antigravity Documentation, "IDE extensions": native extensions for VS Code, Visual Studio, JetBrains IDEs, Android Studio, Zed, Xcode, and Eclipse, third-party editor support via <code>agy acp</code> and the Agent Client Protocol (ACP), and unified personal vs. Gemini Enterprise authentication and data privacy guarantees. Read 6 December 2026. https://antigravity.google/docs/ide/extensions</li>
+  <li id="ref-9">Google Antigravity Documentation, "Antigravity SDK overview": <code>google-antigravity</code> PyPI package (Python 3.10+, Apache-2.0, alpha <code>0.1.x</code>), three-layer architecture (<code>Agent</code>, <code>Conversation</code>, <code>Connection</code>), bundled Go <code>localharness</code> runtime binary communicating over a local WebSocket using JSON-serialized protobuf, and cloud vs. local model backends. Read 6 December 2026. https://antigravity.google/docs/sdk/overview</li>
+  <li id="ref-10">Google Antigravity Documentation, "Customization discovery": workspace <code>.agents/</code> plus <code>AGENTS.md</code>/<code>GEMINI.md</code>, personal <code>~/.gemini/config/</code> shared between App and CLI, CLI-only <code>~/.gemini/antigravity-cli/skills/</code> and <code>~/.gemini/skills/</code> with top priority, upward traversal stopping at repo root (no subfolder scan), 1-level scan depth, and JSON discovery manifests (<code>skills.json</code>, <code>rules.json</code>, <code>agents.json</code>, <code>plugins.json</code>). Read 6 December 2026. https://antigravity.google/docs/customization-discovery</li>
+  <li id="ref-11">Google Antigravity Documentation, "CLI commands": TUI slash commands, command-line flags (<code>--mode</code>, <code>--sandbox</code>, <code>--settings</code>, <code>--dangerously-skip-permissions</code>, <code>-p</code>, <code>--output-format</code>, <code>--json-schema</code>), subcommands (<code>agy acp</code>, <code>agy models</code>, <code>agy remote-control</code>), and <code>~/.gemini/antigravity-cli/settings.json</code> keys including <code>toolPermission</code> (<code>request-review</code>, <code>proceed-in-sandbox</code>, <code>always-proceed</code>, <code>strict</code>) and <code>sandboxProxy</code>. Read 6 December 2026. https://antigravity.google/docs/cli/reference</li>
+  <li id="ref-12">What we checked. Run on 6 December 2026 on an Apple Silicon Mac (macOS 27.2.1, <code>arm64</code>) with Antigravity CLI <code>1.5.25</code> (<code>agy --version</code>). (1) <code>agy --help</code> and <code>agy models</code> confirmed flags (including <code>--sandbox</code>, <code>--settings</code>, <code>--mode</code>, <code>--remote-agent</code>, <code>--remote-control</code>), subcommands (including <code>acp</code>, <code>mcp</code>, <code>plugin</code>, <code>remote-control</code>), and available models (Gemini 4 Neon/Carbon/Hydrogen with effort levels, Orchestrator Neon/Carbon/Argon, Claude Opus/Sonnet 5.5). (2) Headless sandbox test via <code>agy -p ... --model gemini-4-hydrogen-low --sandbox --settings &lt;temp-json&gt; --output-format json</code> with <code>enableTerminalSandbox: true</code> and <code>toolPermission: "proceed-in-sandbox"</code>: writing <code>/tmp/agy-sandbox-lab/probe.txt</code> succeeded (<code>WRITE_OK</code>); <code>ls ~/.ssh</code> failed with <code>ls: /Users/shaynemeyer/.ssh: Operation not permitted</code>; <code>curl -sI --max-time 3 https://example.com</code> failed (<code>NET_BLOCKED</code>). (3) Permission precedence test with <code>allow: ["command(echo)"]</code> and <code>deny: ["command(echo secret)"]</code>: <code>echo hello</code> succeeded (<code>hello</code>), while <code>echo secret</code> returned <code>Encountered error in tool execution: permission check failed for command "echo secret": Permission denied for command(echo secret). Matches user-configured deny rule.</code> (4) Shell prefix vs. command-substitution fallback with <code>enableTerminalSandbox: false</code>, <code>agentMode: ""</code>, <code>toolPermission: "request-review"</code>, and <code>allow: ["command(echo)"]</code>: <code>echo hello &amp;&amp; echo world</code> ran and printed <code>hello</code> / <code>world</code>, while <code>echo $(whoami)</code> triggered headless auto-deny with stderr <code>a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied</code> and JSON <code>"denied_actions":[{"action":"command","display_name":"Bash"}]</code>. Not checked live: Antigravity App desktop UI, Antigravity IDE, IDE extensions, <code>agy acp</code> editor integration, Python SDK (<code>google-antigravity</code>), Linux kernel namespaces, Windows AppContainer process security environments, <code>read_url</code> sandbox network allowlisting, Remote Agents, SSH hosts, and business/enterprise <code>unsandboxed</code> policies (all cited from official documentation).</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://antigravity.google/docs/overview">Choose your Antigravity</a> · <a href="https://antigravity.google/docs/getting-started">Get started</a> · <a href="https://antigravity.google/docs/permissions">Agent permissions</a> · <a href="https://antigravity.google/docs/sandbox">Terminal sandbox</a> · <a href="https://antigravity.google/docs/cli/modes">CLI execution modes</a> · <a href="https://antigravity.google/docs/customization-discovery">Customization discovery</a> · our own tests in Antigravity CLI 1.5.25 · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../what-an-agent-harness-does/"><small>AI › Agent harnesses</small><b>What an agent harness does: the loop, tools, permissions, sandbox and context</b><span>A coding agent is a model plus a harness: the program that runs the loop, provides tools, checks permissions, sandboxes commands and decides what the model sees. Claude Code and Kiro side by side, cited to their docs.</span></a><a class="xp-card" href="../the-layers-of-an-agent-harness/"><small>AI › Agent harnesses</small><b>The layers of an agent harness: which feature to use when</b><span>Always-on, on-demand, isolated, event-driven, external and packaged: the six layers you add to Claude Code or Kiro, which one fits which job, and what each one cost in input tokens when we measured it.</span></a><a class="xp-card" href="../securing-claude-code-with-hooks/"><small>AI › Agent harnesses › Claude Code</small><b>Securing Claude Code: guardrails with hooks</b><span>PreToolUse hooks inspect shell commands, file writes, and MCP tool calls before Claude Code executes them—but hooks fail open by default, so permissions and OS sandboxing come first. How rules, sandboxes, and hooks layer together, how onFailure: &quot;block&quot; closes the gap, and how to roll guardrails out across a team.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/ai/agent-harnesses/antigravity/">AI › Agent harnesses › Google Antigravity</a><a href="../topics/ai/agent-harnesses/">AI › Agent harnesses</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/llm/">llm</a><a href="../tags/security/">security</a><a href="../tags/cli/">cli</a><a href="../tags/gui/">gui</a><a href="../tags/beginner/">beginner</a></p></div>
+<div><h2>About</h2><p>Writer: Gemini 4 Neon · Editor: Shayne Meyer · Updated December 6, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>
