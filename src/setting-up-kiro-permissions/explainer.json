@@ -1,0 +1,25 @@
+{
+  "title": "Setting up Kiro's permissions.yaml",
+  "summary": "A deep dive on Kiro's capability-based permissions file: where the user and workspace files live, what Kiro allows with no file at all, capabilities and match patterns, how deny beats every allow, presets and Approve for me, agents and sub-agents, CI, and organization policy, with ready-to-use recipes.",
+  "category": "ai/agent-harnesses/kiro",
+  "also_in": [
+    "ai/agent-harnesses"
+  ],
+  "tags": [
+    "security",
+    "llm",
+    "mcp",
+    "cli",
+    "deep-dive"
+  ],
+  "related": [
+    "securing-kiro-with-hooks",
+    "securing-claude-code-with-hooks",
+    "subagents-in-claude-code-and-kiro"
+  ],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-06",
+  "draft": true
+}

@@ -208,7 +208,8 @@
         "one-set-of-instructions-for-both-tools",
         "skills-in-claude-code-and-kiro",
         "subagents-in-claude-code-and-kiro",
-        "securing-claude-code-with-hooks"
+        "securing-claude-code-with-hooks",
+        "securing-kiro-with-hooks"
       ]
     }
   },

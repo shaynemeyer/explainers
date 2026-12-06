@@ -1,0 +1,25 @@
+{
+  "title": "Securing Kiro: guardrails with hooks",
+  "summary": "Kiro's Pre Tool Use hooks can block shell commands, file writes and MCP calls before they run, but in the CLI a crashed hook lets the call through and there is no fail-closed switch. How capability permissions, workspace trust, the local command sandbox and hooks layer together, and how to roll them out to a team.",
+  "category": "ai/agent-harnesses/kiro",
+  "also_in": [
+    "ai/agent-harnesses"
+  ],
+  "tags": [
+    "security",
+    "llm",
+    "mcp",
+    "cli",
+    "deep-dive"
+  ],
+  "related": [
+    "securing-claude-code-with-hooks",
+    "subagents-in-claude-code-and-kiro",
+    "the-layers-of-an-agent-harness"
+  ],
+  "sequence": 7,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-06",
+  "draft": true
+}
