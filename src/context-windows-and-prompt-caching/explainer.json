@@ -1,0 +1,23 @@
+{
+  "title": "Context windows and prompt caching",
+  "summary": "Why an LLM re-reads your whole conversation on every turn, why recall sags in the middle of long contexts (context rot and Lost in the Middle), and how prefix-based prompt caching cuts cost and latency—with 8 diagrams and live Claude Code 2.1.337 measurements.",
+  "category": "ai/generative-ai/models",
+  "also_in": [
+    "ai/agent-harnesses",
+    "ai/agent-harnesses/claude-code"
+  ],
+  "tags": [
+    "llm",
+    "cli",
+    "deep-dive"
+  ],
+  "related": [
+    "subagents-in-claude-code-and-kiro",
+    "the-layers-of-an-agent-harness",
+    "what-an-agent-harness-does"
+  ],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Gemini 4 Neon",
+  "date": "2026-12-06"
+}

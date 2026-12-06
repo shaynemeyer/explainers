@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Context Windows and Prompt Caching</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; diagrams carry the mental model; every factual claim cites a numbered reference
+   LAYOUT: short answer, inside the window, lost in the middle & context rot, prefix & 20-block lookback, cache invalidation, live measurements & TTL pricing, managing a full window, what you should do, try it */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:18ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5.5fr) minmax(0,5.5fr);gap:clamp(20px,4vw,52px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:22%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.feat{margin:18px 0 6px}.feat svg{width:100%;height:auto;display:block}
+.svgbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .svgbox{background:var(--bg)}
+.svgbox svg{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/ai/">AI</a><i aria-hidden="true">›</i><a href="../topics/ai/generative-ai/">Generative AI</a><i aria-hidden="true">›</i><a href="../topics/ai/generative-ai/models/">Models</a><i aria-hidden="true">›</i><span aria-current="page">Context windows and prompt caching</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">Context windows and prompt caching</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#inside-the-window">Inside the context window: what actually consumes tokens</a></li><li><a href="#lost-in-the-middle">Why bigger isn&#x27;t always smarter: &quot;Lost in the Middle&quot; and context rot</a></li><li><a href="#prefix-and-lookback">How prefix caching works: breakpoints &amp;amp; the 20-block lookback</a></li><li><a href="#cache-invalidation">What breaks the cache—and what keeps it warm</a></li><li><a href="#measurements-and-ttl">Live measurements &amp;amp; the 5m vs. 1h TTL tradeoff</a></li><li><a href="#managing-full-window">When the window fills up: rewind, compact, clear, or delegate</a></li><li><a href="#what-you-should-do">What you should do</a></li><li><a href="#try-it">Try it yourself: inspect your context and cache hit rate</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Context windows and prompt caching</h1>
+   <p>A language model has no memory between API calls: on every turn, your client or coding harness re-sends the entire prompt—tool definitions, system instructions, every earlier message and tool output, plus your new prompt <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a>. The <b>context window</b> is how much fits in that working memory <a class="ref" href="#ref-1">[1]</a>; <b>prompt caching</b> is how the server avoids reprocessing the unchanged prefix on every turn <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>.</p>
+   <p>More space isn't free intelligence, either: as contexts grow, recall degrades—especially for facts buried in the middle (<em>Lost in the Middle</em> and <em>context rot</em>) <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-6">[6]</a>. Below: how both mechanisms work visually, why they push you toward the exact same prompt layout, and live measurements from Claude Code 2.1.337 <a class="ref" href="#ref-7">[7]</a>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 470 338" role="img" aria-label="Four turns shown as growing horizontal stacked bars. Turn 1 writes tools, system, project context, and Turn 1 to cache. Turn 2 reads the Turn 1 prefix from cache (sky blue) and writes only Turn 2. Turn 3 reads Turns 1 and 2 from cache and writes only Turn 3. Turn 4 changes the model or tools at the start, breaking the exact prefix match and forcing a full cache rewrite in orange.">
+    <g font-family="Inter" font-size="12">
+     <rect x="8" y="8" width="454" height="322" rx="16" fill="#10223a"/>
+     <text x="24" y="34" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="15.5">Every turn re-sends the full prefix</text>
+
+     <rect x="24" y="46" width="12" height="12" rx="3" fill="#4fb3e8"/>
+     <text x="42" y="56" fill="#e6eef7" font-size="11.5">Cache read (0.025x–0.1x)</text>
+     <rect x="192" y="46" width="12" height="12" rx="3" fill="#e3f3fc"/>
+     <text x="210" y="56" fill="#e6eef7" font-size="11.5">Cache write (1.25x / 2x)</text>
+     <rect x="348" y="46" width="12" height="12" rx="3" fill="#ff7a1a"/>
+     <text x="366" y="56" fill="#e6eef7" font-size="11.5">Broken prefix</text>
+
+     <text x="24" y="88" fill="#e6eef7" font-weight="600">Turn 1 (cold)</text>
+     <rect x="24" y="95" width="186" height="32" rx="7" fill="#e3f3fc"/>
+     <text x="117" y="115" fill="#10223a" text-anchor="middle" font-weight="700">Tools + System + Turn 1</text>
+
+     <text x="24" y="150" fill="#e6eef7" font-weight="600">Turn 2 (warm hit)</text>
+     <rect x="24" y="157" width="186" height="32" rx="7" fill="#4fb3e8"/>
+     <text x="117" y="177" fill="#10223a" text-anchor="middle" font-weight="700">Cached prefix read</text>
+     <rect x="214" y="157" width="84" height="32" rx="7" fill="#e3f3fc"/>
+     <text x="256" y="177" fill="#10223a" text-anchor="middle" font-weight="700">+ Turn 2</text>
+
+     <text x="24" y="212" fill="#e6eef7" font-weight="600">Turn 3 (warm hit)</text>
+     <rect x="24" y="219" width="274" height="32" rx="7" fill="#4fb3e8"/>
+     <text x="161" y="239" fill="#10223a" text-anchor="middle" font-weight="700">Cached prefix read (Turns 1–2)</text>
+     <rect x="302" y="219" width="82" height="32" rx="7" fill="#e3f3fc"/>
+     <text x="343" y="239" fill="#10223a" text-anchor="middle" font-weight="700">+ Turn 3</text>
+
+     <text x="24" y="274" fill="#ff7a1a" font-weight="600">Turn 4 (model or tool list changed → prefix miss)</text>
+     <rect x="24" y="281" width="422" height="32" rx="7" fill="#ff7a1a"/>
+     <text x="235" y="301" fill="#10223a" text-anchor="middle" font-weight="700">Entire history reprocessed &amp; rewritten from scratch</text>
+    </g>
+   </svg>
+   <figcaption>Prefix-based caching in Claude's Messages API <a class="ref" href="#ref-2">[2]</a> and Claude Code <a class="ref" href="#ref-3">[3]</a>. Appending to the end keeps the cache warm; changing anything earlier invalidates everything after it.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>A model's <b>context window</b> is its entire working memory for a single request—system instructions, tool schemas, prior turns, tool results, images, thinking blocks, and the new output all share one budget (200k or 1M tokens on Claude models) <a class="ref" href="#ref-1">[1]</a>. <b>Prompt caching</b> reuses the server's precomputed state for an exact matching <em>prefix</em> of that request, cutting cached read cost to 2.5%–10% of base input pricing and speeding up time-to-first-token <a class="ref" href="#ref-2">[2]</a>.</p>
+ <p>Those two ideas reinforce one design rule: keep stable context pinned at the top, keep the middle lean (compact or delegate noisy tool output so important facts aren't <em>lost in the middle</em>), and append changing turns at the end <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-6">[6]</a>.</p>
+ <div class="callout"><b>The #1 misconception:</b> prompt caching does <em>not</em> shrink your context window usage. As the Claude API docs put it, cached prompt prefixes still occupy the context window—"prompt caching changes what you pay for those tokens, not whether they count" <a class="ref" href="#ref-1">[1]</a>. A 180k cached prefix still suffers from context rot and still triggers compaction when the window fills <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-4">[4]</a>.</div>
+</div></section>
+
+<section class="band alt" id="inside-the-window"><div class="wrap">
+ <h2>Inside the context window: what actually consumes tokens</h2>
+ <p>When prompt caching is on, the API's <code>usage</code> object splits your request's input into three non-overlapping slices—so <code>input_tokens</code> alone is <em>not</em> your total input <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>. Total input is always the sum of all three slices, and the model's generated output (including extended thinking) sits right beside them inside the window limit <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</p>
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 296" role="img" aria-label="Anatomy of one API request inside a context window. A horizontal bar divided into four segments: cache_read_input_tokens (prefix read from cache), cache_creation_input_tokens (new blocks up to the last cache breakpoint written to cache), input_tokens (uncached tail after the last breakpoint), and output_tokens (generated text plus thinking tokens), followed by remaining free window space up to 200k or 1M tokens. Below, the exact formula total_input_tokens equals cache_read_input_tokens plus cache_creation_input_tokens plus input_tokens, plus overflow behavior notes.">
+   <g font-family="Inter" font-size="13">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="17">Anatomy of one request inside the context window</text>
+    <text x="0" y="42" fill="currentColor" font-size="12.5">total_input_tokens = cache_read_input_tokens + cache_creation_input_tokens + input_tokens</text>
+
+    <rect x="0" y="58" width="760" height="62" rx="10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <rect x="4" y="62" width="332" height="54" rx="7" fill="#4fb3e8"/>
+    <text x="170" y="86" fill="#10223a" text-anchor="middle" font-weight="700">cache_read_input_tokens</text>
+    <text x="170" y="104" fill="#10223a" text-anchor="middle" font-size="11.5">Tools + system + earlier turns (0.025x–0.1x)</text>
+
+    <rect x="340" y="62" width="160" height="54" rx="7" fill="#10223a"/>
+    <text x="420" y="86" fill="#ffffff" text-anchor="middle" font-weight="700">cache_creation</text>
+    <text x="420" y="104" fill="#e6eef7" text-anchor="middle" font-size="11.5">New prefix (1.25x / 2x)</text>
+
+    <rect x="504" y="62" width="96" height="54" rx="7" fill="#ff7a1a"/>
+    <text x="552" y="86" fill="#10223a" text-anchor="middle" font-weight="700">input_tokens</text>
+    <text x="552" y="104" fill="#10223a" text-anchor="middle" font-size="11.5">After breakpt</text>
+
+    <rect x="604" y="62" width="92" height="54" rx="7" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="650" y="86" fill="#10223a" text-anchor="middle" font-weight="700">output</text>
+    <text x="650" y="104" fill="#10223a" text-anchor="middle" font-size="11.5">+ thinking</text>
+
+    <text x="728" y="93" fill="currentColor" text-anchor="middle" font-size="11.5" font-weight="600">Free</text>
+
+    <path d="M500 124 L500 144" stroke="currentColor" stroke-width="1.5"/>
+    <text x="500" y="160" fill="currentColor" text-anchor="middle" font-size="12" font-weight="600">▲ Last cache_control breakpoint</text>
+
+    <rect x="0" y="182" width="370" height="104" rx="12" fill="#10223a"/>
+    <text x="16" y="206" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="14.5">Window sizes on Claude models</text>
+    <text x="16" y="228" fill="#e6eef7" font-size="12.5">• 1M tokens (default, up to 128k output): Fable 5–5.2,</text>
+    <text x="26" y="245" fill="#e6eef7" font-size="12.5">Mythos 5–5.2, Opus 4.6–5.5, Sonnet 4.6–5.5, Haiku 5.5</text>
+    <text x="16" y="266" fill="#e6eef7" font-size="12.5">• 200k tokens: earlier Claude models (100 img/PDF cap vs 600)</text>
+
+    <rect x="390" y="182" width="370" height="104" rx="12" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="406" y="206" fill="#10223a" font-family="Outfit" font-weight="700" font-size="14.5">What happens on overflow</text>
+    <text x="406" y="228" fill="#10223a" font-size="12.5">• Input alone &gt; window → HTTP 400 ("prompt is too long")</text>
+    <text x="406" y="248" fill="#10223a" font-size="12.5">• Input + max_tokens &gt; window (Claude 4.5+): accepted;</text>
+    <text x="416" y="266" fill="#10223a" font-size="12.5">stops with stop_reason: "model_context_window_exceeded"</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Token accounting, window limits, and overflow behavior from the Claude API context windows <a class="ref" href="#ref-1">[1]</a> and prompt caching <a class="ref" href="#ref-2">[2]</a> docs. On Haiku 5.5, prompts above 100k tokens step up to long-context pricing (and cached reads/writes count toward that 100k threshold) <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</figcaption>
+ </figure>
+ <div class="two">
+  <div class="card"><span class="tag">Before you type a word</span><h3>What fills a coding agent's startup context</h3>
+   <p>In a coding harness like Claude Code, thousands of tokens are already in the window before your first message: the system prompt, tool definitions, environment info, auto memory (<code>MEMORY.md</code>), MCP tool names, skill descriptions, and your user + project <code>CLAUDE.md</code> or <code>AGENTS.md</code> files <a class="ref" href="#ref-4">[4]</a>.</p>
+   <p>Claude Code's illustrative session walkthrough puts that startup floor at 7,850 tokens (4,200 system prompt + 1,800 project <code>CLAUDE.md</code> + 680 memory + 450 skills + 320 user <code>CLAUDE.md</code> + 280 environment + 120 MCP names) before the first file read even runs <a class="ref" href="#ref-4">[4]</a>.</p></div>
+  <div class="card"><span class="tag">Extended thinking</span><h3>When past thinking blocks stay vs. disappear</h3>
+   <p>Thinking tokens are billed as output tokens when generated and count against <code>max_tokens</code> and the context window <a class="ref" href="#ref-1">[1]</a>. What happens on later turns depends on the model generation <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>:</p>
+   <ul>
+    <li><b>Preserved by default</b> (Opus 4.5+, Sonnet 4.6+, Haiku 5.5, all Fable and Mythos models): earlier thinking blocks stay in context, stay cached as part of the prefix, and count as input tokens on later turns <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</li>
+    <li><b>Stripped automatically</b> (earlier Opus/Sonnet and Haiku through 4.5): the API drops old thinking blocks after a new user message—saving window space, but invalidating the cached message prefix from that turn onward <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</li>
+   </ul></div>
+ </div>
+</div></section>
+
+<section class="band" id="lost-in-the-middle"><div class="wrap">
+ <h2>Why bigger isn't always smarter: "Lost in the Middle" and context rot</h2>
+ <p>A 1M-token context window does not give every token equal weight. Two closely related findings explain why stuffing everything into one session quietly degrades answers long before you hit the hard token limit <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-6">[6]</a>:</p>
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 338" role="img" aria-label="Two-panel visual explaining Lost in the Middle and quadratic n-squared attention. Left panel: a U-shaped recall accuracy curve across context position from 0 percent (Start / Primacy) through 50 percent (Middle / Lost in the Middle trough) to 100 percent (End / Recency). High recall at the start holds system prompt, schemas, and project rules; degraded recall in the middle holds stale tool outputs and old logs; high recall at the end holds the latest user prompt and active task. Right panel: n-squared pairwise attention scaling showing 10k tokens creates 100M token pairs, 100k tokens creates 10B pairs (100x more), and 1M tokens creates 1T pairs (10,000x more).">
+   <g font-family="Inter" font-size="12.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="17">The "Lost in the Middle" U-curve &amp; why n² attention stretches thin</text>
+
+    <!-- Left panel: U-curve -->
+    <rect x="0" y="36" width="490" height="292" rx="14" fill="#10223a"/>
+    <text x="18" y="62" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="14.5">Recall by position of relevant info in a long context</text>
+    <text x="18" y="80" fill="#9fb3c8" font-size="11.5">Illustrative U-shaped curve from Liu et al. (arXiv:2307.03172)</text>
+
+    <!-- Highlighted middle trough band -->
+    <rect x="165" y="96" width="180" height="162" rx="8" fill="#1d3a5c"/>
+    <rect x="180" y="102" width="150" height="22" rx="6" fill="#ff7a1a"/>
+    <text x="255" y="117" fill="#10223a" text-anchor="middle" font-weight="700" font-size="11.5">LOST IN THE MIDDLE</text>
+    <text x="255" y="140" fill="#e6eef7" text-anchor="middle" font-size="11">Buried tool logs, stale turns,</text>
+    <text x="255" y="155" fill="#e6eef7" text-anchor="middle" font-size="11">earlier file dumps lose focus</text>
+
+    <!-- Axes -->
+    <line x1="54" y1="100" x2="54" y2="260" stroke="#9fb3c8" stroke-width="1.5"/>
+    <line x1="54" y1="260" x2="464" y2="260" stroke="#9fb3c8" stroke-width="1.5"/>
+    <text x="44" y="112" fill="#e6eef7" text-anchor="end" font-size="11">High</text>
+    <text x="44" y="258" fill="#e6eef7" text-anchor="end" font-size="11">Low</text>
+
+    <!-- U-shaped curve -->
+    <path d="M 68 118 C 115 128, 155 232, 255 236 C 355 232, 395 136, 448 122" fill="none" stroke="#4fb3e8" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="68" cy="118" r="6" fill="#4fb3e8"/>
+    <circle cx="255" cy="236" r="6" fill="#ff7a1a"/>
+    <circle cx="448" cy="122" r="6" fill="#4fb3e8"/>
+
+    <!-- Zone badges -->
+    <rect x="58" y="272" width="118" height="44" rx="7" fill="#e3f3fc"/>
+    <text x="117" y="291" fill="#10223a" text-anchor="middle" font-weight="700" font-size="11.5">Start (Primacy)</text>
+    <text x="117" y="307" fill="#10223a" text-anchor="middle" font-size="10.5">System + CLAUDE.md</text>
+
+    <rect x="192" y="272" width="126" height="44" rx="7" fill="#ff7a1a"/>
+    <text x="255" y="291" fill="#10223a" text-anchor="middle" font-weight="700" font-size="11.5">Middle (Trough)</text>
+    <text x="255" y="307" fill="#10223a" text-anchor="middle" font-size="10.5">Compact or delegate</text>
+
+    <rect x="334" y="272" width="132" height="44" rx="7" fill="#4fb3e8"/>
+    <text x="400" y="291" fill="#10223a" text-anchor="middle" font-weight="700" font-size="11.5">End (Recency)</text>
+    <text x="400" y="307" fill="#10223a" text-anchor="middle" font-size="10.5">Active task &amp; tools</text>
+
+    <!-- Right panel: n^2 attention budget -->
+    <rect x="508" y="36" width="252" height="292" rx="14" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="524" y="62" fill="#10223a" font-family="Outfit" font-weight="700" font-size="14.5">Why context rots (n²)</text>
+    <text x="524" y="83" fill="#10223a" font-size="12">In a transformer, n tokens form</text>
+    <text x="524" y="99" fill="#10223a" font-size="12" font-weight="700">n² pairwise attention links:</text>
+
+    <rect x="524" y="116" width="52" height="26" rx="6" fill="#4fb3e8"/>
+    <text x="586" y="134" fill="#10223a" font-weight="700" font-size="12">10k tok → 10⁸ pairs</text>
+
+    <rect x="524" y="156" width="110" height="26" rx="6" fill="#10223a"/>
+    <text x="534" y="173" fill="#ffffff" font-weight="700" font-size="11.5">100k tok</text>
+    <text x="644" y="174" fill="#10223a" font-weight="700" font-size="12">100× pairs</text>
+
+    <rect x="524" y="196" width="220" height="28" rx="6" fill="#ff7a1a"/>
+    <text x="634" y="214" fill="#10223a" text-anchor="middle" font-weight="700" font-size="12">1M tok → 10,000× pairs (10¹²)</text>
+
+    <text x="524" y="248" fill="#10223a" font-size="11.5">Plus training data has far more</text>
+    <text x="524" y="264" fill="#10223a" font-size="11.5">short sequences than long ones,</text>
+    <text x="524" y="280" fill="#10223a" font-size="11.5">so long-range attention is less</text>
+    <text x="524" y="296" fill="#10223a" font-size="11.5">practiced across every model.</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Left: qualitative U-shaped recall pattern documented by Liu et al. <a class="ref" href="#ref-5">[5]</a>. Right: quadratic pairwise attention scaling and training-distribution bias described in Anthropic's context engineering guide <a class="ref" href="#ref-6">[6]</a>.</figcaption>
+ </figure>
+ <div class="two">
+  <div class="card"><span class="tag rec">Liu et al. (2023/2024)</span><h3>Lost in the Middle</h3>
+   <p>In <em>Lost in the Middle: How Language Models Use Long Contexts</em>, Nelson Liu and colleagues tested language models on multi-document question answering and key-value retrieval while sliding the position of the relevant document from the start to the end of the prompt <a class="ref" href="#ref-5">[5]</a>.</p>
+   <p>Their core result was a <b>U-shaped performance curve</b>: accuracy is highest when relevant information sits at the <b>beginning</b> (primacy) or <b>end</b> (recency) of the input, and drops significantly when the model must pull facts from the <b>middle</b> of a long context—even on models explicitly built for long contexts <a class="ref" href="#ref-5">[5]</a>.</p></div>
+  <div class="card"><span class="tag">Anthropic (2025)</span><h3>Context rot &amp; why caching aligns with accuracy</h3>
+   <p>Anthropic calls the broader degradation <b>context rot</b>: needle-in-a-haystack benchmarks show that as token count climbs, recall accuracy falls across all models <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-6">[6]</a>. Every token attends to every other token (<code>n²</code> pairwise relationships for <code>n</code> tokens), stretching attention thin—and training corpora contain far more short sequences than long ones <a class="ref" href="#ref-6">[6]</a>.</p>
+   <p>Notice the fortunate alignment: <b>prompt caching</b> wants static instructions at the start and new work appended at the end; <b>Lost in the Middle</b> means the start and end are also where the model pays the sharpest attention. Trimming bloated tool logs out of the middle (via subagents, <code>/compact</code>, or <code>/clear</code>) improves both accuracy and token spend <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-6">[6]</a>.</p></div>
+ </div>
+</div></section>
+
+<section class="band alt" id="prefix-and-lookback"><div class="wrap">
+ <h2>How prefix caching works: breakpoints &amp; the 20-block lookback</h2>
+ <p>Prompt caching is <b>cumulative prefix hashing</b>, not per-file caching <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>. On Claude's API, prefixes hash in the fixed order <code>tools</code> → <code>system</code> → <code>messages</code> up to each <code>cache_control</code> breakpoint (you can place up to 4 breakpoints per request, and breakpoints themselves cost nothing) <a class="ref" href="#ref-2">[2]</a>. Understanding three rules prevents almost every mysterious 0% hit rate <a class="ref" href="#ref-2">[2]</a>:</p>
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 364" role="img" aria-label="Three tracks illustrating Claude API cache breakpoints and the 20-block lookback window. Track A (Normal hit): Turn 1 writes a cache entry at block 10; Turn 2 puts its breakpoint at block 15, walks backward 5 blocks, finds the Turn 1 entry at block 10 (HIT), and writes only blocks 11 to 15. Track B (Lookback miss): Turn 3 jumps to block 35; the 20-block lookback checks blocks 35 down to 16 and stops one short of block 15 (MISS); fix by adding a second breakpoint. Track C (Timestamp trap): a changing timestamp in block 6 before the only breakpoint changes the cumulative hash on every request, and lookback checks blocks 5 to 1 where no prior write exists (0 percent hit rate); fix by moving the breakpoint to block 5.">
+   <g font-family="Inter" font-size="12">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="17">Breakpoints &amp; the 20-block lookback window (3 scenarios)</text>
+
+    <!-- Track A -->
+    <rect x="0" y="36" width="760" height="96" rx="12" fill="#10223a"/>
+    <text x="16" y="59" fill="#4fb3e8" font-family="Outfit" font-weight="700" font-size="14">A. Growing conversation — HIT (lookback finds prior write within 20 blocks)</text>
+    <rect x="16" y="72" width="260" height="32" rx="6" fill="#4fb3e8"/>
+    <text x="146" y="92" fill="#10223a" text-anchor="middle" font-weight="700">Blocks 1–10 (written on Turn 1)</text>
+    <rect x="282" y="72" width="160" height="32" rx="6" fill="#e3f3fc"/>
+    <text x="362" y="92" fill="#10223a" text-anchor="middle" font-weight="700">Blocks 11–15 (Turn 2) ◀</text>
+    <path d="M430 112 L272 112" stroke="#4fb3e8" stroke-width="2" stroke-dasharray="4 3"/>
+    <text x="456" y="92" fill="#e6eef7" font-size="12">Walks back 5 blocks → <tspan fill="#4fb3e8" font-weight="700">HIT at block 10</tspan></text>
+    <text x="456" y="110" fill="#9fb3c8" font-size="11.5">Reads 1–10 from cache; writes only 11–15</text>
+
+    <!-- Track B -->
+    <rect x="0" y="146" width="760" height="98" rx="12" fill="#10223a"/>
+    <text x="16" y="169" fill="#ff7a1a" font-family="Outfit" font-weight="700" font-size="14">B. Jumping 20+ blocks in one turn — MISS (prior write falls outside lookback)</text>
+    <rect x="16" y="182" width="175" height="32" rx="6" fill="#1d3a5c" stroke="#9fb3c8"/>
+    <text x="103" y="202" fill="#e6eef7" text-anchor="middle" font-weight="600">Blocks 1–15 (Turn 2 write)</text>
+    <rect x="197" y="182" width="265" height="32" rx="6" fill="#ff7a1a"/>
+    <text x="329" y="202" fill="#10223a" text-anchor="middle" font-weight="700">Blocks 16–35 (20-block lookback) ◀</text>
+    <text x="478" y="196" fill="#ff7a1a" font-weight="700" font-size="12">Stops at block 16 → MISS</text>
+    <text x="478" y="214" fill="#e6eef7" font-size="11.5">Fix: keep a 2nd breakpoint at block 15</text>
+    <text x="16" y="232" fill="#9fb3c8" font-size="11">Note: on Claude API, consecutive tool_use or tool_result runs count as 1 position so parallel tools don't blow the window.</text>
+
+    <!-- Track C -->
+    <rect x="0" y="258" width="760" height="96" rx="12" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="16" y="281" fill="#10223a" font-family="Outfit" font-weight="700" font-size="14">C. Common trap: changing timestamp before the only breakpoint → 0% hit rate</text>
+    <rect x="16" y="294" width="210" height="32" rx="6" fill="#10223a"/>
+    <text x="121" y="314" fill="#ffffff" text-anchor="middle" font-weight="600">Blocks 1–5 (static, no write!)</text>
+    <rect x="232" y="294" width="188" height="32" rx="6" fill="#ff7a1a"/>
+    <text x="326" y="314" fill="#10223a" text-anchor="middle" font-weight="700">Block 6 (timestamp) ◀</text>
+    <text x="434" y="308" fill="#10223a" font-weight="700" font-size="12">Writes occur ONLY at breakpoints.</text>
+    <text x="434" y="326" fill="#10223a" font-size="11.5">Fix: move cache_control to block 5 (end of static prefix).</text>
+   </g>
+  </svg>
+  <figcaption class="cap">The three prefix-checking rules from the Claude API prompt caching reference <a class="ref" href="#ref-2">[2]</a>: writes happen only at breakpoints, reads walk backward up to 20 positions for prior writes, and up to 4 breakpoints are allowed per request.</figcaption>
+ </figure>
+ <div class="two">
+  <div class="card"><span class="tag">API mechanics</span><h3>Automatic caching, minimums &amp; concurrency</h3>
+   <ul>
+    <li><b>Automatic caching:</b> set a single top-level <code>"cache_control": {"type": "ephemeral"}</code> on the request body and the API automatically places the breakpoint on the last cacheable block each turn (unavailable on legacy Amazon Bedrock <code>bedrock-runtime</code>, which requires explicit block-level breakpoints) <a class="ref" href="#ref-2">[2]</a>.</li>
+    <li><b>Minimum cacheable prefix length:</b> prompts shorter than the model's threshold silently skip caching with no error—<b>512 tokens</b> on Fable 5–5.2, Mythos 5–5.2, Opus 5–5.5, Sonnet 5.5, and Haiku 5.5; <b>1,024</b> on Opus 4.8, Sonnet 5, Sonnet 4.6, and 4.x Opus/Sonnet; <b>2,048</b> on Opus 4.7 and Mythos Preview; <b>4,096</b> on Opus 4.6, Opus 4.5, and Haiku 4.5 <a class="ref" href="#ref-2">[2]</a>.</li>
+    <li><b>Concurrency rule:</b> a cache entry becomes readable only once the first request's response <em>starts</em>—send parallel fan-out requests after the first starts (Claude Code's workflow fan-outs hold sibling agents up to 5 seconds so they hit the first agent's cache) <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>.</li>
+   </ul></div>
+  <div class="card"><span class="tag">Isolation &amp; scope</span><h3>Who can share a cache entry?</h3>
+   <p>At the API layer, caches are strictly isolated by <b>organization</b>—and on the Claude API, Claude Platform on AWS, and Microsoft Foundry, by <b>workspace</b> too (Bedrock and Google-managed Claude isolate by organization only) <a class="ref" href="#ref-2">[2]</a>.</p>
+   <p>Inside Claude Code, caches are effectively scoped to <b>one machine and directory</b> because the system prompt embeds auto-memory paths and the conversation opens with your working directory, OS, shell, and startup git status snapshot <a class="ref" href="#ref-3">[3]</a>. Two parallel sessions in the same directory can share a prefix; two sessions in different directories cannot <a class="ref" href="#ref-3">[3]</a>.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="cache-invalidation"><div class="wrap">
+ <h2>What breaks the cache—and what keeps it warm</h2>
+ <p>Because the prefix hashes strictly from front to back (<code>tools</code> → <code>system</code> → <code>messages</code>), the higher a change sits in that stack, the bigger its blast radius <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>. Claude Code's architecture—deferring MCP tools, injecting skills as user messages, keeping permission modes out of the system prompt—exists largely to keep changes at the bottom of this cascade <a class="ref" href="#ref-3">[3]</a>.</p>
+ <div class="diag"><div class="bar"><b>Cache invalidation cascade across tools, system, and messages</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">flowchart LR
+  subgraph L1["1. Model / Speed / Tools (top)"]
+    T1["Switch model (/model, opusplan)
+or edit tool definitions"]
+  end
+  subgraph L2["2. System layer"]
+    S1["Edit system prompt, toggle
+web search / citations, or fast mode"]
+  end
+  subgraph L3["3. Messages layer (bottom)"]
+    M1["Compact (/compact), drop old images,
+change tool_choice, or strip thinking"]
+  end
+  subgraph SAFE["Append-only / out-of-band (keeps cache)"]
+    OK["New user turn, edit files on disk,
+switch permission mode or output style,
+invoke skill, /recap, /rewind, spawn subagent"]
+  end
+  L1 -- "(1) Wipes tools + system + messages" --> L2
+  L2 -- "(2) Wipes system + messages" --> L3
+  L3 -- "(3) Wipes from changed message onward" --> END["Next turn pays full
+cache-write cost"]
+  SAFE -. "Prefix unchanged → reads warm cache" .-> HIT["Cache HIT (0.025x–0.1x)"]</pre></div>
+ </div>
+ <p class="cap">Invalidation hierarchy synthesized from the Claude API prompt caching matrix <a class="ref" href="#ref-2">[2]</a> and Claude Code's prompt caching guide <a class="ref" href="#ref-3">[3]</a>.</p>
+ <table class="cmp">
+  <thead><tr><th>Action in Claude Code / API</th><th>Cache impact</th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td>Switching models (<code>/model</code>, <code>opusplan</code>, skill with <code>model:</code>)</td><td data-h="Cache impact"><b>Full miss</b></td><td data-h="Why">Each model has a separate cache; Claude Code confirms before switching only while the current cache is still warm <a class="ref" href="#ref-3">[3]</a>.</td></tr>
+   <tr><td>Changing effort level</td><td data-h="Cache impact"><b>Model-dependent</b></td><td data-h="Why">Invalidates on most models and cloud providers, but stays warm by default on Fable 5.1+, Opus 5.5, Sonnet 5.5, and Haiku 5.5 on API key / Claude subscription <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>.</td></tr>
+   <tr><td>Toggling <code>/fast</code> mode</td><td data-h="Cache impact"><b>Invalidates system + messages</b></td><td data-h="Why">Fast mode and standard speed keep separate caches; automatic rate-limit fallbacks count as toggles too <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>.</td></tr>
+   <tr><td>Adding/removing MCP servers or denying a bare tool (<code>"Bash"</code>)</td><td data-h="Cache impact"><b>Safe if deferred; full miss if upfront</b></td><td data-h="Why">With MCP tool search deferring tools (default on supported models), the upfront tool list stays frozen; without it, any tool-definition change wipes the entire prefix <a class="ref" href="#ref-3">[3]</a>. Scoped rules like <code>Bash(rm *)</code> never touch tool definitions <a class="ref" href="#ref-3">[3]</a>.</td></tr>
+   <tr><td>Running <code>/compact</code></td><td data-h="Cache impact"><b>Keeps system; rebuilds messages</b></td><td data-h="Why">The summarization request reads the warm prefix first, then replaces history with a shorter summary (rebuilding project context + conversation cache once) <a class="ref" href="#ref-3">[3]</a>.</td></tr>
+   <tr><td>Editing files on disk or editing <code>CLAUDE.md</code> mid-session</td><td data-h="Cache impact"><b>Cache kept</b></td><td data-h="Why">Disk edits don't alter copies already inside earlier messages; root <code>CLAUDE.md</code> is held in memory until <code>/clear</code> or <code>/compact</code> <a class="ref" href="#ref-3">[3]</a>.</td></tr>
+   <tr><td>Invoking a skill, switching permission mode or output style, <code>/recap</code>, <code>/rewind</code></td><td data-h="Cache impact"><b>Cache kept</b></td><td data-h="Why">Skills, output styles (v2.1.251+), and <code>/recap</code> append at the end; <code>/rewind</code> truncates back to an earlier already-cached prefix <a class="ref" href="#ref-3">[3]</a>.</td></tr>
+   <tr><td>LLM gateway stripping <code>cache_control</code></td><td data-h="Cache impact"><b>0% hit rate silently</b></td><td data-h="Why">A gateway that drops <code>cache_control</code> markers (or flattens block-form <code>system</code> to a plain string) makes every turn bill as uncached input <a class="ref" href="#ref-3">[3]</a>.</td></tr>
+  </tbody>
+ </table>
+ <p class="cap">Also useful for API builders: on newer Claude models (Fable 5–5.2, Mythos 5–5.2, Opus 4.8–5.5, Sonnet 5.5, Haiku 5.5), appending a <code>{"role": "system"}</code> message inside <code>messages</code> adds mid-conversation instructions without touching the top-level <code>system</code> prefix <a class="ref" href="#ref-2">[2]</a>.</p>
+</div></section>
+
+<section class="band alt" id="measurements-and-ttl"><div class="wrap">
+ <h2>Live measurements &amp; the 5m vs. 1h TTL tradeoff</h2>
+ <p>To see these numbers in action rather than on paper, we ran a controlled session in Claude Code 2.1.337 against a 15.4 KB <code>sample.py</code> file: cold start + file read on <code>claude-sonnet-5-5</code>, a <code>--resume</code> follow-up on the same model, a <code>--resume</code> model switch to <code>claude-opus-5-5</code>, and a cold 5-minute vs. 1-hour write comparison <a class="ref" href="#ref-7">[7]</a>.</p>
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 364" role="img" aria-label="Live prompt caching measurements in Claude Code 2.1.337. Turn 1 on claude-sonnet-5-5 (2 requests including Read sample.py): final context 10,003 tokens, 8,332 1h cache write tokens, 5,116 cache read tokens across the 2 requests, incremental list cost $0.03491. Turn 2 resume on same model (claude-sonnet-5-5): 10,064 tokens with 10,001 cache reads (99.4 percent hit rate) and 59 cache writes, incremental list cost $0.00163 (21x cheaper than Turn 1). Turn 3 resume switching to claude-opus-5-5: 10,176 tokens with only 1,670 cache reads and 8,504 1h cache writes, incremental list cost $0.06915 (42x costlier than Turn 2). Fresh cold turn comparing 5m vs 1h TTL on claude-sonnet-5-5: FORCE_PROMPT_CACHING_5M=1 wrote 1,752 5m tokens for $0.00459 vs default 1h writing 1,717 1h tokens for $0.00708 (+54 percent write premium).">
+   <g font-family="Inter" font-size="13">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="17">Measured in Claude Code 2.1.337: cache hit vs. model switch vs. TTL</text>
+    <g fill="currentColor" font-weight="600" text-anchor="middle" font-size="12.5">
+     <text x="335" y="52">Cache read</text>
+     <text x="485" y="52">Cache write</text>
+     <text x="655" y="52">Turn list cost</text>
+    </g>
+
+    <g fill="currentColor">
+     <text x="0" y="88" font-weight="600">Turn 1: Read 15.4 KB file</text>
+     <text x="0" y="106" font-size="11.5">sonnet-5-5 · 2 API reqs (10,003 ctx)</text>
+
+     <text x="0" y="152" font-weight="600">Turn 2: --resume (same model)</text>
+     <text x="0" y="170" font-size="11.5">sonnet-5-5 · 99.4% cache hit</text>
+
+     <text x="0" y="216" font-weight="600">Turn 3: --resume (switch model)</text>
+     <text x="0" y="234" font-size="11.5">opus-5-5 · full history rewrite</text>
+
+     <text x="0" y="280" font-weight="600">Cold 5m vs. 1h write (fresh repo)</text>
+     <text x="0" y="298" font-size="11.5">FORCE_PROMPT_CACHING_5M=1 vs default</text>
+    </g>
+
+    <g text-anchor="middle" font-weight="700" font-size="12.5">
+     <rect x="265" y="70" width="140" height="40" rx="8" fill="#e3f3fc" stroke="#4fb3e8"/><text x="335" y="95" fill="#10223a">5,116 tok</text>
+     <rect x="415" y="70" width="140" height="40" rx="8" fill="#10223a"/><text x="485" y="95" fill="#ffffff">8,332 (1h)</text>
+     <rect x="565" y="70" width="185" height="40" rx="8" fill="#e3f3fc" stroke="#10223a"/><text x="657" y="95" fill="#10223a">$0.03491</text>
+
+     <rect x="265" y="134" width="140" height="40" rx="8" fill="#4fb3e8"/><text x="335" y="159" fill="#10223a">10,001 (99.4%)</text>
+     <rect x="415" y="134" width="140" height="40" rx="8" fill="#e3f3fc" stroke="#4fb3e8"/><text x="485" y="159" fill="#10223a">59 (1h)</text>
+     <rect x="565" y="134" width="185" height="40" rx="8" fill="#4fb3e8"/><text x="657" y="159" fill="#10223a">$0.00163 (21× less)</text>
+
+     <rect x="265" y="198" width="140" height="40" rx="8" fill="#ff7a1a"/><text x="335" y="223" fill="#10223a">1,670 (base only)</text>
+     <rect x="415" y="198" width="140" height="40" rx="8" fill="#ff7a1a"/><text x="485" y="223" fill="#10223a">8,504 (1h)</text>
+     <rect x="565" y="198" width="185" height="40" rx="8" fill="#ff7a1a"/><text x="657" y="223" fill="#10223a">$0.06915 (42× Turn 2)</text>
+
+     <rect x="265" y="262" width="140" height="40" rx="8" fill="#e3f3fc" stroke="#4fb3e8"/><text x="335" y="287" fill="#10223a">1,669 each</text>
+     <rect x="415" y="262" width="140" height="40" rx="8" fill="#10223a"/><text x="485" y="287" fill="#ffffff">1,752 5m / 1,717 1h</text>
+     <rect x="565" y="262" width="185" height="40" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="657" y="287" fill="#ffffff">$0.00459 vs $0.00708</text>
+    </g>
+
+    <text x="0" y="346" fill="currentColor" font-size="12">Incremental turn costs derived from Claude Code's cumulative list-price total_cost_usd ($0.034908 → $0.036542 → $0.105696).</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Our live test in Claude Code 2.1.337 on macOS with <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 --setting-sources project --strict-mcp-config --tools Read --allowedTools Read</code> <a class="ref" href="#ref-7">[7]</a>. Notice that even on Turn 3's model switch, <code>claude-opus-5-5</code> hit its own 1,670-token base prefix while rewriting all 8,504 tokens of project/file history.</figcaption>
+ </figure>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 278" role="img" aria-label="Prompt caching pricing multipliers relative to base input token price. 1-hour cache write is 2.0x base input; 5-minute cache write is 1.25x base input; base uncached input is 1.0x; standard cache read is 0.1x (90 percent savings); Opus 5.5 and Sonnet 5.5 cache read is 0.05x (95 percent savings); Fable 5.1-5.2 and Mythos 5.1-5.2 cache read is 0.025x (97.5 percent savings). Right panel summarizes TTL rules: lifetime starts at request start, hits refresh free, and mixed TTLs require 1h before 5m.">
+   <g font-family="Inter" font-size="12.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="17">Pricing multipliers &amp; when 5-minute beats 1-hour TTL</text>
+
+    <!-- Horizontal bar chart -->
+    <g fill="currentColor" font-weight="600">
+     <text x="0" y="64">1h cache write</text>
+     <text x="0" y="102">5m cache write</text>
+     <text x="0" y="140">Base input (uncached)</text>
+     <text x="0" y="178">Cache read (standard)</text>
+     <text x="0" y="216">Cache read (Opus/Sonnet 5.5)</text>
+     <text x="0" y="254">Cache read (Fable/Mythos 5.1–5.2)</text>
+    </g>
+
+    <rect x="218" y="46" width="230" height="26" rx="6" fill="#ff7a1a"/>
+    <text x="333" y="64" fill="#10223a" text-anchor="middle" font-weight="700">2.0× base</text>
+
+    <rect x="218" y="84" width="144" height="26" rx="6" fill="#10223a"/>
+    <text x="290" y="102" fill="#ffffff" text-anchor="middle" font-weight="700">1.25× base</text>
+
+    <rect x="218" y="122" width="115" height="26" rx="6" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="275" y="140" fill="#10223a" text-anchor="middle" font-weight="700">1.0× base</text>
+
+    <rect x="218" y="160" width="24" height="26" rx="6" fill="#4fb3e8"/>
+    <text x="252" y="178" fill="currentColor" font-weight="700">0.10× (90% off)</text>
+
+    <rect x="218" y="198" width="14" height="26" rx="5" fill="#4fb3e8"/>
+    <text x="242" y="216" fill="currentColor" font-weight="700">0.05× (95% off)</text>
+
+    <rect x="218" y="236" width="8" height="26" rx="4" fill="#4fb3e8"/>
+    <text x="236" y="254" fill="currentColor" font-weight="700">0.025× (97.5% off)</text>
+
+    <!-- TTL rules box -->
+    <rect x="476" y="42" width="284" height="222" rx="14" fill="#10223a"/>
+    <text x="492" y="68" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="14.5">TTL rules that trip people up</text>
+    <text x="492" y="92" fill="#e6eef7" font-size="12">1. Clock starts at request <tspan fill="#4fb3e8" font-weight="700">start</tspan>,</text>
+    <text x="506" y="108" fill="#e6eef7" font-size="12">not response end (a 4m stream</text>
+    <text x="506" y="124" fill="#e6eef7" font-size="12">leaves ~1m on a 5m TTL).</text>
+    <text x="492" y="148" fill="#e6eef7" font-size="12">2. Every hit refreshes the TTL</text>
+    <text x="506" y="164" fill="#e6eef7" font-size="12">for free—so active chats pay</text>
+    <text x="506" y="180" fill="#e6eef7" font-size="12">less on 5m than 1h.</text>
+    <text x="492" y="204" fill="#e6eef7" font-size="12">3. Mixing TTLs: <tspan fill="#ff7a1a" font-weight="700">1h must precede 5m</tspan></text>
+    <text x="506" y="220" fill="#e6eef7" font-size="12">in the prompt (billing splits at</text>
+    <text x="506" y="236" fill="#e6eef7" font-size="12">A = hit, B = last 1h, C = last 5m).</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Pricing multipliers and TTL semantics from the Claude API prompt caching reference <a class="ref" href="#ref-2">[2]</a>. Cache hits also do not count against your input-token rate limit on the API <a class="ref" href="#ref-2">[2]</a>.</figcaption>
+ </figure>
+ <p>In Claude Code, every request falls into one of two TTL buckets: <b>main conversation</b> (1 hour by default on a Claude subscription within included usage; 5 minutes on API keys, cloud providers, or subscription usage credits) and <b>everything else</b>—subagents, workflows, forks, compaction, and titles (5 minutes by default, except server-controlled helpers) <a class="ref" href="#ref-3">[3]</a>. On Claude Code v2.1.242+, you can override either bucket with <code>promptCacheTtl</code> / <code>CLAUDE_CODE_PROMPT_CACHE_TTL</code> or <code>subagentPromptCacheTtl</code> / <code>CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL</code>, or force 5 minutes everywhere with <code>FORCE_PROMPT_CACHING_5M=1</code> <a class="ref" href="#ref-3">[3]</a>.</p>
+</div></section>
+
+<section class="band" id="managing-full-window"><div class="wrap">
+ <h2>When the window fills up: rewind, compact, clear, or delegate</h2>
+ <p>Don't wait for automatic compaction to interrupt you mid-task—and don't use <code>/compact</code> when another tool keeps your cache warm or your context cleaner <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a>.</p>
+ <div class="diag"><div class="bar"><b>Choosing the right context-management move</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d2">flowchart TD
+  Q1{"Switching to an
+unrelated task?"}
+  Q1 -- Yes --> CLR["/clear
+Clean window, zero stale middle"]
+  Q1 -- No --> Q2{"Abandoning a dead-end
+branch of this task?"}
+  Q2 -- Yes --> REW["/rewind
+Truncates to earlier turn;
+HITS existing warm cache"]
+  Q2 -- No --> Q3{"About to read huge logs
+or run broad research?"}
+  Q3 -- Yes --> SUB["Delegate to subagent
+(separate 5m cache) or
+/subtask fork (shares parent cache)"]
+  Q3 -- No --> CMP["/compact [focus instructions]
+Reads warm cache to summarize,
+then rebuilds a shorter prefix"]</pre></div>
+ </div>
+ <p class="cap">Decision guide combining Claude Code's context window <a class="ref" href="#ref-4">[4]</a> and prompt caching <a class="ref" href="#ref-3">[3]</a> documentation. You can also adjust the auto-compaction trigger with <code>/autocompact &lt;tokens&gt;</code> (for example <code>/autocompact 500k</code>) <a class="ref" href="#ref-4">[4]</a>.</p>
+ <table class="cmp">
+  <thead><tr><th>What's in your session</th><th>What happens after <code>/compact</code> in Claude Code</th></tr></thead>
+  <tbody>
+   <tr><td>System prompt, output style, root <code>CLAUDE.md</code>, unscoped rules, auto memory, plan file, git status</td><td data-h="After /compact">Re-applied or re-injected fresh from disk automatically <a class="ref" href="#ref-4">[4]</a>.</td></tr>
+   <tr><td>Skill descriptions &amp; invoked skill bodies</td><td data-h="After /compact">Descriptions rebuild from disk (v2.1.304+); invoked bodies re-inject up to 5,000 tokens per skill and 25,000 tokens total (oldest dropped first; put key rules near the top of <code>SKILL.md</code>) <a class="ref" href="#ref-4">[4]</a>.</td></tr>
+   <tr><td>Files Claude read or edited</td><td data-h="After /compact">Re-reads up to 5 most recently modified files; any file over 5,000 tokens returns as a path-only <code>Referenced file</code> instead of full contents <a class="ref" href="#ref-4">[4]</a>.</td></tr>
+   <tr><td>Path-scoped rules (<code>paths:</code>) &amp; nested subdirectory <code>CLAUDE.md</code></td><td data-h="After /compact">Summarized away with conversation history and reloaded only when Claude touches a matching file again <a class="ref" href="#ref-4">[4]</a>.</td></tr>
+   <tr><td><code>SessionStart</code> hooks matching <code>compact</code></td><td data-h="After /compact">Run right after compaction and inject their stdout into the compacted context <a class="ref" href="#ref-4">[4]</a>.</td></tr>
+  </tbody>
+ </table>
+ <p class="cap">Compaction survival rules from Claude Code's context window guide <a class="ref" href="#ref-4">[4]</a>. On the raw Claude API, server-side compaction (beta on Claude 4.6+ and Mythos Preview) and context editing (tool-result clearing and thinking-block clearing) serve the same role <a class="ref" href="#ref-1">[1]</a>.</p>
+</div></section>
+
+<section class="band alt" id="what-you-should-do"><div class="wrap">
+ <h2>What you should do</h2>
+ <p>Everything above boils down to one shared habit: keep durable instructions pinned at the start, keep the middle short and high-signal, and avoid mid-session changes that invalidate your prefix <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-6">[6]</a>.</p>
+ <div class="two">
+  <div class="card"><span class="tag rec">In Claude Code</span><h3>Daily session habits</h3>
+   <ul>
+    <li><b>Pick your model, speed, and effort at the top of a session:</b> switching <code>/model</code> mid-session rewrote the full 8,504-token history and cost 42× a warm hit in our test <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-7">[7]</a>. Turn <code>/fast</code> on before the session grows <a class="ref" href="#ref-3">[3]</a>.</li>
+    <li><b>Keep <code>CLAUDE.md</code> short and front-load <code>SKILL.md</code>:</b> root instructions ride at the top of every turn, and compaction truncates large invoked skills from the end (5,000 tokens per skill)—so put non-negotiable rules near the top <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a>.</li>
+    <li><b>Keep noisy logs out of the middle:</b> delegate log triage and broad searches to a subagent (or <code>/subtask</code> fork when it needs parent history) so bulky output never sits in your main context causing context rot <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-6">[6]</a>.</li>
+    <li><b>Use <code>/rewind</code> for dead ends, <code>/compact &lt;focus&gt;</code> at task breaks, <code>/clear</code> between tasks:</b> rewinding hits the already-cached prefix instead of rebuilding one; clearing drops stale middle context completely <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a>.</li>
+    <li><b>Scope one task per session—and watch two concrete thresholds:</b> there is no universal token cliff for context rot, but <b>Haiku 5.5 jumps 5× in price above 100,000 tokens</b> (including cached tokens) <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>, and on 1M models Claude Code's tuned <code>auto</code> setting defaults to a <b>400K</b> auto-compact window (compacting near <b>367K</b>) for cost and performance <a class="ref" href="#ref-8">[8]</a>.</li>
+    <li><b>Check <code>/context</code> and <code>/usage</code> when a session feels slow:</b> look at the <code>Prompt cache (main)</code> line and its <code>likely cause</code> hint (v2.1.260+) to spot accidental invalidations <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a>.</li>
+   </ul></div>
+  <div class="card"><span class="tag">On the Claude API</span><h3>Prompt &amp; cache design checklist</h3>
+   <ul>
+    <li><b>Order prompts static-to-dynamic (<code>tools</code> → <code>system</code> → <code>messages</code>):</b> place <code>cache_control</code> on the last block whose prefix stays identical across calls—never on a block that contains a changing timestamp or per-request user text <a class="ref" href="#ref-2">[2]</a>.</li>
+    <li><b>Put critical instructions at the start or end, never the middle:</b> primacy and recency positions resist Lost-in-the-Middle degradation and match the prefix layout prompt caching rewards <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-6">[6]</a>.</li>
+    <li><b>Start with automatic caching, then add explicit breakpoints when needed:</b> use up to 4 explicit breakpoints when sections change at different cadences or a single turn adds 20+ blocks (past the 20-block lookback window) <a class="ref" href="#ref-2">[2]</a>.</li>
+    <li><b>Default to 5-minute TTL for active traffic; reserve 1-hour TTL for idle gaps:</b> hits refresh the 5-minute clock for free at 1.25× write cost vs. 2× for 1-hour; when mixing both, put 1-hour breakpoints before 5-minute ones <a class="ref" href="#ref-2">[2]</a>.</li>
+    <li><b>Freeze <code>tools</code>, serialize JSON deterministically, and stagger fan-outs:</b> avoid mutating tool definitions mid-session (use deferred tool search or mid-conversation <code>role: "system"</code> messages where supported), keep <code>tool_use</code> JSON key order stable, and let the first request's response start before sending parallel siblings <a class="ref" href="#ref-2">[2]</a>.</li>
+   </ul></div>
+ </div>
+</div></section>
+
+<section class="band" id="try-it"><div class="wrap">
+ <h2>Try it yourself: inspect your context and cache hit rate</h2>
+ <p>Inside any interactive Claude Code session, two built-in commands show live context and cache numbers without leaving the terminal <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a>:</p>
+ <ul>
+  <li><code>/context</code>: live token breakdown by category (system prompt, <code>CLAUDE.md</code>, auto memory, tools, messages) with optimization hints <a class="ref" href="#ref-4">[4]</a>.</li>
+  <li><code>/usage</code>: includes a <code>Prompt cache (main)</code> line (v2.1.251+) with hit ratio, miss count, warm status, and—on v2.1.260+—the likely cause of the last miss (such as <code>likely cause: tool definitions changed</code>) <a class="ref" href="#ref-3">[3]</a>.</li>
+ </ul>
+ <p>To reproduce our live cache-hit vs. model-switch vs. 5m/1h TTL test in a scratch directory <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-7">[7]</a>:</p>
+ <div class="sh"><pre>mkdir cache-lab &amp;&amp; cd cache-lab &amp;&amp; git init -q
+python3 -c 'open("sample.py","w").write("\n".join(f"module_{i:03d}: def compute_metric_{i:03d}(x): return x * {i} + 42" for i in range(1,181))+"\n")'
+
+# 1. Cold start + file read on Sonnet
+CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 claude -p "Read sample.py and tell me the number on module_090 in one short sentence." \
+  --model sonnet --setting-sources project --strict-mcp-config --tools Read --allowedTools Read \
+  --output-format json &gt; t1.json
+SID=$(jq -r .session_id t1.json)
+
+# 2. Warm resume on the same model (watch cache_read_input_tokens jump)
+CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 claude -p "Without re-reading any file, what is the number on module_120?" \
+  --resume "$SID" --model sonnet --setting-sources project --strict-mcp-config --tools Read --allowedTools Read \
+  --output-format json &gt; t2.json
+
+# 3. Resume with a model switch (watch cache_creation_input_tokens spike)
+CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 claude -p "Without re-reading any file, what is the number on module_150?" \
+  --resume "$SID" --model opus --setting-sources project --strict-mcp-config --tools Read --allowedTools Read \
+  --output-format json &gt; t3.json
+
+# 4. Compare 5m vs default 1h write buckets in usage.cache_creation
+FORCE_PROMPT_CACHING_5M=1 claude -p "hello" --model sonnet --output-format json | jq .usage.cache_creation
+claude -p "hello" --model sonnet --output-format json | jq .usage.cache_creation</pre><button>Copy</button></div>
+</div></section>
+
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://platform.claude.com/docs/en/build-with-claude/context-windows">Context windows (Claude API)</a><span>Window sizes by model (200k vs. 1M), thinking block retention, context awareness tags, and overflow behavior.</span></li>
+  <li><a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Prompt caching (Claude API)</a><span>Automatic caching, explicit breakpoints, the 20-block lookback window, invalidation table, pricing, and mixed TTL math.</span></li>
+  <li><a href="https://code.claude.com/docs/en/context-window">Explore the context window (Claude Code)</a><span>Interactive session timeline, what loads before you type, what survives <code>/compact</code>, and <code>/context</code>.</span></li>
+  <li><a href="https://code.claude.com/docs/en/prompt-caching">How Claude Code uses prompt caching</a><span>Prefix layers, actions that break vs. keep the cache, 5m vs. 1h buckets, subagents, forks, and <code>/usage</code>.</span></li>
+  <li><a href="https://arxiv.org/abs/2307.03172">Lost in the Middle (Liu et al.)</a><span>The primary study documenting U-shaped primacy/recency recall and middle-context degradation in long contexts.</span></li>
+  <li><a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Effective context engineering for AI agents</a><span>Anthropic's breakdown of context rot, <code>n²</code> pairwise attention, and curating high-signal context.</span></li>
+  <li><a href="../subagents-in-claude-code-and-kiro/">Subagents and custom agents</a><span>Measured tradeoff: keeping noisy logs out of main context vs. paying for a subagent's cold 5-minute cache.</span></li>
+  <li><a href="../the-layers-of-an-agent-harness/">The layers of an agent harness</a><span>How instructions, skills, subagents, hooks, and MCP servers each spend your context budget.</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Anthropic, Claude API "Context windows": How the context window works (progressive accumulation, context rot, cached tokens still occupy the window); Context window sizes by model (200k vs. 1M, 128k max output, 100 vs. 600 image/PDF limit, Haiku 5.5 over-100k pricing); The context window with thinking (preserved vs. stripped thinking blocks by model); Manage context with compaction (server-side compaction, context editing); Context window overflow behavior (HTTP 400 vs. <code>model_context_window_exceeded</code>). Read 6 December 2026. https://platform.claude.com/docs/en/build-with-claude/context-windows</li>
+  <li id="ref-2">Anthropic, Claude API "Prompt caching": How prompt caching works (prefix order <code>tools</code>, <code>system</code>, <code>messages</code>; TTL measured from request start; free refresh on hit); Pricing (1.25× 5m write, 2× 1h write, 0.1× standard read, 0.05× on Opus/Sonnet 5.5, 0.025× on Fable/Mythos 5.1–5.2); Automatic caching (including Bedrock legacy exception); Explicit cache breakpoints (three core principles, 20-block lookback window, consecutive tool block grouping, timestamp trap, up to 4 breakpoints); Cache limitations (512 / 1,024 / 2,048 / 4,096 minimums by model; concurrent request start rule); What invalidates the cache (invalidation matrix and mid-conversation <code>role: "system"</code> messages); Tracking cache performance (<code>total_input_tokens</code> formula); Cache storage and sharing (organization and workspace isolation); 1-hour cache duration and Mixing different TTLs (A/B/C billing positions; cache hits exempt from input rate limit). Read 6 December 2026. https://platform.claude.com/docs/en/build-with-claude/prompt-caching</li>
+  <li id="ref-3">Anthropic, Claude Code "How Claude Code uses prompt caching": How the cache is organized (system prompt, project context, conversation; model and effort level); Where the cache lives (providers and LLM gateway <code>cache_control</code> pitfalls); Actions that invalidate the cache (model switch, effort level exceptions, fast mode, MCP tool search deferred vs. upfront, plugins, bare tool deny, compaction, image batch eviction, upgrades); Actions that keep the cache (disk edits, <code>CLAUDE.md</code> edits, permission modes, output style, skills, <code>/recap</code>, <code>/rewind</code>); Cache lifetime (two TTL buckets, choosing TTL via settings/env vars and <code>FORCE_PROMPT_CACHING_5M=1</code>); Cache scope (machine, directory, git snapshot); Check cache performance (<code>/usage</code> <code>Prompt cache (main)</code> line and likely cause); Subagents and the cache (separate 5m cache vs. forks and workflow fan-out hold). Read 6 December 2026. https://code.claude.com/docs/en/prompt-caching</li>
+  <li id="ref-4">Anthropic, Claude Code "Explore the context window": What the timeline shows (illustrative 7,850-token startup breakdown); What survives compaction (table of re-injected vs. summarized items, 5-file / 5,000-token re-read cap, 5,000 / 25,000 skill budget, <code>SessionStart</code> <code>compact</code> hooks); When your context fills up (<code>/compact</code>, <code>/rewind</code>, <code>/autocompact</code>, <code>/clear</code>, subagents); Check your own session (<code>/context</code>). Read 6 December 2026. https://code.claude.com/docs/en/context-window</li>
+  <li id="ref-5">Nelson F. Liu, Kevin Lin, John Hewitt, Ashwin Paranjape, Michele Bevilacqua, Fabio Petroni, and Percy Liang, "Lost in the Middle: How Language Models Use Long Contexts," arXiv:2307.03172 (multi-document question answering and key-value retrieval showing highest performance at the beginning or end of the input context and significant degradation in the middle, even for explicitly long-context models). Read 6 December 2026. https://arxiv.org/abs/2307.03172</li>
+  <li id="ref-6">Anthropic Engineering, "Effective context engineering for AI agents," 29 September 2025: context rot in needle-in-a-haystack benchmarks, transformer <code>n²</code> pairwise attention relationships for <code>n</code> tokens, and training-data distribution bias toward shorter sequences. Read 6 December 2026. https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents</li>
+  <li id="ref-7">What we checked. Run on 6 December 2026 on an Apple Silicon Mac (macOS 27.2.1) with Claude Code 2.1.337 (<code>claude --version</code>), using <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 claude -p --setting-sources project --strict-mcp-config --tools Read --allowedTools Read --output-format stream-json --verbose</code> in fresh git repositories under <code>/tmp</code> (assistant events deduplicated by <code>message.id</code>; incremental turn cost computed as the delta of Claude Code's cumulative list-price <code>total_cost_usd</code>). (1) Turn 1 cold start + reading a 180-line, 15,372-byte <code>sample.py</code> on <code>claude-sonnet-5-5</code>: Req 1 used 3,449 total input (1,669 cache read, 1,778 1h cache write, 2 tail input); Req 2 used 10,003 total input (3,447 cache read, 6,554 1h cache write, 2 tail input); Turn 1 list cost $0.034908. (2) Turn 2 via <code>--resume</code> on <code>claude-sonnet-5-5</code>: 10,064 total input (10,001 cache read = 99.4% hit rate, 59 1h cache write, 4 tail input); cumulative cost $0.036542 (incremental $0.001634, 21× cheaper than Turn 1). (3) Turn 3 via <code>--resume</code> switching to <code>claude-opus-5-5</code>: 10,176 total input (1,670 cache read on Opus's static base, 8,504 1h cache write rewriting the project and file history, 2 tail input); cumulative cost $0.105696 (incremental $0.069154, 42× Turn 2). (4) Cold single-turn 5m vs. 1h TTL on <code>claude-sonnet-5-5</code> with prompt <code>"Reply with the single word OK."</code>: with <code>FORCE_PROMPT_CACHING_5M=1</code>, 3,423 total input (1,669 read, 1,752 <code>ephemeral_5m_input_tokens</code>, 0 <code>ephemeral_1h_input_tokens</code>, 2 tail), list cost $0.004591; default 1h in a separate fresh repo, 3,388 total input (1,669 read, 0 5m, 1,717 1h, 2 tail), list cost $0.007079 (+54%). Not checked live: raw Messages API calls with explicit breakpoints or mixed 1h/5m TTLs, 20-block lookback boundary overflow, Amazon Bedrock / Google Cloud / Microsoft Foundry caches, LLM gateways, <code>/compact</code> and <code>/rewind</code> live runs, extended thinking block stripping, or Lost-in-the-Middle accuracy benchmarks (cited from Liu et al. and Anthropic).</li>
+  <li id="ref-8">Anthropic, Claude Code "Model configuration": Default auto-compact thresholds; Compaction near 400K on a 1M model (<code>auto</code> tuned to 400K, compacting near 367K tokens; <code>/autocompact 1M</code> compacts near 967K). Read 6 December 2026. https://code.claude.com/docs/en/model-config</li>
+ </ol>
+</div></section>
+
+<footer class="band alt"><div class="wrap">
+ <p>Sources: <a href="https://platform.claude.com/docs/en/build-with-claude/context-windows">Claude API context windows</a> · <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Claude API prompt caching</a> · <a href="https://code.claude.com/docs/en/context-window">Claude Code context window</a> · <a href="https://code.claude.com/docs/en/prompt-caching">Claude Code prompt caching</a> · <a href="https://arxiv.org/abs/2307.03172">Liu et al. (Lost in the Middle)</a> · our own tests in Claude Code 2.1.337 · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../subagents-in-claude-code-and-kiro/"><small>AI › Agent harnesses</small><b>Subagents and custom agents: context isolation and what it costs</b><span>Subagents in Claude Code and custom agents in Kiro keep verbose tool output out of your main conversation—at the price of a separate cold-start prefix and coordination turns. How both tools isolate context, enforce permissions and handle prompt caches, plus live token measurements in Claude Code.</span></a><a class="xp-card" href="../the-layers-of-an-agent-harness/"><small>AI › Agent harnesses</small><b>The layers of an agent harness: which feature to use when</b><span>Always-on, on-demand, isolated, event-driven, external and packaged: the six layers you add to Claude Code or Kiro, which one fits which job, and what each one cost in input tokens when we measured it.</span></a><a class="xp-card" href="../what-an-agent-harness-does/"><small>AI › Agent harnesses</small><b>What an agent harness does: the loop, tools, permissions, sandbox and context</b><span>A coding agent is a model plus a harness: the program that runs the loop, provides tools, checks permissions, sandboxes commands and decides what the model sees. Claude Code and Kiro side by side, cited to their docs.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/ai/generative-ai/models/">AI › Generative AI › Models</a><a href="../topics/ai/agent-harnesses/">AI › Agent harnesses</a><a href="../topics/ai/agent-harnesses/claude-code/">AI › Agent harnesses › Claude Code</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/llm/">llm</a><a href="../tags/cli/">cli</a><a href="../tags/deep-dive/">deep-dive</a></p></div>
+<div><h2>About</h2><p>Writer: Gemini 4 Neon · Editor: Shayne Meyer · Updated December 6, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>
