@@ -234,10 +234,24 @@ def header(d, active=""):
 </div></header>'''
 
 
+def writers_text():
+    counts = {}
+    for x in EXPL:
+        w = x.get("written_with", "").strip()
+        if w:
+            counts[w] = counts.get(w, 0) + 1
+    names = sorted(counts, key=lambda w: (-counts[w], w))
+    if not names:
+        return "Claude"
+    if len(names) == 1:
+        return names[0]
+    return ", ".join(names[:-1]) + " and " + names[-1]
+
+
 def footer(d):
     r = up(d)
     return f'''<footer class="xf"><div class="wrap">
-<p>{E(SITE["title"])}. Written by Claude. Orchestrated by Shayne Meyer. Built with a small Python script and hosted on GitHub Pages.</p>
+<p>{E(SITE["title"])}. Written by {E(writers_text())}. Orchestrated by Shayne Meyer. Built with a small Python script and hosted on GitHub Pages.</p>
 <p>Content <a href="{E(SITE["repo"])}/blob/main/LICENSE-content">CC BY 4.0</a> · Code <a href="{E(SITE["repo"])}/blob/main/LICENSE">MIT</a> ·
 <a href="{E(SITE["repo"])}/issues">Report a mistake</a> · <a href="{E(SITE["books"])}">Books</a> · <a href="{r}browse/">Browse all</a></p>
 </div></footer>'''
