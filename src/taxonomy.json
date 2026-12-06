@@ -206,7 +206,8 @@
         "claude-code-and-kiro-side-by-side",
         "the-layers-of-an-agent-harness",
         "one-set-of-instructions-for-both-tools",
-        "skills-in-claude-code-and-kiro"
+        "skills-in-claude-code-and-kiro",
+        "subagents-in-claude-code-and-kiro"
       ]
     }
   },
