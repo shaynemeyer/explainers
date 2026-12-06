@@ -439,13 +439,15 @@ def tags():
 
 
 def series_pages():
+    """Write the series index and one page per series, skipping series with no published items."""
     d = 1
-    cards = "".join(series_card(sid, d) for sid in SERIES)
+    live_series = {sid: s for sid, s in SERIES.items() if s["items"]}
+    cards = "".join(series_card(sid, d) for sid in live_series)
     body = f'''<section class="phead"><div class="wrap"><nav class="bc"><a href="../">Home</a><i>›</i><span>Series</span></nav>
 <h1>Series</h1><p class="lead">Explainers meant to be read in order.</p></div></section>
 <section class="band"><div class="wrap"><div class="grid">{cards}</div></div></section>'''
     write("series/index.html", page(d, f'Series · {SITE["short"]}', body, "series/"))
-    for sid, s in SERIES.items():
+    for sid, s in live_series.items():
         d = 2
         items = [BY_SLUG[i] for i in s["items"] if i in BY_SLUG]
         steps = "".join(f'<li><span class="step">{n + 1}</span>{card(x, d)}</li>' for n, x in enumerate(items))
