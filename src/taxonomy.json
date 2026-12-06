@@ -186,7 +186,8 @@
       "blurb": "What sits between you and the model in a coding agent: the loop, tools, permissions, sandbox and context, then MCP, project memory and Kiro's specs.",
       "items": [
         "what-an-agent-harness-does",
-        "mcp-explained"
+        "mcp-explained",
+        "how-claude-code-remembers"
       ]
     }
   },

@@ -1,0 +1,22 @@
+{
+  "title": "How Claude Code remembers your project: CLAUDE.md, AGENTS.md and auto memory",
+  "summary": "Each Claude Code session starts fresh. How CLAUDE.md files, AGENTS.md and auto memory carry your project's instructions from one session to the next, what loads at launch and what waits, checked with a load-logging hook.",
+  "category": "ai/agent-harnesses/claude-code",
+  "also_in": [
+    "ai/agent-harnesses"
+  ],
+  "tags": [
+    "llm",
+    "cli",
+    "beginner"
+  ],
+  "related": [
+    "what-an-agent-harness-does",
+    "mcp-explained"
+  ],
+  "sequence": 3,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-06",
+  "draft": true
+}

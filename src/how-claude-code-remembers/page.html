@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How Claude Code Remembers Your Project: CLAUDE.md, AGENTS.md and Auto Memory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites a numbered reference, our own load logs shown
+   LAYOUT: short answer, scopes and load order, watch it load, AGENTS.md, auto memory, writing instructions, try it */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:20ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.os{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;font:13.5px/1.5 "JetBrains Mono",monospace;white-space:pre;overflow-x:auto;color:var(--ink)}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+.steps{list-style:none;padding:0;margin:14px 0 0;counter-reset:s}
+.steps>li{position:relative;padding:12px 0 12px 52px;border-bottom:1px solid var(--line);max-width:none;counter-increment:s}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:12px;width:36px;height:36px;border-radius:50%;background:var(--or);color:#10223a;font:700 16px Outfit;display:grid;place-items:center}
+.steps h3{margin:4px 0 4px}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:24%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.card .out{margin-top:8px}
+.out .hl{background:var(--or);color:#10223a;border-radius:3px;padding:0 2px}
+.feat{margin:18px 0 6px}.feat svg{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>How Claude Code remembers your project</h1>
+   <p>"Each Claude Code session begins with a fresh context window." Two things carry knowledge from one session to the next: <b>CLAUDE.md files</b>, which you write, and <b>auto memory</b>, notes Claude writes for itself <a class="ref" href="#ref-1">[1]</a>.</p>
+   <p>This page shows where those files live, what loads at launch and what waits until it's needed, and how a repository that already has an <code>AGENTS.md</code> fits in. We checked the loading rules by running Claude Code 2.1.337 against a test repo and against this site's own repo <a class="ref" href="#ref-2">[2]</a>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 440 300" role="img" aria-label="At session start, two sources feed Claude's context. You write: managed CLAUDE.md, your user CLAUDE.md, the project's CLAUDE.md or AGENTS.md, and CLAUDE.local.md. Claude writes: the MEMORY.md index, of which the first 200 lines or 25KB load. Memory topic files are read on demand, not at start.">
+    <g font-family="Inter" font-size="13" text-anchor="middle">
+     <rect x="10" y="10" width="420" height="60" rx="16" fill="#10223a"/>
+     <text x="220" y="46" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="17">Context at session start</text>
+     <path d="M112 100 V74 M328 100 V74" stroke="#10223a" stroke-width="2.5"/>
+     <path d="M104 82 L112 72 L120 82 M320 82 L328 72 L336 82" fill="none" stroke="#10223a" stroke-width="2.5"/>
+     <text x="112" y="118" fill="#10223a" font-family="Outfit" font-weight="700" font-size="15">You write</text>
+     <text x="328" y="118" fill="#10223a" font-family="Outfit" font-weight="700" font-size="15">Claude writes</text>
+     <rect x="20" y="130" width="184" height="34" rx="8" fill="#e3f3fc"/><text x="112" y="152" fill="#10223a">Managed CLAUDE.md</text>
+     <rect x="20" y="172" width="184" height="34" rx="8" fill="#e3f3fc"/><text x="112" y="194" fill="#10223a">~/.claude/CLAUDE.md</text>
+     <rect x="20" y="214" width="184" height="34" rx="8" fill="#e3f3fc"/><text x="112" y="236" fill="#10223a">CLAUDE.md or AGENTS.md</text>
+     <rect x="20" y="256" width="184" height="34" rx="8" fill="#e3f3fc"/><text x="112" y="278" fill="#10223a">CLAUDE.local.md</text>
+     <rect x="236" y="130" width="184" height="56" rx="8" fill="#ff7a1a"/><text x="328" y="153" fill="#10223a" font-weight="600">MEMORY.md index</text><text x="328" y="173" fill="#10223a" font-size="12">first 200 lines or 25KB</text>
+     <rect x="236" y="214" width="184" height="76" rx="8" fill="#ffffff" stroke="#10223a" stroke-width="2" stroke-dasharray="5 4"/><text x="328" y="242" fill="#10223a" font-weight="600">Topic files</text><text x="328" y="262" fill="#10223a" font-size="12">read on demand,</text><text x="328" y="279" fill="#10223a" font-size="12">not at start</text>
+    </g>
+   </svg>
+   <figcaption>Scopes and limits from the Claude Code memory docs <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Use CLAUDE.md to tell Claude how to work. Auto memory lets Claude learn from your corrections without you writing anything <a class="ref" href="#ref-1">[1]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 250" role="img" aria-label="Two cards. CLAUDE.md files: you write them; they hold instructions and rules; scope is project, user or organization; they load in every session. Auto memory: Claude writes it; it holds learnings and patterns; scope is per repository, shared across worktrees; the first 200 lines or 25KB of MEMORY.md load in sessions with auto memory on.">
+   <g font-family="Inter" text-anchor="middle">
+    <rect x="6" y="6" width="364" height="238" rx="14" fill="#10223a" stroke="#4fb3e8" stroke-width="2"/>
+    <rect x="390" y="6" width="364" height="238" rx="14" fill="#10223a" stroke="#4fb3e8" stroke-width="2"/>
+    <g font-family="Outfit" font-weight="700" font-size="22" fill="#ffffff"><text x="188" y="46">CLAUDE.md files</text><text x="572" y="46">Auto memory</text></g>
+    <rect x="98" y="62" width="180" height="40" rx="20" fill="#e3f3fc"/><text x="188" y="88" font-size="16" font-weight="700" fill="#10223a">you write it</text>
+    <rect x="482" y="62" width="180" height="40" rx="20" fill="#ff7a1a"/><text x="572" y="88" font-size="16" font-weight="700" fill="#10223a">Claude writes it</text>
+    <g font-size="14" fill="#e6eef7">
+     <text x="188" y="134">Holds: instructions and rules</text>
+     <text x="188" y="164">Scope: project, user or organization</text>
+     <text x="188" y="194">Loads: every session</text>
+     <text x="572" y="134">Holds: learnings and patterns</text>
+     <text x="572" y="164">Scope: one repository, all its worktrees</text>
+     <text x="572" y="194">Loads: first 200 lines or 25KB</text>
+     <text x="572" y="214">of MEMORY.md, when it's on</text>
+    </g>
+   </g>
+  </svg>
+  <figcaption class="cap">From the comparison table in the memory docs <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+ </figure>
+ <div class="callout"><b>Both are context, not configuration.</b> "Claude treats CLAUDE.md files and auto memory as context. They aren't enforced configuration." CLAUDE.md content "is delivered as a user message after the system prompt." To block an action no matter what Claude decides, use a hook or a permission rule <a class="ref" href="#ref-1">[1]</a>.</div>
+</div></section>
+
+<section class="band alt" id="where-files-live"><div class="wrap">
+ <h2>Where CLAUDE.md files live</h2>
+ <p>There are four scopes. The docs list them "from broadest scope to most specific, so a project instruction appears in context after a user instruction" <a class="ref" href="#ref-1">[1]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 236" role="img" aria-label="Four stacked layers, from broadest to most specific. Managed policy: everyone on the machine, read first. User: only you, every project. Project: your team, through git. Local: only you, this project, read last. Later layers are added after earlier ones, not in place of them.">
+   <g font-family="Inter" font-size="14">
+    <rect x="6" y="6" width="600" height="50" rx="10" fill="#10223a"/><text x="24" y="37" fill="#ffffff" font-weight="600">Managed policy</text><text x="588" y="37" fill="#e6eef7" text-anchor="end">everyone on the machine</text>
+    <rect x="46" y="64" width="560" height="50" rx="10" fill="#4fb3e8"/><text x="64" y="95" fill="#10223a" font-weight="600">User  ~/.claude/CLAUDE.md</text><text x="588" y="95" fill="#10223a" text-anchor="end">only you, every project</text>
+    <rect x="86" y="122" width="520" height="50" rx="10" fill="#e3f3fc" stroke="#4fb3e8" stroke-width="2"/><text x="104" y="153" fill="#10223a" font-weight="600">Project  ./CLAUDE.md</text><text x="588" y="153" fill="#10223a" text-anchor="end">your team, through git</text>
+    <rect x="126" y="180" width="480" height="50" rx="10" fill="#ff7a1a"/><text x="144" y="211" fill="#10223a" font-weight="600">Local  ./CLAUDE.local.md</text><text x="588" y="211" fill="#10223a" text-anchor="end">only you, this project</text>
+    <path d="M660 14 V214" stroke="currentColor" stroke-width="2.5"/><path d="M651 204 L660 218 L669 204" fill="none" stroke="currentColor" stroke-width="2.5"/>
+    <text x="680" y="30" fill="currentColor" font-weight="600">read first</text>
+    <text x="680" y="118" fill="currentColor">all added</text><text x="680" y="136" fill="currentColor">together</text>
+    <text x="680" y="222" fill="currentColor" font-weight="600">read last</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Scopes and order from "Choose where to put CLAUDE.md files" and "How CLAUDE.md files load" <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+ </figure>
+ <table class="cmp">
+  <thead><tr><th>Scope</th><th>Location</th><th>Shared with</th></tr></thead>
+  <tbody>
+   <tr><td>Managed policy</td><td data-h="Location">macOS: <code>/Library/Application Support/ClaudeCode/CLAUDE.md</code>; Linux and WSL: <code>/etc/claude-code/CLAUDE.md</code>; Windows: <code>C:\Program Files\ClaudeCode\CLAUDE.md</code></td><td data-h="Shared with">Everyone on the machine</td></tr>
+   <tr><td>User</td><td data-h="Location"><code>~/.claude/CLAUDE.md</code></td><td data-h="Shared with">Only you, in every project</td></tr>
+   <tr><td>Project</td><td data-h="Location"><code>./CLAUDE.md</code> or <code>./.claude/CLAUDE.md</code></td><td data-h="Shared with">Your team, through source control</td></tr>
+   <tr><td>Local</td><td data-h="Location"><code>./CLAUDE.local.md</code> (add it to <code>.gitignore</code>)</td><td data-h="Shared with">Only you, in this project</td></tr>
+  </tbody>
+ </table>
+ <p class="cap">From "Choose where to put CLAUDE.md files" <a class="ref" href="#ref-1">[1]</a>.</p>
+ <p>Files don't override each other: "All discovered files are concatenated into context." Up the directory tree, content runs from the filesystem root down to where you started Claude, so "instructions closer to where you launched Claude are read last." In each directory, <code>CLAUDE.local.md</code> comes after <code>CLAUDE.md</code> <a class="ref" href="#ref-1">[1]</a>. If two instructions contradict each other, "Claude may pick one arbitrarily" <a class="ref" href="#ref-1">[1]</a>.</p>
+
+ <div class="diag"><div class="bar"><b>What loads at launch, and what waits</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">flowchart LR
+  subgraph launch["At launch, in context order"]
+    direction TB
+    A["Managed CLAUDE.md"] --> B["~/.claude/CLAUDE.md
+and ~/.claude/rules/"]
+    B --> C["CLAUDE.md files in
+directories above"]
+    C --> D["./CLAUDE.md, its @imports,
+and rules without paths"]
+    D --> E["./CLAUDE.local.md"]
+  end
+  M["Also at launch:
+first 200 lines or 25KB of MEMORY.md"]
+  subgraph later["Later, on demand"]
+    direction TB
+    F["Subdirectory CLAUDE.md:
+when Claude reads, writes or edits a file there"]
+    G["Rules with paths:
+when Claude works on a matching file"]
+    H["Memory topic files:
+when Claude reads them"]
+  end
+  launch --> later
+  M --> later</pre></div>
+ </div>
+ <p class="cap">Sources: load order, on-demand loading, rules and auto memory in the memory docs <a class="ref" href="#ref-1">[1]</a>. The docs don't say where <code>MEMORY.md</code> sits in that order, so it is drawn apart.</p>
+
+ <h3>Imports, rules and comments</h3>
+ <ul>
+  <li><b><code>@path</code> imports</b> pull another file in. Relative paths resolve from the importing file, and imports can nest "with a maximum depth of four hops." Imports help organize a file "but don't reduce its context cost" <a class="ref" href="#ref-1">[1]</a>.</li>
+  <li><b><code>.claude/rules/*.md</code></b> splits instructions by topic. A rule with <code>paths:</code> frontmatter loads only when Claude works with a matching file; without it, the rule loads at launch "with the same priority as <code>.claude/CLAUDE.md</code>" <a class="ref" href="#ref-1">[1]</a>.</li>
+  <li><b>HTML comments</b> in CLAUDE.md "are stripped before the content is injected into Claude's context," so you can leave notes for people at no token cost <a class="ref" href="#ref-1">[1]</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="watch-it-load"><div class="wrap">
+ <h2>Watching it load</h2>
+ <p>To check these rules, we built a small repo where each instruction file holds one marker line. Then we asked Claude to repeat every marker it could see. An <code>InstructionsLoaded</code> hook logged each file as it loaded. The hook "fires when a <code>CLAUDE.md</code> or <code>.claude/rules/*.md</code> file is loaded into context," with a <code>load_reason</code> for each <a class="ref" href="#ref-3">[3]</a>.</p>
+ <div class="two" style="grid-template-columns:minmax(0,1fr)">
+  <div class="card"><span class="tag">The test repo</span>
+<div class="out">parent/CLAUDE.md          PARENT-7
+parent/repo/
+  CLAUDE.md               @AGENTS.md, CLAUDE-3,
+                          and HIDDEN-6 in a comment
+  AGENTS.md               AGENTS-5
+  CLAUDE.local.md         LOCAL-9
+  .claude/rules/api.md    paths: src/api/**  API-4
+  src/api/handler.ts
+  src/web/CLAUDE.md       WEB-8
+  src/web/page.ts</div></div>
+  <div class="card"><span class="tag">Hook log, trimmed</span>
+<div class="out">file                   load_reason
+CLAUDE.md (parent)     session_start
+repo/CLAUDE.md         session_start
+repo/AGENTS.md         include
+repo/CLAUDE.local.md   session_start
+<span class="hl">.claude/rules/api.md   path_glob_match</span>
+<span class="hl">src/web/CLAUDE.md      nested_traversal</span></div>
+   <p class="cap">The two highlighted lines appear only after Claude reads <code>handler.ts</code> and <code>page.ts</code> <a class="ref" href="#ref-2">[2]</a>.</p></div>
+ </div>
+ <div class="diag"><div class="bar"><b>One session, step by step</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d2">sequenceDiagram
+  participant CC as Claude Code
+  participant M as Model
+  Note over CC: Launch: parent CLAUDE.md, repo CLAUDE.md, AGENTS.md (include), CLAUDE.local.md
+  CC->>M: Instructions, then your prompt
+  M->>CC: Read src/api/handler.ts
+  Note over CC: rules/api.md matches (path_glob_match)
+  CC->>M: handler.ts, plus the API rule
+  M->>CC: Read src/web/page.ts
+  Note over CC: src/web/CLAUDE.md (nested_traversal)
+  CC->>M: page.ts, plus the web CLAUDE.md</pre></div>
+ </div>
+ <p class="cap">Sources: our runs with Claude Code 2.1.337 <a class="ref" href="#ref-2">[2]</a>; load reasons from the hooks reference <a class="ref" href="#ref-3">[3]</a>. How the rule text is attached to the reply isn't shown here: we only checked that the model could quote it afterward.</p>
+ <p>What we saw <a class="ref" href="#ref-2">[2]</a>:</p>
+ <ul>
+  <li>With no tools, Claude quoted PARENT-7, CLAUDE-3, AGENTS-5 and LOCAL-9: the parent folder's file, the import and the local file all loaded at launch.</li>
+  <li>It did not quote HIDDEN-6, so the HTML comment was stripped, as documented <a class="ref" href="#ref-1">[1]</a>.</li>
+  <li>API-4 and WEB-8 appeared only after Claude read a file in <code>src/api/</code> and <code>src/web/</code>.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="agents-md"><div class="wrap">
+ <h2>AGENTS.md: one file for every agent</h2>
+ <p><code>AGENTS.md</code> is "a markdown file of project instructions you write for AI coding agents" <a class="ref" href="#ref-4">[4]</a>. Claude Code v2.1.277 and later can read it as your project instructions, with no <code>CLAUDE.md</code> needed. By default the rule is either-or <a class="ref" href="#ref-1">[1]</a>:</p>
+ <div class="diag"><div class="bar"><b>Which file does Claude read? (default setting)</b><button class="btn" data-copy="d3">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d3">flowchart LR
+  Q1{"Any CLAUDE.md
+here or above?"}
+  Q1 -- No --> R1["Reads AGENTS.md"]
+  Q1 -- Yes --> Q2{"Does it import
+@AGENTS.md?"}
+  Q2 -- Yes --> R2["Reads CLAUDE.md,
+with AGENTS.md
+through the import"]
+  Q2 -- No --> R3["Reads CLAUDE.md only.
+AGENTS.md is ignored"]</pre></div>
+ </div>
+ <p class="cap">From the AGENTS.md table and "When Claude Code reads AGENTS.md" in the memory docs <a class="ref" href="#ref-1">[1]</a>. For the first question, "any CLAUDE.md" means a <code>CLAUDE.md</code>, <code>.claude/CLAUDE.md</code> or <code>CLAUDE.local.md</code> in your working directory or a directory above it; your <code>~/.claude/CLAUDE.md</code> and a managed CLAUDE.md don't count. The <b>Project instructions</b> setting in <code>/config</code> can make Claude read both files, or only CLAUDE.md <a class="ref" href="#ref-1">[1]</a>.</p>
+
+ <div class="callout"><b>A <code>CLAUDE.local.md</code> hides your AGENTS.md.</b> It counts as a CLAUDE.md for this rule, so "adding one to keep your own uncommitted instructions in a project that relies on <code>AGENTS.md</code> stops Claude from reading <code>AGENTS.md</code> for you" <a class="ref" href="#ref-1">[1]</a>. We saw this: in a repo with only <code>AGENTS.md</code>, Claude quoted its marker. After we added a <code>CLAUDE.local.md</code>, it quoted only the local file's marker <a class="ref" href="#ref-2">[2]</a>.</div>
+
+ <h3>This site's repo</h3>
+ <p>This repo keeps its rules in <code>AGENTS.md</code>. Its <code>CLAUDE.md</code> is a single line that imports it:</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 210" role="img" aria-label="CLAUDE.md, one line: @AGENTS.md. Claude Code loads it at session start, then loads AGENTS.md through the import. AGENTS.md is 56 lines in seven sections: Language and Style; Git and Attribution; Building the Site; Organizing Explainers; Writing Explainers; Sourcing and Validation; Workflow for a New Explainer.">
+   <g font-family="Inter" font-size="14">
+    <rect x="6" y="50" width="220" height="110" rx="12" fill="#10223a" stroke="#4fb3e8" stroke-width="2"/>
+    <text x="116" y="84" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="19" text-anchor="middle">CLAUDE.md</text>
+    <rect x="40" y="100" width="152" height="34" rx="6" fill="#e3f3fc"/><text x="116" y="122" fill="#10223a" font-family="JetBrains Mono, monospace" text-anchor="middle">@AGENTS.md</text>
+    <path d="M232 105 H330" stroke="currentColor" stroke-width="2.5"/><path d="M320 96 L334 105 L320 114" fill="none" stroke="currentColor" stroke-width="2.5"/>
+    <text x="282" y="94" fill="currentColor" text-anchor="middle" font-weight="600">include</text>
+    <text x="116" y="186" fill="currentColor" text-anchor="middle">session_start</text>
+    <rect x="340" y="6" width="414" height="198" rx="12" fill="#e3f3fc" stroke="#4fb3e8" stroke-width="2"/>
+    <text x="360" y="38" fill="#10223a" font-family="Outfit" font-weight="700" font-size="19">AGENTS.md</text><text x="736" y="38" fill="#10223a" text-anchor="end">56 lines</text>
+    <g fill="#10223a">
+     <text x="360" y="70">Language and Style</text><text x="560" y="70">Writing Explainers</text>
+     <text x="360" y="100">Git and Attribution</text><text x="560" y="100">Sourcing and Validation</text>
+     <text x="360" y="130">Building the Site</text><text x="560" y="130">Workflow for a New</text>
+     <text x="360" y="160">Organizing Explainers</text><text x="560" y="160">Explainer</text>
+    </g>
+   </g>
+  </svg>
+  <figcaption class="cap">Section headings and line count from this repo's <code>AGENTS.md</code>; load reasons from our hook log <a class="ref" href="#ref-2">[2]</a>.</figcaption>
+ </figure>
+ <p>That is the "share one file with other coding tools" setup from the docs <a class="ref" href="#ref-1">[1]</a>. The hook log shows <code>CLAUDE.md</code> loading at <code>session_start</code>, then <code>AGENTS.md</code> with <code>load_reason</code> <code>include</code> and <code>CLAUDE.md</code> as its parent <a class="ref" href="#ref-2">[2]</a>.</p>
+ <p>Now that Claude Code reads <code>AGENTS.md</code> directly, is the import still needed? The docs say "you can leave it": it "never makes Claude read <code>AGENTS.md</code> twice," and it still works in sessions that can't read <code>AGENTS.md</code> directly, such as versions before v2.1.277 <a class="ref" href="#ref-1">[1]</a>. One more reason to keep it: <code>InstructionsLoaded</code> hooks don't fire for an <code>AGENTS.md</code> read directly, only for one that a <code>CLAUDE.md</code> imports <a class="ref" href="#ref-3">[3]</a>.</p>
+</div></section>
+
+<section class="band" id="auto-memory"><div class="wrap">
+ <h2>Auto memory: notes Claude keeps</h2>
+ <p>Auto memory is on by default in local sessions. Claude saves four kinds of note, recorded as a <code>type</code> field in each file's frontmatter <a class="ref" href="#ref-1">[1]</a>:</p>
+ <ul>
+  <li><code>user</code>: your role, expertise and working preferences</li>
+  <li><code>feedback</code>: corrections you give and approaches you confirm</li>
+  <li><code>project</code>: ongoing work, deadlines and decisions "that Claude can't derive from the code or git history"</li>
+  <li><code>reference</code>: where to find things outside the project, such as an issue tracker</li>
+ </ul>
+ <p>It skips anything it can derive from the code, and anything your CLAUDE.md already says <a class="ref" href="#ref-1">[1]</a>.</p>
+ <div class="diag"><div class="bar"><b>A memory, from correction to next session</b><button class="btn" data-copy="d4">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d4">sequenceDiagram
+  participant You
+  participant C as Claude
+  participant D as memory folder
+  Note over You,D: Session 1
+  You->>C: A correction, or ask it to remember something
+  C->>D: Write a topic file (type: feedback)
+  C->>D: Add one line to MEMORY.md
+  Note over D: Claude Code adds a modified timestamp
+  Note over You,D: Session 2
+  D->>C: First 200 lines or 25KB of MEMORY.md
+  C->>D: Read the topic file, when it's needed</pre></div>
+ </div>
+ <p class="cap">From "Auto memory," "How it works" and "View and edit with /memory" in the memory docs <a class="ref" href="#ref-1">[1]</a>. "Claude doesn't save something every session": it decides what is worth keeping <a class="ref" href="#ref-1">[1]</a>.</p>
+ <div class="two">
+  <div class="card"><h3>Where it lives</h3>
+   <p>Each project gets <code>~/.claude/projects/&lt;project&gt;/memory/</code>. The name comes from the git repository, so all worktrees and subfolders share it. It is "machine-local": not shared across machines or cloud environments <a class="ref" href="#ref-1">[1]</a>.</p>
+   <p><code>MEMORY.md</code> is an index, one line per memory. Only "the first 200 lines or 25KB" load at start; topic files are read "on demand" <a class="ref" href="#ref-1">[1]</a>.</p></div>
+  <div class="card"><h3>This repo's memory, trimmed</h3>
+<div class="out">memory/
+  MEMORY.md
+  explainers-sourcing-standard.md
+
+--- explainers-sourcing-standard.md
+name: explainers-sourcing-standard
+metadata:
+  type: <span class="hl">feedback</span>
+  modified: 2026-12-05T16:48:41.760Z
+
+Every claim in an explainer needs a
+numbered citation ...</div>
+   <p class="cap">Claude saved this after the editor corrected a draft. The <code>modified</code> field is the write time, which Claude Code adds <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</p></div>
+ </div>
+ <p>To see or edit what Claude saved, run <code>/memory</code> and open the auto memory folder; it's all plain markdown. To turn auto memory off, use the toggle in <code>/memory</code>, set <code>autoMemoryEnabled</code> to <code>false</code>, or set <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1</code> <a class="ref" href="#ref-1">[1]</a>. We didn't run <code>/memory</code> for this page; it is interactive <a class="ref" href="#ref-2">[2]</a>.</p>
+</div></section>
+
+<section class="band alt" id="write-good-instructions"><div class="wrap">
+ <h2>Writing instructions that stick</h2>
+ <p>First decide whether the instruction belongs in CLAUDE.md at all. The docs say to keep CLAUDE.md to "facts Claude should hold in every session" <a class="ref" href="#ref-1">[1]</a>.</p>
+ <div class="diag"><div class="bar"><b>Where should this instruction go?</b><button class="btn" data-copy="d5">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d5">flowchart LR
+  Q1{"Must it
+always happen?"} -- Yes --> H["Hook, or a
+permission rule"]
+  Q1 -- No --> Q2{"Only part of
+the codebase?"}
+  Q2 -- Yes --> P["Rule with
+paths: frontmatter"]
+  Q2 -- No --> Q3{"A multi-step
+procedure?"}
+  Q3 -- Yes --> K["Skill"]
+  Q3 -- No --> Q4{"Just
+for you?"}
+  Q4 -- Yes --> L["CLAUDE.local.md or
+~/.claude/CLAUDE.md"]
+  Q4 -- No --> C["Project CLAUDE.md
+or AGENTS.md"]</pre></div>
+ </div>
+ <p class="cap">From "When to add to CLAUDE.md," the scopes table, "Manage CLAUDE.md for large teams" and "Claude isn't following my CLAUDE.md" in the memory docs <a class="ref" href="#ref-1">[1]</a>. The order of the questions is ours; the docs don't give a flowchart.</p>
+ <div class="os">
+  <div class="card"><span class="tag">Size</span><h3>Under 200 lines</h3><p>"Target under 200 lines per CLAUDE.md file. Longer files consume more context and reduce adherence." Move instructions for part of the codebase into path-scoped rules <a class="ref" href="#ref-1">[1]</a>. This repo's <code>AGENTS.md</code> is 56 lines <a class="ref" href="#ref-2">[2]</a>.</p></div>
+  <div class="card"><span class="tag">Specific</span><h3>Concrete enough to check</h3><p>"Use 2-space indentation" instead of "Format code properly"; "Run <code>npm test</code> before committing" instead of "Test your changes" <a class="ref" href="#ref-1">[1]</a>.</p></div>
+  <div class="card"><span class="tag">When to add</span><h3>The second time</h3><p>Add a line when "Claude makes the same mistake a second time," or when you type the same correction you typed last session <a class="ref" href="#ref-1">[1]</a>.</p></div>
+  <div class="card"><span class="tag rec">Enforce</span><h3>Must-haves go elsewhere</h3><p>For something that must happen at a fixed point, such as before every commit, "write it as a hook instead." Managed settings such as <code>permissions.deny</code> are "enforced by the client regardless of what Claude decides to do" <a class="ref" href="#ref-1">[1]</a>.</p></div>
+ </div>
+ <p>After <code>/compact</code>, the project-root CLAUDE.md is re-read from disk; nested CLAUDE.md files and path-scoped rules load again on demand. An instruction given only in chat is lost <a class="ref" href="#ref-1">[1]</a>. That is the case for writing it down.</p>
+</div></section>
+
+<section class="band" id="try-it"><div class="wrap">
+ <h2>Try it yourself</h2>
+ <p>This makes a throwaway repo with a CLAUDE.md that imports AGENTS.md and a path-scoped rule. It runs one non-interactive session that logs each instruction file as it loads. <code>--settings</code> takes inline JSON, <code>--tools</code> limits Claude to the Read tool, and <code>--allowedTools</code> lets it read without asking <a class="ref" href="#ref-5">[5]</a>.</p>
+ <div class="sh"><pre>cd "$(mktemp -d)" &amp;&amp; git init -q
+printf '@AGENTS.md\n\nClaude marker: CLAUDE-3\n' &gt; CLAUDE.md
+printf 'Agents marker: AGENTS-5\n' &gt; AGENTS.md
+mkdir -p .claude/rules src/api
+printf -- '---\npaths:\n  - "src/api/**"\n---\nAPI rule marker: API-4\n' &gt; .claude/rules/api.md
+printf 'export const h = 1;\n' &gt; src/api/handler.ts
+claude -p "Read src/api/handler.ts, then list every line in your context that contains the word marker." \
+  --tools Read --allowedTools Read &lt; /dev/null \
+  --settings '{"hooks":{"InstructionsLoaded":[{"hooks":[{"type":"command","command":"cat &gt;&gt; loaded.jsonl; echo &gt;&gt; loaded.jsonl"}]}]}}'
+cat loaded.jsonl</pre><button type="button">Copy</button></div>
+ <p>Claude should list CLAUDE-3, AGENTS-5 and API-4, and <code>loaded.jsonl</code> should show <code>session_start</code>, <code>include</code> and <code>path_glob_match</code>. Your own <code>~/.claude/CLAUDE.md</code> shows up too, if you have one <a class="ref" href="#ref-2">[2]</a>.</p>
+ <div class="callout"><b>If nothing loads:</b> run with <code>--debug-file debug.log</code> <a class="ref" href="#ref-5">[5]</a> and search the log for <code>CLAUDE.md</code>. Our first attempt was in a folder inside an agent session's scratchpad. Claude Code logged "not loading ... it, or what it links to, is in a session's scratchpad" for every file. We didn't find this rule in the memory docs, so it's backed only by our run <a class="ref" href="#ref-2">[2]</a>.</div>
+</div></section>
+
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://code.claude.com/docs/en/memory">How Claude remembers your project</a><span>The full memory docs: scopes, AGENTS.md, rules, auto memory, troubleshooting.</span></li>
+  <li><a href="https://code.claude.com/docs/en/hooks#instructionsloaded">InstructionsLoaded hook</a><span>Log which instruction files load, and why.</span></li>
+  <li><a href="https://code.claude.com/docs/en/debug-your-config">Debug your configuration</a><span>Find out why a CLAUDE.md or setting isn't taking effect.</span></li>
+  <li><a href="https://code.claude.com/docs/en/context-window">Explore the context window</a><span>A simulation of what loads into a session and when.</span></li>
+  <li><a href="../what-an-agent-harness-does/">What an agent harness does</a><span>Part 1: the loop that this context feeds.</span></li>
+  <li><a href="../mcp-explained/">MCP explained</a><span>Part 2: how agents connect to tools and data.</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Anthropic, "How Claude remembers your project" (Claude Code docs): CLAUDE.md vs auto memory; Choose where to put CLAUDE.md files; Write effective instructions; Import additional files; How CLAUDE.md files load; Organize rules with <code>.claude/rules/</code>; Manage CLAUDE.md for large teams; AGENTS.md; Auto memory; Troubleshoot memory issues. Read 6 December 2026. https://code.claude.com/docs/en/memory</li>
+  <li id="ref-2">Checked on an Apple Silicon Mac (macOS 27.2.1), 6 December 2026, with Claude Code 2.1.337, using <code>claude -p</code>, <code>--settings</code> with an <code>InstructionsLoaded</code> command hook that appended its input to a file, and <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1</code> for the test repos. (1) Test repo shown above, run with <code>--tools ""</code>: Claude quoted PARENT-7, CLAUDE-3, AGENTS-5 and LOCAL-9, not HIDDEN-6 or the others; the hook logged the four project and local files and the user file. (2) Same repo with <code>--tools Read</code>, asked to read <code>src/api/handler.ts</code> then <code>src/web/page.ts</code>: API-4 and WEB-8 were then quoted, and the hook logged <code>path_glob_match</code> (trigger <code>handler.ts</code>) and <code>nested_traversal</code> (trigger <code>page.ts</code>). (3) Fresh git repos: one with only <code>AGENTS.md</code> (its marker quoted), one with <code>AGENTS.md</code> and <code>CLAUDE.local.md</code> (only the local marker quoted). (4) This site's repo at commit 4199a10: the hook logged <code>CLAUDE.md</code> (<code>session_start</code>) and <code>AGENTS.md</code> (<code>include</code>, parent <code>CLAUDE.md</code>); <code>wc -l AGENTS.md</code> gave 56. (5) Read this repo's auto memory folder, <code>MEMORY.md</code> and its one topic file. (6) Ran the "Try it yourself" commands as shown. A first run with the test repo inside an agent session's scratchpad folder loaded no project files; <code>--debug-file</code> showed the "not loading ... scratchpad" lines quoted above. Not checked: <code>/memory</code>, <code>/context</code> and <code>/config</code> (interactive), managed policy files, the <b>Project instructions</b> setting, <code>/compact</code>, Windows and Linux.</li>
+  <li id="ref-3">Anthropic, Claude Code hooks reference: InstructionsLoaded; InstructionsLoaded input. https://code.claude.com/docs/en/hooks</li>
+  <li id="ref-4">Anthropic, Claude Code glossary: AGENTS.md. https://code.claude.com/docs/en/glossary</li>
+  <li id="ref-5">Anthropic, Claude Code CLI reference: <code>--print</code>, <code>--settings</code>, <code>--tools</code>, <code>--allowedTools</code>, <code>--debug-file</code>. https://code.claude.com/docs/en/cli-reference</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://code.claude.com/docs/en/memory">Claude Code memory docs</a> · <a href="https://code.claude.com/docs/en/hooks">Claude Code hooks reference</a> · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').map(l => l.replace(/\s+#.*$/, '')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>
+</html>
