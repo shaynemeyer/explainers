@@ -1,0 +1,23 @@
+{
+  "title": "The layers of an agent harness: which feature to use when",
+  "summary": "Always-on, on-demand, isolated, event-driven, external and packaged: the six layers you add to Claude Code or Kiro, which one fits which job, and what each one cost in input tokens when we measured it.",
+  "category": "ai/agent-harnesses",
+  "also_in": [
+    "ai/agent-harnesses/claude-code",
+    "ai/agent-harnesses/kiro"
+  ],
+  "tags": [
+    "llm",
+    "mcp",
+    "deep-dive"
+  ],
+  "related": [
+    "claude-code-and-kiro-side-by-side",
+    "how-claude-code-remembers",
+    "mcp-explained"
+  ],
+  "sequence": 2,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-06"
+}

@@ -195,7 +195,8 @@
       "title": "Engineering the harness for your team",
       "blurb": "Claude Code and Kiro side by side: the instructions, skills, subagents, hooks and packages a team adds on top of the agent, what each costs in context, and how to check it works.",
       "items": [
-        "claude-code-and-kiro-side-by-side"
+        "claude-code-and-kiro-side-by-side",
+        "the-layers-of-an-agent-harness"
       ]
     }
   },
