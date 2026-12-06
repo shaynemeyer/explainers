@@ -1,0 +1,22 @@
+{
+  "title": "CLAUDE.md, AGENTS.md and Kiro steering: one set of instructions for both tools",
+  "summary": "Claude Code reads CLAUDE.md, Kiro reads steering, and both read AGENTS.md. How to keep one set of instructions for both tools, where scoped rules and file references don't carry over, and what we tested in Claude Code.",
+  "category": "ai/agent-harnesses",
+  "also_in": [
+    "ai/agent-harnesses/claude-code",
+    "ai/agent-harnesses/kiro"
+  ],
+  "tags": [
+    "llm",
+    "deep-dive"
+  ],
+  "related": [
+    "how-claude-code-remembers",
+    "the-layers-of-an-agent-harness",
+    "claude-code-and-kiro-side-by-side"
+  ],
+  "sequence": 3,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-06"
+}

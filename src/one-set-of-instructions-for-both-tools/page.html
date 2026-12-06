@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CLAUDE.md, AGENTS.md and Kiro Steering: One Set of Instructions for Both Tools</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites a numbered reference; our own recommendations and test results say so
+   LAYOUT: short answer, what each tool reads, getting Claude Code to read AGENTS.md, scoped files, references, this repo, the setup, what not to share, try it */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:20ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:18%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.feat{margin:18px 0 6px}.feat svg{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>One set of instructions for Claude Code and Kiro</h1>
+   <p>Claude Code reads <code>CLAUDE.md</code> <a class="ref" href="#ref-1">[1]</a>. Kiro reads steering files in <code>.kiro/steering/</code> <a class="ref" href="#ref-2">[2]</a>. Both also read <code>AGENTS.md</code>, an open format that calls itself "a README for agents" <a class="ref" href="#ref-3">[3]</a>. So a team that uses both tools can keep one file instead of two that drift apart.</p>
+   <p>This page shows how, with this site's own repo as the example. We tested the Claude Code side in Claude Code 2.1.337 <a class="ref" href="#ref-5">[5]</a>. Kiro claims come from its docs only. It is part 3 of "Engineering the harness for your team."</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 440 300" role="img" aria-label="One AGENTS.md file in the middle. An arrow to Kiro labeled always included. An arrow to Claude Code labeled read directly, or through an @AGENTS.md import or a symlink in CLAUDE.md.">
+    <g font-family="Inter" font-size="13" text-anchor="middle">
+     <rect x="140" y="20" width="160" height="70" rx="14" fill="#ff7a1a"/>
+     <text x="220" y="52" fill="#10223a" font-family="Outfit" font-weight="700" font-size="19">AGENTS.md</text>
+     <text x="220" y="73" fill="#10223a">one shared file</text>
+     <path d="M190 92 L100 196" stroke="#10223a" stroke-width="2.5" fill="none"/><path d="M100 196 l2 -14 l9 8 z" fill="#10223a"/>
+     <path d="M250 92 L340 196" stroke="#10223a" stroke-width="2.5" fill="none"/><path d="M340 196 l-11 -6 l9 -8 z" fill="#10223a"/>
+     <text x="96" y="132" fill="#10223a" font-weight="600">read directly, or via</text>
+     <text x="96" y="150" fill="#10223a" font-weight="600">@AGENTS.md or a symlink</text>
+     <text x="350" y="140" fill="#10223a" font-weight="600">always included</text>
+     <rect x="20" y="200" width="160" height="64" rx="14" fill="#10223a"/>
+     <text x="100" y="238" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="18">Claude Code</text>
+     <rect x="260" y="200" width="160" height="64" rx="14" fill="#10223a"/>
+     <text x="340" y="238" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="18">Kiro</text>
+     <text x="220" y="290" fill="#10223a" font-size="12.5">tool-specific extras stay in CLAUDE.md or steering</text>
+    </g>
+   </svg>
+   <figcaption>Claude Code paths from <a class="ref" href="#ref-1">[1]</a>, tested in <a class="ref" href="#ref-5">[5]</a>. Kiro from <a class="ref" href="#ref-2">[2]</a>, not tested.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Put the rules both tools need in <code>AGENTS.md</code> at the repository root. Kiro picks it up with no setup: AGENTS.md files "do not support inclusion modes and are always included" <a class="ref" href="#ref-2">[2]</a>. Claude Code 2.1.277 or later reads it directly when there is no <code>CLAUDE.md</code> <a class="ref" href="#ref-1">[1]</a>. If you also want Claude-only instructions, add a <code>CLAUDE.md</code> next to it that starts with <code>@AGENTS.md</code>, the pattern the Claude Code docs give for sharing one file with other tools <a class="ref" href="#ref-1">[1]</a>.</p>
+ <p>Rules that only matter for some files are harder, because the two tools scope files with different frontmatter keys. One folder can serve both tools, with a catch: Claude Code ignores Kiro's keys. See <a href="#scoped">Scoped instructions</a>.</p>
+ <div class="callout"><b>Instructions are guides, not guarantees.</b> In Böckeler's terms, instruction files are inferential "guides" that steer the agent before it acts <a class="ref" href="#ref-4">[4]</a>. Sharing them keeps the two tools consistent, but it doesn't make either tool obey. Rules that must always hold belong in permissions or hooks (parts 1 and 2 of this series).</div>
+</div></section>
+
+<section class="band alt" id="what-each-reads"><div class="wrap">
+ <h2>What each tool reads</h2>
+ <p>Both tools load instructions at more than one scope, and both read AGENTS.md. Everything else differs, from the file names to how files are scoped and pulled in.</p>
+ <table class="cmp">
+  <thead><tr><th></th><th>Claude Code</th><th>Kiro</th></tr></thead>
+  <tbody>
+   <tr><td>Project file</td><td data-h="Claude Code"><code>./CLAUDE.md</code> or <code>./.claude/CLAUDE.md</code>, plus <code>CLAUDE.local.md</code> for personal notes <a class="ref" href="#ref-1">[1]</a></td><td data-h="Kiro">Markdown files in <code>.kiro/steering/</code>; the defaults are <code>product.md</code>, <code>tech.md</code> and <code>structure.md</code> <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td>Personal, all projects</td><td data-h="Claude Code"><code>~/.claude/CLAUDE.md</code> <a class="ref" href="#ref-1">[1]</a></td><td data-h="Kiro"><code>~/.kiro/steering/</code>; "Kiro will prioritize the workspace steering instructions" on conflict <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td>AGENTS.md</td><td data-h="Claude Code">Read "only when you have no <code>CLAUDE.md</code> in your working directory or above it," by default. Needs v2.1.277 or later <a class="ref" href="#ref-1">[1]</a></td><td data-h="Kiro">In the workspace root, in subdirectories, or in <code>~/.kiro/steering/</code>; "always included" <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td>CLAUDE.md</td><td data-h="Claude Code">Yes</td><td data-h="Kiro">Not mentioned in Kiro's steering docs <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td>Scoped to some files</td><td data-h="Claude Code"><code>.claude/rules/*.md</code> with a <code>paths</code> list <a class="ref" href="#ref-1">[1]</a></td><td data-h="Kiro">Steering with <code>inclusion: fileMatch</code> and <code>fileMatchPattern</code> <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td>Pull in another file</td><td data-h="Claude Code"><code>@path/to/file</code>, "relative to the file containing the import," up to four hops <a class="ref" href="#ref-1">[1]</a></td><td data-h="Kiro"><code>#[[file:path]]</code>, relative to "the containing folder for an <code>AGENTS.md</code> file" <a class="ref" href="#ref-2">[2]</a></td></tr>
+  </tbody>
+ </table>
+ <p class="cap">The AGENTS.md format has "No" required fields: "AGENTS.md is just standard Markdown" <a class="ref" href="#ref-3">[3]</a>. That's what lets one file work in both tools.</p>
+</div></section>
+
+<section class="band" id="claude-code-paths"><div class="wrap">
+ <h2>Three ways to get AGENTS.md into Claude Code</h2>
+ <p>Kiro needs nothing extra. Claude Code gives you three options, and we ran each one <a class="ref" href="#ref-5">[5]</a>.</p>
+ <div class="diag"><div class="bar"><b>Which file does Claude Code load? (default setting)</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">flowchart LR
+  S(["Session starts"]) --> Q{"Any CLAUDE.md,
+.claude/CLAUDE.md or
+CLAUDE.local.md here
+or above?"}
+  Q -- No --> A["Loads every AGENTS.md
+here and above
+(v2.1.277 or later)"]
+  Q -- Yes --> C["Loads the CLAUDE.md files"]
+  C --> I{"Does CLAUDE.md
+import @AGENTS.md
+or link to it?"}
+  I -- Yes --> B["AGENTS.md loads
+through CLAUDE.md"]
+  I -- No --> N["AGENTS.md
+is not loaded"]</pre></div>
+ </div>
+ <p class="cap">From "When Claude Code reads AGENTS.md" and "Share one file with other coding tools" <a class="ref" href="#ref-1">[1]</a>. Your <code>~/.claude/CLAUDE.md</code>, a managed <code>CLAUDE.md</code> and <code>.claude/rules/</code> files don't count as "a CLAUDE.md" here <a class="ref" href="#ref-1">[1]</a>. The <b>Project instructions</b> setting can change this: <code>claude-md-and-agents-md</code> loads both, and <code>claude-md</code> ignores AGENTS.md <a class="ref" href="#ref-1">[1]</a>.</p>
+ <div class="two">
+  <div class="card"><span class="tag">No CLAUDE.md</span><h3>Let Claude Code read it</h3>
+   <p>"A repository already set up for other coding agents works without adding a <code>CLAUDE.md</code>, an import, or a setting" <a class="ref" href="#ref-1">[1]</a>. In our test, an <code>@import</code> inside such an AGENTS.md was expanded too <a class="ref" href="#ref-5">[5]</a>.</p>
+   <p><b>Catches:</b> <code>InstructionsLoaded</code> hooks don't fire for it, and "In some sessions Claude can't read <code>AGENTS.md</code>." Before v2.1.281 that included sessions "on Amazon Bedrock or with telemetry disabled" <a class="ref" href="#ref-1">[1]</a>.</p></div>
+  <div class="card"><span class="tag rec">What this repo does</span><h3>Import it from CLAUDE.md</h3>
+   <p>A <code>CLAUDE.md</code> that says <code>@AGENTS.md</code> works on every version and in every session. You can add Claude-only lines below the import.</p>
+   <p><b>Catch:</b> an import doesn't save context. Imported files "load together with the CLAUDE.md that imports them" <a class="ref" href="#ref-1">[1]</a>.</p></div>
+  <div class="card"><span class="tag">Same file, two names</span><h3>Symlink it</h3>
+   <p><code>ln -s AGENTS.md CLAUDE.md</code> is the docs' other option <a class="ref" href="#ref-1">[1]</a>. In our test the marker loaded once, not twice <a class="ref" href="#ref-5">[5]</a>.</p>
+   <p><b>Catches:</b> on Windows, Git checks a committed symlink out as a plain text file unless <code>core.symlinks</code> is enabled. And there's no room for Claude-only lines <a class="ref" href="#ref-1">[1]</a>.</p></div>
+ </div>
+</div></section>
+
+<section class="band alt" id="scoped"><div class="wrap">
+ <h2>Scoped instructions: one folder for both tools</h2>
+ <p>AGENTS.md is all or nothing in Kiro: it has no inclusion modes <a class="ref" href="#ref-2">[2]</a>. Rules that matter only for some files go elsewhere, and each tool has its own folder and key:</p>
+ <ul>
+  <li>Claude Code: a file in <code>.claude/rules/</code> with <code>paths</code> "loads when Claude uses the Read, Write, or Edit tool on a matching file." <code>paths</code> "is the only field Claude Code reads from a rule; any other field is ignored without an error" <a class="ref" href="#ref-1">[1]</a>.</li>
+  <li>Kiro: a file in <code>.kiro/steering/</code> with <code>inclusion: fileMatch</code> and a <code>fileMatchPattern</code>. "The inclusion configuration must be the first content in the file" <a class="ref" href="#ref-2">[2]</a>.</li>
+ </ul>
+ <p>Claude Code follows symlinks in <code>.claude/rules/</code> <a class="ref" href="#ref-1">[1]</a>. So we linked <code>.claude/rules/steering</code> to <code>.kiro/steering</code> and gave one steering file both keys:</p>
+ <div class="sh"><pre>---
+inclusion: fileMatch
+fileMatchPattern: "src/web/**/*.ts"
+paths:
+  - "src/web/**/*.ts"
+---
+Web components use the shared button styles.</pre><button>Copy</button></div>
+ <figure class="feat">
+  <svg viewBox="0 0 760 270" role="img" aria-label="Results in Claude Code for three steering files read through the symlink. always.md, with inclusion always: loaded at launch. both.md, with fileMatchPattern and paths: not loaded at launch, not loaded after reading an api file, loaded after reading a web file. kiro-only.md, with only fileMatchPattern: loaded at launch, which is wrong for its intent.">
+   <g font-family="Inter" font-size="14">
+    <text x="0" y="22" fill="currentColor" font-family="Outfit" font-weight="700" font-size="17">Claude Code, reading .kiro/steering through the symlink</text>
+    <g fill="currentColor" font-weight="600" text-anchor="middle"><text x="380" y="60">At launch</text><text x="530" y="60">After reading src/api</text><text x="680" y="60">After reading src/web</text></g>
+    <g fill="currentColor"><text x="0" y="104" font-weight="600">always.md</text><text x="0" y="122" font-size="12.5">inclusion: always</text>
+    <text x="0" y="164" font-weight="600">both.md</text><text x="0" y="182" font-size="12.5">fileMatchPattern + paths</text>
+    <text x="0" y="224" font-weight="600">kiro-only.md</text><text x="0" y="242" font-size="12.5">fileMatchPattern, no paths</text></g>
+    <g text-anchor="middle" font-weight="600">
+     <rect x="320" y="86" width="120" height="40" rx="8" fill="#4fb3e8"/><text x="380" y="111" fill="#10223a">Loaded</text>
+     <rect x="470" y="86" width="120" height="40" rx="8" fill="#4fb3e8"/><text x="530" y="111" fill="#10223a">Loaded</text>
+     <rect x="620" y="86" width="120" height="40" rx="8" fill="#4fb3e8"/><text x="680" y="111" fill="#10223a">Loaded</text>
+     <rect x="320" y="146" width="120" height="40" rx="8" fill="none" stroke="currentColor"/><text x="380" y="171" fill="currentColor">Not loaded</text>
+     <rect x="470" y="146" width="120" height="40" rx="8" fill="none" stroke="currentColor"/><text x="530" y="171" fill="currentColor">Not loaded</text>
+     <rect x="620" y="146" width="120" height="40" rx="8" fill="#4fb3e8"/><text x="680" y="171" fill="#10223a">Loaded</text>
+     <rect x="320" y="206" width="120" height="40" rx="8" fill="#ff7a1a"/><text x="380" y="231" fill="#10223a">Loaded (too early)</text>
+     <rect x="470" y="206" width="120" height="40" rx="8" fill="#ff7a1a"/><text x="530" y="231" fill="#10223a">Loaded</text>
+     <rect x="620" y="206" width="120" height="40" rx="8" fill="#ff7a1a"/><text x="680" y="231" fill="#10223a">Loaded</text>
+    </g>
+   </g>
+  </svg>
+  <figcaption class="cap">Our test: Claude Code 2.1.337, model <code>claude-haiku-5-5</code>, three runs, each asking the model to quote every marker line it could see <a class="ref" href="#ref-5">[5]</a>. How Kiro handles the same three files was not tested.</figcaption>
+ </figure>
+ <div class="callout"><b>The catch.</b> A steering file with only Kiro's keys has no <code>paths</code>, so Claude Code loads it at launch. That's what "Rules without <code>paths</code> frontmatter are loaded at launch" <a class="ref" href="#ref-1">[1]</a> predicts, and our test showed it <a class="ref" href="#ref-5">[5]</a>. The same applies to <code>manual</code> and <code>auto</code> steering: Claude Code ignores <code>inclusion</code>, so material you meant to load on demand costs context on every request. Keep only <code>always</code> and <code>fileMatch</code> files in a shared folder, and give every <code>fileMatch</code> file a matching <code>paths</code> list. That advice is ours.</div>
+ <p><b>Unverified:</b> whether Kiro accepts an extra <code>paths</code> key in steering frontmatter. Kiro's docs list the keys each mode uses but don't say what happens to others <a class="ref" href="#ref-2">[2]</a>. Test this in Kiro before relying on it.</p>
+</div></section>
+
+<section class="band" id="references-syntax"><div class="wrap">
+ <h2>File references don't carry over</h2>
+ <p>Each tool's way of pulling in another file is plain text to the other one. In Claude Code, a <code>#[[file:docs/extra.md]]</code> line came through as literal text, and the referenced file did not load <a class="ref" href="#ref-5">[5]</a>.</p>
+ <div class="diag"><div class="bar"><b>The same reference, read by each tool</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d2">flowchart LR
+  subgraph AG["AGENTS.md"]
+    R1["@docs/build.md"]
+    R2["#[[file:docs/build.md]]"]
+  end
+  R1 -- "Claude Code: expands it (tested)" --> F["docs/build.md
+content"]
+  R2 -- "Kiro: expands it (docs)" --> F
+  R1 -. "Kiro: undocumented" .-> T1["Unverified"]
+  R2 -. "Claude Code: plain text (tested)" .-> T2["literal line"]</pre></div>
+ </div>
+ <p class="cap">Claude Code imports <a class="ref" href="#ref-1">[1]</a>, tested in <a class="ref" href="#ref-5">[5]</a>. Kiro file references <a class="ref" href="#ref-2">[2]</a>. Kiro's steering docs don't mention <code>@</code> imports, so what Kiro does with one is <b>Unverified</b>.</p>
+ <p>For the shared file, the safe choice is to write it out in full: no <code>@</code> imports and no <code>#[[file:]]</code> references. If it grows long, move parts into scoped files (above) rather than into imports. Claude Code's docs suggest a target "under 200 lines per CLAUDE.md file" <a class="ref" href="#ref-1">[1]</a>.</p>
+</div></section>
+
+<section class="band alt" id="this-repo"><div class="wrap">
+ <h2>This repo as the example</h2>
+ <p>This site's repo already uses the import pattern. Its whole <code>CLAUDE.md</code> is one line, and the rules live in a 56-line <code>AGENTS.md</code> <a class="ref" href="#ref-5">[5]</a>:</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 250" role="img" aria-label="Repository tree. CLAUDE.md contains one line, @AGENTS.md. AGENTS.md holds the shared rules: US English, git and attribution, building the site, organizing, writing, sourcing. Claude Code loads CLAUDE.md, which imports AGENTS.md. Kiro would load AGENTS.md directly, untested.">
+   <g font-family="Inter" font-size="14">
+    <rect x="6" y="20" width="300" height="70" rx="12" fill="#e3f3fc" stroke="#4fb3e8" stroke-width="2"/>
+    <text x="22" y="48" fill="#10223a" font-family="JetBrains Mono" font-weight="500">CLAUDE.md</text>
+    <text x="22" y="74" fill="#10223a" font-family="JetBrains Mono">@AGENTS.md</text>
+    <rect x="6" y="110" width="300" height="130" rx="12" fill="#ff7a1a"/>
+    <text x="22" y="138" fill="#10223a" font-family="JetBrains Mono" font-weight="500">AGENTS.md (56 lines)</text>
+    <g fill="#10223a" font-size="13.5"><text x="22" y="162">Language and style: US English</text><text x="22" y="182">Git and attribution</text><text x="22" y="202">Building the site</text><text x="22" y="222">Organizing, writing, sourcing</text></g>
+    <path d="M156 90 L156 108" stroke="currentColor" stroke-width="2"/><path d="M156 110 l-6 -9 h12 z" fill="currentColor"/>
+    <rect x="470" y="20" width="270" height="70" rx="12" fill="#10223a"/>
+    <text x="605" y="50" fill="#ffffff" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="18">Claude Code</text>
+    <text x="605" y="72" fill="#e6eef7" text-anchor="middle" font-size="13">loads CLAUDE.md, imports AGENTS.md</text>
+    <rect x="470" y="150" width="270" height="70" rx="12" fill="#10223a"/>
+    <text x="605" y="180" fill="#ffffff" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="18">Kiro</text>
+    <text x="605" y="202" fill="#e6eef7" text-anchor="middle" font-size="13">loads AGENTS.md (docs; untested)</text>
+    <path d="M306 55 L466 55" stroke="currentColor" stroke-width="2"/><path d="M468 55 l-10 -6 v12 z" fill="currentColor"/>
+    <path d="M306 185 L466 185" stroke="currentColor" stroke-width="2" stroke-dasharray="6 5"/><path d="M468 185 l-10 -6 v12 z" fill="currentColor"/>
+    <text x="386" y="45" fill="currentColor" text-anchor="middle" font-size="12.5">tested</text>
+    <text x="386" y="175" fill="currentColor" text-anchor="middle" font-size="12.5">docs only</text>
+   </g>
+  </svg>
+  <figcaption class="cap">This repo at commit 44392cb <a class="ref" href="#ref-5">[5]</a>. That Claude Code loads both files was logged with an <code>InstructionsLoaded</code> hook in <a href="../how-claude-code-remembers/">How Claude Code remembers your project</a>. Kiro's side is from its docs <a class="ref" href="#ref-2">[2]</a>; the editor will check it in Kiro.</figcaption>
+ </figure>
+ <p>Most of the file is already tool-neutral: build commands, spelling, citation rules. One line names a tool: "Claude writes; the editor ... chooses the topic and reviews before publishing." In Kiro that line would describe a different agent. Rewording it to "The agent writes" would make it true in both. That edit is our suggestion; we haven't made it.</p>
+ <p>Could this repo drop <code>CLAUDE.md</code> now, since 2.1.277 reads AGENTS.md directly <a class="ref" href="#ref-1">[1]</a>? It could, but the one-line file keeps the <code>InstructionsLoaded</code> hook working and covers sessions that can't read AGENTS.md directly, so we're keeping it.</p>
+</div></section>
+
+<section class="band" id="setup"><div class="wrap">
+ <h2>The setup we recommend</h2>
+ <p>Putting it together. The layout is ours, built from the rules above.</p>
+ <div class="diag"><div class="bar"><b>One set of instructions, two tools</b><button class="btn" data-copy="d3">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d3">flowchart TB
+  subgraph REPO["Repository"]
+    AM["AGENTS.md
+shared rules, written in full"]
+    CM["CLAUDE.md
+@AGENTS.md, then Claude-only lines"]
+    subgraph KS[".kiro/steering/"]
+      AL["always files"]
+      FM["fileMatch files
+with matching paths"]
+    end
+    LN[".claude/rules/steering
+symlink"]
+  end
+  CM -- "imports" --> AM
+  LN -. "points to" .-> KS
+  AM --> KIRO(["Kiro"])
+  KS --> KIRO
+  CM --> CC(["Claude Code"])
+  LN --> CC</pre></div>
+ </div>
+ <p class="cap">Our layout. Each edge follows a cited rule: Claude Code imports and rule symlinks <a class="ref" href="#ref-1">[1]</a>; Kiro steering and AGENTS.md <a class="ref" href="#ref-2">[2]</a>. The Claude Code edges were tested <a class="ref" href="#ref-5">[5]</a>; the Kiro edges were not.</p>
+ <div class="two">
+  <div class="card"><span class="tag rec">Shared</span><h3>Goes in AGENTS.md</h3>
+   <p>The things the AGENTS.md site lists: "Project overview," "Build and test commands," "Code style guidelines," "Testing instructions," "Security considerations" <a class="ref" href="#ref-3">[3]</a>. Write them so they are true for any agent.</p></div>
+  <div class="card"><span class="tag">One tool only</span><h3>Stays tool-specific</h3>
+   <p>Claude Code: lines below the import in <code>CLAUDE.md</code>, personal notes in <code>CLAUDE.local.md</code> <a class="ref" href="#ref-1">[1]</a>. Kiro: <code>manual</code> and <code>auto</code> steering, outside the shared folder <a class="ref" href="#ref-2">[2]</a>. On-demand know-how fits better as a skill, planned for a later part.</p></div>
+  <div class="card"><span class="tag">Personal</span><h3>Your own preferences</h3>
+   <p>Kiro reads an AGENTS.md in <code>~/.kiro/steering/</code> <a class="ref" href="#ref-2">[2]</a>. Claude Code's personal file is <code>~/.claude/CLAUDE.md</code> <a class="ref" href="#ref-1">[1]</a>. You could import one from the other; we haven't tested that.</p></div>
+  <div class="card"><span class="tag">Never</span><h3>Secrets</h3>
+   <p>"Never include API keys, passwords, or sensitive data. Steering files are part of your codebase" <a class="ref" href="#ref-2">[2]</a>. The same goes for AGENTS.md and CLAUDE.md, which are committed too.</p></div>
+ </div>
+ <div class="callout"><b>Custom agents in Kiro start bare.</b> "When using custom agents, steering files are not automatically included." You add them with a <code>resources</code> entry such as <code>file://.kiro/steering/**/*.md</code> <a class="ref" href="#ref-2">[2]</a>. A shared setup that works in Kiro's main agent may not reach a custom one.</div>
+</div></section>
+
+<section class="band alt" id="try-it"><div class="wrap">
+ <h2>Try it yourself</h2>
+ <p>This builds the scoped-folder test from <a href="#scoped">Scoped instructions</a>. Run it outside any agent scratchpad folder: Claude Code skips project files there (see part 2's "A trap we hit").</p>
+ <div class="sh"><pre>mkdir shared-test && cd shared-test && git init -q
+echo 'Marker AGENTS.' > AGENTS.md
+mkdir -p .kiro/steering .claude/rules src/web
+ln -s ../../.kiro/steering .claude/rules/steering
+printf -- '---\ninclusion: fileMatch\nfileMatchPattern: "src/web/**/*.ts"\npaths:\n  - "src/web/**/*.ts"\n---\nMarker WEB.\n' > .kiro/steering/web.md
+echo 'export {}' > src/web/p.ts</pre><button>Copy</button></div>
+ <p>Then ask Claude Code what it sees, before and after it reads the file. <code>WEB</code> should appear only in the second answer:</p>
+ <div class="sh"><pre>claude -p "List every line in your context that contains the word Marker." --model haiku --tools ""
+claude -p "Read src/web/p.ts, then list every line in your context that contains the word Marker." --model haiku --tools Read</pre><button>Copy</button></div>
+ <p>In Kiro, open the same folder and check whether <code>web.md</code> loads only for files under <code>src/web/</code>. That's the check this page still needs.</p>
+</div></section>
+
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://code.claude.com/docs/en/memory">How Claude remembers your project</a><span>CLAUDE.md, rules, imports and AGENTS.md in Claude Code.</span></li>
+  <li><a href="https://kiro.dev/docs/steering/">Kiro steering</a><span>Scopes, inclusion modes, file references and AGENTS.md.</span></li>
+  <li><a href="https://agents.md/">AGENTS.md</a><span>The format, what to put in it, and nested files.</span></li>
+  <li><a href="https://martinfowler.com/articles/harness-engineering.html">Harness engineering for coding agent users</a><span>Birgitta Böckeler: guides and sensors.</span></li>
+  <li><a href="../how-claude-code-remembers/">How Claude Code remembers your project</a><span>The always-on layer in Claude Code, in detail.</span></li>
+  <li><a href="../the-layers-of-an-agent-harness/">The layers of an agent harness</a><span>Part 2: what each layer costs in context.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Anthropic, Claude Code "How Claude remembers your project": Choose where to put CLAUDE.md files; How CLAUDE.md files load; Import additional files; Organize rules with <code>.claude/rules/</code>; Share rules across projects with symlinks; Write effective instructions; AGENTS.md (When Claude Code reads AGENTS.md, Choose which instruction files load, When AGENTS.md support is unavailable, Where AGENTS.md differs from CLAUDE.md, Share one file with other coding tools). Read 6 December 2026. https://code.claude.com/docs/en/memory</li>
+  <li id="ref-2">Kiro, "Steering": Steering file scope; Foundational steering files; Inclusion modes; File references; Agents.md; Steering with custom agents; Best practices. Read 6 December 2026. https://kiro.dev/docs/steering/</li>
+  <li id="ref-3">AGENTS.md, home page: introduction, "Large monorepo?", FAQ ("Are there required fields?"). Stewarded by the Agentic AI Foundation under the Linux Foundation. Read 6 December 2026. https://agents.md/</li>
+  <li id="ref-4">Birgitta Böckeler, "Harness engineering for coding agent users," martinfowler.com, 2 April 2026: Feedforward and Feedback; Computational vs Inferential. Read 6 December 2026. https://martinfowler.com/articles/harness-engineering.html</li>
+  <li id="ref-5">What we checked. Run on 6 December 2026 on an Apple Silicon Mac (macOS) with Claude Code 2.1.337 (<code>claude --version</code>) and model <code>claude-haiku-5-5</code>, using <code>claude -p</code> with <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1</code>, in fresh git repos under the home folder. Each run asked the model to list every context line containing a marker word. (1) Repo with only <code>AGENTS.md</code>, which held an <code>@docs/extra.md</code> import: both markers quoted. (2) Same repo with the import replaced by <code>#[[file:docs/extra.md]]</code>: the reference line was quoted as text, the referenced marker was not. (3) Repo with <code>AGENTS.md</code> and <code>CLAUDE.md</code> as a symlink to it: the marker was quoted, once. (4) Repo with <code>.claude/rules/steering</code> symlinked to <code>.kiro/steering</code> and the three steering files shown in <a href="#scoped">Scoped instructions</a>, run with <code>--tools ""</code>, then with <code>--tools Read</code> after reading <code>src/api/h.ts</code> only, then after reading it and <code>src/web/p.ts</code>: results as in the figure. (5) This repo at commit 44392cb: <code>cat CLAUDE.md</code> printed <code>@AGENTS.md</code>; <code>wc -l AGENTS.md</code> gave 56. Not checked: the <b>Project instructions</b> setting, Windows and Linux, other models, whether a marker counted "once" was in context once (the model's own count), and anything in Kiro, which is not installed on this machine.</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://code.claude.com/docs/en/memory">Claude Code memory</a> · <a href="https://kiro.dev/docs/steering/">Kiro steering</a> · <a href="https://agents.md/">AGENTS.md</a> · our own tests in Claude Code 2.1.337 · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>
+</html>
