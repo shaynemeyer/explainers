@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCP Explained: How Agents Connect to Tools and Data</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites a numbered reference, our own wire captures shown
+   LAYOUT: short answer, in the harness, on the wire, versions, Claude Code, Kiro, Claude Desktop, security, try it */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:20ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.os{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;font:13.5px/1.5 "JetBrains Mono",monospace;white-space:pre;overflow-x:auto;color:var(--ink)}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+.steps{list-style:none;padding:0;margin:14px 0 0;counter-reset:s}
+.steps>li{position:relative;padding:12px 0 12px 52px;border-bottom:1px solid var(--line);max-width:none;counter-increment:s}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:12px;width:36px;height:36px;border-radius:50%;background:var(--or);color:#10223a;font:700 16px Outfit;display:grid;place-items:center}
+.steps h3{margin:4px 0 4px}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:24%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.card .out{margin-top:8px}
+.out .hl{background:var(--or);color:#10223a;border-radius:3px;padding:0 2px}
+.feat{margin:18px 0 6px}.feat svg{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>MCP explained: how agents connect to tools and data</h1>
+   <p>A coding agent comes with built-in tools for files, the shell and the web. To reach anything else, such as an issue tracker, a database or a design tool, it needs a common way to plug in. That's the <b>Model Context Protocol</b> (MCP): "an open protocol that enables seamless integration between LLM applications and external data sources and tools" <a class="ref" href="#ref-1">[1]</a>.</p>
+   <p>MCP takes "some inspiration from the Language Server Protocol" <a class="ref" href="#ref-1">[1]</a>: one protocol, so any tool can work with any app that speaks it. This page shows what goes over the wire, using a server we wrote and ran against Claude Code <a class="ref" href="#ref-2">[2]</a>, and how Claude Code and Kiro treat MCP tools.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 440 310" role="img" aria-label="A host such as Claude Code or Kiro holds one client per server. Client 1 talks to server 1, files and git, over stdio. Client 2 talks to server 2, a database, over stdio. Both servers are on your machine. Client 3 talks to server 3, external APIs, over HTTP, on the internet.">
+    <g font-family="Inter" font-size="13" text-anchor="middle">
+     <rect x="10" y="10" width="420" height="130" rx="16" fill="#10223a"/>
+     <text x="26" y="38" fill="#ffffff" text-anchor="start" font-family="Outfit" font-weight="700" font-size="17">Host: Claude Code, Kiro</text>
+     <text x="414" y="38" fill="#e6eef7" text-anchor="end" font-size="12">one client per server</text>
+     <rect x="26" y="62" width="120" height="44" rx="8" fill="#e3f3fc"/><text x="86" y="89" fill="#10223a" font-weight="600">Client 1</text>
+     <rect x="160" y="62" width="120" height="44" rx="8" fill="#e3f3fc"/><text x="220" y="89" fill="#10223a" font-weight="600">Client 2</text>
+     <rect x="294" y="62" width="120" height="44" rx="8" fill="#e3f3fc"/><text x="354" y="89" fill="#10223a" font-weight="600">Client 3</text>
+     <path d="M86 106 V140 M220 106 V140 M354 106 V140" stroke="#e6eef7" stroke-width="2"/>
+     <path d="M86 140 V196 M220 140 V196 M354 140 V196" stroke="#10223a" stroke-width="2"/>
+     <text x="94" y="172" fill="#10223a" text-anchor="start" font-size="12">stdio</text>
+     <text x="228" y="172" fill="#10223a" text-anchor="start" font-size="12">stdio</text>
+     <text x="362" y="172" fill="#10223a" text-anchor="start" font-size="12">HTTP</text>
+     <rect x="26" y="196" width="120" height="56" rx="8" fill="#ffffff" stroke="#10223a" stroke-width="2"/><text x="86" y="219" fill="#10223a" font-weight="600">Server 1</text><text x="86" y="238" fill="#10223a" font-size="12">files and git</text>
+     <rect x="160" y="196" width="120" height="56" rx="8" fill="#ffffff" stroke="#10223a" stroke-width="2"/><text x="220" y="219" fill="#10223a" font-weight="600">Server 2</text><text x="220" y="238" fill="#10223a" font-size="12">database</text>
+     <rect x="294" y="196" width="120" height="56" rx="8" fill="#ff7a1a"/><text x="354" y="219" fill="#10223a" font-weight="600">Server 3</text><text x="354" y="238" fill="#10223a" font-size="12">external APIs</text>
+     <path d="M26 272 H280 M294 272 H414" stroke="#10223a" stroke-width="2"/>
+     <text x="153" y="294" fill="#10223a" font-size="12.5">on your machine</text>
+     <text x="354" y="294" fill="#10223a" font-size="12.5">on the internet</text>
+    </g>
+   </svg>
+   <figcaption>Based on the spec's architecture diagram <a class="ref" href="#ref-3">[3]</a>. Transports: <a class="ref" href="#ref-4">[4]</a>.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>An MCP server offers up to three kinds of things. What differs is who decides when each one is used <a class="ref" href="#ref-1">[1]</a>:</p>
+<figure class="feat">
+  <svg viewBox="0 0 760 214" role="img" aria-label="Three cards. Tools: the model decides when to use them, for example querying a database or calling an API. Resources: the app decides, for example files and database schemas. Prompts: you decide, for example slash commands.">
+   <g font-family="Inter" text-anchor="middle">
+    <rect x="6" y="6" width="236" height="200" rx="14" fill="#10223a" stroke="#4fb3e8" stroke-width="2"/>
+    <rect x="262" y="6" width="236" height="200" rx="14" fill="#10223a" stroke="#4fb3e8" stroke-width="2"/>
+    <rect x="518" y="6" width="236" height="200" rx="14" fill="#10223a" stroke="#4fb3e8" stroke-width="2"/>
+    <g font-family="Outfit" font-weight="700" font-size="22" fill="#ffffff">
+     <text x="124" y="46">Tools</text><text x="380" y="46">Resources</text><text x="636" y="46">Prompts</text>
+    </g>
+    <g font-size="13" fill="#e6eef7"><text x="124" y="76">used when</text><text x="380" y="76">used when</text><text x="636" y="76">used when</text></g>
+    <rect x="44" y="90" width="160" height="44" rx="22" fill="#ff7a1a"/><text x="124" y="118" font-size="16" font-weight="700" fill="#10223a">the model decides</text>
+    <rect x="300" y="90" width="160" height="44" rx="22" fill="#4fb3e8"/><text x="380" y="118" font-size="16" font-weight="700" fill="#10223a">the app decides</text>
+    <rect x="556" y="90" width="160" height="44" rx="22" fill="#e3f3fc"/><text x="636" y="118" font-size="16" font-weight="700" fill="#10223a">you decide</text>
+    <g font-size="13" fill="#e6eef7">
+     <text x="124" y="166">query a database,</text><text x="124" y="185">call an API</text>
+     <text x="380" y="166">files, database schemas,</text><text x="380" y="185">app information</text>
+     <text x="636" y="166">templates you pick,</text><text x="636" y="185">often slash commands</text>
+    </g>
+   </g>
+  </svg>
+  <figcaption class="cap">Tools <a class="ref" href="#ref-5">[5]</a>; resources <a class="ref" href="#ref-6">[6]</a>; prompts <a class="ref" href="#ref-7">[7]</a>.</figcaption>
+ </figure>
+ <table class="cmp">
+  <thead><tr><th>Feature</th><th>What it is</th><th>Who decides when it's used</th></tr></thead>
+  <tbody>
+   <tr><td>Tools</td><td data-h="What it is">"Functions for the AI model to execute" <a class="ref" href="#ref-1">[1]</a>, such as querying a database or calling an API <a class="ref" href="#ref-5">[5]</a>.</td><td data-h="Who decides">The model: tools are "model-controlled" <a class="ref" href="#ref-5">[5]</a>.</td></tr>
+   <tr><td>Resources</td><td data-h="What it is">"Context and data, for the user or the AI model to use" <a class="ref" href="#ref-1">[1]</a>, each named by a URI <a class="ref" href="#ref-6">[6]</a>.</td><td data-h="Who decides">The app: resources are "application-driven" <a class="ref" href="#ref-6">[6]</a>.</td></tr>
+   <tr><td>Prompts</td><td data-h="What it is">"Templated messages and workflows for users" <a class="ref" href="#ref-1">[1]</a>, often shown as slash commands <a class="ref" href="#ref-7">[7]</a>.</td><td data-h="Who decides">You: prompts are "user-controlled" <a class="ref" href="#ref-7">[7]</a>.</td></tr>
+  </tbody>
+ </table>
+ <p>In the other direction, a client can offer <b>elicitation</b>: "Server requests for additional information from users" <a class="ref" href="#ref-1">[1]</a>. Messages are JSON-RPC 2.0 <a class="ref" href="#ref-1">[1]</a>, sent over <b>stdio</b> to a local process or <b>Streamable HTTP</b> to a remote one <a class="ref" href="#ref-4">[4]</a>.</p>
+ <div class="callout"><b>Which version.</b> This page follows MCP revision <code>2026-07-28</code>, the newest dated revision on the spec site when we checked on 6 December 2026 <a class="ref" href="#ref-8">[8]</a>. It changed a lot, including removing the startup handshake. <a href="#versions">The versions section</a> covers what that means for older servers.</div>
+</div></section>
+
+<section class="band alt" id="in-the-harness"><div class="wrap">
+ <h2>Where MCP fits in the harness</h2>
+ <p><a href="../what-an-agent-harness-does/">Part 1</a> showed that the model never runs a tool. It asks, and the harness runs the tool and reports back <a class="ref" href="#ref-9">[9]</a>. MCP doesn't change that. An MCP tool is just one more tool in the list the harness offers the model. When the model picks it, the harness checks permissions as usual, then its MCP client sends the call to the server.</p>
+ <p>In MCP's terms, the agent app is the <b>host</b>. It "creates and manages multiple client instances," and each client "communicates with exactly one server" <a class="ref" href="#ref-3">[3]</a>. The host also "enforces security policies and consent requirements" <a class="ref" href="#ref-3">[3]</a>, which is the permission check from part 1.</p>
+ <div class="diag"><div class="bar"><b>One MCP tool call, end to end</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">sequenceDiagram
+  participant M as Model
+  participant H as Harness (host)
+  participant C as MCP client
+  participant S as MCP server
+  M-->>H: tool_use mcp__word-tools__word_count
+  Note over H: Permission check
+  H->>C: Call word_count
+  C->>S: tools/call (JSON-RPC)
+  S-->>C: result
+  C-->>H: result
+  H->>M: tool_result</pre></div></div>
+ <p class="cap">Sources: the API loop <a class="ref" href="#ref-9">[9]</a>; host and client roles <a class="ref" href="#ref-3">[3]</a>; the tool name and messages are from our run against Claude Code 2.1.337 <a class="ref" href="#ref-2">[2]</a>.</p>
+ <p>One design rule matters for privacy: servers "should not be able to read the whole conversation, nor 'see into' other servers." "Full conversation history stays with the host" <a class="ref" href="#ref-3">[3]</a>. A server sees the calls made to it, not your chat.</p>
+</div></section>
+
+<section class="band" id="wire"><div class="wrap">
+ <h2>What goes over the wire</h2>
+ <p>To see real messages, we wrote a one-tool server with the official Python SDK, <code>mcp</code> 2.3.0 <a class="ref" href="#ref-10">[10]</a>, and ran it <a class="ref" href="#ref-2">[2]</a>:</p>
+ <div class="sh"><pre>from mcp.server import MCPServer
+
+mcp = MCPServer("word-tools")
+
+
+@mcp.tool()
+def word_count(text: str) -> int:
+    """Count the words in a piece of text."""
+    return len(text.split())
+
+
+if __name__ == "__main__":
+    mcp.run()</pre><button type="button">Copy</button></div>
+<div class="diag"><div class="bar"><b>The two standard transports</b><button class="btn" data-copy="d3">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d3">flowchart TB
+  subgraph A["stdio: the client starts the server as a subprocess"]
+    direction LR
+    C1["Client"] <-- "JSON messages, one per line,
+on stdin and stdout" --> S1["Server process"]
+  end
+  subgraph B["Streamable HTTP: a server at a URL"]
+    direction LR
+    C2["Client"] <-- "each message is an HTTP POST;
+replies come back as JSON or an SSE stream" --> S2["One MCP endpoint"]
+  end
+  A ~~~ B</pre></div></div>
+ <p class="cap">Sources: transports overview <a class="ref" href="#ref-4">[4]</a>; stdio <a class="ref" href="#ref-11">[11]</a>. The messages are the same on both; only the delivery differs <a class="ref" href="#ref-4">[4]</a>.</p>
+ <p>On stdio, "the client launches the MCP server as a subprocess," and each message is one line of JSON on stdin or stdout <a class="ref" href="#ref-11">[11]</a>. We sent three requests by hand. Each one carries <code>_meta</code> with the protocol version and client capabilities, which every request must include <a class="ref" href="#ref-12">[12]</a>. The replies below are exactly what the server printed, split over several lines, with <code>_meta</code> and some other fields cut to <code>…</code> for reading <a class="ref" href="#ref-2">[2]</a>.</p>
+<h3>Anatomy of a request</h3>
+ <p>Here is our <code>tools/call</code> request in full, spread over several lines but otherwise as sent <a class="ref" href="#ref-2">[2]</a>:</p>
+ <div class="out"><span class="hl">(1)</span> {"jsonrpc": "2.0",
+<span class="hl">(2)</span>  "id": 3,
+<span class="hl">(3)</span>  "method": "tools/call",
+     "params": {
+<span class="hl">(4)</span>    "_meta": {
+         "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+         "io.modelcontextprotocol/clientInfo": {"name": "demo-client", "version": "0.1"},
+         "io.modelcontextprotocol/clientCapabilities": {}},
+<span class="hl">(5)</span>    "name": "word_count",
+       "arguments": {"text": "the model asks, the harness acts"}}}</div>
+ <ol class="steps">
+  <li><h3>JSON-RPC 2.0</h3>Every MCP message uses JSON-RPC <a class="ref" href="#ref-1">[1]</a>.</li>
+  <li><h3>A request ID</h3>The server's reply carried the same <code>id</code>, which is how a client matches replies to requests <a class="ref" href="#ref-2">[2]</a>.</li>
+  <li><h3>The method</h3>What to do: here, call a tool <a class="ref" href="#ref-5">[5]</a>.</li>
+  <li><h3>Per-request metadata</h3><code>protocolVersion</code> and <code>clientCapabilities</code> are required on every request, and <code>clientInfo</code> should be sent <a class="ref" href="#ref-12">[12]</a>. This is what replaced the old handshake <a class="ref" href="#ref-13">[13]</a>.</li>
+  <li><h3>The tool and its arguments</h3>The name from <code>tools/list</code>, and arguments shaped by that tool's <code>inputSchema</code> <a class="ref" href="#ref-5">[5]</a>.</li>
+ </ol>
+ <h3>(1) Ask the server what it supports</h3>
+ <div class="out">&gt;&gt; {"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": {"_meta": {…}}}
+&lt;&lt; {"jsonrpc": "2.0", "id": 1, "result": {…,
+     "capabilities": {"prompts": {…}, "resources": {…}, "tools": {"listChanged": true}},
+     "resultType": "complete", "supportedVersions": ["2026-07-28"], …}}</div>
+ <p>Servers "MUST implement" <code>server/discover</code>; clients may call it first to learn the server's versions and capabilities <a class="ref" href="#ref-14">[14]</a>.</p>
+ <h3>(2) List the tools</h3>
+ <div class="out">&gt;&gt; {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {"_meta": {…}}}
+&lt;&lt; {"jsonrpc": "2.0", "id": 2, "result": {"tools": [{
+     "name": "word_count",
+     "description": "Count the words in a piece of text.",
+     "inputSchema": {"type": "object",
+                     "properties": {"text": {"title": "Text", "type": "string"}},
+                     "required": ["text"], …}, …}], …}}</div>
+ <p>The SDK built the <code>inputSchema</code> from the Python type hints and the description from the docstring <a class="ref" href="#ref-2">[2]</a>. This schema is all the model gets: as the API docs put it, Claude "only receives the schema you provided and the result you returned" <a class="ref" href="#ref-9">[9]</a>.</p>
+ <h3>(3) Call the tool</h3>
+ <div class="out">&gt;&gt; {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"_meta": {…},
+     "name": "word_count", "arguments": {"text": "the model asks, the harness acts"}}}
+&lt;&lt; {"jsonrpc": "2.0", "id": 3, "result": {
+     "content": [{"text": "6", "type": "text"}],
+     "isError": false, "resultType": "complete", "structuredContent": {"result": 6}, …}}</div>
+ <p>That matches the request and response shape in the spec's own <code>tools/call</code> example <a class="ref" href="#ref-5">[5]</a>.</p>
+</div></section>
+
+<section class="band alt" id="versions"><div class="wrap">
+ <h2>2026-07-28: no more handshake</h2>
+ <p>Earlier MCP revisions opened every connection with an <code>initialize</code> request and an <code>initialized</code> notification. Revision <code>2026-07-28</code> removed that: "Make MCP stateless: remove the <code>initialize</code>/<code>notifications/initialized</code> handshake. Every request now carries its protocol version and client capabilities in <code>_meta</code>" <a class="ref" href="#ref-13">[13]</a>. The spec now names two eras <a class="ref" href="#ref-15">[15]</a>:</p>
+ <div class="two">
+  <div class="card"><h3>Legacy</h3><p>"protocol versions that establish a session with an <code>initialize</code> handshake (<code>2025-11-25</code> and earlier)" <a class="ref" href="#ref-15">[15]</a>.</p></div>
+  <div class="card"><h3>Modern</h3><p>"protocol versions that convey version, identity, and capabilities as per-request metadata (revision <code>2026-07-28</code> and later)" <a class="ref" href="#ref-15">[15]</a>.</p></div>
+ </div>
+ <p>Plenty of servers are still legacy, so a client that supports both "SHOULD probe with <code>server/discover</code> before sending any other request" on stdio, then fall back to <code>initialize</code> if the server doesn't understand it <a class="ref" href="#ref-11">[11]</a>:</p>
+ <div class="diag"><div class="bar"><b>How a client works out which era a stdio server speaks</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d2">flowchart TB
+  P["Client sends server/discover"] --> R{"What comes back?"}
+  R -- "a discover result" --> M["Modern server:
+pick a version from supportedVersions"]
+  R -- "UnsupportedProtocolVersionError" --> V["Modern server:
+retry with a version it lists"]
+  R -- "any other error, or nothing" --> L["Legacy server:
+fall back to initialize"]</pre></div></div>
+ <p class="cap">Source: stdio backward compatibility <a class="ref" href="#ref-11">[11]</a>. The fallback "MUST NOT be keyed to one specific error code" <a class="ref" href="#ref-11">[11]</a>.</p>
+ <p>The server we wrote answers both ways. Sent a legacy <code>initialize</code> for <code>2025-11-25</code>, it replied in kind, and <code>tools/list</code> then worked without any <code>_meta</code> <a class="ref" href="#ref-2">[2]</a>:</p>
+ <div class="out">&gt;&gt; {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25", …}}
+&lt;&lt; {"jsonrpc": "2.0", "id": 1, "result": {"capabilities": {…}, "protocolVersion": "2025-11-25", …}}
+&gt;&gt; {"jsonrpc": "2.0", "method": "notifications/initialized"}</div>
+ <p>The same revision also deprecated three features: "Deprecate the Roots, Sampling, and Logging features," which "remain fully functional during the deprecation window but new implementations should not add support for them" <a class="ref" href="#ref-13">[13]</a>. If you read an older MCP guide that leans on those, check it against the current spec.</p>
+</div></section>
+
+<section class="band" id="claude-code"><div class="wrap">
+ <h2>MCP in Claude Code</h2>
+ <p>We gave Claude Code our server for a single run, with <code>--mcp-config</code> and <code>--strict-mcp-config</code> so nothing was saved to its settings <a class="ref" href="#ref-16">[16]</a>, and allowed only the one MCP tool <a class="ref" href="#ref-2">[2]</a>:</p>
+ <div class="sh"><pre>claude -p "Use the word_count tool to count the words in: the model asks, the harness acts. Reply with just the number." \
+  --mcp-config mcp.json --strict-mcp-config --tools "" \
+  --allowedTools mcp__word-tools__word_count</pre><button type="button">Copy</button></div>
+ <p>It answered <code>6</code>. The model saw the tool as <code>mcp__word-tools__word_count</code>, which is the naming Claude Code's permission rules use: <code>mcp__&lt;server&gt;__&lt;tool&gt;</code> <a class="ref" href="#ref-17">[17]</a>. With <code>tee</code> on the server's stdin, we logged every request Claude Code sent. Here are their methods and protocol versions, in order <a class="ref" href="#ref-2">[2]</a>:</p>
+ <div class="out">server/discover        2026-07-28   (id "server-discover-probe-1")
+subscriptions/listen   2026-07-28
+server/discover        2026-07-28
+prompts/list           2026-07-28
+resources/list         2026-07-28
+tools/list             2026-07-28
+tools/call             2026-07-28</div>
+ <p>It probed first, exactly as the spec asks, then used the modern revision and never sent <code>initialize</code>. Claude Code's docs say why: on its "v2" MCP runtime it "Asks HTTP, stdio, and claude.ai connector servers whether they support the newer revision and uses it with those that do," and "connects to every other server as v1 does" <a class="ref" href="#ref-18">[18]</a>. Every request carried <code>clientInfo</code> naming <code>claude-code</code> version <code>2.1.337</code> <a class="ref" href="#ref-2">[2]</a>.</p>
+ <h3>Where servers are configured</h3>
+ <table class="cmp">
+  <thead><tr><th>Scope</th><th>Loads in</th><th>Shared with team</th><th>Stored in</th></tr></thead>
+  <tbody>
+   <tr><td>Local</td><td data-h="Loads in">Current project only</td><td data-h="Shared">No</td><td data-h="Stored in"><code>~/.claude.json</code></td></tr>
+   <tr><td>Project</td><td data-h="Loads in">Current project only</td><td data-h="Shared">Yes, via version control</td><td data-h="Stored in"><code>.mcp.json</code> in project root</td></tr>
+   <tr><td>User</td><td data-h="Loads in">All your projects</td><td data-h="Shared">No</td><td data-h="Stored in"><code>~/.claude.json</code></td></tr>
+  </tbody>
+ </table>
+ <p class="cap">From Claude Code's MCP docs <a class="ref" href="#ref-18">[18]</a>.</p>
+ <p>MCP tools also cost context. Claude Code's <b>tool search</b> defers tool definitions "until Claude needs them. Only tool names and server instructions load at session start" <a class="ref" href="#ref-18">[18]</a>.</p>
+</div></section>
+
+<section class="band alt" id="kiro"><div class="wrap">
+ <h2>MCP in Kiro</h2>
+ <p>Kiro reads MCP servers from <code>~/.kiro/settings/mcp.json</code> (global) or <code>.kiro/settings/mcp.json</code> (workspace), or you can add one with <code>kiro-cli mcp add</code> <a class="ref" href="#ref-19">[19]</a>. Its docs list stdio and HTTP/SSE servers, server-provided prompts and resources through the <code>#</code> mention menu, and elicitation <a class="ref" href="#ref-19">[19]</a>.</p>
+ <p>MCP tool calls go through Kiro's permission rules with the <code>mcp</code> capability, matched by server and tool name, for example <code>match: ["my-server/*"]</code> <a class="ref" href="#ref-20">[20]</a>. Kiro's harness overview lists MCP as "External tool servers, OAuth, tool search" <a class="ref" href="#ref-21">[21]</a>.</p>
+ <div class="callout"><b>Unverified.</b> Kiro's MCP pages don't say which MCP protocol revision Kiro speaks <a class="ref" href="#ref-19">[19]</a>, and Kiro wasn't installed on our test machine <a class="ref" href="#ref-2">[2]</a>. We haven't checked whether Kiro probes with <code>server/discover</code> or uses <code>initialize</code>.</div>
+</div></section>
+
+<section class="band" id="claude-desktop"><div class="wrap">
+ <h2>The same server in Claude Desktop</h2>
+ <p>MCP's promise is that one server works in any host. To test that, we added the same <code>word_count</code> server to Claude Desktop. Desktop reads its servers from <code>claude_desktop_config.json</code>, at <code>~/Library/Application Support/Claude/</code> on macOS, and you have to "completely quit Claude Desktop and restart it" to load changes <a class="ref" href="#ref-22">[22]</a>:</p>
+ <div class="sh"><pre>{
+  "mcpServers": {
+    "word-tools": {
+      "command": "/full/path/to/uv",
+      "args": ["run", "--quiet", "--with", "mcp==2.3.0", "python", "/full/path/to/server.py"]
+    }
+  }
+}</pre><button type="button">Copy</button></div>
+ <p class="cap">We gave the full path to <code>uv</code> (find it with <code>which uv</code>); we didn't test a bare <code>uv</code>. We backed up our config first and restored it afterward <a class="ref" href="#ref-2">[2]</a>.</p>
+ <p>After a restart, Desktop started the server and listed its tools. Its log said <code>Server started and connected successfully</code> <a class="ref" href="#ref-2">[2]</a>. What it sent was different from Claude Code:</p>
+ <table class="cmp">
+  <thead><tr><th>What the server saw</th><th>Claude Code 2.1.337</th><th>Claude Desktop 18.35363.2</th></tr></thead>
+  <tbody>
+   <tr><td>First request</td><td data-h="Claude Code"><code>server/discover</code> probe</td><td data-h="Claude Desktop"><code>initialize</code>, then <code>notifications/initialized</code></td></tr>
+   <tr><td>Protocol era</td><td data-h="Claude Code">Modern, <code>2026-07-28</code></td><td data-h="Claude Desktop">Legacy, <code>2025-11-25</code></td></tr>
+   <tr><td>Client name it sent</td><td data-h="Claude Code"><code>claude-code</code></td><td data-h="Claude Desktop"><code>claude-ai</code>, plus a second client, <code>local-agent-mode-word-tools</code></td></tr>
+   <tr><td>Then listed</td><td data-h="Claude Code">prompts, resources, tools</td><td data-h="Claude Desktop">tools, prompts, resources</td></tr>
+  </tbody>
+ </table>
+ <p class="cap">From our logs of each app's requests to the server <a class="ref" href="#ref-2">[2]</a>. Desktop's own log called this an "Era probe verdict: legacy (exec lane pinned — no sibling probe)"; its docs don't explain that line or the second client, so we don't either.</p>
+<div class="diag"><div class="bar"><b>One server, two Claude apps, two eras</b><button class="btn" data-copy="d4">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d4">sequenceDiagram
+  participant CC as Claude Code 2.1.337
+  participant S as word-tools server
+  participant CD as Claude Desktop 18.35363.2
+  Note over CC,S: Modern, 2026-07-28
+  CC->>S: server/discover
+  S-->>CC: supportedVersions 2026-07-28
+  CC->>S: prompts/list, resources/list, tools/list
+  Note over S,CD: Legacy, 2025-11-25
+  CD->>S: initialize
+  S-->>CD: protocolVersion 2025-11-25
+  CD->>S: notifications/initialized
+  CD->>S: tools/list, prompts/list, resources/list</pre></div></div>
+ <p class="cap">Two separate runs, drawn side by side, from our logs of each app's requests <a class="ref" href="#ref-2">[2]</a>. Claude Code also opened a <code>subscriptions/listen</code> stream, left out here.</p>
+ <p>So the same server spoke the modern revision with one Claude app and the legacy one with the other. That's why the spec defines dual-era servers <a class="ref" href="#ref-15">[15]</a>: a server that supports both works with both kinds of client today. Desktop also asks before acting: the setup guide says actions "require your explicit approval before execution" <a class="ref" href="#ref-22">[22]</a>. We only checked the connection; we didn't call the tool from a Desktop chat.</p>
+ <p>If you already set servers up in Desktop, Claude Code can copy them with <code>claude mcp add-from-claude-desktop</code>, which "only works on macOS and Windows Subsystem for Linux (WSL)" <a class="ref" href="#ref-18">[18]</a>. Desktop has more MCP features than this; they're outside this series.</p>
+</div></section>
+
+<section class="band alt" id="security"><div class="wrap">
+ <h2>Security: a server is code you run</h2>
+ <p>The spec is blunt: "Tools represent arbitrary code execution and must be treated with appropriate caution," and "descriptions of tool behavior such as annotations should be considered untrusted, unless obtained from a trusted server" <a class="ref" href="#ref-1">[1]</a>. It says there "SHOULD always be a human in the loop with the ability to deny tool invocations" <a class="ref" href="#ref-5">[5]</a>. And it admits its limits: "MCP itself cannot enforce these security principles at the protocol level" <a class="ref" href="#ref-1">[1]</a>. The host has to.</p>
+ <div class="two">
+  <div class="card"><h3>A local server has your access</h3>
+   <p>Kiro: "A stdio MCP server runs code on your machine. Without local command sandbox wrapping, it can access the files, environment variables, credentials, and network resources available to your user account" <a class="ref" href="#ref-23">[23]</a>. Kiro can opt stdio servers into its sandbox with <code>mcpSandboxing</code> <a class="ref" href="#ref-23">[23]</a>.</p>
+   <p>Claude Code: its Bash sandbox doesn't cover MCP. "local MCP servers ... run with your full access" <a class="ref" href="#ref-24">[24]</a>.</p></div>
+  <div class="card"><h3>A cloned repo can't approve its own servers</h3>
+   <p>Claude Code: "A cloned repository can't approve its own servers." A server in a project's <code>.mcp.json</code> stays at "Pending approval" until you trust the folder <a class="ref" href="#ref-18">[18]</a>.</p>
+   <p>Kiro: until you trust a workspace, Kiro "Does not load the workspace's custom agents, Steering files, MCP server configuration, or Skills" <a class="ref" href="#ref-20">[20]</a>.</p></div>
+ </div>
+ <p>Both tools put permission rules in front of MCP calls <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-20">[20]</a>, so the advice from part 1 applies: allow the specific tools you trust, not a whole server you haven't read. Kiro's checklist adds: review the source, "Create tokens with minimal permissions," and "Never commit configuration files with sensitive tokens" <a class="ref" href="#ref-23">[23]</a>.</p>
+</div></section>
+
+<section class="band" id="try-it"><div class="wrap">
+ <h2>Try it yourself</h2>
+ <p>Save this as <code>server.py</code>. It's the same server used throughout this page:</p>
+ <div class="sh"><pre>from mcp.server import MCPServer
+
+mcp = MCPServer("word-tools")
+
+
+@mcp.tool()
+def word_count(text: str) -> int:
+    """Count the words in a piece of text."""
+    return len(text.split())
+
+
+if __name__ == "__main__":
+    mcp.run()</pre><button type="button">Copy</button></div>
+ <p>Then, in the same folder, point Claude Code at it for one run. <code>uv</code> fetches the SDK on first use.</p>
+ <div class="sh"><pre>cat &gt; mcp.json &lt;&lt;EOF
+{"mcpServers": {"word-tools": {"command": "uv",
+  "args": ["run", "--quiet", "--with", "mcp==2.3.0", "python", "$PWD/server.py"]}}}
+EOF
+claude -p "Count the words in: hello there world" \
+  --mcp-config mcp.json --strict-mcp-config --tools "" \
+  --allowedTools mcp__word-tools__word_count</pre><button type="button">Copy</button></div>
+ <p class="cap">Ran on macOS with Claude Code 2.1.337 and <code>uv</code> 0.13.10 <a class="ref" href="#ref-2">[2]</a>. To keep the server, use <code>claude mcp add</code> with a scope instead <a class="ref" href="#ref-18">[18]</a>; we didn't, to leave our settings unchanged.</p>
+</div></section>
+
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://modelcontextprotocol.io/specification/2026-07-28">MCP specification, 2026-07-28</a><span>The protocol itself, with security principles.</span></li>
+  <li><a href="https://modelcontextprotocol.io/specification/2026-07-28/changelog">Key changes in 2026-07-28</a><span>What the stateless revision removed and deprecated.</span></li>
+  <li><a href="https://code.claude.com/docs/en/mcp">Connect Claude Code to tools via MCP</a><span>Scopes, runtimes, tool search and approvals.</span></li>
+  <li><a href="https://kiro.dev/docs/mcp">Kiro MCP</a><span>Config files and supported features by surface.</span></li>
+  <li><a href="https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers">Connect to local MCP servers</a><span>The MCP guide to setting up servers in Claude Desktop.</span></li>
+  <li><a href="https://kiro.dev/docs/mcp/security">Kiro MCP security</a><span>Tokens, sandboxing and source review.</span></li>
+  <li><a href="../what-an-agent-harness-does/">What an agent harness does</a><span>Part 1: the loop that MCP tools plug into.</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">MCP Specification, revision 2026-07-28: Overview; Key Details; Security and Trust &amp; Safety. https://modelcontextprotocol.io/specification/2026-07-28</li>
+  <li id="ref-2">Checked on an Apple Silicon Mac (macOS 27.2.1), 6 December 2026, with Claude Code 2.1.337, uv 0.13.10 and the Python MCP SDK <code>mcp</code> 2.3.0. Wrote the one-tool <code>word_count</code> server shown on this page and sent it raw JSON-RPC lines over stdio: <code>server/discover</code>, <code>tools/list</code> and <code>tools/call</code> with 2026-07-28 <code>_meta</code>, and separately a legacy <code>initialize</code> (2025-11-25), <code>notifications/initialized</code> and <code>tools/list</code>. Ran <code>claude -p</code> with <code>--mcp-config</code>, <code>--strict-mcp-config</code>, <code>--tools ""</code> and <code>--allowedTools mcp__word-tools__word_count</code>; read the tool name and result from <code>--output-format stream-json</code>, and logged the requests Claude Code sent by putting <code>tee</code> on the server's stdin. Ran the "Try it yourself" command as shown. Claude Desktop 18.35363.2: backed up <code>claude_desktop_config.json</code>, added the same server (with <code>tee</code> on its stdin), restarted Desktop, read the <code>word-tools</code> lines in <code>~/Library/Logs/Claude/mcp.log</code> and the logged requests, then restored the backup (checked byte-identical with <code>cmp</code>) and restarted Desktop. Did not call the tool from a Desktop chat. Not checked: Kiro (not installed on this machine), Streamable HTTP servers, Windows and Linux.</li>
+  <li id="ref-3">MCP Specification 2026-07-28, Architecture: Core Components; Design Principles. https://modelcontextprotocol.io/specification/2026-07-28/architecture</li>
+  <li id="ref-4">MCP Specification 2026-07-28, Transports: Overview. https://modelcontextprotocol.io/specification/2026-07-28/basic/transports</li>
+  <li id="ref-5">MCP Specification 2026-07-28, Tools: User Interaction Model; Listing Tools; Calling Tools. https://modelcontextprotocol.io/specification/2026-07-28/server/tools</li>
+  <li id="ref-6">MCP Specification 2026-07-28, Resources: User Interaction Model. https://modelcontextprotocol.io/specification/2026-07-28/server/resources</li>
+  <li id="ref-7">MCP Specification 2026-07-28, Prompts: User Interaction Model. https://modelcontextprotocol.io/specification/2026-07-28/server/prompts</li>
+  <li id="ref-8">MCP documentation index (llms.txt), listing specification revisions 2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25, 2026-07-28 and draft; read 6 December 2026. https://modelcontextprotocol.io/llms.txt</li>
+  <li id="ref-9">Anthropic, "How tool use works": Where tools run; The agentic loop (client tools). https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works</li>
+  <li id="ref-10">Model Context Protocol Python SDK, <code>mcp</code> 2.3.0 on PyPI. https://pypi.org/project/mcp/2.3.0/</li>
+  <li id="ref-11">MCP Specification 2026-07-28, stdio transport, including Backward Compatibility. https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio</li>
+  <li id="ref-12">MCP Specification 2026-07-28, Base Protocol: <code>_meta</code> and per-request protocol fields. https://modelcontextprotocol.io/specification/2026-07-28/basic</li>
+  <li id="ref-13">MCP Specification 2026-07-28, Key Changes: Major changes; Deprecated. https://modelcontextprotocol.io/specification/2026-07-28/changelog</li>
+  <li id="ref-14">MCP Specification 2026-07-28, Discovery (<code>server/discover</code>). https://modelcontextprotocol.io/specification/2026-07-28/server/discover</li>
+  <li id="ref-15">MCP Specification 2026-07-28, Versioning and Compatibility: Terminology; Protocol Version Negotiation. https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning</li>
+  <li id="ref-16">Anthropic, Claude Code CLI reference: <code>--mcp-config</code>, <code>--strict-mcp-config</code>, <code>--allowedTools</code>, <code>--tools</code>. https://code.claude.com/docs/en/cli-reference</li>
+  <li id="ref-17">Anthropic, "Configure permissions": MCP tool names in permission rules. https://code.claude.com/docs/en/permissions</li>
+  <li id="ref-18">Anthropic, "Connect Claude Code to tools via MCP": MCP client runtimes; MCP installation scopes; Project server approvals and workspace trust; Scale with MCP tool search. https://code.claude.com/docs/en/mcp</li>
+  <li id="ref-19">Kiro, "Model Context Protocol (MCP)." https://kiro.dev/docs/mcp</li>
+  <li id="ref-20">Kiro, "Permissions": How it works; Permission examples; Workspace trust. https://kiro.dev/docs/permissions</li>
+  <li id="ref-21">Kiro, "How Kiro works": What the harness owns. https://kiro.dev/docs/how-kiro-works</li>
+  <li id="ref-22">Model Context Protocol docs, "Connect to local MCP servers" (Claude Desktop): configuration file location, restart, approval, logs. https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers</li>
+  <li id="ref-23">Kiro, MCP "Best practices" (security). https://kiro.dev/docs/mcp/security</li>
+  <li id="ref-24">Anthropic, "Configure the sandboxed Bash tool": What runs outside the sandbox. https://code.claude.com/docs/en/sandboxing</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://modelcontextprotocol.io/specification/2026-07-28">MCP specification 2026-07-28</a> · <a href="https://code.claude.com/docs/en/mcp">Claude Code MCP</a> · <a href="https://kiro.dev/docs/mcp">Kiro MCP</a> · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').map(l => l.replace(/\s+#.*$/, '')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>
+</html>

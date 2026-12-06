@@ -1,0 +1,22 @@
+{
+  "title": "MCP explained: how agents connect to tools and data",
+  "summary": "MCP is how a coding agent plugs into tools and data beyond its built-ins. What goes over the wire, captured from a real server and Claude Code, what the stateless 2026-07-28 revision changed, and how Claude Code and Kiro handle MCP.",
+  "category": "ai/generative-ai/agents",
+  "also_in": [
+    "ai/agent-harnesses"
+  ],
+  "tags": [
+    "mcp",
+    "llm",
+    "security",
+    "cli"
+  ],
+  "related": [
+    "what-an-agent-harness-does"
+  ],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-06",
+  "draft": true
+}

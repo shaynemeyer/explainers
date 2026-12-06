@@ -39,6 +39,7 @@ AWS AI services live under `cloud/aws/bedrock` (TAXONOMY.md rule 2) and cross-li
 | 17 | Kiro specs, and the nearest Claude Code workflow (counterpart not yet identified) | `.../kiro`, also_in `.../claude-code` | [Kiro specs](https://kiro.dev/docs/specs.md) |
 | 18 | Extensions that lower token spend: moving always-on context to on-demand | `ai/agent-harnesses` | features-overview.md "Context cost by feature"; measured with observability idea 18 (`docs/observability-explainer-ideas.md`) |
 | 19 | Capstone: this repo's "new explainer" workflow as a skill plus a hook, built in both tools | `ai/agent-harnesses` | Hands-on, both tools |
+| 20 | MCP in Claude Desktop: local servers, connectors and approvals. Outside the harness series; `related` to `mcp-explained`. Desktop extensions and connectors not yet read | `ai/generative-ai/agents` | [Connect to local MCP servers](https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers.md), [Connect to remote MCP servers](https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-remote-servers.md). Checked 2026-12-06: Desktop 18.35363.2 connected to a stdio server with the legacy `initialize` handshake (2025-11-25), not `server/discover` |
 
 Suggested series:
 
