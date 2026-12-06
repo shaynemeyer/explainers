@@ -24,7 +24,7 @@ AWS AI services live under `cloud/aws/bedrock` (TAXONOMY.md rule 2) and cross-li
 | 2 | Claude Code and Kiro side by side | `ai/agent-harnesses` | Both doc sets. Equivalences (CLAUDE.md vs steering, subagents vs custom agents, plugins vs powers) are unverified |
 | 3 | **Done** (`how-claude-code-remembers`, series part 3). How Claude Code remembers your project (this repo's `CLAUDE.md` -> `@AGENTS.md` as the example) | `.../claude-code` | [memory.md](https://code.claude.com/docs/en/memory.md) (read 2026-12-06), checked with an `InstructionsLoaded` hook on Claude Code 2.1.337 |
 | 4 | Skills, hooks, subagents, MCP or plugins: which to use when | `.../claude-code` | [features-overview.md](https://code.claude.com/docs/en/features-overview.md) |
-| 5 | Spec-driven development in Kiro | `.../kiro` | [Specs](https://kiro.dev/docs/specs.md) |
+| 5 | **Done** (`spec-driven-development-in-kiro`, series part 4). Spec-driven development in Kiro | `.../kiro` | [Specs](https://kiro.dev/docs/specs.md) and its subpages, plus the [EARS guide](https://alistairmavin.com/ears/) (read 2026-12-06). Docs only: Kiro not run |
 | 6 | Steering and hooks in Kiro | `.../kiro` | [Steering](https://kiro.dev/docs/steering.md), [Hooks](https://kiro.dev/docs/hooks.md) |
 | 7 | Claude Code on Amazon Bedrock | `cloud/aws/bedrock`, also_in `.../claude-code` | [amazon-bedrock.md](https://code.claude.com/docs/en/amazon-bedrock.md) |
 | 8 | **Done** (`mcp-explained`, series part 2). MCP explained | `ai/generative-ai/agents` | [MCP spec 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28) (read 2026-12-06) |
