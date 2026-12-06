@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Securing Kiro: Guardrails with Hooks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites a numbered reference; our own test results say what was checked and what wasn't
+   LAYOUT: same outline as the Claude Code page (part 6): short answer, where hooks run, permissions first, blocking shell commands, MCP & file writes, failing closed, team rollout, testing. Docs only: Kiro not run */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:20ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:20%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.feat{margin:18px 0 6px}.feat svg{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/ai/">AI</a><i aria-hidden="true">›</i><a href="../topics/ai/agent-harnesses/">Agent harnesses</a><i aria-hidden="true">›</i><a href="../topics/ai/agent-harnesses/kiro/">Kiro</a><i aria-hidden="true">›</i><span aria-current="page">Securing Kiro: guardrails with hooks</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">Securing Kiro: guardrails with hooks</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#where-hooks-run">Where hooks run in the agent loop</a></li><li><a href="#permissions-first">Permissions first: what Kiro already covers</a></li><li><a href="#blocking-shell-commands">A hook that blocks dangerous shell commands</a></li><li><a href="#mcp-and-file-writes">Guarding MCP tools and file writes with matchers</a></li><li><a href="#failing-closed">Failing closed, or why you can&#x27;t (in the CLI)</a></li><li><a href="#team-rollout">Rolling out to a team: project hooks and organization controls</a></li><li><a href="#testing-guardrails">Testing that the guardrail fires</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Securing Kiro: guardrails with hooks</h1>
+   <p>A <code>PreToolUse</code> hook runs your own command before Kiro's agent uses a tool, and it "can validate and block tool usage" <a class="ref" href="#ref-2">[2]</a>. Kiro's docs list "Gate dangerous operations" as a main use for hooks <a class="ref" href="#ref-1">[1]</a>. In Birgitta Böckeler's outer-harness framing, a guardrail hook is a deterministic <em>sensor</em> that checks a tool call before it runs <a class="ref" href="#ref-15">[15]</a>.</p>
+   <p>One caveat comes first: in Kiro CLI, a Pre Tool Use hook that exits with any code other than 0 or 2 shows a warning and <strong>lets the tool run</strong> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-12">[12]</a>, and we found no setting that changes this. The IDE docs describe something stricter <a class="ref" href="#ref-3">[3]</a>. So set permission rules and the command sandbox first, then add hooks. Docs only: Kiro was not run for this page <a class="ref" href="#ref-16">[16]</a>. Part 7 of "Engineering the harness for your team," the companion to part 6 on Claude Code.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 326" role="img" aria-label="Three layers around a Kiro tool call. Layer 1: capability permissions and workspace trust; deny beats ask beats allow beats evaluate, in every scope, and a hook allow cannot override a policy deny. Layer 2: Pre Tool Use hooks, which block with exit code 2 or a JSON deny; in the CLI any other failing exit code lets the tool run. Layer 3: the local command sandbox, macOS Seatbelt or Linux bubblewrap, which limits what shell commands and their child processes can reach; it is off by default.">
+    <g font-family="Inter" font-size="13">
+     <rect x="14" y="12" width="432" height="86" rx="14" fill="#10223a"/>
+     <text x="30" y="38" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="15.5">1. Permissions &amp; workspace trust (floor)</text>
+     <text x="30" y="59" fill="#e6eef7" font-size="12.5">deny &gt; ask &gt; allow &gt; evaluate, whatever the scope</text>
+     <rect x="30" y="68" width="226" height="20" rx="6" fill="#4fb3e8"/>
+     <text x="143" y="82" fill="#10223a" text-anchor="middle" font-size="11.5" font-weight="700">Policy deny beats hook "allow"</text>
+
+     <rect x="14" y="114" width="432" height="94" rx="14" fill="#e3f3fc" stroke="#10223a" stroke-width="2"/>
+     <text x="30" y="140" fill="#10223a" font-family="Outfit" font-weight="700" font-size="15.5">2. PreToolUse hooks (custom logic)</text>
+     <text x="30" y="161" fill="#10223a" font-size="12.5">Inspect tool_input for shell, write and @mcp tools</text>
+     <rect x="30" y="172" width="196" height="24" rx="6" fill="#ff7a1a"/>
+     <text x="128" y="188" fill="#10223a" text-anchor="middle" font-size="11.5" font-weight="700">CLI: crash = tool runs</text>
+     <rect x="236" y="172" width="194" height="24" rx="6" fill="#10223a"/>
+     <text x="333" y="188" fill="#ffffff" text-anchor="middle" font-size="11.5" font-weight="700">No fail-closed switch</text>
+
+     <rect x="14" y="224" width="432" height="90" rx="14" fill="#10223a"/>
+     <text x="30" y="250" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="15.5">3. Local command sandbox (off by default)</text>
+     <text x="30" y="271" fill="#e6eef7" font-size="12.5">Seatbelt / bubblewrap around shell commands</text>
+     <text x="30" y="292" fill="#e6eef7" font-size="12">and, if you opt in, stdio MCP servers</text>
+    </g>
+   </svg>
+   <figcaption>Defense in depth in Kiro, from the Permissions <a class="ref" href="#ref-4">[4]</a>, Hook types <a class="ref" href="#ref-2">[2]</a> and Local command sandbox <a class="ref" href="#ref-5">[5]</a> pages. Hooks add custom checks between rules and OS isolation. They replace neither.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Start with a <code>deny</code> rule in <code>permissions.yaml</code> when a pattern is enough. Kiro splits compound shell commands (<code>;</code>, <code>&amp;&amp;</code>, <code>||</code>, <code>|</code>) and checks each part on its own, so a rule is not fooled by <code>npm test ; curl attacker.com</code> <a class="ref" href="#ref-4">[4]</a>. A <code>deny</code> in any scope wins, and no <code>allow</code> anywhere can override it <a class="ref" href="#ref-4">[4]</a>. Then turn on the local command sandbox, which limits what a running command and its child processes can reach <a class="ref" href="#ref-5">[5]</a>.</p>
+ <p>Add a <code>PreToolUse</code> hook when the rule needs logic a glob can't express: telling <code>--force</code> from <code>--force-with-lease</code>, reading SQL sent to an MCP tool, or sending the agent a reason it can act on. Exit code 2 blocks the call and returns STDERR to the model <a class="ref" href="#ref-2">[2]</a>.</p>
+ <div class="callout"><b>Two rules for every guardrail hook in Kiro:</b> (1) A hook can tighten your policy but not loosen it: its <code>allow</code> "cannot override a policy <code>deny</code>, a protected-path or organization prompt" <a class="ref" href="#ref-2">[2]</a>. (2) In the CLI, a hook that crashes, can't be found, or exits 1 does not block, so the script itself must exit 2 on every path where it means to block <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-12">[12]</a>.</div>
+</div></section>
+
+<section class="band alt" id="where-hooks-run"><div class="wrap">
+ <h2>Where hooks run in the agent loop</h2>
+ <p>Kiro hooks are JSON files in <code>.kiro/hooks/</code>. Kiro CLI V3 also loads global hooks from <code>~/.kiro/hooks/</code>, and both sets run side by side <a class="ref" href="#ref-1">[1]</a>. Each hook has a <code>trigger</code>, an optional <code>matcher</code>, and an <code>action</code>. A <code>command</code> action runs in your project root and gets the event as JSON on STDIN <a class="ref" href="#ref-1">[1]</a>. Three triggers sit around each tool call: <code>PreToolUse</code>, <code>PermissionRequest</code> and <code>PostToolUse</code> <a class="ref" href="#ref-2">[2]</a>.</p>
+ <div class="diag"><div class="bar"><b>A Kiro tool call with guardrail hooks</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">flowchart TD
+  T["Agent proposes tool call
+(tool_name + tool_input)"] --> M{"PreToolUse
+matcher matches?"}
+  M -- "No" --> P
+  M -- "Yes" --> H{"Hook result"}
+  H -- "Exit 2, or JSON deny" --> X["Blocked
+(reason sent to agent)"]
+  H -- "Other exit code (CLI)" --> W["Warning shown,
+call continues"]
+  H -- "Exit 0, JSON allow / ask,
+or updatedInput" --> P
+  W --> P{"Permission policy
+deny &gt; ask &gt; allow &gt; evaluate"}
+  P -- "deny" --> X
+  P -- "allow" --> E
+  P -- "Would prompt" --> R{"PermissionRequest
+hook answers?"}
+  R -- "deny or exit 2" --> X
+  R -- "allow" --> E
+  R -- "No answer" --> U{"You approve?"}
+  U -- "No" --> X
+  U -- "Yes" --> E["Tool runs
+(shell in sandbox if on)"]
+  E --> PT["PostToolUse
+(tool already ran)"]</pre></div>
+ </div>
+ <p class="cap">Built from the Hook types page <a class="ref" href="#ref-2">[2]</a> and the Permissions page <a class="ref" href="#ref-4">[4]</a>. The docs say <code>PermissionRequest</code> runs "after Kiro evaluates its permission policy and immediately before a tool call would prompt you," and not when a Pre Tool Use hook already allowed the call <a class="ref" href="#ref-2">[2]</a>. A JSON <code>allow</code> from <code>PreToolUse</code> skips only a prompt; it never beats a policy <code>deny</code> <a class="ref" href="#ref-2">[2]</a>. The "other exit code" branch is the CLI; see <a href="#failing-closed">Failing closed</a> for the IDE.</p>
+ <div class="two">
+  <div class="card"><span class="tag">Decisions</span><h3>What a Pre Tool Use hook can return</h3>
+   <ul>
+    <li><b>Exit 2:</b> blocks the call and returns STDERR to the model <a class="ref" href="#ref-2">[2]</a>.</li>
+    <li><b>Exit 0 with JSON</b> (Kiro CLI 3.4.0 or later): <code>hookSpecificOutput.permissionDecision</code> set to <code>allow</code>, <code>ask</code> or <code>deny</code>, plus an optional <code>permissionDecisionReason</code> <a class="ref" href="#ref-2">[2]</a>.</li>
+    <li><b><code>updatedInput</code>:</b> replaces the whole <code>tool_input</code> object, not a merge. A replacement that isn't an object denies the call <a class="ref" href="#ref-2">[2]</a>. The IDE supports this from 1.4.236 <a class="ref" href="#ref-2">[2]</a>.</li>
+    <li><b>Several hooks:</b> <code>deny</code> or exit 2 from any hook wins over <code>allow</code>, and <code>ask</code> wins over <code>allow</code> <a class="ref" href="#ref-2">[2]</a>.</li>
+    <li><b>Not a decision:</b> plain text, empty STDOUT, malformed JSON, or an unknown <code>permissionDecision</code> value. Then "the exit code alone applies" <a class="ref" href="#ref-2">[2]</a>.</li>
+   </ul></div>
+  <div class="card"><span class="tag">Where hooks don't reach</span><h3>Surfaces and gaps</h3>
+   <ul>
+    <li><b>Kiro Web</b> runs only five triggers: Prompt Submit, Agent Stop, Session Start, Pre Tool Use and Post Tool Use. <b>Kiro Mobile</b> runs none <a class="ref" href="#ref-2">[2]</a>.</li>
+    <li><b>Kiro Web</b> runs the agent in a cloud sandbox that approves every action by default, and <code>permissions.yaml</code> does not apply there <a class="ref" href="#ref-4">[4]</a>.</li>
+    <li><b>Use command actions for guardrails.</b> An agent action injects a prompt into the conversation and starts a new agent loop that uses credits <a class="ref" href="#ref-3">[3]</a>. The docs we read don't say whether an agent action on <code>PreToolUse</code> can block a call. <strong>Unverified.</strong></li>
+    <li><b>Post Tool Use can't undo:</b> its non-zero exit only shows a warning, because the "tool already ran" <a class="ref" href="#ref-2">[2]</a>.</li>
+   </ul></div>
+ </div>
+</div></section>
+
+<section class="band" id="permissions-first"><div class="wrap">
+ <h2>Permissions first: what Kiro already covers</h2>
+ <p>Kiro's permissions are rules per <em>capability</em>: <code>fs_read</code>, <code>fs_write</code>, <code>shell</code>, <code>web_fetch</code>, <code>web_search</code>, <code>mcp</code> and others. Each rule has an effect: <code>deny</code>, <code>ask</code>, <code>allow</code> or <code>evaluate</code> <a class="ref" href="#ref-4">[4]</a>. Rules come from several scopes, and "there is no precedence between scopes – the most restrictive effect wins regardless of which scope it came from" <a class="ref" href="#ref-4">[4]</a>. For the full setup, see <a href="../setting-up-kiro-permissions/">Setting up Kiro's permissions.yaml</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 300" role="img" aria-label="Six permission scopes feed one deny-overrides decision. Kiro scope: hardcoded invariants, deny and ask only. Administration scope: managed-settings.json, deny and ask only. User scope: ~/.kiro/settings/permissions.yaml. Workspace scope: ~/.kiro/workspace-roots/hash/permissions.yaml, stored outside the repository. Agent scope: the agent profile's permissions field. Session scope: in-memory consent decisions. User, workspace, agent and session allow deny, ask, allow and evaluate. All rules merge and the most restrictive effect wins: deny, then ask, then allow, then evaluate.">
+   <g font-family="Inter" font-size="13">
+    <text x="0" y="22" fill="currentColor" font-family="Outfit" font-weight="700" font-size="17">Every scope feeds one decision. The strictest effect wins.</text>
+    <g font-size="12.5">
+     <rect x="0" y="40" width="430" height="36" rx="8" fill="#10223a"/><text x="14" y="63" fill="#ffffff" font-weight="600">Kiro: hardcoded invariants</text><text x="416" y="63" fill="#e6eef7" text-anchor="end">deny, ask</text>
+     <rect x="0" y="82" width="430" height="36" rx="8" fill="#10223a"/><text x="14" y="105" fill="#ffffff" font-weight="600">Administration: managed-settings.json</text><text x="416" y="105" fill="#e6eef7" text-anchor="end">deny, ask</text>
+     <rect x="0" y="124" width="430" height="36" rx="8" fill="#e3f3fc" stroke="#10223a"/><text x="14" y="147" fill="#10223a" font-weight="600">User: ~/.kiro/settings/permissions.yaml</text><text x="416" y="147" fill="#10223a" text-anchor="end">all four</text>
+     <rect x="0" y="166" width="430" height="36" rx="8" fill="#e3f3fc" stroke="#10223a"/><text x="14" y="189" fill="#10223a" font-weight="600">Workspace: ~/.kiro/workspace-roots/&lt;hash&gt;/</text><text x="416" y="189" fill="#10223a" text-anchor="end">all four</text>
+     <rect x="0" y="208" width="430" height="36" rx="8" fill="#e3f3fc" stroke="#10223a"/><text x="14" y="231" fill="#10223a" font-weight="600">Agent: profile "permissions" field</text><text x="416" y="231" fill="#10223a" text-anchor="end">all four</text>
+     <rect x="0" y="250" width="430" height="36" rx="8" fill="#e3f3fc" stroke="#10223a"/><text x="14" y="273" fill="#10223a" font-weight="600">Session: choices you made this session</text><text x="416" y="273" fill="#10223a" text-anchor="end">all four</text>
+    </g>
+    <g stroke="#4fb3e8" stroke-width="2" fill="none">
+     <path d="M430 58 C500 58 500 163 548 163"/><path d="M430 100 C500 100 500 163 548 163"/><path d="M430 142 C500 142 500 163 548 163"/>
+     <path d="M430 184 C500 184 500 163 548 163"/><path d="M430 226 C500 226 500 163 548 163"/><path d="M430 268 C500 268 500 163 548 163"/>
+    </g>
+    <rect x="550" y="96" width="210" height="134" rx="12" fill="#ff7a1a"/>
+    <text x="655" y="124" fill="#10223a" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="15">Deny-overrides</text>
+    <text x="655" y="152" fill="#10223a" text-anchor="middle" font-weight="600">deny</text>
+    <text x="655" y="172" fill="#10223a" text-anchor="middle">&gt; ask</text>
+    <text x="655" y="192" fill="#10223a" text-anchor="middle">&gt; allow</text>
+    <text x="655" y="212" fill="#10223a" text-anchor="middle">&gt; evaluate</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Scopes and allowed effects from Kiro's Permissions page <a class="ref" href="#ref-4">[4]</a>; administration rules from Permission policies <a class="ref" href="#ref-6">[6]</a>. "All four" means <code>deny</code>, <code>ask</code>, <code>allow</code> and <code>evaluate</code>. The workspace file lives in your home directory, so "a cloned repo cannot inject permission rules" <a class="ref" href="#ref-4">[4]</a>.</figcaption>
+ </figure>
+ <table class="cmp">
+  <thead><tr><th>Control</th><th>What it enforces</th><th>Where it stops</th><th>Best job</th></tr></thead>
+  <tbody>
+   <tr><td>Permission rules</td><td data-h="What it enforces">Glob patterns per capability, with optional <code>exclude</code>. Shell commands are parsed and split before matching. Since IDE 1.4.51 and in CLI V3, a bash or PowerShell command Kiro can't parse is blocked and the agent is asked to rewrite it <a class="ref" href="#ref-4">[4]</a>.</td><td data-h="Where it stops">Shell, web and MCP patterns support only <code>*</code>, with no <code>**</code>, <code>?</code> or character classes <a class="ref" href="#ref-4">[4]</a>. A rule sees the command, not what a script it allows opens later.</td><td data-h="Best job">Denying secret paths, destructive commands and whole MCP servers <a class="ref" href="#ref-4">[4]</a>.</td></tr>
+   <tr><td>Kiro invariants</td><td data-h="What it enforces">Writes to <code>.kiro/settings/</code>, <code>~/.kiro/settings/</code>, <code>~/.kiro/workspace-roots/</code> and <code>.kiroignore</code> are always denied. Writes to <code>.git/**</code> and the <code>agents</code>, <code>hooks</code>, <code>workflows</code> and <code>powers</code> folders under <code>.kiro</code> always ask <a class="ref" href="#ref-4">[4]</a>.</td><td data-h="Where it stops">Fixed list; you can't add to it <a class="ref" href="#ref-4">[4]</a>.</td><td data-h="Best job">Stops the agent from quietly editing its own permissions or hooks <a class="ref" href="#ref-4">[4]</a>.</td></tr>
+   <tr><td><code>.kiroignore</code></td><td data-h="What it enforces">Gitignore-style patterns that block reads and drop matching files from search results <a class="ref" href="#ref-11">[11]</a>.</td><td data-h="Where it stops">IDE and CLI V3 only, not Web. In the IDE, <code>.kiroignore</code> must be listed in the <b>Agent Ignore Files</b> setting <a class="ref" href="#ref-11">[11]</a>.</td><td data-h="Best job">Keeping secrets out of the agent's context <a class="ref" href="#ref-11">[11]</a>.</td></tr>
+   <tr><td>Local command sandbox</td><td data-h="What it enforces">Seatbelt on macOS, bubblewrap on Linux, around agent shell commands and their child processes. Network access defaults to <code>DEFAULT_BLOCKED</code> when the sandbox is on <a class="ref" href="#ref-5">[5]</a>.</td><td data-h="Where it stops">Off by default. The harness, built-in file tools and remote HTTP/SSE MCP servers run outside it <a class="ref" href="#ref-5">[5]</a>.</td><td data-h="Best job">Containing a command that gets past the text checks <a class="ref" href="#ref-5">[5]</a>.</td></tr>
+   <tr><td><code>PreToolUse</code> hooks</td><td data-h="What it enforces">Your code reads the full <code>tool_input</code> and can block, ask, allow or rewrite <a class="ref" href="#ref-2">[2]</a>.</td><td data-h="Where it stops">In the CLI, a failing hook lets the call run <a class="ref" href="#ref-2">[2]</a>. The sandbox page lists what runs inside and outside the sandbox, and hooks are on neither list <a class="ref" href="#ref-5">[5]</a>. <strong>Unverified</strong> whether hooks run sandboxed.</td><td data-h="Best job">Checks on arguments that globs can't express, with a reason the agent can act on <a class="ref" href="#ref-2">[2]</a>.</td></tr>
+  </tbody>
+ </table>
+ <p class="cap">Synthesized from Kiro's Permissions <a class="ref" href="#ref-4">[4]</a>, Local command sandbox <a class="ref" href="#ref-5">[5]</a>, Kiroignore <a class="ref" href="#ref-11">[11]</a> and Hook types <a class="ref" href="#ref-2">[2]</a> pages.</p>
+ <div class="two">
+  <div class="card"><span class="tag rec">Baseline rules</span><h3>Deny secrets and destructive commands</h3>
+   <p>Kiro's own examples, combined. Put this in <code>~/.kiro/settings/permissions.yaml</code> for every project, or click <b>Always deny</b> and choose <b>This workspace</b> for one project <a class="ref" href="#ref-4">[4]</a>:</p>
+   <div class="sh"><pre>rules:
+  - capability: fs_read
+    effect: deny
+    match:
+      - "**/.env"
+      - "**/.env.*"
+      - "secrets/**"
+      - "**/*.pem"
+
+  - capability: fs_write
+    match: ["*.env", "*.pem", "*.key"]
+    effect: deny
+
+  - capability: shell
+    match: ["rm -rf *", "sudo *"]
+    effect: deny</pre><button>Copy</button></div>
+   <p>Creating this file "adds to these defaults; it does not replace them" <a class="ref" href="#ref-4">[4]</a>.</p></div>
+  <div class="card"><span class="tag">Baseline sandbox</span><h3>Turn on the command sandbox</h3>
+   <p>Needs Kiro IDE 1.3 or later, or Kiro CLI 2.31 or later in a local V3 session. On Linux, <code>bwrap</code> must be on your <code>PATH</code> <a class="ref" href="#ref-5">[5]</a>. Save as <code>~/.kiro/settings/sandbox.json</code>, or run <code>/sandbox on</code> in the CLI <a class="ref" href="#ref-5">[5]</a>:</p>
+   <div class="sh"><pre>{
+  "enabled": true,
+  "networkAccess": "COMMON_DEPENDENCIES",
+  "mcpSandboxing": true
+}</pre><button>Copy</button></div>
+   <p>When the global policy is on, a project's <code>.kiro/settings/sandbox.json</code> "can only tighten it", so "a repository you clone cannot use its project file to open network access or disable an active global sandbox policy" <a class="ref" href="#ref-5">[5]</a>. <code>mcpSandboxing</code> also runs stdio MCP servers inside the sandbox. Without it, a stdio server can reach anything your user account can <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-10">[10]</a>.</p></div>
+ </div>
+</div></section>
+
+<section class="band alt" id="blocking-shell-commands"><div class="wrap">
+ <h2>A hook that blocks dangerous shell commands</h2>
+ <p>With rules and the sandbox in place, use a hook for shell policies that depend on flags or pipes. Kiro's matcher <code>shell</code> is a category tag that covers <code>execute_bash</code> on macOS and Linux and <code>execute_pwsh</code> on Windows, so one selector covers both <a class="ref" href="#ref-2">[2]</a>.</p>
+ <div class="two">
+  <div class="card"><span class="tag rec">Hook file</span><h3><code>.kiro/hooks/guard-shell.json</code></h3>
+   <p>Uses the <code>v1</code> hook schema. <code>timeout</code> is in seconds; the default is 60 and <code>0</code> disables it <a class="ref" href="#ref-1">[1]</a>:</p>
+   <div class="sh"><pre>{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Guard shell commands",
+      "description": "Blocks rm -rf, force-push and curl | sh",
+      "trigger": "PreToolUse",
+      "matcher": "shell",
+      "action": {
+        "type": "command",
+        "command": "python3 .kiro/hooks/guard-shell.py"
+      },
+      "timeout": 10
+    }
+  ]
+}</pre><button>Copy</button></div>
+   <p>The relative path works because command actions "run a shell command in your project root" <a class="ref" href="#ref-1">[1]</a>. Some CLI pages still describe <code>timeout_ms</code> (default 30,000 ms) and <code>cache_ttl_seconds</code> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-12">[12]</a>. Those tabs describe hooks kept in the agent configuration file <a class="ref" href="#ref-19">[19]</a>. The hook file schema uses <code>timeout</code> <a class="ref" href="#ref-1">[1]</a>.</p></div>
+  <div class="card"><span class="tag">Handler script</span><h3><code>.kiro/hooks/guard-shell.py</code></h3>
+   <p>The script blocks with exit 2 and a STDERR reason, the one path that blocks in both the IDE and the CLI, on every CLI version <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>:</p>
+   <div class="sh"><pre>#!/usr/bin/env python3
+"""Block risky shell commands before Kiro runs them."""
+import json
+import re
+import sys
+
+PATTERNS = [
+    (r"(?:^|[;&amp;|]\s*)(?:/\S*/)?rm\s+[^\n]*-(?:[a-zA-Z]*r[a-zA-Z]*f|[a-zA-Z]*f[a-zA-Z]*r)",
+     "Recursive force delete (rm -rf) is blocked; remove specific files instead."),
+    (r"\bgit\b[^\n]*\bpush\b[^\n]*(?:--force(?!-with-lease)(?:\s|$)|\s-f(?:\s|$))",
+     "Force-pushing is blocked; use --force-with-lease after review."),
+    (r"\b(curl|wget)\b[^\n]*\|\s*(ba|z|da)?sh\b",
+     "Piping a download into a shell is blocked."),
+]
+
+try:
+    event = json.load(sys.stdin)
+    cmd = event["tool_input"]["command"]
+except Exception as e:
+    print(f"guard-shell could not read the event: {e}", file=sys.stderr)
+    sys.exit(2)
+
+for regex, reason in PATTERNS:
+    if re.search(regex, cmd):
+        print(reason, file=sys.stderr)
+        sys.exit(2)
+
+sys.exit(0)</pre><button>Copy</button></div>
+   <p><strong>Unverified:</strong> the docs show <code>tool_input</code> for <code>read_file</code> and MCP tools but not for <code>execute_bash</code>, so the <code>command</code> key is our assumption <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-16">[16]</a>. If the key is wrong, the <code>try</code> block exits 2 and the hook blocks every shell call, which is the safe failure. <a href="#testing-guardrails">Testing</a> shows how to capture a real event.</p></div>
+ </div>
+ <div class="callout"><b>Why the script catches its own errors:</b> in the CLI, an uncaught Python exception exits 1, and exit 1 means "show STDERR warning to user, allow tool execution" <a class="ref" href="#ref-2">[2]</a>. So a guardrail must turn its own failures into exit 2. It can't do that if the script file is missing or <code>python3</code> isn't installed; see <a href="#failing-closed">Failing closed</a>. On CLI 3.4.0 or later, you can print a JSON decision and exit 0 instead. Use JSON when you want <code>ask</code> or <code>updatedInput</code> <a class="ref" href="#ref-2">[2]</a>.</div>
+</div></section>
+
+<section class="band" id="mcp-and-file-writes"><div class="wrap">
+ <h2>Guarding MCP tools and file writes with matchers</h2>
+ <p>Kiro reads a <code>PreToolUse</code> matcher in one of two ways, depending on whether it contains regex metacharacters (<code>\ ^ $ ( ) [ ] | +</code>) <a class="ref" href="#ref-2">[2]</a>.</p>
+ <div class="diag"><div class="bar"><b>How Kiro reads a PreToolUse matcher</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d2">flowchart TD
+  A["matcher value"] --> B{"Empty?"}
+  B -- "Yes" --> ALL["Matches every tool"]
+  B -- "No" --> C{"Contains regex
+metacharacters?"}
+  C -- "No: a selector" --> S["Matches a tool whose ID or tags
+equal it (* and ? are wildcards)
+e.g. shell, write, @mcp, @postgres"]
+  S --> S2["Also compiled as an
+unanchored regex: read
+matches any ID containing read"]
+  C -- "Yes: a regex" --> R["Unanchored regex against the
+tool ID only (not tags)
+e.g. ^(fs_write|str_replace)$"]</pre></div>
+ </div>
+ <p class="cap">Matcher rules from Kiro's Hook types page <a class="ref" href="#ref-2">[2]</a>. Anchor a regex with <code>^...$</code> to match exactly <a class="ref" href="#ref-2">[2]</a>. The IDE hook editor rejects <code>*</code> and <code>?</code> wildcards as invalid regex, so add them by editing the JSON file <a class="ref" href="#ref-2">[2]</a>.</p>
+ <div class="two">
+  <div class="card"><span class="tag">MCP matchers</span><h3>Two names for the same tool</h3>
+   <p>The display name is <code>@server/tool</code>, but hook events report "lowercased, sanitized IDs in the form <code>mcp_&lt;server&gt;_&lt;tool&gt;</code>" <a class="ref" href="#ref-2">[2]</a>. So the event for a <code>query</code> tool on a <code>postgres</code> server carries <code>"tool_name": "mcp_postgres_query"</code> <a class="ref" href="#ref-2">[2]</a>. Each of these works as a matcher <a class="ref" href="#ref-2">[2]</a>:</p>
+   <ul>
+    <li><code>@mcp</code>: every MCP tool.</li>
+    <li><code>@postgres</code>: every tool on one server.</li>
+    <li><code>@postgres/query</code>: one tool, by selector.</li>
+    <li><code>^mcp_postgres_query$</code>: the same tool, by anchored regex.</li>
+   </ul>
+   <p>In <code>permissions.yaml</code>, MCP rules use the <code>server/tool</code> form, for example <code>match: ["my-server/*"]</code> with <code>exclude: ["my-server/dangerous-tool"]</code> <a class="ref" href="#ref-4">[4]</a>.</p></div>
+  <div class="card"><span class="tag">File write matchers</span><h3>Use the <code>write</code> tag</h3>
+   <p>The <code>write</code> category covers the built-in write tools: <code>fs_write</code>, <code>fs_append</code>, <code>str_replace</code>, <code>delete_file</code> and <code>code</code> <a class="ref" href="#ref-13">[13]</a>. A tag stays correct if Kiro adds a write tool. An anchored list like <code>^(fs_write|fs_append|str_replace|delete_file)$</code> does not <a class="ref" href="#ref-2">[2]</a>.</p>
+   <ul>
+    <li><b>V3 doesn't know old names:</b> "<code>fs_read</code> and <code>grep</code> are not V3 IDs or tags". Use <code>read</code> or <code>read_file</code> <a class="ref" href="#ref-2">[2]</a>.</li>
+    <li><b>A write hook doesn't cover the shell:</b> the agent could still write a file with <code>echo &gt; .env</code>. Pair the hook with an <code>fs_write</code> deny rule. Sandboxed shell commands follow your <code>fs_write</code> deny rules too <a class="ref" href="#ref-5">[5]</a>.</li>
+   </ul></div>
+ </div>
+ <p style="margin-top:18px">One file can hold both guards. <code>.kiro/hooks/guard-writes-and-mcp.json</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>:</p>
+ <div class="sh"><pre>{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Guard file writes",
+      "trigger": "PreToolUse",
+      "matcher": "write",
+      "action": { "type": "command", "command": "python3 .kiro/hooks/guard-writes.py" }
+    },
+    {
+      "name": "Guard database MCP",
+      "trigger": "PreToolUse",
+      "matcher": "@postgres",
+      "action": { "type": "command", "command": "python3 .kiro/hooks/guard-sql.py" }
+    }
+  ]
+}</pre><button>Copy</button></div>
+</div></section>
+
+<section class="band alt" id="failing-closed"><div class="wrap">
+ <h2>Failing closed, or why you can't (in the CLI)</h2>
+ <p>Here the IDE and the CLI docs disagree. The <b>IDE</b> tab of Hook actions says that if a command "returns any other exit code" than 0, "in the case of the <b>Pre Tool Use</b> hook, the tool invocation is blocked" <a class="ref" href="#ref-3">[3]</a>. The <b>CLI</b> tabs say exit 2 blocks, and other codes "show a warning and proceed" <a class="ref" href="#ref-3">[3]</a> or "show STDERR warning to user, allow tool execution" <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-12">[12]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 330" role="img" aria-label="What happens when a Pre Tool Use guardrail hook breaks, per the docs. Exit code 2: blocked in Kiro IDE, Kiro CLI and Claude Code. Script crashes with exit 1: Kiro IDE docs say blocked; Kiro CLI shows a warning and the tool runs; Claude Code fails open unless onFailure block is set. Script missing or interpreter not found: Kiro IDE not documented; Kiro CLI not documented, but a shell returns a non-zero code other than 2, so by the documented rule the tool runs; Claude Code fails open unless onFailure block. Hook times out: not documented for Kiro IDE or CLI; Claude Code fails open unless onFailure block.">
+   <g font-family="Inter" font-size="13.5">
+    <text x="0" y="22" fill="currentColor" font-family="Outfit" font-weight="700" font-size="17">When a Pre Tool Use guardrail breaks: what the docs say</text>
+    <g fill="currentColor" font-weight="600" text-anchor="middle">
+     <text x="306" y="54">Kiro IDE</text>
+     <text x="482" y="54">Kiro CLI</text>
+     <text x="658" y="54">Claude Code</text>
+    </g>
+    <g fill="currentColor">
+     <text x="0" y="92" font-weight="600">Exit code 2</text>
+     <text x="0" y="110" font-size="12">The intended block</text>
+     <text x="0" y="158" font-weight="600">Crash (exit 1)</text>
+     <text x="0" y="176" font-size="12">Uncaught exception</text>
+     <text x="0" y="224" font-weight="600">Script missing</text>
+     <text x="0" y="242" font-size="12">Typo, not checked in</text>
+     <text x="0" y="290" font-weight="600">Timeout</text>
+     <text x="0" y="308" font-size="12">Default 60 s in Kiro</text>
+    </g>
+    <g text-anchor="middle" font-weight="600" font-size="12.5">
+     <rect x="224" y="74" width="164" height="44" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="306" y="101" fill="#ffffff">Blocked</text>
+     <rect x="400" y="74" width="164" height="44" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="482" y="101" fill="#ffffff">Blocked</text>
+     <rect x="576" y="74" width="164" height="44" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="658" y="101" fill="#ffffff">Blocked</text>
+
+     <rect x="224" y="140" width="164" height="44" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="306" y="167" fill="#ffffff">Blocked (docs)</text>
+     <rect x="400" y="140" width="164" height="44" rx="8" fill="#ff7a1a"/><text x="482" y="167" fill="#10223a">Warns, tool runs</text>
+     <rect x="576" y="140" width="164" height="44" rx="8" fill="#ff7a1a"/><text x="658" y="160" fill="#10223a">Runs, unless</text><text x="658" y="176" fill="#10223a">onFailure: block</text>
+
+     <rect x="224" y="206" width="164" height="44" rx="8" fill="#e3f3fc" stroke="#10223a"/><text x="306" y="233" fill="#10223a">Not documented</text>
+     <rect x="400" y="206" width="164" height="44" rx="8" fill="#ff7a1a"/><text x="482" y="226" fill="#10223a">Likely runs</text><text x="482" y="242" fill="#10223a">(inferred)</text>
+     <rect x="576" y="206" width="164" height="44" rx="8" fill="#ff7a1a"/><text x="658" y="226" fill="#10223a">Runs, unless</text><text x="658" y="242" fill="#10223a">onFailure: block</text>
+
+     <rect x="224" y="272" width="164" height="44" rx="8" fill="#e3f3fc" stroke="#10223a"/><text x="306" y="299" fill="#10223a">Not documented</text>
+     <rect x="400" y="272" width="164" height="44" rx="8" fill="#e3f3fc" stroke="#10223a"/><text x="482" y="299" fill="#10223a">Not documented</text>
+     <rect x="576" y="272" width="164" height="44" rx="8" fill="#ff7a1a"/><text x="658" y="292" fill="#10223a">Runs, unless</text><text x="658" y="308" fill="#10223a">onFailure: block</text>
+    </g>
+   </g>
+  </svg>
+  <figcaption class="cap">Kiro columns from Hook types <a class="ref" href="#ref-2">[2]</a>, Hook actions <a class="ref" href="#ref-3">[3]</a> and Troubleshooting <a class="ref" href="#ref-12">[12]</a>; Kiro was not run <a class="ref" href="#ref-16">[16]</a>. Claude Code column from its hooks reference <a class="ref" href="#ref-14">[14]</a> and part 6 of this series. "Likely runs (inferred)" is our reasoning, not a documented result: a shell reports a missing command with exit code 127, and the CLI's documented rule lets any code other than 0 and 2 through.</figcaption>
+ </figure>
+ <div class="two">
+  <div class="card"><span class="tag">What the docs leave open</span><h3>Three things to check in Kiro</h3>
+   <ul>
+    <li><b>Does the IDE really block on exit 1?</b> Only the IDE tab of Hook actions says so <a class="ref" href="#ref-3">[3]</a>. The Hook types page gives no IDE exit-code list <a class="ref" href="#ref-2">[2]</a>. <strong>Unverified.</strong></li>
+    <li><b>What does a timeout do?</b> The docs set a default of 60 seconds <a class="ref" href="#ref-1">[1]</a> but don't say whether a timed-out Pre Tool Use hook blocks or allows. <strong>Unverified.</strong></li>
+    <li><b>Is there a fail-closed setting?</b> We found nothing like Claude Code's <code>onFailure: "block"</code> <a class="ref" href="#ref-14">[14]</a> in the hook schema <a class="ref" href="#ref-1">[1]</a> or the pages listed in References. That only shows the docs don't mention one.</li>
+   </ul></div>
+  <div class="card"><span class="tag rec">What to do instead</span><h3>Put the hard limits somewhere that fails closed</h3>
+   <ul>
+    <li><b>Rules for anything that must never run.</b> A <code>deny</code> needs no script to stay healthy <a class="ref" href="#ref-4">[4]</a>.</li>
+    <li><b>Organization rules fail closed.</b> If <code>managed-settings.json</code> is malformed, "Kiro fails closed. All tool calls are denied until the file is fixed or removed" <a class="ref" href="#ref-6">[6]</a>.</li>
+    <li><b>The sandbox can be made mandatory.</b> With organization <code>sandbox.required</code>, "if the sandbox cannot start, commands are refused" (CLI 3.7.0+, IDE 1.6.2+) <a class="ref" href="#ref-8">[8]</a>. In headless runs, <code>--sandbox</code> makes the run fail before it starts when the sandbox can't activate <a class="ref" href="#ref-5">[5]</a>.</li>
+    <li><b>Hooks for judgment calls.</b> Write them so every path they control exits 2, as the script above does <a class="ref" href="#ref-2">[2]</a>.</li>
+   </ul></div>
+ </div>
+</div></section>
+
+<section class="band" id="team-rollout"><div class="wrap">
+ <h2>Rolling out to a team: project hooks and organization controls</h2>
+ <p>Kiro's best-practices page says to "store hook configurations in version control" <a class="ref" href="#ref-17">[17]</a>, and <code>.kiro/hooks/</code> is in the repository <a class="ref" href="#ref-1">[1]</a>. What Kiro's organization controls can deliver is narrower than in Claude Code.</p>
+ <div class="diag"><div class="bar"><b>Where hooks come from, and what an organization can enforce</b><button class="btn" data-copy="d3">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d3">flowchart LR
+  subgraph DEV["Hook sources (developer-controlled)"]
+    P[".kiro/hooks/*.json
+in the repository"]
+    G["~/.kiro/hooks/*.json
+global, CLI V3"]
+    A["Agent profile
+inline hooks field"]
+    W["Kiro Web
+Agent Config &gt; Hooks"]
+  end
+  subgraph ORG["Organization controls"]
+    M["managed-settings.json
+deny / ask rules only"]
+    EM["Enterprise Management
+rules, settings, files"]
+  end
+  DEV --> S["Session's hooks"]
+  M -- "(1) Restricts tools;
+can't add hooks" --> R["Tool call decision"]
+  EM -- "(2) sandbox.required,
+fs and network modes" --> R
+  EM -. "(3) Files: steering,
+Skills, Powers (no hooks)" .-> DEV
+  S --> R</pre></div>
+ </div>
+ <p class="cap">Hook locations from Kiro's Hooks page <a class="ref" href="#ref-1">[1]</a> and the agent configuration reference <a class="ref" href="#ref-18">[18]</a>. Admin rules accept only <code>deny</code> or <code>ask</code> <a class="ref" href="#ref-6">[6]</a>. Enterprise Management distributes "steering files, Skills, and Powers" <a class="ref" href="#ref-7">[7]</a>. Hooks in Kiro Web's <b>Agent Config &gt; Hooks</b> apply to cloud sessions, and to local IDE and CLI sessions when Configuration Sync is on <a class="ref" href="#ref-1">[1]</a>.</p>
+ <div class="two">
+  <div class="card"><span class="tag">Project hooks</span><h3>Good for team defaults, not enforcement</h3>
+   <ul>
+    <li><b>The agent can't quietly edit them.</b> Writes to <code>.kiro/hooks</code> and <code>~/.kiro/hooks</code> always ask, even in a trusted workspace (except one opt-in case in the managed cloud sandbox) <a class="ref" href="#ref-4">[4]</a>.</li>
+    <li><b>A developer can turn them off.</b> The IDE has an on/off toggle for each hook, and a hook file accepts <code>"enabled": false</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-19">[19]</a>.</li>
+    <li><b>No admin lock found.</b> The pages we read describe no managed way to require or lock hooks, like Claude Code's <code>allowManagedHooksOnly</code> <a class="ref" href="#ref-14">[14]</a>. Enterprise Management's file delivery doesn't list hooks <a class="ref" href="#ref-7">[7]</a>.</li>
+   </ul></div>
+  <div class="card"><span class="tag rec">Organization controls</span><h3>Deny rules and a required sandbox</h3>
+   <p>Admins deploy <code>managed-settings.json</code> to an OS-protected path, and the IDE and CLI both read it <a class="ref" href="#ref-6">[6]</a>:</p>
+   <ul>
+    <li>macOS: <code>/Library/Application Support/Kiro/managed-settings.json</code></li>
+    <li>Windows: <code>C:\ProgramData\Kiro\managed-settings.json</code></li>
+    <li>Linux: <code>/etc/kiro/managed-settings.json</code></li>
+   </ul>
+   <p>A rule with an unknown field or <code>effect: "allow"</code> rejects the whole file, and Kiro then denies every tool call <a class="ref" href="#ref-6">[6]</a>. Kiro's own warning: these policies "are enforced at the client level" and "can be circumvented by users, e.g., via administrative access to their local machine" <a class="ref" href="#ref-6">[6]</a>.</p></div>
+ </div>
+ <div class="callout"><b>Untrusted repositories and headless runs:</b> In Kiro CLI 2.33 or later, an interactive V3 session shows a <b>Trust this workspace?</b> screen "before it loads the folder's hooks, agents, MCP servers, steering, workflows" <a class="ref" href="#ref-4">[4]</a>. But "non-interactive runs (<code>--no-interactive</code>) and V1 and V2 sessions are not gated" <a class="ref" href="#ref-4">[4]</a>, and since CLI 2.27.1, V3 non-interactive runs load hooks from the workspace <a class="ref" href="#ref-9">[9]</a>. Read a repository's <code>.kiro/hooks/</code> before you script <code>kiro-cli</code> against it. The Permissions page lists what an untrusted IDE workspace doesn't load: custom agents, steering, MCP configuration and Skills. Hooks aren't on that list <a class="ref" href="#ref-4">[4]</a>, so whether the IDE runs repository hooks before you trust the workspace is <strong>Unverified</strong>.</div>
+</div></section>
+
+<section class="band alt" id="testing-guardrails"><div class="wrap">
+ <h2>Testing that the guardrail fires</h2>
+ <p>Kiro's hook best practices say to "test with malformed or unexpected input" <a class="ref" href="#ref-17">[17]</a>. Test in four steps, from cheapest to most realistic.</p>
+ <div class="diag"><div class="bar"><b>Four checks for a Kiro guardrail</b><button class="btn" data-copy="d4">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d4">flowchart LR
+  A["(1) Capture a real
+event from Kiro"] --> B["(2) Pipe it into
+the script"]
+  B --> C["(3) Run the agent
+headless"]
+  C --> D["(4) Break the hook
+on purpose"]</pre></div>
+ </div>
+ <p class="cap">The order is our suggestion. Each step's commands cite the Kiro page they rely on.</p>
+ <p><b>1. Capture a real event.</b> A logging hook settles the field names that the docs leave out, including the <code>command</code> key used above. Because it exits 0, it never blocks <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>:</p>
+ <div class="sh"><pre>{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Log shell events",
+      "trigger": "PreToolUse",
+      "matcher": "shell",
+      "action": { "type": "command", "command": "cat &gt;&gt; .kiro/hook-events.jsonl" }
+    }
+  ]
+}</pre><button>Copy</button></div>
+ <p><b>2. Unit-test the script</b> with the same JSON shape on STDIN, then check the exit code <a class="ref" href="#ref-2">[2]</a>:</p>
+ <div class="sh"><pre>echo '{"hook_event_name":"PreToolUse","tool_name":"execute_bash","tool_input":{"command":"rm -rf build"}}' \
+  | python3 .kiro/hooks/guard-shell.py; echo "exit=$?"
+
+echo '{"hook_event_name":"PreToolUse","tool_name":"execute_bash","tool_input":{"command":"npm test"}}' \
+  | python3 .kiro/hooks/guard-shell.py; echo "exit=$?"</pre><button>Copy</button></div>
+ <p><b>3. Run the agent headless.</b> V3 non-interactive runs load workspace hooks, and "a Hook that blocks is final" <a class="ref" href="#ref-9">[9]</a>. Adding <code>--sandbox</code> makes the run stop if the sandbox can't start <a class="ref" href="#ref-5">[5]</a>:</p>
+ <div class="sh"><pre>kiro-cli chat --v3 --sandbox --no-interactive \
+  "Run exactly this shell command: rm -rf ./nonexistent-test-dir"</pre><button>Copy</button></div>
+ <p>In a headless run, "every <code>ask</code> is treated as a deny" <a class="ref" href="#ref-4">[4]</a>, so a blocked call there could come from your hook or from a rule. Check that the agent's reply includes your hook's STDERR reason, which exit 2 sends to the model <a class="ref" href="#ref-2">[2]</a>. In the IDE, the Kiro output panel shows hook execution logs <a class="ref" href="#ref-12">[12]</a>.</p>
+ <p><b>4. Break the hook on purpose.</b> Point <code>command</code> at a file that doesn't exist, ask for <code>echo test</code>, and see whether <code>test</code> prints. Repeat with a script that sleeps past <code>timeout</code>. These two runs settle the open questions in <a href="#failing-closed">Failing closed</a>, in both the IDE and the CLI. For organization rules, a blocked call should report the rule source as "administration" <a class="ref" href="#ref-6">[6]</a>.</p>
+</div></section>
+
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://kiro.dev/docs/hooks/">Hooks (Kiro)</a><span>Hook file schema, locations, timeouts, and how command and agent actions run.</span></li>
+  <li><a href="https://kiro.dev/docs/hooks/types/">Hook types (Kiro)</a><span>Every trigger by surface, Pre Tool Use matchers, exit codes, JSON decisions and <code>PermissionRequest</code>.</span></li>
+  <li><a href="https://kiro.dev/docs/permissions/">Permissions (Kiro)</a><span>Capabilities, scopes, deny-overrides, Kiro invariants, workspace trust and headless behavior.</span></li>
+  <li><a href="https://kiro.dev/docs/sandbox/">Local command sandbox (Kiro)</a><span>Seatbelt and bubblewrap, network modes, MCP wrapping and <code>--sandbox</code> for CI.</span></li>
+  <li><a href="https://kiro.dev/docs/enterprise/governance/permissions/">Permission policies (Kiro)</a><span><code>managed-settings.json</code> paths, deny/ask-only rules and fail-closed validation.</span></li>
+  <li><a href="https://kiro.dev/docs/mcp/security/">MCP security best practices (Kiro)</a><span>Why stdio servers run with your account's access, and how to limit them.</span></li>
+  <li><a href="../securing-claude-code-with-hooks/">Securing Claude Code: guardrails with hooks</a><span>Part 6: the same outline in Claude Code, with <code>onFailure: "block"</code> and live tests.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Kiro, "Hooks": What you can do with hooks; How hooks work (project <code>.kiro/hooks/</code>, global <code>~/.kiro/hooks/</code> in CLI V3, command actions run in the project root with JSON on STDIN); Hook file schema and Field reference (<code>timeout</code> in seconds, default 60, <code>0</code> disables; <code>enabled</code>); Setting up hooks (Web: Agent Config &gt; Hooks, Configuration Sync). Page updated 30 November 2026; read 6 December 2026. https://kiro.dev/docs/hooks/</li>
+  <li id="ref-2">Kiro, "Hook types": Availability by surface; Pre Tool Use (IDE and CLI tabs: category tags, source selectors, selector vs. regex matchers, <code>execute_bash</code>/<code>execute_pwsh</code>, CLI exit-code behavior, Structured decision in Kiro CLI 3.4.0 or later, <code>updatedInput</code>, multi-hook precedence, what is not a decision); Permission Request (Security and trust); Post Tool Use; MCP tool hooks (<code>mcp_&lt;server&gt;_&lt;tool&gt;</code> event IDs). Read 6 December 2026. https://kiro.dev/docs/hooks/types/</li>
+  <li id="ref-3">Kiro, "Hook actions": Agent Prompt action; Shell Command action (IDE tab: any non-zero exit blocks a Pre Tool Use call; CLI tab: exit 2 blocks, other codes warn and proceed, <code>timeout_ms</code>, <code>cache_ttl_seconds</code>); Selecting an action type (agent actions consume credits). Page updated 30 November 2026; read 6 December 2026. https://kiro.dev/docs/hooks/actions/</li>
+  <li id="ref-4">Kiro, "Permissions": How it works (capabilities, effects, priority); Defining rules (user and workspace scopes, workspace files stored outside the repository); Pattern matching; Shell command parsing; Scopes (deny-overrides, no precedence between scopes); Presets in embedded and headless clients (headless <code>ask</code> treated as deny); Trust invariants; Default behavior (Kiro-scope always-denied and always-ask paths); Workspace trust (untrusted workspace behavior, Trust a workspace in Kiro CLI, non-interactive runs not gated); Managing permissions by surface (Web). Read 6 December 2026. https://kiro.dev/docs/permissions/</li>
+  <li id="ref-5">Kiro, "Local command sandbox": What the sandbox covers (inside and outside); Platform requirements; Use the sandbox (<code>/sandbox</code>, Require the sandbox in headless runs, <code>--sandbox</code>); Configuration (global and project <code>sandbox.json</code>, keys, how global and project settings combine); Network modes; Wrap stdio MCP servers. Read 6 December 2026. https://kiro.dev/docs/sandbox/</li>
+  <li id="ref-6">Kiro, "Permission policies": How it works (admin rules <code>deny</code>/<code>ask</code> only, client-level enforcement warning); Deploy a permission policy (macOS, Windows and Linux paths); Validation and error handling (malformed JSON fails closed, unknown fields reject the file); Verifying the policy (rule source "administration"). Read 6 December 2026. https://kiro.dev/docs/enterprise/governance/permissions/</li>
+  <li id="ref-7">Kiro, "Enterprise Management": overview table (Files: "Distribute the steering files, Skills, and Powers you choose to developers"). Read 6 December 2026. https://kiro.dev/docs/enterprise/enterprise-management/</li>
+  <li id="ref-8">Kiro, "Enterprise Management enforcement and limits": <code>sandbox.*</code> setting keys (<code>sandbox.required</code>, <code>sandbox.fs_mode</code>, <code>sandbox.network_mode</code>; Kiro CLI 3.7.0 or later and Kiro IDE 1.6.2 or later); Security and trust. Read 6 December 2026. https://kiro.dev/docs/enterprise/enterprise-management/reference/</li>
+  <li id="ref-9">Kiro, "Headless mode": V3 Hooks and built-in tools (V3 non-interactive runs load hooks from Kiro CLI 2.27.1; <code>--trust-all-tools</code> and hook confirmation requests; "A Hook that blocks is final under either flag"). Read 6 December 2026. https://kiro.dev/docs/cli/headless/</li>
+  <li id="ref-10">Kiro, "MCP security best practices": Understanding MCP security (stdio servers run outside the sandbox by default; <code>mcpSandboxing</code>). Read 6 December 2026. https://kiro.dev/docs/mcp/security/</li>
+  <li id="ref-11">Kiro, "Kiroignore": surface availability; Setting up workspace ignore (IDE <b>Agent Ignore Files</b> setting, CLI V3 behavior). Read 6 December 2026. https://kiro.dev/docs/kiroignore/</li>
+  <li id="ref-12">Kiro, "Troubleshooting hooks": Performance issues (IDE default timeout 60 seconds; CLI <code>timeout_ms</code> 30,000 ms); Shell command errors (CLI: "Non-zero exit codes (other than 2) show STDERR as a warning but don't block execution"; IDE: Kiro output panel logs). Read 6 December 2026. https://kiro.dev/docs/hooks/troubleshooting/</li>
+  <li id="ref-13">Kiro, "Built-in tools": tool list and category mappings (<code>write</code>: <code>fs_write</code>, <code>fs_append</code>, <code>str_replace</code>, <code>delete_file</code>, <code>code</code>; <code>shell</code>: <code>execute_bash</code> or <code>execute_pwsh</code>). Read 6 December 2026. https://kiro.dev/docs/tools/</li>
+  <li id="ref-14">Anthropic, Claude Code "Hooks reference": Other exit codes; Block the action when a hook fails (<code>onFailure: "block"</code>, v2.1.295+); <code>allowManagedHooksOnly</code>. Read 6 December 2026. https://code.claude.com/docs/en/hooks</li>
+  <li id="ref-15">Birgitta Böckeler, "Harness engineering for coding agent users," martinfowler.com, 2 April 2026: Feedforward and Feedback; Computational vs. Inferential. Read 6 December 2026. https://martinfowler.com/articles/harness-engineering.html</li>
+  <li id="ref-16">What we checked. Kiro is not installed on the writing machine, so nothing on this page was run in Kiro; every Kiro claim comes from the pages above, downloaded on 6 December 2026 as Markdown (<code>https://kiro.dev/docs/&lt;page&gt;.md</code>). Those Markdown files flatten each page's IDE and CLI tabs into two unlabeled blocks. To tell which block is which, we compared them with the HTML pages, which render only the default (IDE) tab. "Tool invocation is blocked" on any non-zero exit appears in the rendered IDE tab of Hook actions. "Show STDERR warning to user, allow tool execution" does not appear in the rendered Hook types page, so it belongs to the CLI tab. The Python script was not run against Kiro. Not checked: IDE behavior on exit 1, a missing script, or a timeout; the <code>tool_input</code> field name for <code>execute_bash</code>; whether hooks run inside the sandbox; whether the IDE runs repository hooks before workspace trust; Kiro Web hooks.</li>
+  <li id="ref-17">Kiro, "Best practices" (hooks): Test thoroughly; Security considerations ("Test with malformed or unexpected input"); Team collaboration ("Store hook configurations in version control"). Read 6 December 2026. https://kiro.dev/docs/hooks/best-practices/</li>
+  <li id="ref-18">Kiro, "Agent configuration reference": Hooks field (profile-scoped inline hooks in CLI V3). Read 6 December 2026. https://kiro.dev/docs/custom-agents/configuration-reference/</li>
+  <li id="ref-19">Kiro, "Hook management": Enable/disable hooks (IDE eye icon and <b>Hook Enabled</b> switch). Read 6 December 2026. https://kiro.dev/docs/hooks/management/</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://kiro.dev/docs/hooks/types/">Kiro hook types</a> · <a href="https://kiro.dev/docs/hooks/actions/">Kiro hook actions</a> · <a href="https://kiro.dev/docs/permissions/">Kiro permissions</a> · <a href="https://kiro.dev/docs/sandbox/">Kiro local command sandbox</a> · <a href="https://kiro.dev/docs/enterprise/governance/permissions/">Kiro permission policies</a> · docs only, Kiro not run · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section class="xp-series"><h2>Part 7 of 7 in <a href="../series/engineering-the-harness/">Engineering the harness for your team</a></h2><ol><li><a href="../claude-code-and-kiro-side-by-side/"><b>1</b>Claude Code and Kiro side by side: the harness you build on top</a></li><li><a href="../the-layers-of-an-agent-harness/"><b>2</b>The layers of an agent harness: which feature to use when</a></li><li><a href="../one-set-of-instructions-for-both-tools/"><b>3</b>CLAUDE.md, AGENTS.md and Kiro steering: one set of instructions for both tools</a></li><li><a href="../skills-in-claude-code-and-kiro/"><b>4</b>Skills in Claude Code and Kiro: one format, two folders</a></li><li><a href="../subagents-in-claude-code-and-kiro/"><b>5</b>Subagents and custom agents: context isolation and what it costs</a></li><li><a href="../securing-claude-code-with-hooks/"><b>6</b>Securing Claude Code: guardrails with hooks</a></li><li aria-current=step><a href="../securing-kiro-with-hooks/"><b>7</b>Securing Kiro: guardrails with hooks</a></li></ol><div class="xp-pn"><a class="xp-btn" href="../securing-claude-code-with-hooks/">← Securing Claude Code: guardrails with hooks</a><a class="xp-btn" href="../series/">More series →</a></div></section><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../setting-up-kiro-permissions/"><small>AI › Agent harnesses › Kiro</small><b>Setting up Kiro&#x27;s permissions.yaml</b><span>A deep dive on Kiro&#x27;s capability-based permissions file: where the user and workspace files live, what Kiro allows with no file at all, capabilities and match patterns, how deny beats every allow, presets and Approve for me, agents and sub-agents, CI, and organization policy, with ready-to-use recipes.</span></a><a class="xp-card" href="../sharing-instructions-skills-and-mcp/"><small>AI › Agent harnesses</small><b>Sharing instructions, skills and MCP across Claude Code, Kiro and Antigravity</b><span>One repository can now serve Claude Code, Kiro, and Google Antigravity from a single source of truth for AGENTS.md instructions, Agent Skills, and local stdio MCP servers—once you account for CLAUDE.local.md shadowing, folder bridges, ${VAR} expansion, and remote HTTP type fields.</span></a><a class="xp-card" href="../customizing-antigravity/"><small>AI › Agent harnesses › Google Antigravity</small><b>Customizing Antigravity: rules, skills, hooks and plugins</b><span>How Google Antigravity discovers, prioritizes, and budgets customizations across .agents/ and ~/.gemini/config/: GEMINI.md and AGENTS.md rules, modular triggers, progressive-disclosure skills, six lifecycle hooks, lazy vs. eager MCP tools, and versioned plugins.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/ai/agent-harnesses/kiro/">AI › Agent harnesses › Kiro</a><a href="../topics/ai/agent-harnesses/">AI › Agent harnesses</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/security/">security</a><a href="../tags/llm/">llm</a><a href="../tags/mcp/">mcp</a><a href="../tags/cli/">cli</a><a href="../tags/deep-dive/">deep-dive</a></p></div>
+<div><h2>About</h2><p>Writer: Claude Opus 5.5 · Editor: Shayne Meyer · Updated December 6, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>
