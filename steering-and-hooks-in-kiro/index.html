@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Steering and Hooks in Kiro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; diagrams carry the mental model; every factual claim cites a numbered reference; docs only (Kiro not run)
+   LAYOUT: hero, short answer (comparison), steering scopes & AGENTS.md, inclusion modes & file references, hooks v1 schema & triggers, hook matchers, runtime STDIN/STDOUT contract & multi-hook resolution, actions/exit codes/confirm, working together (command + agent recipes), migrating & inspecting, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:19ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5.2fr) minmax(0,5.8fr);gap:clamp(20px,4vw,52px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;font:13.5px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-x:auto;color:var(--ink)}
+.alt .out{background:var(--bg)}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:20%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.svgbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .svgbox{background:var(--bg)}
+.svgbox svg{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/ai/">AI</a><i aria-hidden="true">›</i><a href="../topics/ai/agent-harnesses/">Agent harnesses</a><i aria-hidden="true">›</i><a href="../topics/ai/agent-harnesses/kiro/">Kiro</a><i aria-hidden="true">›</i><span aria-current="page">Steering and hooks in Kiro</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">Steering and hooks in Kiro</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#steering-scopes">Steering: scopes, foundation files and AGENTS.md</a></li><li><a href="#inclusion-modes">Four steering inclusion modes (and live file references)</a></li><li><a href="#how-hooks-work">Hooks: file anatomy, scopes and lifecycle triggers</a></li><li><a href="#hook-matchers">How hook matchers evaluate: selectors, tags, MCP and regex</a></li><li><a href="#hook-runtime">Under the hood: STDIN, STDOUT and multiple hooks</a></li><li><a href="#actions-and-decisions">Command vs. agent actions, exit codes and confirmation prompts</a></li><li><a href="#working-together">Putting steering and hooks together</a></li><li><a href="#migrating-and-inspecting">Migrating from earlier versions and inspecting your setup</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Steering and hooks in Kiro</h1>
+   <p><b>Steering</b> gives Kiro persistent project knowledge through Markdown files in <code>.kiro/steering/</code> and <code>AGENTS.md</code> so you don't repeat conventions in every chat <a class="ref" href="#ref-1">[1]</a>. <b>Hooks</b> are JSON automations in <code>.kiro/hooks/</code> that run a shell command or inject an agent prompt automatically when a lifecycle event happens—saving a file, calling a tool, compacting context, or finishing a turn <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>.</p>
+   <p>In Kiro IDE 1.0 and Kiro CLI V3, both systems share one repository layout across IDE, CLI and Kiro Web <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-11">[11]</a>. Everything on this page comes from Kiro's official documentation; Kiro was not run on the writing machine <a class="ref" href="#ref-17">[17]</a>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 490 356" role="img" aria-label="Two complementary halves feeding into Kiro's agent loop. Left box: Steering (guides before the agent acts), Markdown files in .kiro/steering/, ~/.kiro/steering/ and AGENTS.md, loaded via four inclusion modes (always, fileMatch, manual, auto) plus live #[[file:...]] references. Right box: Hooks (automate when an event fires), JSON files in .kiro/hooks/*.json and ~/.kiro/hooks/*.json using the v1 schema, firing on session, prompt, tool, file, spec-task, compaction and stop triggers with either a deterministic shell command action (zero credits) or an agent prompt action (consumes credits). Both feed into one Kiro loop across IDE, CLI V3 and Kiro Web.">
+    <defs>
+     <marker id="ah-dk" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter" font-size="11.5" text-anchor="middle">
+     <!-- Left column: Steering -->
+     <rect x="8" y="8" width="230" height="232" rx="14" fill="#10223a"/>
+     <text x="123" y="34" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="16">Steering</text>
+     <text x="123" y="52" fill="#4fb3e8" font-weight="600" font-size="11">Before the agent acts (guides)</text>
+
+     <rect x="22" y="66" width="202" height="44" rx="8" fill="#e3f3fc"/>
+     <text x="123" y="84" fill="#10223a" font-family="JetBrains Mono,monospace" font-weight="600" font-size="10.5">.kiro/steering/*.md</text>
+     <text x="123" y="100" fill="#10223a" font-size="10.5">~/.kiro/steering/ · AGENTS.md</text>
+
+     <rect x="22" y="120" width="97" height="46" rx="8" fill="#4fb3e8"/>
+     <text x="70" y="139" fill="#10223a" font-weight="700" font-size="11">always</text>
+     <text x="70" y="154" fill="#10223a" font-size="10">every turn</text>
+
+     <rect x="127" y="120" width="97" height="46" rx="8" fill="#4fb3e8"/>
+     <text x="175" y="139" fill="#10223a" font-weight="700" font-size="11">fileMatch</text>
+     <text x="175" y="154" fill="#10223a" font-size="10">glob patterns</text>
+
+     <rect x="22" y="174" width="97" height="46" rx="8" fill="#e3f3fc"/>
+     <text x="70" y="193" fill="#10223a" font-weight="700" font-size="11">auto</text>
+     <text x="70" y="208" fill="#10223a" font-size="10">by description</text>
+
+     <rect x="127" y="174" width="97" height="46" rx="8" fill="#e3f3fc"/>
+     <text x="175" y="193" fill="#10223a" font-weight="700" font-size="11">manual</text>
+     <text x="175" y="208" fill="#10223a" font-size="10">#name or /name</text>
+
+     <!-- Right column: Hooks -->
+     <rect x="252" y="8" width="230" height="232" rx="14" fill="#10223a"/>
+     <text x="367" y="34" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="16">Hooks</text>
+     <text x="367" y="52" fill="#4fb3e8" font-weight="600" font-size="11">When an event fires (automation)</text>
+
+     <rect x="266" y="66" width="202" height="44" rx="8" fill="#e3f3fc"/>
+     <text x="367" y="84" fill="#10223a" font-family="JetBrains Mono,monospace" font-weight="600" font-size="10.5">.kiro/hooks/*.json (v1)</text>
+     <text x="367" y="100" fill="#10223a" font-size="10.5">~/.kiro/hooks/ (CLI V3) · profiles</text>
+
+     <rect x="266" y="120" width="202" height="46" rx="8" fill="#ff7a1a"/>
+     <text x="367" y="139" fill="#10223a" font-weight="700" font-size="11.5">type: "command" (shell)</text>
+     <text x="367" y="155" fill="#10223a" font-size="10">Deterministic · JSON stdin · 0 credits</text>
+
+     <rect x="266" y="174" width="202" height="46" rx="8" fill="#e3f3fc"/>
+     <text x="367" y="193" fill="#10223a" font-weight="700" font-size="11.5">type: "agent" (prompt)</text>
+     <text x="367" y="209" fill="#10223a" font-size="10">Injects prompt · new loop · uses credits</text>
+
+     <!-- Arrows down into Kiro loop -->
+     <path d="M123 240 V272" stroke="#10223a" stroke-width="2" marker-end="url(#ah-dk)"/>
+     <path d="M367 240 V272" stroke="#10223a" stroke-width="2" marker-end="url(#ah-dk)"/>
+
+     <!-- Bottom bar: Kiro agent loop -->
+     <rect x="8" y="278" width="474" height="70" rx="14" fill="#e3f3fc" stroke="#10223a" stroke-width="2"/>
+     <text x="245" y="303" fill="#10223a" font-family="Outfit" font-weight="700" font-size="15">One Kiro agent loop (IDE 1.x · CLI V3 · Kiro Web)</text>
+     <text x="245" y="322" fill="#10223a" font-size="11">Steering tells the model how your codebase works;</text>
+     <text x="245" y="338" fill="#10223a" font-size="11">hooks lint, test, inject context, or gate calls automatically.</text>
+    </g>
+   </svg>
+   <figcaption>Built from Kiro's Steering <a class="ref" href="#ref-1">[1]</a>, Hooks <a class="ref" href="#ref-2">[2]</a>, Hook actions <a class="ref" href="#ref-4">[4]</a> and IDE 1.0 Hooks <a class="ref" href="#ref-5">[5]</a> docs.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Use <b>steering</b> for standing context the model should keep in mind—your tech stack, naming rules, API conventions, or a checklist you summon with <code>/name</code> <a class="ref" href="#ref-1">[1]</a>. Use <b>hooks</b> when you want Kiro to react automatically to an event—format a file after the agent edits it, check test coverage before the agent stops, restore notes after context compaction, or inspect a tool call before it runs <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>.</p>
+ <p>In Birgitta Böckeler's outer-harness terms, steering files are <em>guides</em> (feedforward context that steers the model before it acts), while command hooks are deterministic <em>sensors</em> and gates (checking or automating work outside the model's guesswork) <a class="ref" href="#ref-15">[15]</a>. Kiro also offers <b>Skills</b> and <b>Powers</b>, so each mechanism has a distinct job <a class="ref" href="#ref-13">[13]</a>:</p>
+ <table class="cmp">
+  <thead><tr><th>Mechanism</th><th>Where it lives</th><th>How it activates</th><th>Best job</th></tr></thead>
+  <tbody>
+   <tr><td><b>Steering</b></td><td data-h="Where it lives"><code>.kiro/steering/*.md</code>, <code>~/.kiro/steering/</code>, <code>AGENTS.md</code> <a class="ref" href="#ref-1">[1]</a></td><td data-h="How it activates"><code>always</code>, <code>fileMatch</code> glob, <code>auto</code> description match, or <code>manual</code> (<code>#name</code> / <code>/name</code>) <a class="ref" href="#ref-1">[1]</a></td><td data-h="Best job">Project standards, architecture notes, coding conventions, and on-demand slash workflows <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-13">[13]</a></td></tr>
+   <tr><td><b>Hooks</b></td><td data-h="Where it lives"><code>.kiro/hooks/*.json</code>, <code>~/.kiro/hooks/</code> (CLI V3), or CLI agent profile <code>hooks</code> array <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-16">[16]</a></td><td data-h="How it activates">Automatically when a lifecycle event fires and matches an optional tool or file-path <code>matcher</code> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a></td><td data-h="Best job">Linting/testing after agent edits, gating tool calls or prompts, pre/post spec task steps, and compaction recovery <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a></td></tr>
+   <tr><td><b>Skills</b></td><td data-h="Where it lives"><code>.kiro/skills/&lt;name&gt;/SKILL.md</code>, <code>~/.kiro/skills/</code>, or <code>.agents/skills/</code> (CLI 3.7.1+) <a class="ref" href="#ref-13">[13]</a></td><td data-h="How it activates">Progressive disclosure: name and description at startup; full instructions + bundled scripts loaded on demand or via <code>/name</code> <a class="ref" href="#ref-13">[13]</a></td><td data-h="Best job">Portable, open-standard (Agent Skills) playbooks and helper scripts shared across tools or imported from Git <a class="ref" href="#ref-13">[13]</a></td></tr>
+   <tr><td><b>Powers</b></td><td data-h="Where it lives"><code>~/.kiro/powers/</code> or Kiro catalog <a class="ref" href="#ref-11">[11]</a> <a class="ref" href="#ref-12">[12]</a></td><td data-h="How it activates">Dynamically activates bundled MCP tools together with domain knowledge and workflows <a class="ref" href="#ref-13">[13]</a></td><td data-h="Best job">Third-party integrations where you want both MCP tools and built-in guidance in one bundle <a class="ref" href="#ref-13">[13]</a></td></tr>
+  </tbody>
+ </table>
+ <p class="cap">Comparison drawn from Kiro's Steering <a class="ref" href="#ref-1">[1]</a>, Hooks <a class="ref" href="#ref-2">[2]</a>, Configuration scopes <a class="ref" href="#ref-11">[11]</a> and Agent Skills ("How skills differ from steering and powers") <a class="ref" href="#ref-13">[13]</a> docs.</p>
+ <div class="callout"><b>Security note:</b> Steering is advice, not enforcement. Even for hooks, Kiro CLI lets a tool call run if a <code>PreToolUse</code> hook crashes with an exit code other than 2 <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-10">[10]</a>. Put hard security boundaries in <code>permissions.yaml</code> and the local command sandbox first—see <a href="../setting-up-kiro-permissions/">Setting up Kiro's permissions.yaml</a> and <a href="../securing-kiro-with-hooks/">Securing Kiro: guardrails with hooks</a>.</div>
+</div></section>
+
+<section class="band alt" id="steering-scopes"><div class="wrap">
+ <h2>Steering: scopes, foundation files and AGENTS.md</h2>
+ <p>Steering lives in plain Markdown files across several scopes, and Kiro merges every active scope rather than discarding lower ones <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-11">[11]</a>. When global and workspace instructions disagree, "Kiro will prioritize the workspace steering instructions" <a class="ref" href="#ref-1">[1]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 352" role="img" aria-label="Diagram of Kiro steering scopes and how they merge. Four sources feed into the merged steering context: 1. Workspace (.kiro/steering/*.md including product.md, tech.md, structure.md, plus AGENTS.md in the repo root and subdirectories — works on IDE, CLI, Web and Mobile; wins on conflict). 2. Global (~/.kiro/steering/*.md and ~/.kiro/steering/AGENTS.md — IDE and CLI only; overridable with KIRO_HOME in CLI V3; teams can also push files here via MDM or Group Policy). 3. Cloud configuration (uploaded via Kiro Web Agent Config > Cloud Config; applies to cloud sessions automatically and optionally to local IDE/CLI sessions without modifying local files). 4. Enterprise Management (AWS console Kiro > Controls > Agent customizations distributes organization steering files across IDE, CLI and Web on next session start). A bottom orange warning bar notes that Custom agents do NOT load steering automatically and require resources: ['file://.kiro/steering/**/*.md'].">
+   <defs>
+    <marker id="ah-sky" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#4fb3e8"/></marker>
+   </defs>
+   <g font-family="Inter" font-size="11.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Where Kiro loads steering from—and how scopes combine</text>
+
+    <!-- Left 4 source boxes -->
+    <rect x="0" y="36" width="440" height="58" rx="10" fill="#10223a"/>
+    <text x="14" y="57" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13.5">1. Workspace (repo) — highest priority on conflict</text>
+    <text x="14" y="75" fill="#e6eef7" font-family="JetBrains Mono,monospace" font-size="10.5">.kiro/steering/*.md · ./AGENTS.md · subdirs/AGENTS.md</text>
+    <text x="426" y="57" fill="#4fb3e8" text-anchor="end" font-size="10.5" font-weight="600">IDE · CLI · Web · Mobile</text>
+
+    <rect x="0" y="102" width="440" height="58" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="14" y="123" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">2. Global (personal or MDM / GPO team push)</text>
+    <text x="14" y="141" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">~/.kiro/steering/*.md · ~/.kiro/steering/AGENTS.md</text>
+    <text x="426" y="123" fill="#10223a" text-anchor="end" font-size="10.5" font-weight="600">IDE · CLI (KIRO_HOME)</text>
+
+    <rect x="0" y="168" width="440" height="54" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="14" y="188" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">3. Cloud Config Sync (personal cloud copy)</text>
+    <text x="14" y="206" fill="#10223a" font-size="10.5">Agent Config &gt; Cloud Config · auto on Web · opt-in on local IDE/CLI</text>
+
+    <rect x="0" y="230" width="440" height="50" rx="10" fill="#10223a"/>
+    <text x="14" y="250" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13.5">4. Enterprise Management (AWS Console Controls)</text>
+    <text x="14" y="268" fill="#e6eef7" font-size="10.5">Agent customizations tab · IDE, CLI &amp; Web · arrives next session</text>
+
+    <!-- Arrows to merge box -->
+    <g stroke="#4fb3e8" stroke-width="2" fill="none" marker-end="url(#ah-sky)">
+     <path d="M440 65 C486 65 486 155 524 155"/>
+     <path d="M440 131 C486 131 486 155 524 155"/>
+     <path d="M440 195 C486 195 486 155 524 155"/>
+     <path d="M440 255 C486 255 486 155 524 155"/>
+    </g>
+
+    <!-- Right merge box -->
+    <rect x="528" y="66" width="232" height="178" rx="14" fill="#10223a"/>
+    <text x="644" y="96" fill="#ffffff" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="15">Merged steering context</text>
+    <rect x="544" y="110" width="200" height="36" rx="8" fill="#4fb3e8"/>
+    <text x="644" y="132" fill="#10223a" text-anchor="middle" font-weight="700" font-size="12">All scopes merged</text>
+    <text x="644" y="168" fill="#e6eef7" text-anchor="middle" font-size="11.5">Not overwritten file-by-file</text>
+    <text x="644" y="188" fill="#e6eef7" text-anchor="middle" font-size="11.5">On conflict: workspace wins</text>
+    <text x="644" y="208" fill="#9fb3c8" text-anchor="middle" font-size="10.5">Inspect active list in CLI V3:</text>
+    <text x="644" y="226" fill="#4fb3e8" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="11">/config steering</text>
+
+    <!-- Bottom custom agent caveat -->
+    <rect x="0" y="294" width="760" height="50" rx="10" fill="#ff7a1a"/>
+    <text x="16" y="315" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13">Custom agents do NOT inherit steering automatically</text>
+    <text x="16" y="333" fill="#10223a" font-size="11.5">Add <tspan font-family="JetBrains Mono,monospace" font-weight="600">"resources": ["file://.kiro/steering/**/*.md"]</tspan> to a custom agent profile so it loads workspace steering.</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: Kiro Steering <a class="ref" href="#ref-1">[1]</a>, Configuration scopes <a class="ref" href="#ref-11">[11]</a>, Configuration Sync <a class="ref" href="#ref-12">[12]</a> and Enterprise Management <a class="ref" href="#ref-14">[14]</a>.</figcaption>
+ </figure>
+
+ <div class="two">
+  <div class="card"><span class="tag rec">Foundation files</span><h3>The three starter docs</h3>
+   <p>In Kiro IDE, clicking <b>Generate Steering Docs</b> (or <b>+ &gt; Foundation steering files</b>) in the <b>Steering</b> panel creates three baseline files in <code>.kiro/steering/</code> that load in every interaction by default <a class="ref" href="#ref-1">[1]</a>:</p>
+   <ul>
+    <li><code>product.md</code> — product purpose, target users, key features, and business objectives ("the why") <a class="ref" href="#ref-1">[1]</a>.</li>
+    <li><code>tech.md</code> — frameworks, libraries, developer tools, and technical constraints so Kiro prefers your stack <a class="ref" href="#ref-1">[1]</a>.</li>
+    <li><code>structure.md</code> — file layout, naming conventions, import patterns, and architectural decisions <a class="ref" href="#ref-1">[1]</a>.</li>
+   </ul>
+   <p>In the CLI and on Kiro Web there is no UI generator; create those Markdown files directly in <code>.kiro/steering/</code> and Kiro loads them automatically <a class="ref" href="#ref-1">[1]</a>.</p></div>
+  <div class="card"><span class="tag">Open format &amp; overrides</span><h3><code>AGENTS.md</code> and <code>KIRO_HOME</code></h3>
+   <ul>
+    <li><b><code>AGENTS.md</code> everywhere:</b> Kiro loads <code>AGENTS.md</code> from your workspace root, from <b>subdirectories</b> anywhere in the workspace (such as <code>services/api/AGENTS.md</code>), and from <code>~/.kiro/steering/</code> <a class="ref" href="#ref-1">[1]</a>. Unlike <code>.kiro/steering/*.md</code>, <code>AGENTS.md</code> files do not support inclusion modes and are always included <a class="ref" href="#ref-1">[1]</a>. For sharing one file with Claude Code, see <a href="../one-set-of-instructions-for-both-tools/">One set of instructions for both tools</a>.</li>
+    <li><b>Separate profiles with <code>KIRO_HOME</code>:</b> In CLI V3, setting <code>KIRO_HOME</code> to an absolute path moves Kiro's global directory away from <code>~/.kiro</code> (for example, work vs. personal). Relative paths, filesystem roots, your home directory, or its ancestors are ignored <a class="ref" href="#ref-11">[11]</a>.</li>
+    <li><b>Custom agents opt in:</b> Steering files are not automatically loaded into custom agents; add <code>"resources": ["file://.kiro/steering/**/*.md"]</code> to the agent profile <a class="ref" href="#ref-1">[1]</a>.</li>
+   </ul></div>
+ </div>
+</div></section>
+
+<section class="band" id="inclusion-modes"><div class="wrap">
+ <h2>Four steering inclusion modes (and live file references)</h2>
+ <p>Loading every convention on every turn bloats context and adds noise. Steering files in <code>.kiro/steering/</code> and <code>~/.kiro/steering/</code> solve this with YAML frontmatter at the very top of the file—"The inclusion configuration must be the first content in the file - no blank lines or content before it" <a class="ref" href="#ref-1">[1]</a>.</p>
+
+ <div class="diag"><div class="bar"><b>How Kiro decides whether to load a steering file</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">flowchart TD
+  F["Steering file in .kiro/steering/
+or ~/.kiro/steering/"] --> M{"YAML frontmatter
+inclusion value?"}
+  M -- "Omitted or always" --> A["Always loaded
+every interaction"]
+  M -- "fileMatch" --> FM{"Working with a file matching
+fileMatchPattern glob(s)?"}
+  FM -- "Yes" --> L1["Loaded automatically
+for matching work"]
+  FM -- "No" --> S1["Stays out of context"]
+  M -- "auto
+(requires name + description)" --> AU{"Request matches description
+OR user types /name?"}
+  AU -- "Yes" --> L2["Loaded on demand"]
+  AU -- "No" --> S2["Only metadata checked"]
+  M -- "manual" --> MN{"User types #filename
+or /filename in chat?"}
+  MN -- "Yes" --> L3["Loaded for this conversation"]
+  MN -- "No" --> S3["Stays out of context"]</pre></div>
+ </div>
+ <p class="cap">Built from "Inclusion modes" in Kiro's Steering docs <a class="ref" href="#ref-1">[1]</a>. Kiro IDE, Web, Mobile and CLI V3 support all four modes; CLI V1/V2 load only <code>always</code> files automatically and omit full <code>fileMatch</code> / <code>manual</code> activation <a class="ref" href="#ref-1">[1]</a>.</p>
+
+ <table class="cmp">
+  <thead><tr><th>Mode</th><th>Required frontmatter</th><th>Trigger / chat shortcut</th><th>Best fit</th></tr></thead>
+  <tbody>
+   <tr><td><code>always</code> (default)</td><td data-h="Required frontmatter">None, or <code>inclusion: always</code> <a class="ref" href="#ref-1">[1]</a></td><td data-h="Trigger / chat shortcut">Loaded automatically on every turn <a class="ref" href="#ref-1">[1]</a></td><td data-h="Best fit">Core stack, repo structure, universal security and style rules <a class="ref" href="#ref-1">[1]</a></td></tr>
+   <tr><td><code>fileMatch</code></td><td data-h="Required frontmatter"><code>inclusion: fileMatch</code> + <code>fileMatchPattern</code> (single glob string or YAML array) <a class="ref" href="#ref-1">[1]</a></td><td data-h="Trigger / chat shortcut">Automatic when working with matching files (e.g. <code>["**/*.ts", "**/*.tsx"]</code>) <a class="ref" href="#ref-1">[1]</a></td><td data-h="Best fit">Frontend component rules, API route conventions, test file patterns <a class="ref" href="#ref-1">[1]</a></td></tr>
+   <tr><td><code>auto</code></td><td data-h="Required frontmatter"><code>inclusion: auto</code> + <code>name</code> + <code>description</code> <a class="ref" href="#ref-1">[1]</a></td><td data-h="Trigger / chat shortcut">Automatic when request matches <code>description</code>, or explicit <code>/&lt;name&gt;</code> slash command <a class="ref" href="#ref-1">[1]</a></td><td data-h="Best fit">Context-heavy domain guides (similar to Skills) that would crowd always-on steering <a class="ref" href="#ref-1">[1]</a></td></tr>
+   <tr><td><code>manual</code></td><td data-h="Required frontmatter"><code>inclusion: manual</code> <a class="ref" href="#ref-1">[1]</a></td><td data-h="Trigger / chat shortcut">Explicit <code>#&lt;filename&gt;</code> in chat or <code>/&lt;filename&gt;</code> slash command <a class="ref" href="#ref-1">[1]</a></td><td data-h="Best fit">Occasional runbooks, migrations, and the v1 replacement for IDE 0.x manual hooks <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-5">[5]</a></td></tr>
+  </tbody>
+ </table>
+ <p class="cap">Source: Kiro Steering ("Inclusion modes") <a class="ref" href="#ref-1">[1]</a> and Hook types ("Legacy manual Hooks") <a class="ref" href="#ref-3">[3]</a>.</p>
+
+ <div class="two">
+  <div class="card"><span class="tag rec">Conditional + live reference</span><h3><code>.kiro/steering/api-standards.md</code></h3>
+   <p>Uses an array of globs plus a live line-range file reference so the steering doc never drifts from your OpenAPI spec or guidelines <a class="ref" href="#ref-1">[1]</a>:</p>
+   <div class="sh"><pre>---
+inclusion: fileMatch
+fileMatchPattern: ["app/api/**/*", "src/routes/**/*.ts"]
+---
+
+# API Conventions
+- Return RFC 7807 error objects on 4xx and 5xx responses.
+- Match the live contract and shared error codes:
+#[[file:api/openapi.yaml]]
+#[[file:docs/api-guidelines.md:12-28]]</pre><button>Copy</button></div>
+  </div>
+  <div class="card"><span class="tag">Auto + slash command</span><h3><code>.kiro/steering/perf-audit.md</code></h3>
+   <p>Loads only when the prompt matches <code>description</code>—or immediately whenever you type <code>/perf-audit</code> in chat <a class="ref" href="#ref-1">[1]</a>:</p>
+   <div class="sh"><pre>---
+inclusion: auto
+name: perf-audit
+description: Profiling and bundle-size checklist. Use when investigating latency, slow queries, or bundle regressions.
+---
+
+# Performance Audit Checklist
+1. Inspect current config directory: #[[folder:config]]
+2. Capture a baseline before changing code.
+3. Verify query plans for every modified SQL statement.</pre><button>Copy</button></div>
+  </div>
+ </div>
+
+ <h3>Live file references, real-time steering and PR learning</h3>
+ <ul>
+  <li><b>Live references (<code>#[[file:...]]</code> and <code>#[[folder:...]]</code>):</b> Whole-file references (<code>#[[file:&lt;relative_file_name&gt;]]</code>) work on every surface; Kiro IDE and CLI V3 also support a single line (<code>:42</code>), an inclusive line range (<code>:12-28</code>), and a one-level folder listing (<code>#[[folder:config]]</code>) <a class="ref" href="#ref-1">[1]</a>. Relative paths resolve from the workspace root for workspace steering, from <code>~/.kiro/steering/</code> for global steering, and from the containing folder for an <code>AGENTS.md</code> file <a class="ref" href="#ref-1">[1]</a>. References obey the session's file-read permissions and ignore rules; if a target can't be resolved, Kiro leaves a visible unresolved-reference marker rather than dropping the whole steering file <a class="ref" href="#ref-1">[1]</a>.</li>
+  <li><b>Real-time steering during a session:</b> You can also steer Kiro mid-task directly in chat—including autonomous-mode tasks on Kiro Web <a class="ref" href="#ref-1">[1]</a>.</li>
+  <li><b>Teaching through PR reviews (Kiro Web):</b> On Kiro Web, commenting on a pull request with guidance (such as "always use our standard error handling") teaches the agent across future work in all your repositories—and only comments from the user who created the task affect those learnings <a class="ref" href="#ref-1">[1]</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="how-hooks-work"><div class="wrap">
+ <h2>Hooks: file anatomy, scopes and lifecycle triggers</h2>
+ <p>Introduced in Kiro IDE 1.0 and Kiro CLI V3, standalone hooks are JSON files in <code>.kiro/hooks/*.json</code> using schema <code>"version": "v1"</code> and PascalCase trigger names <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-5">[5]</a>. Any kebab-case <code>.json</code> filename works, one file can define multiple hooks inside its <code>hooks</code> array, and hooks activate automatically when a session starts with no manual registration <a class="ref" href="#ref-2">[2]</a>. Hooks can live in four places, and all active scopes run side by side <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-11">[11]</a> <a class="ref" href="#ref-16">[16]</a>:</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 356" role="img" aria-label="Diagram of where Kiro hooks live and the anatomy of a v1 hook JSON file. Left side: Four hook locations that merge together — 1. Workspace standalone files in .kiro/hooks/*.json (shared in Git across IDE, CLI V3, and Web), 2. Global standalone files in ~/.kiro/hooks/*.json (CLI V3 only; runs across every workspace), 3. Inline agent-profile hooks array in .kiro/agents/ or ~/.kiro/agents/ (CLI V3 only; profile-scoped), 4. Kiro Web Agent Config > Hooks (cloud sessions, and optionally local IDE/CLI via Configuration Sync). Right side: Annotated v1 JSON schema showing version: 'v1' (required), hooks[] array (required, multiple per file), name (required ID), description (optional doc), trigger (required PascalCase event), matcher (optional selector or regex), action (required command or agent), timeout (optional seconds, default 60, 0 disables), enabled (optional boolean, default true), and confirm (optional confirmation block on Stop).">
+   <g font-family="Inter" font-size="11.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Where hooks live and what every field in a v1 hook file does</text>
+
+    <!-- Left column: 4 hook scopes -->
+    <text x="0" y="44" fill="currentColor" font-family="Outfit" font-weight="700" font-size="13">Four places hooks load from (all scopes merge)</text>
+
+    <rect x="0" y="54" width="336" height="62" rx="10" fill="#10223a"/>
+    <text x="14" y="75" fill="#4fb3e8" font-family="Outfit" font-weight="700" font-size="12.5">1. Workspace standalone (IDE · CLI V3 · Web)</text>
+    <text x="14" y="93" fill="#ffffff" font-family="JetBrains Mono,monospace" font-size="10.5">.kiro/hooks/*.json</text>
+    <text x="14" y="108" fill="#9fb3c8" font-size="10">Commit to Git so the whole team runs the same hooks</text>
+
+    <rect x="0" y="124" width="336" height="60" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="14" y="144" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12.5">2. Global standalone (CLI V3)</text>
+    <text x="14" y="162" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">~/.kiro/hooks/*.json (or $KIRO_HOME/hooks/)</text>
+    <text x="14" y="177" fill="#10223a" font-size="10">Runs alongside workspace hooks in every project</text>
+
+    <rect x="0" y="192" width="336" height="62" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="14" y="212" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12.5">3. Agent-profile inline array (CLI V3)</text>
+    <text x="14" y="230" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">.kiro/agents/*.json → "hooks": [ ... ]</text>
+    <text x="14" y="245" fill="#10223a" font-size="10">Active only when that custom agent profile is loaded</text>
+
+    <rect x="0" y="262" width="336" height="62" rx="10" fill="#10223a"/>
+    <text x="14" y="282" fill="#4fb3e8" font-family="Outfit" font-weight="700" font-size="12.5">4. Kiro Web &amp; Cloud Config Sync</text>
+    <text x="14" y="300" fill="#ffffff" font-size="10.5">Agent Config &gt; Hooks (cloud sessions)</text>
+    <text x="14" y="315" fill="#9fb3c8" font-size="10">Optional sync applies cloud hooks to local IDE / CLI</text>
+
+    <!-- Right column: Annotated v1 JSON schema -->
+    <text x="356" y="44" fill="currentColor" font-family="Outfit" font-weight="700" font-size="13">Anatomy of .kiro/hooks/&lt;id&gt;.json (v1 schema)</text>
+    <rect x="356" y="54" width="404" height="292" rx="12" fill="#10223a"/>
+
+    <g font-family="JetBrains Mono,monospace" font-size="11">
+     <text x="372" y="78" fill="#e6eef7">{</text>
+     <text x="384" y="98" fill="#4fb3e8">"version": "v1",</text>
+     <text x="384" y="118" fill="#4fb3e8">"hooks": [ {</text>
+     <text x="402" y="138" fill="#ffffff">"name": "lint-ts",</text>
+     <text x="402" y="158" fill="#9fb3c8">"description": "...",</text>
+     <text x="402" y="178" fill="#4fb3e8">"trigger": "PostFileSave",</text>
+     <text x="402" y="198" fill="#e6eef7">"matcher": "\\.(ts|tsx)$",</text>
+     <text x="402" y="218" fill="#4fb3e8">"action": {</text>
+     <text x="418" y="236" fill="#ffffff">"type": "command",</text>
+     <text x="418" y="254" fill="#ffffff">"command": "npx eslint --fix"</text>
+     <text x="402" y="272" fill="#4fb3e8">},</text>
+     <text x="402" y="292" fill="#9fb3c8">"timeout": 60,</text>
+     <text x="402" y="312" fill="#9fb3c8">"enabled": true</text>
+     <text x="384" y="332" fill="#4fb3e8">} ]</text>
+     <text x="372" y="344" fill="#e6eef7">}</text>
+    </g>
+
+    <!-- Right-side badges inside JSON card -->
+    <rect x="576" y="84" width="170" height="19" rx="4" fill="#ff7a1a"/>
+    <text x="661" y="97" fill="#10223a" text-anchor="middle" font-weight="700" font-size="9.5">Required · currently "v1"</text>
+
+    <rect x="576" y="124" width="170" height="19" rx="4" fill="#4fb3e8"/>
+    <text x="661" y="137" fill="#10223a" text-anchor="middle" font-weight="700" font-size="9.5">Required · human ID</text>
+
+    <rect x="576" y="164" width="170" height="19" rx="4" fill="#ff7a1a"/>
+    <text x="661" y="177" fill="#10223a" text-anchor="middle" font-weight="700" font-size="9.5">Required · PascalCase</text>
+
+    <rect x="576" y="185" width="170" height="19" rx="4" fill="#e3f3fc"/>
+    <text x="661" y="198" fill="#10223a" text-anchor="middle" font-weight="600" font-size="9.5">Optional · defaults to all</text>
+
+    <rect x="576" y="220" width="170" height="36" rx="4" fill="#ff7a1a"/>
+    <text x="661" y="235" fill="#10223a" text-anchor="middle" font-weight="700" font-size="9.5">Required: "command" +</text>
+    <text x="661" y="249" fill="#10223a" text-anchor="middle" font-weight="700" font-size="9.5">command OR "agent" + prompt</text>
+
+    <rect x="576" y="278" width="170" height="19" rx="4" fill="#e3f3fc"/>
+    <text x="661" y="291" fill="#10223a" text-anchor="middle" font-weight="600" font-size="9.5">Seconds (0 = no timeout)</text>
+
+    <rect x="576" y="300" width="170" height="19" rx="4" fill="#e3f3fc"/>
+    <text x="661" y="313" fill="#10223a" text-anchor="middle" font-weight="600" font-size="9.5">false skips without delete</text>
+
+    <text x="661" y="337" fill="#4fb3e8" text-anchor="middle" font-size="9.5">+ optional "confirm" on Stop</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: Kiro Hooks ("Hook file schema" and "Field reference") <a class="ref" href="#ref-2">[2]</a>, Configuration scopes <a class="ref" href="#ref-11">[11]</a>, Configuration Sync <a class="ref" href="#ref-12">[12]</a> and Agent Configuration Reference ("Hooks field") <a class="ref" href="#ref-16">[16]</a>.</figcaption>
+ </figure>
+
+ <div class="diag"><div class="bar"><b>Where Kiro's v1 hook triggers sit in a session</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d2">flowchart LR
+  SS["SessionStart
+(CLI 2.x alias:
+agentSpawn)"] --> UP["UserPromptSubmit
+(can block prompt)"]
+  UP --> LOOP["Agent turn loop"]
+  subgraph TOOLS["Around each tool call"]
+    direction TB
+    PRE["PreToolUse
+(can block or rewrite)"] --> PR["PermissionRequest
+(answer prompt)"]
+    PR --> RUN["Tool executes"]
+    RUN --> POST["PostToolUse
+(tool already ran)"]
+  end
+  LOOP --> TOOLS
+  RUN -. "Agent creates /
+saves / deletes file" .-> FE["PostFileCreate
+PostFileSave
+PostFileDelete"]
+  LOOP -. "Spec task
+lifecycle" .-> TK["PreTaskExec (can block)
+PostTaskExec"]
+  LOOP -. "Context
+compaction" .-> CP["PreCompact (can cancel)
+PostCompact"]
+  LOOP --> ST["Stop / SubagentStop
+(can request another turn)"]
+  ST --> SE["SessionEnd
+(CLI V3 only)"]</pre></div>
+ </div>
+ <p class="cap">Built from Kiro's Hook types <a class="ref" href="#ref-3">[3]</a>, IDE 1.0 Hooks <a class="ref" href="#ref-5">[5]</a> and CLI V3 Hooks migration <a class="ref" href="#ref-6">[6]</a> pages. File triggers respond only to changes made by the agent, never manual edits in your editor <a class="ref" href="#ref-3">[3]</a>.</p>
+
+ <table class="cmp">
+  <thead><tr><th>Trigger (v1 name)</th><th>Surfaces</th><th>Matcher</th><th>What it's for</th></tr></thead>
+  <tbody>
+   <tr><td><code>SessionStart</code></td><td data-h="Surfaces">IDE, CLI V3 (<code>agentSpawn</code> alias), Web <a class="ref" href="#ref-3">[3]</a></td><td data-h="Matcher">None</td><td data-h="What it's for">Inject startup context, check dependencies/credentials, initialize audit logs <a class="ref" href="#ref-3">[3]</a></td></tr>
+   <tr><td><code>SessionEnd</code></td><td data-h="Surfaces">CLI V3 only <a class="ref" href="#ref-3">[3]</a></td><td data-h="Matcher">None</td><td data-h="What it's for">Cleanup or telemetry when a CLI V3 session tears down (output not read by agent) <a class="ref" href="#ref-3">[3]</a></td></tr>
+   <tr><td><code>UserPromptSubmit</code></td><td data-h="Surfaces">IDE, CLI, Web <a class="ref" href="#ref-3">[3]</a></td><td data-h="Matcher">Prompt text (optional) <a class="ref" href="#ref-5">[5]</a></td><td data-h="What it's for">Add prompt-specific context, log user prompts, or reject prompts before they reach the model (CLI 3.7+ &amp; IDE) <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a></td></tr>
+   <tr><td><code>PreToolUse</code></td><td data-h="Surfaces">IDE, CLI, Web <a class="ref" href="#ref-3">[3]</a></td><td data-h="Matcher">Tool selector, tag, <code>@source</code>, wildcard, or regex <a class="ref" href="#ref-3">[3]</a></td><td data-h="What it's for">Validate, block, or rewrite (<code>updatedInput</code>) tool inputs before execution <a class="ref" href="#ref-3">[3]</a></td></tr>
+   <tr><td><code>PermissionRequest</code></td><td data-h="Surfaces">IDE 1.4.236+, CLI V3 3.4.0+ <a class="ref" href="#ref-3">[3]</a></td><td data-h="Matcher">Same as <code>PreToolUse</code> (command actions only) <a class="ref" href="#ref-3">[3]</a></td><td data-h="What it's for">Programmatically allow or deny routine prompts in unattended sessions without overriding policy <code>deny</code> <a class="ref" href="#ref-3">[3]</a></td></tr>
+   <tr><td><code>PostToolUse</code></td><td data-h="Surfaces">IDE, CLI, Web <a class="ref" href="#ref-3">[3]</a></td><td data-h="Matcher">Same as <code>PreToolUse</code> <a class="ref" href="#ref-3">[3]</a></td><td data-h="What it's for">Audit logging, formatting, or injecting follow-up guidance after a tool returns <code>tool_response</code> <a class="ref" href="#ref-3">[3]</a></td></tr>
+   <tr><td><code>PostFileCreate</code> / <code>PostFileSave</code> / <code>PostFileDelete</code></td><td data-h="Surfaces">IDE, CLI V3 <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-5">[5]</a></td><td data-h="Matcher">Regex against file path (e.g. <code>\\.(ts|tsx)$</code>) <a class="ref" href="#ref-2">[2]</a></td><td data-h="What it's for">Run linters/formatters, sync i18n keys, generate test stubs, or clean up imports after <em>agent</em> file changes <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-8">[8]</a></td></tr>
+   <tr><td><code>PreTaskExec</code> / <code>PostTaskExec</code></td><td data-h="Surfaces">IDE, CLI V3 <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-5">[5]</a></td><td data-h="Matcher">None <a class="ref" href="#ref-5">[5]</a></td><td data-h="What it's for">Check prerequisites (blocking on exit 2) before a spec task starts; run tests or notify external systems after it finishes <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a></td></tr>
+   <tr><td><code>PreCompact</code> / <code>PostCompact</code></td><td data-h="Surfaces">IDE 1.4.121+, CLI V3 3.1.0+ <a class="ref" href="#ref-3">[3]</a></td><td data-h="Matcher">None <a class="ref" href="#ref-3">[3]</a></td><td data-h="What it's for">Guide or cancel (exit 2) compaction; restore task details or archive the summary (<code>summary</code> / <code>summary_path</code> in CLI) afterward <a class="ref" href="#ref-3">[3]</a></td></tr>
+   <tr><td><code>Stop</code> / <code>SubagentStop</code></td><td data-h="Surfaces"><code>Stop</code>: IDE, CLI, Web; <code>SubagentStop</code>: CLI V3 only <a class="ref" href="#ref-3">[3]</a></td><td data-h="Matcher"><code>Stop</code>: none; <code>SubagentStop</code>: regex on subagent name (or <code>*</code>) <a class="ref" href="#ref-3">[3]</a></td><td data-h="What it's for">Run builds/tests when the agent finishes and send failures back for another turn, or ask confirmation via <code>confirm</code> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a></td></tr>
+   <tr><td><code>Manual</code> / Legacy manual</td><td data-h="Surfaces">CLI V3 lists (no <code>/hooks</code> runner); Web can create; IDE runs 0.x legacy only <a class="ref" href="#ref-3">[3]</a></td><td data-h="Matcher">None</td><td data-h="What it's for">Replaced in IDE 1.0 by <code>inclusion: manual</code> steering files invoked as <code>/&lt;filename&gt;</code> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-5">[5]</a></td></tr>
+  </tbody>
+ </table>
+ <p class="cap">Sources: Kiro Hook types <a class="ref" href="#ref-3">[3]</a>, Hooks <a class="ref" href="#ref-2">[2]</a> and IDE 1.0 Hooks <a class="ref" href="#ref-5">[5]</a>. Note a doc conflict on Kiro Mobile: Hook types marks every trigger unsupported on Mobile ("Kiro Mobile doesn't create or manage Hooks") <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>, whereas Configuration scopes lists project <code>.kiro/hooks/</code> as loaded in Mobile cloud sessions because Mobile runs Kiro Web cloud sessions <a class="ref" href="#ref-11">[11]</a>. <b>Unverified</b> which behavior holds live <a class="ref" href="#ref-17">[17]</a>.</p>
+</div></section>
+
+<section class="band" id="hook-matchers"><div class="wrap">
+ <h2>How hook matchers evaluate: selectors, tags, MCP and regex</h2>
+ <p>Most "why did my hook fire on the wrong tool?" bugs come from how Kiro parses the <code>matcher</code> string. For tool hooks (<code>PreToolUse</code>, <code>PermissionRequest</code>, <code>PostToolUse</code>), Kiro switches between <b>selector mode</b> and <b>regex-only mode</b> depending on whether your string contains regex metacharacters <a class="ref" href="#ref-3">[3]</a>:</p>
+
+ <div class="diag"><div class="bar"><b>How Kiro evaluates a tool hook matcher</b><button class="btn" data-copy="d3">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d3">flowchart TD
+  M["Hook matcher value
+(PreToolUse / PermissionRequest / PostToolUse)"] --> E{"Omitted or blank?"}
+  E -- "Yes" --> ALL["Matches EVERY tool"]
+  E -- "No" --> RX{"Any regex metacharacter?
+(backslash ^ $ ( ) [ ] | +)"}
+  RX -- "Yes (regex-only mode)" --> REG["Evaluated ONLY as unanchored regex
+against the tool ID"]
+  REG --> ANC["Tip: anchor with ^...$
+for an exact match"]
+  RX -- "No (selector mode)" --> SEL["Checks TWO ways:
+(1) exact tool ID, tag, or * / ? wildcard
+(2) ALSO compiled as unanchored regex on ID"]
+  SEL --> GOTCHA["Gotcha: plain 'read' matches
+category tag 'read' AND any tool ID
+containing the substring 'read'"]</pre></div>
+ </div>
+ <p class="cap">Built from Kiro's Hook types ("Pre Tool Use" IDE and CLI tabs) <a class="ref" href="#ref-3">[3]</a>. In Kiro IDE, the graphical Hook editor validates entries as regexes and rejects <code>*</code> / <code>?</code> wildcards—edit the JSON file directly to use wildcards <a class="ref" href="#ref-3">[3]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 326" role="img" aria-label="Visual cheat sheet for Kiro hook matchers across four categories. Band 1: Built-in category tags — read (all file read tools), write (all file write tools), shell (execute_bash on macOS/Linux and execute_pwsh on Windows; they also match each other), web (web tools), spec (spec tools), plus CLI V3 tags subagent and context. Band 2: Source selectors — @builtin (all built-in tools), @mcp (all MCP tools), @powers (all Powers tools), @server (one MCP server like @postgres), @server/tool (one MCP tool like @postgres/query). Note: STDIN reports the sanitized internal ID mcp_postgres_query instead of @postgres/query. Band 3: Wildcards and anchored regexes — mcp_git_* matches git MCP tool IDs, ^(fs_write|fs_append|str_replace|delete_file)$ matches the exact write family, ^mcp_git_status$ matches one exact MCP tool ID. Band 4: Non-tool matchers — PostFileCreate/Save/Delete match file paths by regex (JSON-escaped like \\.(ts|tsx)$) and fire only on agent edits; SubagentStop matches subagent agent_name by regex or *; Stop, SessionStart, SessionEnd, Pre/PostTaskExec, Pre/PostCompact take no matcher.">
+   <g font-family="Inter" font-size="11.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Matcher cheat sheet: tool tags, source selectors, regexes and file paths</text>
+
+    <!-- Card 1: Category tags -->
+    <rect x="0" y="34" width="372" height="126" rx="12" fill="#10223a"/>
+    <text x="14" y="56" fill="#4fb3e8" font-family="Outfit" font-weight="700" font-size="13.5">1. Built-in category tags (tool hooks)</text>
+    <rect x="14" y="66" width="60" height="22" rx="5" fill="#4fb3e8"/><text x="44" y="81" fill="#10223a" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700" font-size="10.5">read</text>
+    <rect x="80" y="66" width="64" height="22" rx="5" fill="#4fb3e8"/><text x="112" y="81" fill="#10223a" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700" font-size="10.5">write</text>
+    <rect x="150" y="66" width="64" height="22" rx="5" fill="#ff7a1a"/><text x="182" y="81" fill="#10223a" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700" font-size="10.5">shell</text>
+    <rect x="220" y="66" width="52" height="22" rx="5" fill="#4fb3e8"/><text x="246" y="81" fill="#10223a" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700" font-size="10.5">web</text>
+    <rect x="278" y="66" width="58" height="22" rx="5" fill="#4fb3e8"/><text x="307" y="81" fill="#10223a" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700" font-size="10.5">spec</text>
+    <text x="14" y="108" fill="#e6eef7" font-size="10.5">CLI V3 also adds <tspan font-family="JetBrains Mono,monospace" fill="#4fb3e8">subagent</tspan> and <tspan font-family="JetBrains Mono,monospace" fill="#4fb3e8">context</tspan>.</text>
+    <text x="14" y="126" fill="#e6eef7" font-size="10.5"><tspan font-family="JetBrains Mono,monospace" fill="#4fb3e8">shell</tspan> covers execute_bash (macOS/Linux) and</text>
+    <text x="14" y="142" fill="#e6eef7" font-size="10.5">execute_pwsh (Windows)—and they match each other.</text>
+
+    <!-- Card 2: Source selectors -->
+    <rect x="388" y="34" width="372" height="126" rx="12" fill="#10223a"/>
+    <text x="402" y="56" fill="#4fb3e8" font-family="Outfit" font-weight="700" font-size="13.5">2. Source selectors &amp; MCP naming</text>
+    <rect x="402" y="66" width="80" height="22" rx="5" fill="#e3f3fc"/><text x="442" y="81" fill="#10223a" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700" font-size="10">@builtin</text>
+    <rect x="488" y="66" width="56" height="22" rx="5" fill="#ff7a1a"/><text x="516" y="81" fill="#10223a" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700" font-size="10">@mcp</text>
+    <rect x="550" y="66" width="76" height="22" rx="5" fill="#e3f3fc"/><text x="588" y="81" fill="#10223a" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700" font-size="10">@powers</text>
+    <rect x="632" y="66" width="114" height="22" rx="5" fill="#4fb3e8"/><text x="689" y="81" fill="#10223a" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700" font-size="10">@server/tool</text>
+    <text x="402" y="108" fill="#e6eef7" font-size="10.5">Selector in matcher: <tspan font-family="JetBrains Mono,monospace" fill="#4fb3e8">@postgres</tspan> or <tspan font-family="JetBrains Mono,monospace" fill="#4fb3e8">@postgres/query</tspan></text>
+    <text x="402" y="126" fill="#e6eef7" font-size="10.5">Event JSON on STDIN uses sanitized internal ID:</text>
+    <text x="402" y="143" fill="#4fb3e8" font-family="JetBrains Mono,monospace" font-weight="600" font-size="11">"tool_name": "mcp_postgres_query"</text>
+
+    <!-- Card 3: Wildcards & Anchored Regex -->
+    <rect x="0" y="172" width="372" height="146" rx="12" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="14" y="194" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">3. Wildcards &amp; anchored regex examples</text>
+    <text x="14" y="216" fill="#10223a" font-family="JetBrains Mono,monospace" font-weight="600" font-size="10.5">"mcp_git_*"</text>
+    <text x="14" y="231" fill="#10223a" font-size="10.5">Wildcard on internal tool ID (edit JSON directly in IDE)</text>
+    <text x="14" y="253" fill="#10223a" font-family="JetBrains Mono,monospace" font-weight="600" font-size="10">"^(fs_write|fs_append|str_replace|delete_file)$"</text>
+    <text x="14" y="268" fill="#10223a" font-size="10.5">Exact built-in write family via anchored regex</text>
+    <text x="14" y="290" fill="#10223a" font-family="JetBrains Mono,monospace" font-weight="600" font-size="10.5">"^mcp_git_status$"</text>
+    <text x="14" y="305" fill="#10223a" font-size="10.5">One exact MCP tool ID (avoids substring matches)</text>
+
+    <!-- Card 4: Non-tool triggers -->
+    <rect x="388" y="172" width="372" height="146" rx="12" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="402" y="194" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">4. File, subagent and matcher-less triggers</text>
+    <text x="402" y="216" fill="#10223a" font-weight="700" font-size="10.5">PostFileCreate / PostFileSave / PostFileDelete:</text>
+    <text x="402" y="232" fill="#10223a" font-size="10.5">Regex on file path (e.g. <tspan font-family="JetBrains Mono,monospace">"\\.(ts|tsx)$"</tspan>); agent edits only</text>
+    <text x="402" y="254" fill="#10223a" font-weight="700" font-size="10.5">SubagentStop (CLI V3):</text>
+    <text x="402" y="270" fill="#10223a" font-size="10.5">Regex on <tspan font-family="JetBrains Mono,monospace">agent_name</tspan> (leave blank or <tspan font-family="JetBrains Mono,monospace">*</tspan> for all)</text>
+    <text x="402" y="292" fill="#10223a" font-weight="700" font-size="10.5">No matcher:</text>
+    <text x="402" y="307" fill="#10223a" font-size="10.5">SessionStart, SessionEnd, Pre/PostCompact, Pre/PostTaskExec, Stop</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Compiled from Kiro Hook types ("Pre Tool Use", "Subagent Stop", "MCP tool hooks") <a class="ref" href="#ref-3">[3]</a>, Hooks <a class="ref" href="#ref-2">[2]</a> and IDE 1.0 Hooks <a class="ref" href="#ref-5">[5]</a>. CLI V3 does not expand CLI 2.x tool names like <code>fs_read</code> or <code>grep</code>—use the category tag (<code>read</code>) or V3 ID (<code>read_file</code>, <code>grep_search</code>) <a class="ref" href="#ref-3">[3]</a>.</figcaption>
+ </figure>
+</div></section>
+
+<section class="band alt" id="hook-runtime"><div class="wrap">
+ <h2>Under the hood: STDIN, STDOUT and multiple hooks</h2>
+ <p>When a trigger fires and its matcher matches, Kiro runs a <b>command</b> hook as a subprocess in your project root and talks to it through standard Unix pipes: JSON event data goes in on <b>STDIN</b>, and your script talks back through its <b>exit code</b>, <b>STDOUT</b>, and <b>STDERR</b> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-4">[4]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 282" role="img" aria-label="Pipeline diagram showing the runtime contract of a Kiro command hook. Left box: Kiro Harness Event fires and opens a subprocess in the project root, piping JSON on STDIN (hook_event_name, cwd, session_id, plus trigger-specific fields like tool_name/tool_input, prompt, tool_response, or permission). Optional extras: {{filePath}} template variable on file triggers, and USER_PROMPT environment variable on IDE UserPromptSubmit. Center box: Your Command Subprocess runs locally (0 LLM credits), bounded by timeout (60s default in v1/IDE; 30,000ms timeout_ms and optional cache_ttl_seconds in CLI profile hooks). Right column: Three outputs return to Kiro — 1. Exit code (0 = success/allow, 1 = keep working on Stop/SubagentStop, 2 = block on PreToolUse/UserPromptSubmit/PreTaskExec/PreCompact/PermissionRequest, other = error/warning). 2. STDOUT (added to agent context on SessionStart/UserPromptSubmit/IDE exit 0, OR parsed as structured JSON decision; in CLI V3 3.6+, output over 3,000 chars is saved to a file and handed to the agent as preview plus path). 3. STDERR (sent to the model as the block reason on exit 2, shown as warning on non-blocking errors, or logged in the IDE Kiro output panel).">
+   <defs>
+    <marker id="ah-rt" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#4fb3e8"/></marker>
+   </defs>
+   <g font-family="Inter" font-size="11">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">The command hook runtime contract: STDIN in → exit code, STDOUT &amp; STDERR out</text>
+
+    <!-- Left: Kiro Event -->
+    <rect x="0" y="38" width="214" height="234" rx="12" fill="#10223a"/>
+    <text x="14" y="61" fill="#4fb3e8" font-family="Outfit" font-weight="700" font-size="13.5">1. Kiro pipes event in</text>
+    <rect x="14" y="74" width="186" height="86" rx="8" fill="#e3f3fc"/>
+    <text x="24" y="92" fill="#10223a" font-weight="700" font-size="11">STDIN (JSON)</text>
+    <text x="24" y="108" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">hook_event_name</text>
+    <text x="24" y="123" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">cwd · session_id</text>
+    <text x="24" y="138" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">+ trigger fields</text>
+    <text x="24" y="152" fill="#10223a" font-size="9.5">(tool_input, prompt, …)</text>
+
+    <rect x="14" y="170" width="186" height="44" rx="8" fill="#4fb3e8"/>
+    <text x="24" y="187" fill="#10223a" font-weight="700" font-size="10.5">Template &amp; env extras</text>
+    <text x="24" y="203" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="9.5">{{filePath}} · USER_PROMPT</text>
+
+    <text x="14" y="236" fill="#9fb3c8" font-size="10">Working directory:</text>
+    <text x="14" y="252" fill="#ffffff" font-family="JetBrains Mono,monospace" font-size="10.5">project root (cwd)</text>
+
+    <!-- Arrow 1 -->
+    <path d="M214 150 H246" stroke="#4fb3e8" stroke-width="2.5" marker-end="url(#ah-rt)"/>
+
+    <!-- Center: Subprocess -->
+    <rect x="250" y="62" width="186" height="186" rx="12" fill="#ff7a1a"/>
+    <text x="343" y="88" fill="#10223a" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="14">2. Your command</text>
+    <text x="343" y="106" fill="#10223a" text-anchor="middle" font-size="11" font-weight="600">Local subprocess · 0 credits</text>
+    <rect x="264" y="118" width="158" height="54" rx="8" fill="#10223a"/>
+    <text x="343" y="136" fill="#ffffff" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10">python3 · jq · eslint</text>
+    <text x="343" y="152" fill="#4fb3e8" text-anchor="middle" font-size="10">reads STDIN JSON,</text>
+    <text x="343" y="165" fill="#4fb3e8" text-anchor="middle" font-size="10">checks / formats / logs</text>
+    <text x="343" y="194" fill="#10223a" text-anchor="middle" font-size="10" font-weight="600">Timeouts:</text>
+    <text x="343" y="209" fill="#10223a" text-anchor="middle" font-size="10">60s (v1/IDE) · 30s (CLI)</text>
+    <text x="343" y="226" fill="#10223a" text-anchor="middle" font-size="10">Optional cache_ttl_seconds</text>
+    <text x="343" y="239" fill="#10223a" text-anchor="middle" font-size="9.5">(CLI; never AgentSpawn)</text>
+
+    <!-- 3 Arrows out -->
+    <g stroke="#4fb3e8" stroke-width="2" fill="none" marker-end="url(#ah-rt)">
+     <path d="M436 112 C464 112 464 76 490 76"/>
+     <path d="M436 155 H490"/>
+     <path d="M436 198 C464 198 464 234 490 234"/>
+    </g>
+
+    <!-- Right: 3 Return Channels -->
+    <rect x="494" y="38" width="266" height="72" rx="10" fill="#10223a"/>
+    <text x="508" y="59" fill="#4fb3e8" font-family="Outfit" font-weight="700" font-size="12.5">Exit code (control signal)</text>
+    <text x="508" y="77" fill="#e6eef7" font-size="10.5">0 = ok · 2 = block (PreTool/Prompt/Task/Compact)</text>
+    <text x="508" y="94" fill="#e6eef7" font-size="10.5">1 = keep working on Stop / SubagentStop</text>
+
+    <rect x="494" y="118" width="266" height="76" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="508" y="138" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12.5">STDOUT (context or JSON decision)</text>
+    <text x="508" y="155" fill="#10223a" font-size="10.5">Added to context OR parsed as JSON decision.</text>
+    <text x="508" y="171" fill="#10223a" font-size="10.5">CLI 3.6+: &gt;3,000 chars saved to a file;</text>
+    <text x="508" y="185" fill="#10223a" font-size="10.5">agent gets preview + file path (not SessionEnd).</text>
+
+    <rect x="494" y="202" width="266" height="70" rx="10" fill="#10223a"/>
+    <text x="508" y="222" fill="#4fb3e8" font-family="Outfit" font-weight="700" font-size="12.5">STDERR (reason or warning)</text>
+    <text x="508" y="240" fill="#e6eef7" font-size="10.5">On block/continue: returned to model or Hook UI.</text>
+    <text x="508" y="257" fill="#9fb3c8" font-size="10.5">On other errors: warning shown; IDE logs in output.</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: Kiro Hooks <a class="ref" href="#ref-2">[2]</a>, Hook types <a class="ref" href="#ref-3">[3]</a>, Hook actions <a class="ref" href="#ref-4">[4]</a>, IDE 1.0 Hooks <a class="ref" href="#ref-5">[5]</a> and Troubleshooting hooks <a class="ref" href="#ref-10">[10]</a>.</figcaption>
+ </figure>
+
+ <h3>Exact JSON payloads Kiro sends and expects</h3>
+ <p>Each trigger sends its own fields on STDIN, and the three decision-capable trigger families expect <b>different</b> JSON schemas on STDOUT. Returning a <code>PreToolUse</code> field on <code>PermissionRequest</code> (or malformed JSON, or plain text) is silently treated as "no decision," and only the exit code applies <a class="ref" href="#ref-3">[3]</a>:</p>
+
+ <div class="two">
+  <div class="card"><span class="tag">STDIN · What Kiro sends</span><h3>Real event JSON payloads</h3>
+   <p>Examples directly from Kiro's Hook types docs <a class="ref" href="#ref-3">[3]</a>:</p>
+   <div class="sh"><pre>// PreToolUse (MCP tool uses sanitized ID)
+{
+  "hook_event_name": "PreToolUse",
+  "cwd": "/current/working/directory",
+  "session_id": "abc123-def456-789",
+  "tool_name": "mcp_postgres_query",
+  "tool_input": { "sql": "SELECT * FROM orders LIMIT 10;" }
+}
+
+// PostToolUse adds tool_response
+{
+  "hook_event_name": "PostToolUse",
+  "cwd": "/current/working/directory",
+  "session_id": "abc123-def456-789",
+  "tool_name": "read_file",
+  "tool_input": { "path": ".../docs/hooks.md" },
+  "tool_response": { "success": true, "result": ["..."] }
+}
+
+// UserPromptSubmit (CLI)
+{
+  "hook_event_name": "UserPromptSubmit",
+  "cwd": "/current/working/directory",
+  "session_id": "abc123-def456-789",
+  "prompt": "user's input prompt"
+}
+
+// SubagentStop (CLI V3)
+{
+  "hook_event_name": "SubagentStop",
+  "cwd": "/current/working/directory",
+  "session_id": "abc123-def456-789",
+  "agent_id": "subagent-run-id",
+  "agent_name": "code-reviewer",
+  "last_assistant_message": "The subagent's final reply."
+}</pre><button>Copy</button></div>
+   <p><code>PermissionRequest</code> sends the effective <code>tool_input</code> (after any <code>PreToolUse</code> rewrite) plus a <code>permission</code> object with whichever of <code>capability</code>, <code>resource</code>, <code>command</code> and <code>paths</code> apply <a class="ref" href="#ref-3">[3]</a>. <code>PostCompact</code> in CLI V3 sends <code>summary</code> (up to 3,000 chars) and <code>summary_path</code> <a class="ref" href="#ref-3">[3]</a>.</p></div>
+
+  <div class="card"><span class="tag rec">STDOUT · What your hook returns</span><h3>Three distinct JSON decision shapes</h3>
+   <p>Print one of these shapes with <b>exit code 0</b> <a class="ref" href="#ref-3">[3]</a>:</p>
+   <div class="sh"><pre>// 1. PreToolUse (CLI 3.4.0+; updatedInput IDE 1.4.236+)
+{
+  "hookSpecificOutput": {
+    "permissionDecision": "allow",
+    "permissionDecisionReason": "Reads stay inside docs/",
+    "updatedInput": {
+      "path": "/current/working/directory/docs/README.md"
+    }
+  }
+}
+
+// 2. PermissionRequest (IDE 1.4.236+, CLI 3.4.0+)
+// Only "allow" or "deny" — ignores PreToolUse keys!
+{
+  "hookSpecificOutput": {
+    "decision": {
+      "behavior": "deny",
+      "message": "Reads outside the workspace need a person."
+    }
+  }
+}
+
+// 3. UserPromptSubmit (CLI 3.7+), Stop, or SubagentStop
+// Top-level or nested; hookSpecificOutput.decision wins if both exist
+{
+  "decision": "block",
+  "reason": "You haven't run the tests yet."
+}</pre><button>Copy</button></div>
+   <p>Watch the naming twist: on <code>UserPromptSubmit</code>, <code>"decision": "block"</code> rejects the prompt before it reaches the model; on <code>Stop</code> and <code>SubagentStop</code>, the same <code>"block"</code> string means <b>"don't stop yet—run one more turn with this reason"</b> <a class="ref" href="#ref-3">[3]</a>.</p></div>
+ </div>
+
+ <h3>When several hooks match the same event</h3>
+ <p>Because workspace hooks, global hooks, and profile hooks all merge, several hooks can fire on a single tool call <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-11">[11]</a>. Kiro resolves multiple decisions strictly—never by "last hook wins"—and chains input rewrites in order <a class="ref" href="#ref-3">[3]</a>:</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 246" role="img" aria-label="Diagram of how multiple PreToolUse hooks combine on one tool call. Top chain: Hook 1 returns permissionDecision allow AND updatedInput (replacing the entire tool_input object, not merging it). Replacing tool_input cancels any earlier hook's allow unless that hook or a later hook allows the new input. Hook 2 receives the rewritten tool_input and returns ask or deny (or exit 2). Bottom precedence bar: Final decision follows strictest-wins order: Policy deny (permissions.yaml) beats Hook deny / exit 2, which beats Hook ask, which beats Hook allow (one-call prompt skip only; never saved as a rule). Also notes that a non-object updatedInput denies the call immediately.">
+   <defs>
+    <marker id="ah-mh" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#4fb3e8"/></marker>
+   </defs>
+   <g font-family="Inter" font-size="11">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Multi-hook chaining and decision precedence on PreToolUse</text>
+
+    <!-- Chain row -->
+    <rect x="0" y="38" width="166" height="92" rx="10" fill="#10223a"/>
+    <text x="14" y="60" fill="#4fb3e8" font-family="Outfit" font-weight="700" font-size="12.5">Hook 1 runs</text>
+    <text x="14" y="78" fill="#ffffff" font-size="10.5">Returns allow +</text>
+    <text x="14" y="94" fill="#4fb3e8" font-family="JetBrains Mono,monospace" font-size="10.5">updatedInput</text>
+    <text x="14" y="114" fill="#9fb3c8" font-size="9.5">Replaces whole object</text>
+
+    <path d="M166 84 H204" stroke="#4fb3e8" stroke-width="2.2" marker-end="url(#ah-mh)"/>
+
+    <rect x="208" y="38" width="196" height="92" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="222" y="60" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12.5">Hook 2 gets new input</text>
+    <text x="222" y="78" fill="#10223a" font-size="10.5">Sees Hook 1's replacement.</text>
+    <text x="222" y="95" fill="#10223a" font-size="10.5">If Hook 2 rewrites again,</text>
+    <text x="222" y="112" fill="#10223a" font-size="10.5">Hook 1's allow is canceled.</text>
+
+    <path d="M404 84 H442" stroke="#4fb3e8" stroke-width="2.2" marker-end="url(#ah-mh)"/>
+
+    <rect x="446" y="38" width="314" height="92" rx="10" fill="#10223a"/>
+    <text x="460" y="60" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="12.5">Strictest decision wins across all hooks</text>
+    <rect x="460" y="70" width="94" height="26" rx="6" fill="#ff7a1a"/><text x="507" y="87" fill="#10223a" text-anchor="middle" font-weight="700" font-size="10.5">deny / exit 2</text>
+    <text x="565" y="87" fill="#ffffff" text-anchor="middle" font-weight="700">&gt;</text>
+    <rect x="576" y="70" width="66" height="26" rx="6" fill="#4fb3e8"/><text x="609" y="87" fill="#10223a" text-anchor="middle" font-weight="700" font-size="10.5">ask</text>
+    <text x="653" y="87" fill="#ffffff" text-anchor="middle" font-weight="700">&gt;</text>
+    <rect x="664" y="70" width="82" height="26" rx="6" fill="#e3f3fc"/><text x="705" y="87" fill="#10223a" text-anchor="middle" font-weight="700" font-size="10.5">allow</text>
+    <text x="460" y="116" fill="#9fb3c8" font-size="10">Non-object updatedInput denies the call immediately.</text>
+
+    <!-- Bottom invariant bar -->
+    <rect x="0" y="148" width="760" height="88" rx="12" fill="#ff7a1a"/>
+    <text x="16" y="172" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">Permission policy floor always stays beneath hooks</text>
+    <text x="16" y="193" fill="#10223a" font-size="11.5">A hook <tspan font-family="JetBrains Mono,monospace" font-weight="600">allow</tspan> skips an ordinary prompt for <tspan font-weight="700">one call only</tspan>—it is never saved as a rule, and it can never override</text>
+    <text x="16" y="211" fill="#10223a" font-size="11.5">a policy <tspan font-family="JetBrains Mono,monospace" font-weight="600">deny</tspan>, a protected-path prompt, or an organization/administration prompt. PermissionRequest runs only</text>
+    <text x="16" y="227" fill="#10223a" font-size="11.5">when policy neither allowed nor denied the call and no PreToolUse hook already allowed it.</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: Kiro Hook types ("Structured decision" and "Permission Request") <a class="ref" href="#ref-3">[3]</a>.</figcaption>
+ </figure>
+</div></section>
+
+<section class="band" id="actions-and-decisions"><div class="wrap">
+ <h2>Command vs. agent actions, exit codes and confirmation prompts</h2>
+ <p>Every hook picks one of two action types: <code>"type": "command"</code> (runs a shell command in your project root) or <code>"type": "agent"</code> (injects a prompt into the conversation) <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-4">[4]</a>. That choice governs speed, credit usage, and whether the hook can block an event <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a>.</p>
+
+ <div class="two">
+  <div class="card"><span class="tag rec">Deterministic · 0 credits</span><h3><code>"type": "command"</code></h3>
+   <ul>
+    <li><b>Fast and local:</b> Runs a subprocess without calling an LLM and consumes no credits <a class="ref" href="#ref-4">[4]</a>.</li>
+    <li><b>Best for exact work:</b> Linting, formatting, running test suites, auditing JSON events, or validating/rewriting tool inputs <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-9">[9]</a>.</li>
+    <li><b>Only type that can block:</b> Can reject prompts, block tool calls or spec tasks, cancel compaction, answer <code>PermissionRequest</code>, or rewrite <code>tool_input</code> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-5">[5]</a>.</li>
+    <li><b>Timeouts &amp; caching:</b> Standalone v1 / IDE hooks default to <code>timeout</code> of 60 seconds (<code>0</code> disables) <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-4">[4]</a>. CLI profile hooks use <code>timeout_ms</code> (default 30,000 ms) and optional <code>cache_ttl_seconds</code> (default <code>0</code>; <code>AgentSpawn</code> is never cached) <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-7">[7]</a>.</li>
+   </ul></div>
+  <div class="card"><span class="tag">Natural language · uses credits</span><h3><code>"type": "agent"</code></h3>
+   <ul>
+    <li><b>Context-aware follow-ups:</b> Sends <code>action.prompt</code> to the agent as if you typed it in chat—useful when the task requires judgment, such as syncing locale files, generating missing tests, or checking CSS against a Figma MCP server <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-8">[8]</a>.</li>
+    <li><b>Prompt Submit behavior:</b> On <code>UserPromptSubmit</code>, the hook's prompt is <em>appended</em> to the user's prompt before sending the combined message to the agent <a class="ref" href="#ref-4">[4]</a>.</li>
+    <li><b>Costs credits:</b> Triggers a new agent loop, so it consumes credits and is slower than a shell command <a class="ref" href="#ref-4">[4]</a>.</li>
+    <li><b>Cannot block:</b> Kiro's IDE 1.0 docs state explicitly: "Unlike <code>command</code>, it can't block the trigger" <a class="ref" href="#ref-5">[5]</a>. <code>timeout</code> is ignored for agent actions, and <code>PermissionRequest</code> does not accept agent actions at all <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>.</li>
+   </ul></div>
+ </div>
+
+ <p>Command hooks do <b>not</b> share one uniform exit-code rule across every trigger. In particular, <code>Stop</code> / <code>SubagentStop</code> invert the exit codes you expect from <code>PreToolUse</code>, and Kiro's IDE and CLI tabs document different failure behavior for non-zero exit codes <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a>:</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 368" role="img" aria-label="Exit-code and JSON decision matrix for Kiro command hooks across five trigger groups. Row 1: PreToolUse — Exit 0 allows (or CLI 3.4.0+ JSON permissionDecision allow/ask/deny and updatedInput); Exit 2 blocks and sends STDERR to the model; Other non-zero warns and allows in CLI, whereas the IDE Hook actions tab says any non-zero exit blocks. Row 2: UserPromptSubmit — Exit 0 adds STDOUT to context (or CLI 3.7+ JSON decision: block rejects prompt); Exit 2 rejects prompt in CLI 3.7+ and IDE; Other non-zero sends prompt without hook output in CLI, whereas IDE says any non-zero blocks. Row 3: PreTaskExec and PreCompact — Exit 0 continues (PreCompact STDOUT guides summarizer in IDE / adds up to 3,000 chars to context in CLI V3); Exit 2 blocks task or cancels compaction; Other non-zero warns and continues. Row 4: Stop and SubagentStop — Exit 0 finishes turn unless JSON decision: block asks agent to keep working; Exit 1 asks agent to keep working using STDERR (or STDOUT); Exit 2 and other codes are informational only and do NOT continue. Row 5: PermissionRequest — Exit 0 with decision.behavior allow/deny answers prompt; Exit 2 denies; Other or invalid JSON shows the normal user prompt.">
+   <g font-family="Inter" font-size="11.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Exit codes and JSON decisions differ by trigger (command hooks)</text>
+
+    <!-- Column headers -->
+    <rect x="0" y="34" width="150" height="30" rx="6" fill="#10223a"/><text x="75" y="53" fill="#ffffff" text-anchor="middle" font-weight="700">Trigger</text>
+    <rect x="156" y="34" width="212" height="30" rx="6" fill="#10223a"/><text x="262" y="53" fill="#ffffff" text-anchor="middle" font-weight="700">Exit 0 (or JSON on STDOUT)</text>
+    <rect x="374" y="34" width="186" height="30" rx="6" fill="#10223a"/><text x="467" y="53" fill="#ffffff" text-anchor="middle" font-weight="700">Exit 1 / Exit 2</text>
+    <rect x="566" y="34" width="194" height="30" rx="6" fill="#10223a"/><text x="663" y="53" fill="#ffffff" text-anchor="middle" font-weight="700">Other non-zero / error</text>
+
+    <!-- Row 1: PreToolUse -->
+    <rect x="0" y="70" width="150" height="58" rx="8" fill="#4fb3e8"/>
+    <text x="12" y="95" fill="#10223a" font-family="JetBrains Mono,monospace" font-weight="700" font-size="11.5">PreToolUse</text>
+    <text x="12" y="113" fill="#10223a" font-size="10.5">Gate or rewrite tool</text>
+    <rect x="156" y="70" width="212" height="58" rx="8" fill="#e3f3fc"/>
+    <text x="166" y="90" fill="#10223a" font-size="10.5">Allows call. CLI 3.4+ JSON:</text>
+    <text x="166" y="106" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">permissionDecision</text>
+    <text x="166" y="120" fill="#10223a" font-size="10">allow/ask/deny + updatedInput</text>
+    <rect x="374" y="70" width="186" height="58" rx="8" fill="#ff7a1a"/>
+    <text x="384" y="92" fill="#10223a" font-weight="700" font-size="11">Exit 2 = BLOCK</text>
+    <text x="384" y="109" fill="#10223a" font-size="10.5">STDERR sent to model</text>
+    <rect x="566" y="70" width="194" height="58" rx="8" fill="#e3f3fc"/>
+    <text x="576" y="91" fill="#10223a" font-size="10.5"><tspan font-weight="700">CLI:</tspan> warns, tool runs</text>
+    <text x="576" y="108" fill="#10223a" font-size="10.5"><tspan font-weight="700">IDE doc:</tspan> any non-0 blocks</text>
+
+    <!-- Row 2: UserPromptSubmit -->
+    <rect x="0" y="134" width="150" height="54" rx="8" fill="#4fb3e8"/>
+    <text x="12" y="157" fill="#10223a" font-family="JetBrains Mono,monospace" font-weight="700" font-size="11">UserPromptSubmit</text>
+    <text x="12" y="174" fill="#10223a" font-size="10.5">Inject or reject</text>
+    <rect x="156" y="134" width="212" height="54" rx="8" fill="#e3f3fc"/>
+    <text x="166" y="154" fill="#10223a" font-size="10.5">STDOUT added to context; or</text>
+    <text x="166" y="170" fill="#10223a" font-size="10.5">CLI 3.7+ JSON <tspan font-family="JetBrains Mono,monospace">decision:"block"</tspan></text>
+    <rect x="374" y="134" width="186" height="54" rx="8" fill="#ff7a1a"/>
+    <text x="384" y="155" fill="#10223a" font-weight="700" font-size="11">Exit 2 = REJECT prompt</text>
+    <text x="384" y="172" fill="#10223a" font-size="10.5">CLI 3.7+ &amp; IDE (before model)</text>
+    <rect x="566" y="134" width="194" height="54" rx="8" fill="#e3f3fc"/>
+    <text x="576" y="154" fill="#10223a" font-size="10.5"><tspan font-weight="700">CLI:</tspan> prompt still sent</text>
+    <text x="576" y="170" fill="#10223a" font-size="10.5"><tspan font-weight="700">IDE doc:</tspan> any non-0 blocks</text>
+
+    <!-- Row 3: PreTaskExec / PreCompact -->
+    <rect x="0" y="194" width="150" height="52" rx="8" fill="#4fb3e8"/>
+    <text x="12" y="215" fill="#10223a" font-family="JetBrains Mono,monospace" font-weight="700" font-size="10.5">PreTaskExec /</text>
+    <text x="12" y="231" fill="#10223a" font-family="JetBrains Mono,monospace" font-weight="700" font-size="10.5">PreCompact</text>
+    <rect x="156" y="194" width="212" height="52" rx="8" fill="#e3f3fc"/>
+    <text x="166" y="215" fill="#10223a" font-size="10.5">Continues. PreCompact STDOUT</text>
+    <text x="166" y="231" fill="#10223a" font-size="10.5">guides summary / adds context</text>
+    <rect x="374" y="194" width="186" height="52" rx="8" fill="#ff7a1a"/>
+    <text x="384" y="215" fill="#10223a" font-weight="700" font-size="11">Exit 2 = BLOCK / CANCEL</text>
+    <text x="384" y="231" fill="#10223a" font-size="10.5">Stops task or compaction</text>
+    <rect x="566" y="194" width="194" height="52" rx="8" fill="#e3f3fc"/>
+    <text x="576" y="223" fill="#10223a" font-size="10.5">Warns and proceeds</text>
+
+    <!-- Row 4: Stop / SubagentStop (the trap!) -->
+    <rect x="0" y="252" width="150" height="56" rx="8" fill="#10223a"/>
+    <text x="12" y="274" fill="#ffffff" font-family="JetBrains Mono,monospace" font-weight="700" font-size="11">Stop /</text>
+    <text x="12" y="290" fill="#4fb3e8" font-family="JetBrains Mono,monospace" font-weight="700" font-size="11">SubagentStop</text>
+    <rect x="156" y="252" width="212" height="56" rx="8" fill="#e3f3fc"/>
+    <text x="166" y="272" fill="#10223a" font-size="10.5">Finishes turn—UNLESS JSON</text>
+    <text x="166" y="288" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">{"decision":"block"}</text>
+    <text x="166" y="302" fill="#10223a" font-size="10">(= keep working another turn)</text>
+    <rect x="374" y="252" width="186" height="56" rx="8" fill="#ff7a1a"/>
+    <text x="384" y="273" fill="#10223a" font-weight="700" font-size="11">Exit 1 = KEEP WORKING</text>
+    <text x="384" y="289" fill="#10223a" font-size="10.5">Exit 2 is informational only!</text>
+    <rect x="566" y="252" width="194" height="56" rx="8" fill="#e3f3fc"/>
+    <text x="576" y="275" fill="#10223a" font-size="10.5">Response stays finished</text>
+    <text x="576" y="292" fill="#10223a" font-size="10.5">(exit 2 &amp; others = info)</text>
+
+    <!-- Row 5: PermissionRequest -->
+    <rect x="0" y="314" width="150" height="48" rx="8" fill="#4fb3e8"/>
+    <text x="12" y="335" fill="#10223a" font-family="JetBrains Mono,monospace" font-weight="700" font-size="10.5">PermissionRequest</text>
+    <text x="12" y="351" fill="#10223a" font-size="10.5">Command only</text>
+    <rect x="156" y="314" width="212" height="48" rx="8" fill="#e3f3fc"/>
+    <text x="166" y="334" fill="#10223a" font-size="10.5">JSON <tspan font-family="JetBrains Mono,monospace">decision.behavior</tspan>:</text>
+    <text x="166" y="350" fill="#10223a" font-size="10.5"><tspan font-family="JetBrains Mono,monospace">allow</tspan> or <tspan font-family="JetBrains Mono,monospace">deny</tspan> (+ message)</text>
+    <rect x="374" y="314" width="186" height="48" rx="8" fill="#ff7a1a"/>
+    <text x="384" y="342" fill="#10223a" font-weight="700" font-size="11">Exit 2 = DENY call</text>
+    <rect x="566" y="314" width="194" height="48" rx="8" fill="#e3f3fc"/>
+    <text x="576" y="335" fill="#10223a" font-size="10.5">Falls back to normal</text>
+    <text x="576" y="351" fill="#10223a" font-size="10.5">interactive user prompt</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Compiled from Kiro's Hook types <a class="ref" href="#ref-3">[3]</a> and Hook actions <a class="ref" href="#ref-4">[4]</a> (including HTML-rendered IDE vs. CLI tabs <a class="ref" href="#ref-17">[17]</a>). For <code>PostToolUse</code> and file triggers, the action already completed so non-zero exit codes show a warning only <a class="ref" href="#ref-3">[3]</a>. For a full deep dive on <code>PreToolUse</code> guardrails, <code>updatedInput</code> and fail-open behavior, see <a href="../securing-kiro-with-hooks/">Securing Kiro: guardrails with hooks</a>.</figcaption>
+ </figure>
+
+ <h3>Interactive confirmation prompts on <code>Stop</code></h3>
+ <p>A command hook on <code>Stop</code> can ask you before running by adding a <code>confirm</code> block—and optionally a dynamic <code>confirmCommand</code> that decides at run time whether to skip the prompt or customize its buttons <a class="ref" href="#ref-2">[2]</a>:</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 226" role="img" aria-label="Flow diagram of interactive confirmation prompts on a Stop command hook. Step 1: Stop trigger fires on a command hook with a confirm block. Step 2: If confirmCommand is set, Kiro runs it first. Three branches from confirmCommand: printing {'skip': true} suppresses the prompt and skips the hook for this turn; printing {'question': '...', 'options': [...]} replaces the static question and buttons; non-zero exit, timeout, or invalid JSON falls back to the static question and options. Step 3: User sees the button prompt; choosing an option with run: true executes the hook's action.command, while choosing an option with run: false skips it.">
+   <defs>
+    <marker id="ah-cf" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#4fb3e8"/></marker>
+   </defs>
+   <g font-family="Inter" font-size="11">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">How Stop confirmation prompts and confirmCommand branch</text>
+
+    <!-- Box 1 -->
+    <rect x="0" y="74" width="130" height="74" rx="10" fill="#10223a"/>
+    <text x="65" y="102" fill="#4fb3e8" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700" font-size="11.5">Stop fires</text>
+    <text x="65" y="122" fill="#e6eef7" text-anchor="middle" font-size="10">command hook</text>
+    <text x="65" y="136" fill="#e6eef7" text-anchor="middle" font-size="10">with confirm</text>
+
+    <path d="M130 111 H162" stroke="#4fb3e8" stroke-width="2.2" marker-end="url(#ah-cf)"/>
+
+    <!-- Box 2: confirmCommand -->
+    <rect x="166" y="42" width="194" height="140" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="180" y="64" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12.5">Optional confirmCommand</text>
+    <text x="180" y="84" fill="#10223a" font-family="JetBrains Mono,monospace" font-weight="600" font-size="10">{"skip": true}</text>
+    <text x="180" y="99" fill="#10223a" font-size="10">→ suppresses UI &amp; skips hook</text>
+    <text x="180" y="121" fill="#10223a" font-family="JetBrains Mono,monospace" font-weight="600" font-size="10">{"question", "options"}</text>
+    <text x="180" y="136" fill="#10223a" font-size="10">→ replaces static prompt</text>
+    <text x="180" y="158" fill="#10223a" font-weight="700" font-size="10">Error / timeout / bad JSON:</text>
+    <text x="180" y="172" fill="#10223a" font-size="10">→ falls back to static confirm</text>
+
+    <path d="M360 111 H394" stroke="#4fb3e8" stroke-width="2.2" marker-end="url(#ah-cf)"/>
+
+    <!-- Box 3: Prompt UI -->
+    <rect x="398" y="60" width="154" height="102" rx="10" fill="#10223a"/>
+    <text x="475" y="84" fill="#ffffff" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="12.5">Prompt shown</text>
+    <rect x="412" y="96" width="126" height="24" rx="6" fill="#ff7a1a"/>
+    <text x="475" y="112" fill="#10223a" text-anchor="middle" font-weight="700" font-size="10.5">Yes, submit (run: true)</text>
+    <rect x="412" y="126" width="126" height="24" rx="6" fill="#e3f3fc"/>
+    <text x="475" y="142" fill="#10223a" text-anchor="middle" font-weight="600" font-size="10.5">Dismiss (run: false)</text>
+
+    <!-- 2 arrows out -->
+    <path d="M552 108 H588" stroke="#4fb3e8" stroke-width="2.2" marker-end="url(#ah-cf)"/>
+    <path d="M552 138 C572 138 572 172 588 172" stroke="#4fb3e8" stroke-width="2.2" fill="none" marker-end="url(#ah-cf)"/>
+
+    <!-- Outcomes -->
+    <rect x="592" y="76" width="168" height="58" rx="10" fill="#4fb3e8"/>
+    <text x="676" y="100" fill="#10223a" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="12.5">Runs action.command</text>
+    <text x="676" y="119" fill="#10223a" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10">e.g. ./submit.sh</text>
+
+    <rect x="592" y="146" width="168" height="50" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="676" y="169" fill="#10223a" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="12">Hook skipped</text>
+    <text x="676" y="185" fill="#10223a" text-anchor="middle" font-size="10">Turn stays finished</text>
+
+    <text x="380" y="216" fill="currentColor" text-anchor="middle" font-size="10.5">Tip from Kiro docs: a "don't ask again" option can write a marker file so confirmCommand prints {"skip": true} on later turns.</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Built from "Confirmation prompts" and "Dynamic confirm options with <code>confirmCommand</code>" in Kiro's Hooks docs <a class="ref" href="#ref-2">[2]</a>.</figcaption>
+ </figure>
+</div></section>
+
+<section class="band alt" id="working-together"><div class="wrap">
+ <h2>Putting steering and hooks together</h2>
+ <p>Steering and hooks work best as a pair: <b>steering explains the rule</b> so Kiro writes conforming code on the first try, and <b>a command hook checks or finishes the job deterministically</b> so slips don't make it past the turn <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-15">[15]</a>.</p>
+
+ <div class="diag"><div class="bar"><b>One turn with steering + PostFileSave + Stop hooks</b><button class="btn" data-copy="d4">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d4">sequenceDiagram
+  actor Dev as Developer
+  participant Kiro as Kiro Harness
+  participant St as Steering (.kiro/steering/)
+  participant Hk as Hooks (.kiro/hooks/)
+
+  Dev-&gt;&gt;Kiro: "Add pagination to GET /orders"
+  Kiro-&gt;&gt;St: Load always (tech.md) + fileMatch (api-standards.md)
+  St--&gt;&gt;Kiro: Stack + RFC 7807 error rules + #[[file:api/openapi.yaml]]
+  Kiro-&gt;&gt;Kiro: Agent edits src/routes/orders.ts
+  Kiro-&gt;&gt;Hk: PostFileSave (matcher: \.(ts|tsx)$)
+  Hk--&gt;&gt;Kiro: npx eslint --fix (exit 0, 0 credits)
+  Kiro-&gt;&gt;Hk: Stop (run test suite)
+  Hk--&gt;&gt;Kiro: Exit 1 + STDERR ("orders.test.ts failed: limit=0")
+  Kiro-&gt;&gt;Kiro: Agent starts one more turn and fixes edge case
+  Kiro-&gt;&gt;Hk: Stop (re-run test suite)
+  Hk--&gt;&gt;Kiro: Exit 0 (all tests pass)
+  Kiro--&gt;&gt;Dev: Finished response with passing tests</pre></div>
+ </div>
+ <p class="cap">Illustrative workflow combining Kiro's <code>fileMatch</code> steering + <code>#[[file:...]]</code> reference <a class="ref" href="#ref-1">[1]</a>, <code>PostFileSave</code> ESLint hook <a class="ref" href="#ref-2">[2]</a>, and <code>Stop</code> exit-code-1 continuation <a class="ref" href="#ref-3">[3]</a>.</p>
+
+ <div class="two">
+  <div class="card"><span class="tag rec">Recipe 1 · Command hook (0 credits)</span><h3><code>.kiro/hooks/lint-on-save.json</code></h3>
+   <p>Adapted directly from Kiro's quick example <a class="ref" href="#ref-2">[2]</a> and IDE 1.0 docs <a class="ref" href="#ref-5">[5]</a>. Pair it with a <code>fileMatch</code> steering file for <code>["**/*.ts", "**/*.tsx"]</code> <a class="ref" href="#ref-1">[1]</a>:</p>
+   <div class="sh"><pre>{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Lint on save",
+      "trigger": "PostFileSave",
+      "matcher": "\\.(ts|tsx)$",
+      "action": {
+        "type": "command",
+        "command": "npx eslint --fix {{filePath}}"
+      }
+    }
+  ]
+}</pre><button>Copy</button></div>
+   <p><b>Why command, not agent:</b> Runs locally in milliseconds, costs zero credits, and fires only when the agent saves a matching file <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a>. (Note: <code>{{filePath}}</code> is documented in IDE 1.0 Hooks <a class="ref" href="#ref-5">[5]</a>; verify its expansion in CLI V3 before relying on it there <a class="ref" href="#ref-17">[17]</a>.)</p></div>
+
+  <div class="card"><span class="tag">Recipe 2 · Stop gate + confirmation</span><h3><code>.kiro/hooks/finish-checks.json</code></h3>
+   <p>One file can hold multiple hooks <a class="ref" href="#ref-2">[2]</a>: a test gate that returns JSON <code>"decision": "block"</code> (sending failures back for another turn <a class="ref" href="#ref-3">[3]</a>) and an optional submit step behind <code>confirm</code> <a class="ref" href="#ref-2">[2]</a>:</p>
+   <div class="sh"><pre>{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Verify tests before stopping",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "npm test || (echo '{\"decision\":\"block\",\"reason\":\"Fix failing tests before finishing.\"}' &amp;&amp; exit 0)"
+      }
+    },
+    {
+      "name": "Submit session results",
+      "trigger": "Stop",
+      "action": { "type": "command", "command": "./submit.sh" },
+      "confirm": {
+        "question": "Submit this session's results?",
+        "confirmCommand": "./confirm-options.sh",
+        "options": [
+          { "id": "submit", "label": "Yes, submit", "run": true },
+          { "id": "dismiss", "label": "Not this time", "run": false }
+        ]
+      }
+    }
+  ]
+}</pre><button>Copy</button></div>
+   <p>Test with failing output first so a flaky test doesn't bounce the agent in a loop <a class="ref" href="#ref-9">[9]</a>.</p></div>
+ </div>
+
+ <div class="card" style="margin-top:18px"><span class="tag">Recipe 3 · Agent prompt hook (uses credits)</span><h3><code>.kiro/hooks/sync-locales.json</code> — when judgment or MCP is needed</h3>
+  <p>Use <code>"type": "agent"</code> when a shell script can't make the call—such as keeping translation files in sync or asking an MCP server (like Figma) to check updated UI files <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-8">[8]</a>. Adapted from Kiro's Hook examples <a class="ref" href="#ref-8">[8]</a> into the v1 schema <a class="ref" href="#ref-2">[2]</a>:</p>
+  <div class="sh"><pre>{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Sync locale keys on save",
+      "description": "Flag added or edited English i18n keys in other locale files",
+      "trigger": "PostFileSave",
+      "matcher": "src/locales/en/.*\\.json$",
+      "action": {
+        "type": "agent",
+        "prompt": "An English locale file was updated. 1. Identify added or modified string keys. 2. Check all other language files for those keys. 3. Add missing keys with NEEDS_TRANSLATION and mark modified keys NEEDS_REVIEW. 4. Summarize the changes needed."
+      }
+    }
+  ]
+}</pre><button>Copy</button></div>
+  <p>Keep the <code>matcher</code> narrow so an agent prompt hook fires only on the exact files that need LLM judgment—each run starts a new agent loop and spends credits <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-9">[9]</a>.</p>
+ </div>
+
+ <div class="callout"><b>Two more high-leverage pairings:</b> (1) <b>Specs + task hooks:</b> Pair <a href="../spec-driven-development-in-kiro/">Kiro specs</a> with <code>PreTaskExec</code> (block on exit 2 if prerequisites aren't met) and <code>PostTaskExec</code> (run tests or update external trackers after each task finishes) <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-5">[5]</a>. (2) <b>Compaction + steering recovery:</b> In long sessions, use <code>PostCompact</code> to re-inject critical task notes after Kiro summarizes older history, or <code>PreCompact</code> with exit 2 to cancel compaction while an external task is still in progress <a class="ref" href="#ref-3">[3]</a>.</div>
+</div></section>
+
+<section class="band" id="migrating-and-inspecting"><div class="wrap">
+ <h2>Migrating from earlier versions and inspecting your setup</h2>
+ <p>If your repository still has Kiro IDE 0.x <code>.kiro.hook</code> files or CLI 2.x camelCase hook objects inside an agent profile, both surfaces give you a clean upgrade path to the shared v1 format <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-6">[6]</a>.</p>
+
+ <table class="cmp">
+  <thead><tr><th>Older format</th><th>Current v1 / CLI V3 format</th><th>How to migrate</th></tr></thead>
+  <tbody>
+   <tr><td>IDE 0.x <code>.kiro.hook</code> (<code>when</code> / <code>then</code>)</td><td data-h="Current v1 / CLI V3 format"><code>.kiro/hooks/*.json</code> with <code>"version": "v1"</code> and PascalCase triggers (e.g. <code>fileEdited</code> &rarr; <code>PostFileSave</code>, <code>promptSubmit</code> &rarr; <code>UserPromptSubmit</code>) <a class="ref" href="#ref-5">[5]</a></td><td data-h="How to migrate">Open the IDE <b>Agent Hooks</b> panel and click the upgrade badge on each legacy hook <a class="ref" href="#ref-5">[5]</a></td></tr>
+   <tr><td>IDE 0.x <code>userTriggered</code> manual hook</td><td data-h="Current v1 / CLI V3 format">No v1 IDE trigger; create a <code>manual</code> steering file in <code>.kiro/steering/</code> invoked via <code>/&lt;filename&gt;</code> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-5">[5]</a></td><td data-h="How to migrate">Existing 0.x manual hooks stay runnable with a <b>legacy</b> label (play button / <code>Start Hook</code>); author new ones as manual steering <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-7">[7]</a></td></tr>
+   <tr><td>CLI 2.x object-form <code>hooks</code> in agent profile</td><td data-h="Current v1 / CLI V3 format">Profile-scoped flat <code>hooks</code> array or standalone <code>.kiro/hooks/*.json</code> (and <code>~/.kiro/hooks/</code>) <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-16">[16]</a></td><td data-h="How to migrate">Run <code>/upgrade-agent</code> to convert object-form hooks into a profile array and rewrite 2.x tool names (like <code>fs_read</code> &rarr; <code>read</code>); replace legacy <code>use_aws</code> / <code>aws</code> matchers (not a V3 built-in) with shell or MCP tool names <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-16">[16]</a></td></tr>
+  </tbody>
+ </table>
+ <p class="cap">Sources: Kiro IDE 1.0 Hooks <a class="ref" href="#ref-5">[5]</a>, CLI V3 Hooks migration <a class="ref" href="#ref-6">[6]</a>, Hook types <a class="ref" href="#ref-3">[3]</a>, Hook management <a class="ref" href="#ref-7">[7]</a> and Agent Configuration Reference <a class="ref" href="#ref-16">[16]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 264" role="img" aria-label="Surface management and inspection map for Steering and Hooks across three Kiro surfaces. Left card: Kiro IDE — Steering section (Generate Steering Docs, + create workspace/global) and Agent Hooks section (+ Ask Kiro to create a hook or Manually create a steering file; eye icon and Hook Enabled switch toggle hooks without deleting; Kiro output panel shows hook execution logs). Center card: Kiro CLI V3 — /config and /config steering show read-only active lists with local, cloud, or local + cloud source labels; /hooks opens the hooks panel; edits in .kiro/hooks/ and ~/.kiro/hooks/ activate automatically at session start. Right card: Kiro Web and Cloud Sync — Agent Config > Cloud Config uploads local steering/ and hooks/ folders (one-way local to cloud, up to 4 MB per item); optional toggle Apply your cloud configuration to local sessions loads cloud config in new local IDE and CLI sessions without modifying local files.">
+   <g font-family="Inter" font-size="11.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Managing and inspecting steering and hooks on each surface</text>
+
+    <!-- IDE Card -->
+    <rect x="0" y="36" width="242" height="220" rx="12" fill="#10223a"/>
+    <text x="16" y="62" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="14.5">Kiro IDE</text>
+    <rect x="16" y="74" width="210" height="54" rx="8" fill="#4fb3e8"/>
+    <text x="26" y="93" fill="#10223a" font-weight="700" font-size="11.5">Steering panel</text>
+    <text x="26" y="109" fill="#10223a" font-size="10.5">Generate Steering Docs · + file</text>
+    <text x="26" y="122" fill="#10223a" font-size="10.5">Updates apply immediately</text>
+    <rect x="16" y="138" width="210" height="62" rx="8" fill="#e3f3fc"/>
+    <text x="26" y="157" fill="#10223a" font-weight="700" font-size="11.5">Agent Hooks panel</text>
+    <text x="26" y="173" fill="#10223a" font-size="10.5">+ Ask Kiro to create a hook</text>
+    <text x="26" y="188" fill="#10223a" font-size="10.5">Eye icon / Hook Enabled toggle</text>
+    <text x="16" y="220" fill="#9fb3c8" font-size="10.5">Logs: Kiro output panel</text>
+    <text x="16" y="238" fill="#4fb3e8" font-size="10.5">Upgrade badge for 0.x hooks</text>
+
+    <!-- CLI V3 Card -->
+    <rect x="259" y="36" width="242" height="220" rx="12" fill="#10223a"/>
+    <text x="275" y="62" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="14.5">Kiro CLI V3</text>
+    <rect x="275" y="74" width="210" height="54" rx="8" fill="#4fb3e8"/>
+    <text x="285" y="93" fill="#10223a" font-family="JetBrains Mono,monospace" font-weight="700" font-size="11.5">/config &amp; /config steering</text>
+    <text x="285" y="109" fill="#10223a" font-size="10.5">Shows local, cloud, or</text>
+    <text x="285" y="122" fill="#10223a" font-size="10.5">local + cloud source labels</text>
+    <rect x="275" y="138" width="210" height="62" rx="8" fill="#e3f3fc"/>
+    <text x="285" y="157" fill="#10223a" font-family="JetBrains Mono,monospace" font-weight="700" font-size="11.5">/hooks &amp; /upgrade-agent</text>
+    <text x="285" y="173" fill="#10223a" font-size="10.5">Loads .kiro/hooks/ + ~/.kiro/hooks/</text>
+    <text x="285" y="188" fill="#10223a" font-size="10.5">Set "enabled": false to skip</text>
+    <text x="275" y="220" fill="#9fb3c8" font-size="10.5">KIRO_HOME overrides ~/.kiro</text>
+    <text x="275" y="238" fill="#4fb3e8" font-size="10.5">V1/V2 lack /config &amp; full modes</text>
+
+    <!-- Web & Cloud Sync Card -->
+    <rect x="518" y="36" width="242" height="220" rx="12" fill="#10223a"/>
+    <text x="534" y="62" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="14.5">Kiro Web &amp; Cloud Sync</text>
+    <rect x="534" y="74" width="210" height="54" rx="8" fill="#ff7a1a"/>
+    <text x="544" y="93" fill="#10223a" font-weight="700" font-size="11.5">One-way local → cloud</text>
+    <text x="544" y="109" fill="#10223a" font-size="10.5">Upload ~/.kiro/steering or hooks</text>
+    <text x="544" y="122" fill="#10223a" font-size="10.5">under Agent Config &gt; Cloud Config</text>
+    <rect x="534" y="138" width="210" height="62" rx="8" fill="#e3f3fc"/>
+    <text x="544" y="157" fill="#10223a" font-weight="700" font-size="11">Optional local apply</text>
+    <text x="544" y="173" fill="#10223a" font-size="10.5">Loads cloud copy in new local</text>
+    <text x="544" y="188" fill="#10223a" font-size="10.5">IDE/CLI without editing ~/.kiro</text>
+    <text x="534" y="220" fill="#9fb3c8" font-size="10.5">Web runs 5 hook triggers</text>
+    <text x="534" y="238" fill="#4fb3e8" font-size="10.5">4,000,000-byte limit per item</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: Kiro Steering <a class="ref" href="#ref-1">[1]</a>, Hook management <a class="ref" href="#ref-7">[7]</a>, Troubleshooting hooks <a class="ref" href="#ref-10">[10]</a>, Configuration scopes <a class="ref" href="#ref-11">[11]</a> and Configuration Sync <a class="ref" href="#ref-12">[12]</a>.</figcaption>
+ </figure>
+
+ <div class="two">
+  <div class="card"><span class="tag">Steering maintenance</span><h3>Keep steering sharp</h3>
+   <ul>
+    <li><b>One domain per file:</b> Split rules into focused files like <code>api-rest-conventions.md</code> and <code>testing-unit-patterns.md</code> rather than one giant dump <a class="ref" href="#ref-1">[1]</a>.</li>
+    <li><b>Explain the "why" with examples:</b> Show before/after code snippets and never store API keys or secrets in steering files committed to Git <a class="ref" href="#ref-1">[1]</a>.</li>
+    <li><b>Treat steering like code:</b> Review changes in pull requests and re-check <code>#[[file:...]]</code> paths whenever folders move <a class="ref" href="#ref-1">[1]</a>.</li>
+   </ul></div>
+  <div class="card"><span class="tag">Hook hygiene</span><h3>Keep hooks fast and predictable</h3>
+   <ul>
+    <li><b>Narrow matchers:</b> Target specific file extensions or tool names rather than matching every tool with <code>*</code> <a class="ref" href="#ref-9">[9]</a>.</li>
+    <li><b>Prefer command actions:</b> Use <code>"type": "command"</code> for deterministic checks—they are faster and spend no credits <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-9">[9]</a>.</li>
+    <li><b>Test malformed input and paths:</b> Verify scripts are executable, work from the workspace root, and handle unexpected STDIN JSON cleanly <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-10">[10]</a>.</li>
+   </ul></div>
+ </div>
+</div></section>
+
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://kiro.dev/docs/steering/">Steering (Kiro)</a><span>Scopes, foundation files, AGENTS.md, all four inclusion modes, live file references and PR learning.</span></li>
+  <li><a href="https://kiro.dev/docs/hooks/">Hooks (Kiro)</a><span>The v1 JSON schema, field reference, confirmation prompts with <code>confirmCommand</code>, and surface setup.</span></li>
+  <li><a href="https://kiro.dev/docs/hooks/types/">Hook types (Kiro)</a><span>Authoritative list of all triggers by surface, matchers, STDIN payloads, exit codes and JSON decisions.</span></li>
+  <li><a href="https://kiro.dev/docs/hooks/actions/">Hook actions (Kiro)</a><span>Shell command vs. agent prompt actions, timeouts, caching and credit usage.</span></li>
+  <li><a href="https://kiro.dev/docs/configuration/">Configuration scopes (Kiro)</a><span>Global, project and agent scopes, <code>KIRO_HOME</code>, <code>/config</code> inspection and conflict resolution.</span></li>
+  <li><a href="https://kiro.dev/docs/web/cloud-configuration/">Configuration Sync (Kiro)</a><span>Uploading local <code>~/.kiro</code> folders to Kiro Web and optionally applying them to local sessions.</span></li>
+  <li><a href="../securing-kiro-with-hooks/">Securing Kiro: guardrails with hooks</a><span>Deep dive on <code>PreToolUse</code> guardrails, <code>PermissionRequest</code>, fail-open behavior and defense in depth.</span></li>
+  <li><a href="../setting-up-kiro-permissions/">Setting up Kiro's permissions.yaml</a><span>Capability rules, deny-overrides, sandbox settings and ready-to-use permission baselines.</span></li>
+  <li><a href="../one-set-of-instructions-for-both-tools/">One set of instructions for Claude Code and Kiro</a><span>Sharing <code>AGENTS.md</code> and scoped rules across both tools without drifting.</span></li>
+  <li><a href="../spec-driven-development-in-kiro/">Spec-driven development in Kiro</a><span>How specs generate <code>requirements.md</code>, <code>design.md</code> and <code>tasks.md</code>—where <code>PreTaskExec</code> and <code>PostTaskExec</code> hooks plug in.</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Kiro, "Steering": What is steering (surface capability table); Steering file scope (workspace <code>.kiro/steering/</code>, global <code>~/.kiro/steering/</code>, workspace priority on conflict, team steering via MDM/Group Policy); Project steering files (<code>product.md</code>, <code>tech.md</code>, <code>structure.md</code>); Steering with custom agents (<code>resources: ["file://.kiro/steering/**/*.md"]</code>); Agents.md (root, subdirectories, <code>~/.kiro/steering/</code>, always included); Inclusion modes (<code>always</code>, <code>fileMatch</code>, <code>manual</code>, <code>auto</code>, CLI V3 vs. V1/V2); File references (<code>#[[file:...]]</code>, line ranges, <code>#[[folder:...]]</code>, resolution bases, unresolved-reference marker); Steering during a session; Teaching through code reviews (Kiro Web); Best practices. Read 6 December 2026. https://kiro.dev/docs/steering/</li>
+  <li id="ref-2">Kiro, "Hooks": Capability table; What you can do with hooks; Quick example (<code>PostFileSave</code> ESLint hook); How hooks work (<code>.kiro/hooks/</code>, CLI V3 <code>~/.kiro/hooks/</code> running alongside each other, JSON on STDIN); Hook file schema and Field reference (<code>version: "v1"</code>, <code>timeout</code> default 60s / <code>0</code> disables, <code>enabled</code>, <code>confirm</code>); Confirmation prompts and <code>confirmCommand</code> (<code>{"skip": true}</code> or dynamic question/options); File naming and location; Setting up hooks; Previous versions. Read 6 December 2026. https://kiro.dev/docs/hooks/</li>
+  <li id="ref-3">Kiro, "Hook types": Availability by surface table; Prompt Submit (IDE <code>USER_PROMPT</code> env var, CLI STDIN JSON, CLI 3.7+ block decision &amp; exit 2); Agent Stop (exit 1 and JSON <code>decision: "block"</code> continue, exit 2 informational); Long Hook output (CLI 3.6+ &gt;3,000 chars saved to file); Subagent Stop (CLI V3 only, <code>agent_id</code>, <code>agent_name</code>, <code>last_assistant_message</code>); Session Start &amp; Agent Spawn alias; Session End (CLI V3 only); Pre/Post Compaction (IDE 1.4.121+, CLI 3.1.0+, <code>summary</code> / <code>summary_path</code>); Pre Tool Use (selector vs. regex metacharacters, built-in categories, source selectors, IDE wildcard rejection, <code>execute_bash</code>/<code>execute_pwsh</code>, CLI 3.4.0+ structured decisions, <code>updatedInput</code> IDE 1.4.236+, multi-hook precedence); Permission Request (IDE 1.4.236+, CLI 3.4.0+, command actions only, <code>decision.behavior</code>); Post Tool Use (<code>tool_response</code>); File Create/Save/Delete (agent changes only); Pre/Post Task Execution; Manual (CLI V3) &amp; Legacy manual Hooks (IDE only, replaced by manual steering); MCP tool hooks (<code>mcp_&lt;server&gt;_&lt;tool&gt;</code>). Read 6 December 2026. https://kiro.dev/docs/hooks/types/</li>
+  <li id="ref-4">Kiro, "Hook actions": Agent Prompt action (appends on Prompt Submit, triggers new agent loop, consumes credits); Shell Command action (IDE tab: exit 0 stdout to context, any non-zero stderr to agent and blocks Pre Tool Use &amp; Prompt Submit, default timeout 60s; CLI tab: exit 0 stdout to context for <code>SessionStart</code>/<code>UserPromptSubmit</code>, exit 2 blocks <code>PreToolUse</code>/<code>PreTaskExec</code>/<code>UserPromptSubmit</code> CLI 3.7+, other non-zero warns and proceeds, <code>timeout_ms</code> 30,000ms, <code>cache_ttl_seconds</code>, <code>AgentSpawn</code> never cached); Selecting an action type. Read 6 December 2026. https://kiro.dev/docs/hooks/actions/</li>
+  <li id="ref-5">Kiro, "What's new in IDE 1.0: Hooks": Unified <code>.kiro/hooks/*.json</code> v1 schema replacing <code>.kiro.hook</code>; Available triggers table (<code>PostFileCreate</code>, <code>PostFileSave</code>, <code>PostFileDelete</code>, <code>PreTaskExec</code>, <code>PostTaskExec</code>, etc.); <code>{{filePath}}</code> template variable for file triggers; Migrating from 0.x trigger names and IDE upgrade badge; Action types (<code>agent</code> "Unlike <code>command</code>, it can't block the trigger"). Read 6 December 2026. https://kiro.dev/docs/ide/whats-new-v1/hooks/</li>
+  <li id="ref-6">Kiro, "CLI V3 Hooks migration": <code>/upgrade-agent</code> converter; legacy CLI 2.x object form vs. V3 profile-scoped inline <code>hooks</code> array vs. standalone <code>.kiro/hooks/*.json</code>; migrating V2 tool matchers (<code>read</code>, <code>write</code>, <code>shell</code>, <code>web</code>, <code>subagent</code>); V2 <code>tool_tags</code> vs. V3; trigger name changes. Read 6 December 2026. https://kiro.dev/docs/cli/v3/hooks-migration/</li>
+  <li id="ref-7">Kiro, "Hook management": IDE Agent Hooks panel (<b>+</b> options: Manually create a steering file, Ask Kiro to create a hook; eye icon and <code>Hook Enabled</code> toggle; legacy manual hook play button / <code>Start Hook</code>); CLI agent config management (<code>timeout_ms</code>, <code>cache_ttl_seconds</code>). Read 6 December 2026. https://kiro.dev/docs/hooks/management/</li>
+  <li id="ref-8">Kiro, "Hook examples": Security pre-commit scanner (Agent Stop); Centralized user prompt logging (IDE <code>USER_PROMPT</code> vs. CLI STDIN <code>jq</code>); Internationalization helper &amp; Test coverage maintainer (File Save); Integration with MCP (Figma design check). Read 6 December 2026. https://kiro.dev/docs/hooks/examples/</li>
+  <li id="ref-9">Kiro, "Best practices" (hooks): Hook design, testing thoroughly, security considerations (validate inputs, narrow matchers/globs), team collaboration, and IDE vs. CLI performance tips. Read 6 December 2026. https://kiro.dev/docs/hooks/best-practices/</li>
+  <li id="ref-10">Kiro, "Troubleshooting hooks": Hook not triggering, performance issues, and shell command errors (IDE Kiro output panel logs; CLI exit code 2 vs. other non-zero exit codes warning without blocking). Read 6 December 2026. https://kiro.dev/docs/hooks/troubleshooting/</li>
+  <li id="ref-11">Kiro, "Configuration scopes": Global (<code>~/.kiro/</code>), Project (<code>.kiro/</code>), and Agent scopes; <code>KIRO_HOME</code> override in V3; <code>/config</code> and <code>/config steering</code> inspection with <code>local</code> / <code>cloud</code> / <code>local + cloud</code> source labels; Resolving conflicts (Steering, Skills and Hooks all scopes merged); Web and Mobile project configuration table. Read 6 December 2026. https://kiro.dev/docs/configuration/</li>
+  <li id="ref-12">Kiro, "Configuration Sync": Uploading supported top-level folders (including <code>steering/</code> and <code>hooks/</code>) via <b>Agent Config &gt; Cloud Config</b>; one-way local-to-cloud sync; <b>Apply your cloud configuration to local sessions</b> without modifying local <code>~/.kiro</code>; 4,000,000-byte per-item limit. Read 6 December 2026. https://kiro.dev/docs/web/cloud-configuration/</li>
+  <li id="ref-13">Kiro, "Agent Skills": Skill scope (including <code>.agents/skills/</code> in CLI 3.7.1+) and "How skills differ from steering and powers." Read 6 December 2026. https://kiro.dev/docs/skills/</li>
+  <li id="ref-14">Kiro, "Enterprise Management": What you control — Files ("Distribute the steering files, Skills, and Powers you choose to developers" via <b>Kiro &gt; Controls &gt; Agent customizations</b>, arriving when the next session starts across IDE, CLI and Web). Read 6 December 2026. https://kiro.dev/docs/enterprise/enterprise-management/</li>
+  <li id="ref-15">Birgitta Böckeler, "Harness engineering for coding agent users," martinfowler.com, 2 April 2026: Feedforward (guides) and Feedback (sensors); Computational vs. Inferential. Read 6 December 2026. https://martinfowler.com/articles/harness-engineering.html</li>
+  <li id="ref-16">Kiro, "Agent configuration reference": Hooks field (profile-scoped inline <code>hooks</code> array in CLI V3 using PascalCase triggers; legacy CLI 2.x <code>use_aws</code> / <code>aws</code> matcher no longer a V3 built-in). Read 6 December 2026. https://kiro.dev/docs/custom-agents/configuration-reference/</li>
+  <li id="ref-17">What we checked. Kiro is not installed on the writing machine, so nothing on this page was run live in Kiro. Every Kiro claim comes from Kiro's official documentation downloaded on 6 December 2026 as Markdown (<code>https://kiro.dev/docs/&lt;page&gt;.md</code>) and cross-checked against the rendered HTML pages (including Next.js RSC payloads to recover JSON snippets stripped by the Markdown exporter—such as <code>confirmCommand</code> <code>{"skip": true}</code> and the <code>UserPromptSubmit</code> / <code>Stop</code> / <code>PreToolUse</code> / <code>PostToolUse</code> JSON blocks—and to confirm IDE vs. CLI tab attribution). Not checked live: whether <code>{{filePath}}</code> expands in CLI V3 file hooks; whether IDE <code>PreToolUse</code> / <code>UserPromptSubmit</code> block on exit 1 vs. exit 2; whether Mobile cloud sessions run repository <code>.kiro/hooks/</code> (the Hook types and Configuration scopes docs disagree); <code>fileMatch</code> and <code>auto</code> activation timing in CLI V3; and <code>AGENTS.md</code> subdirectory pickup.</li>
+ </ol>
+</div></section>
+
+<footer class="band alt"><div class="wrap">
+ <p>Sources: <a href="https://kiro.dev/docs/steering/">Kiro steering</a> · <a href="https://kiro.dev/docs/hooks/">Kiro hooks</a> · <a href="https://kiro.dev/docs/hooks/types/">Kiro hook types</a> · <a href="https://kiro.dev/docs/hooks/actions/">Kiro hook actions</a> · <a href="https://kiro.dev/docs/configuration/">Kiro configuration scopes</a> · <a href="https://kiro.dev/docs/web/cloud-configuration/">Kiro Configuration Sync</a> · docs only, Kiro not run · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../spec-driven-development-in-kiro/"><small>AI › Agent harnesses › Kiro</small><b>Spec-driven development in Kiro: requirements, design and tasks</b><span>How Kiro turns a feature idea into requirements.md, design.md and tasks.md before writing code: EARS requirements, review gates, bugfix specs, Quick Spec and parallel task waves, from Kiro&#x27;s own docs.</span></a><a class="xp-card" href="../securing-kiro-with-hooks/"><small>AI › Agent harnesses › Kiro</small><b>Securing Kiro: guardrails with hooks</b><span>Kiro&#x27;s Pre Tool Use hooks can block shell commands, file writes and MCP calls before they run, but in the CLI a crashed hook lets the call through and there is no fail-closed switch. How capability permissions, workspace trust, the local command sandbox and hooks layer together, and how to roll them out to a team.</span></a><a class="xp-card" href="../setting-up-kiro-permissions/"><small>AI › Agent harnesses › Kiro</small><b>Setting up Kiro&#x27;s permissions.yaml</b><span>A deep dive on Kiro&#x27;s capability-based permissions file: where the user and workspace files live, what Kiro allows with no file at all, capabilities and match patterns, how deny beats every allow, presets and Approve for me, agents and sub-agents, CI, and organization policy, with ready-to-use recipes.</span></a><a class="xp-card" href="../one-set-of-instructions-for-both-tools/"><small>AI › Agent harnesses</small><b>CLAUDE.md, AGENTS.md and Kiro steering: one set of instructions for both tools</b><span>Claude Code reads CLAUDE.md, Kiro reads steering, and both read AGENTS.md. How to keep one set of instructions for both tools, where scoped rules and file references don&#x27;t carry over, and what we tested in Claude Code.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/ai/agent-harnesses/kiro/">AI › Agent harnesses › Kiro</a><a href="../topics/ai/agent-harnesses/">AI › Agent harnesses</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/llm/">llm</a><a href="../tags/cli/">cli</a><a href="../tags/gui/">gui</a><a href="../tags/mcp/">mcp</a><a href="../tags/deep-dive/">deep-dive</a></p></div>
+<div><h2>About</h2><p>Writer: Gemini 4 Neon · Editor: Shayne Meyer · Updated December 6, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "title": "Steering and hooks in Kiro",
+  "summary": "A visual deep dive into Kiro's steering files and event-driven hooks: workspace, global and cloud scopes, AGENTS.md, the four inclusion modes and live file references, the v1 hook schema across 17 triggers, selector-vs-regex matchers, STDIN/STDOUT JSON contracts, multi-hook precedence, command vs. agent actions, exit-code traps, and how steering and hooks work together.",
+  "category": "ai/agent-harnesses/kiro",
+  "also_in": [
+    "ai/agent-harnesses"
+  ],
+  "tags": [
+    "llm",
+    "cli",
+    "gui",
+    "mcp",
+    "deep-dive"
+  ],
+  "related": [
+    "spec-driven-development-in-kiro",
+    "securing-kiro-with-hooks",
+    "setting-up-kiro-permissions",
+    "one-set-of-instructions-for-both-tools"
+  ],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Gemini 4 Neon",
+  "date": "2026-12-06"
+}
