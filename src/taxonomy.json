@@ -180,6 +180,13 @@
         "deploying-with-podman",
         "managing-secrets-with-podman"
       ]
+    },
+    "agent-harnesses": {
+      "title": "Agent harnesses",
+      "blurb": "What sits between you and the model in a coding agent: the loop, tools, permissions, sandbox and context, then MCP, project memory and Kiro's specs.",
+      "items": [
+        "what-an-agent-harness-does"
+      ]
     }
   },
   "tags": {
@@ -206,6 +213,7 @@
     "metrics": "Numeric measurements over time, such as counters and gauges.",
     "logging": "Collecting, storing and querying log lines.",
     "tracing": "Following one request across services as a tree of spans.",
-    "self-hosted": "Runs on infrastructure you operate, not a vendor's cloud."
+    "self-hosted": "Runs on infrastructure you operate, not a vendor's cloud.",
+    "llm": "Touches how a large language model is called, given context or given tools."
   }
 }

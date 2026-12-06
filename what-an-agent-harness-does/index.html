@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What an Agent Harness Does: The Loop, Tools, Permissions, Sandbox and Context</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites a numbered reference, Kiro from docs only
+   LAYOUT: short answer, loop, see it yourself, tools, permissions, sandbox, context, why it is yours to shape */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:20ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.os{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;font:13.5px/1.5 "JetBrains Mono",monospace;white-space:pre;overflow-x:auto;color:var(--ink)}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+.steps{list-style:none;padding:0;margin:14px 0 0;counter-reset:s}
+.steps>li{position:relative;padding:12px 0 12px 52px;border-bottom:1px solid var(--line);max-width:none;counter-increment:s}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:12px;width:36px;height:36px;border-radius:50%;background:var(--or);color:#10223a;font:700 16px Outfit;display:grid;place-items:center}
+.steps h3{margin:4px 0 4px}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:24%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.card .out{margin-top:8px}
+.out .hl{background:var(--or);color:#10223a;border-radius:3px;padding:0 2px}
+.ctx-chart svg{width:100%;height:auto;display:block}
+.ctx-chart{--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05)}
+.ctx-chart .s1{fill:var(--s1);background:var(--s1)}.ctx-chart .s2{fill:var(--s2);background:var(--s2)}.ctx-chart .s3{fill:var(--s3);background:var(--s3)}.ctx-chart .s4{fill:var(--s4);background:var(--s4)}
+.ctx-chart .grid{stroke:var(--line);stroke-width:1}.ctx-chart .lead{stroke:var(--mute);stroke-width:1}
+.ctx-chart text{font:12.5px Inter,sans-serif;fill:var(--mute)}.ctx-chart .ax-l{font-size:13.5px;fill:var(--ink)}
+.ctx-chart .in{font-weight:600;fill:#0b0b0b}.ctx-chart .tot{font-weight:600;fill:var(--ink)}
+.legend{list-style:none;padding:0;margin:4px 0 10px;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}
+.legend li{display:flex;align-items:center;gap:7px;max-width:none}.legend .sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+.ctx-chart details{margin-top:8px;font-size:14.5px}.ctx-chart summary{cursor:pointer;color:var(--mute)}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/ai/">AI</a><i aria-hidden="true">›</i><a href="../topics/ai/agent-harnesses/">Agent harnesses</a><i aria-hidden="true">›</i><span aria-current="page">What an agent harness does: the loop, tools, permissions, sandbox and context</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">What an agent harness does: the loop, tools, permissions, sandbox and context</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#loop">The loop: the model asks, the harness acts</a></li><li><a href="#see-it">See the loop in your own session</a></li><li><a href="#tools">Tools: what the agent can do</a></li><li><a href="#permissions">Permissions: the harness decides, not the model</a></li><li><a href="#sandbox">The sandbox: limits the operating system enforces</a></li><li><a href="#context">Context: what the model sees</a></li><li><a href="#why-it-matters">Why the harness is yours to shape</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>What an agent harness does</h1>
+   <p>A language model on its own can only return text. It can't read your files, run your tests or edit your code. A coding agent does those things because of the program wrapped around the model. That program is the <b>harness</b>: "everything in an AI agent except the model itself" <a class="ref" href="#ref-1">[1]</a>.</p>
+   <p>Claude Code's docs describe it as "the layer around the model that provides the tools and manages the context the model sees" <a class="ref" href="#ref-2">[2]</a>. Kiro's say its harness handles "orchestrating the conversation, executing tools, managing context, evaluating permissions, and talking to the LLM providers" <a class="ref" href="#ref-3">[3]</a>. This page takes those jobs one at a time and shows how each tool does them.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 440 364" role="img" aria-label="You send a prompt to the harness and get answers and permission questions back. The harness runs where your code is. Inside it: context, permissions, hooks, tools, the sandbox and the loop. Tool calls act on your code: files, shell and network. The model sits outside the harness, behind an API: the harness sends it a request with context and tools, and the model replies with text or tool calls.">
+    <defs>
+     <marker id="hero-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter" font-size="13" text-anchor="middle">
+     <rect x="170" y="6" width="100" height="34" rx="17" fill="#e3f3fc" stroke="#10223a" stroke-width="2"/>
+     <text x="220" y="28" fill="#10223a" font-weight="700">You</text>
+     <path d="M196 42 V74" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M244 76 V44" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <text x="188" y="64" fill="#10223a" text-anchor="end" font-size="12">prompt</text>
+     <text x="252" y="64" fill="#10223a" text-anchor="start" font-size="12">answers, asks</text>
+
+     <rect x="10" y="80" width="420" height="184" rx="16" fill="#10223a"/>
+     <text x="26" y="106" fill="#ffffff" text-anchor="start" font-family="Outfit" font-weight="700" font-size="17">The harness</text>
+     <text x="414" y="106" fill="#e6eef7" text-anchor="end" font-size="12">runs where your code is</text>
+     <rect x="26" y="120" width="120" height="44" rx="8" fill="#e3f3fc"/><text x="86" y="139" fill="#10223a" font-weight="600">Context</text><text x="86" y="155" fill="#10223a" font-size="11.5">what the model sees</text>
+     <rect x="160" y="120" width="120" height="44" rx="8" fill="#e3f3fc"/><text x="220" y="139" fill="#10223a" font-weight="600">Permissions</text><text x="220" y="155" fill="#10223a" font-size="11.5">allow, ask or deny</text>
+     <rect x="294" y="120" width="120" height="44" rx="8" fill="#e3f3fc"/><text x="354" y="139" fill="#10223a" font-weight="600">Hooks</text><text x="354" y="155" fill="#10223a" font-size="11.5">run at set points</text>
+     <rect x="26" y="176" width="120" height="44" rx="8" fill="#e3f3fc"/><text x="86" y="195" fill="#10223a" font-weight="600">Tools</text><text x="86" y="211" fill="#10223a" font-size="11.5">files, shell, web</text>
+     <rect x="160" y="176" width="120" height="44" rx="8" fill="#e3f3fc"/><text x="220" y="195" fill="#10223a" font-weight="600">Sandbox</text><text x="220" y="211" fill="#10223a" font-size="11.5">OS-enforced limits</text>
+     <rect x="294" y="176" width="120" height="44" rx="8" fill="#e3f3fc"/><text x="354" y="195" fill="#10223a" font-weight="600">The loop</text><text x="354" y="211" fill="#10223a" font-size="11.5">repeats until done</text>
+     <text x="220" y="248" fill="#e6eef7" font-size="12">The model never runs tools. The harness does.</text>
+
+     <path d="M140 266 V296" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <text x="148" y="286" fill="#10223a" text-anchor="start" font-size="12">acts on</text>
+     <path d="M314 266 V296" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M366 298 V268" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <text x="306" y="286" fill="#10223a" text-anchor="end" font-size="12">request</text>
+     <text x="374" y="286" fill="#10223a" text-anchor="start" font-size="12">reply</text>
+
+     <rect x="40" y="300" width="180" height="56" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="130" y="324" fill="#10223a" font-weight="700">Your code</text><text x="130" y="343" fill="#10223a" font-size="12">files, shell, network</text>
+     <rect x="250" y="300" width="180" height="56" rx="10" fill="#ff7a1a"/>
+     <text x="340" y="324" fill="#10223a" font-weight="700" font-size="15">Model</text><text x="340" y="343" fill="#10223a" font-size="12">behind an API</text>
+    </g>
+   </svg>
+   <figcaption>Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>. The model is outside the harness: the harness sends it a request and gets back text or tool calls. Subagents, checkpoints and compaction are left out.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Both tools split the work the same way. The names and details differ.</p>
+ <table class="cmp">
+  <thead><tr><th>Job</th><th>Claude Code</th><th>Kiro</th></tr></thead>
+  <tbody>
+   <tr><td>Run the loop</td><td data-h="Claude Code">"gather context, take action, and verify results," repeated until the task is done <a class="ref" href="#ref-2">[2]</a>.</td><td data-h="Kiro">Assemble context, let the model plan, check each tool call, run it, feed results back, repeat <a class="ref" href="#ref-3">[3]</a>.</td></tr>
+   <tr><td>Provide tools</td><td data-h="Claude Code">File operations, search, execution, web and code intelligence, extended with skills, MCP, hooks and subagents <a class="ref" href="#ref-2">[2]</a>.</td><td data-h="Kiro">Built-in tools for files, shell, web and code, extended with MCP servers, Powers and sub-agents <a class="ref" href="#ref-3">[3]</a>.</td></tr>
+   <tr><td>Check permissions</td><td data-h="Claude Code">Allow, ask and deny rules, evaluated "deny, then ask, then allow" <a class="ref" href="#ref-6">[6]</a>, plus a permission mode <a class="ref" href="#ref-2">[2]</a>.</td><td data-h="Kiro">Rules per capability with effects <code>deny</code>, <code>ask</code>, <code>allow</code> and <code>evaluate</code>; "deny &gt; ask &gt; allow &gt; evaluate" <a class="ref" href="#ref-7">[7]</a>.</td></tr>
+   <tr><td>Sandbox commands</td><td data-h="Claude Code">An OS-enforced boundary around shell commands. Off by default <a class="ref" href="#ref-8">[8]</a>.</td><td data-h="Kiro">An OS-enforced boundary around shell commands. Off by default <a class="ref" href="#ref-9">[9]</a>.</td></tr>
+   <tr><td>Manage context</td><td data-h="Claude Code">Loads CLAUDE.md, memory and skill descriptions; compacts automatically when the window fills <a class="ref" href="#ref-2">[2]</a>.</td><td data-h="Kiro">Loads steering files; compaction "summarizes older history so the session keeps going" <a class="ref" href="#ref-3">[3]</a>.</td></tr>
+  </tbody>
+ </table>
+ <div class="callout"><b>Scope.</b> We ran Claude Code 2.1.337 on a Mac for this page <a class="ref" href="#ref-5">[5]</a>. Kiro wasn't installed on that machine, so everything about Kiro comes from Kiro's own docs and is not yet checked by us.</div>
+</div></section>
+
+<section class="band alt" id="loop"><div class="wrap">
+ <h2>The loop: the model asks, the harness acts</h2>
+ <p>The model never runs anything itself. Anthropic's API docs put it plainly: "The model can't run your code, so every tool call is a round trip: the model asks, you execute, you report back, the model continues" <a class="ref" href="#ref-4">[4]</a>. When the model wants a tool, its response contains a <code>tool_use</code> block with the tool's name and arguments. The program calling the model runs the tool and sends the output back in a <code>tool_result</code> block <a class="ref" href="#ref-4">[4]</a>. It keeps doing that while the response says <code>stop_reason: "tool_use"</code>, and stops on anything else, such as <code>"end_turn"</code> <a class="ref" href="#ref-4">[4]</a>.</p>
+<div class="diag"><div class="bar"><b>One tool call, message by message</b><button class="btn" data-copy="d0">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d0">sequenceDiagram
+  participant U as You
+  participant H as Harness
+  participant M as Model
+  participant T as Tool
+  U->>H: Prompt
+  loop While stop_reason is tool_use
+    H->>M: Messages plus the list of tools
+    M-->>H: tool_use block, a tool name and arguments
+    Note over H: Permission check
+    H->>T: Run the tool
+    T-->>H: Output
+    H->>M: tool_result block in a user message
+  end
+  M-->>H: Text, stop_reason end_turn
+  H-->>U: Answer</pre></div></div>
+ <p class="cap">Sources: the API loop <a class="ref" href="#ref-4">[4]</a>; the permission check <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-6">[6]</a>. "Claude never receives your implementation; it only receives the schema you provided and the result you returned" <a class="ref" href="#ref-4">[4]</a>.</p>
+ <p>A coding agent's harness is that program, with a lot added. Kiro lists what happens in each turn <a class="ref" href="#ref-3">[3]</a>:</p>
+ <ol class="steps">
+  <li><h3>Context is assembled</h3>Your prompt, the conversation so far, steering files and attachments. Prompt Submit hooks can add more <a class="ref" href="#ref-3">[3]</a>.</li>
+  <li><h3>The model plans</h3>It "comes back with text, tool calls, or both" <a class="ref" href="#ref-3">[3]</a>.</li>
+  <li><h3>Every tool call is checked</h3>Permission rules are evaluated, and Pre Tool Use hooks "can gate or block the call" <a class="ref" href="#ref-3">[3]</a>.</li>
+  <li><h3>Tools execute</h3>Built-in tools, MCP servers, Powers or sub-agents do the work <a class="ref" href="#ref-3">[3]</a>.</li>
+  <li><h3>Results feed back</h3>"Tool output returns to the model, and the loop repeats until the task is done" <a class="ref" href="#ref-3">[3]</a>.</li>
+  <li><h3>Context stays managed</h3>Near the context limit, compaction summarizes older history <a class="ref" href="#ref-3">[3]</a>.</li>
+ </ol>
+ <p>Claude Code describes the same loop from the model's side: gather context, take action, verify results. "A bug fix cycles through all three phases repeatedly," and you can "interrupt at any point" <a class="ref" href="#ref-2">[2]</a>.</p>
+ <div class="diag"><div class="bar"><b>One trip around the loop</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">flowchart TB
+  U["You: a prompt"] --> C["Harness assembles context
+instructions, history, results"]
+  C --> M["Model"]
+  M -- "text only" --> D["Done: answer shown to you"]
+  M -- "tool call" --> P{"Harness checks permission
+deny, ask or allow"}
+  P -- "ask" --> Y["You approve or refuse"]
+  Y -- "approve" --> T
+  P -- "allow" --> T["Harness runs the tool
+shell commands in the sandbox, if on"]
+  P -- "deny" --> R["Result goes back
+(output, or blocked)"]
+  Y -- "refuse" --> R
+  T --> R
+  R --> C</pre></div></div>
+ <p class="cap">Sources: API loop <a class="ref" href="#ref-4">[4]</a>; Claude Code <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-8">[8]</a>; Kiro <a class="ref" href="#ref-3">[3]</a>. Hooks and auto mode are left out to keep it readable. The docs we cite don't say exactly what the model receives after a denial. In Claude Code, refusing a prompt with no comment stops the turn <a class="ref" href="#ref-6">[6]</a>.</p>
+</div></section>
+
+<section class="band" id="see-it"><div class="wrap">
+ <h2>See the loop in your own session</h2>
+ <p>Claude Code writes each session to "a plaintext JSONL file under <code>~/.claude/projects/</code>," one line per message, tool use and result <a class="ref" href="#ref-2">[2]</a>. This prints the most recent session's messages, one per line, with tool calls named:</p>
+ <div class="sh"><pre>f=$(ls -t ~/.claude/projects/*/*.jsonl | head -1)
+jq -r 'select(.type=="assistant" or .type=="user") | .type + "\t" + ((.message.content // "") | if type=="array" then (map(.type + (if .type=="tool_use" then ":"+.name else "" end))|join(",")) else "text" end)' "$f" | tail -8</pre><button type="button">Copy</button></div>
+ <p>We ran it on the session that wrote this page, partway through <a class="ref" href="#ref-5">[5]</a>:</p>
+ <div class="out">assistant	<span class="hl">tool_use:Write</span>
+user	<span class="hl">tool_result</span>
+assistant	thinking
+assistant	text
+assistant	tool_use:Bash
+user	tool_result
+assistant	tool_use:Bash
+user	tool_result</div>
+ <p>Each <code>tool_use</code> from the model is followed by a <code>tool_result</code>, and the result arrives as a <code>user</code> message, as the API docs describe <a class="ref" href="#ref-4">[4]</a>. At that point the session held 18 <code>tool_use</code> blocks and 18 <code>tool_result</code> blocks <a class="ref" href="#ref-5">[5]</a>.</p>
+ <div class="callout"><b>Unverified as a format.</b> The docs say what the file holds, not its field names <a class="ref" href="#ref-2">[2]</a>. The <code>type</code> and <code>message.content</code> fields above are what we saw in Claude Code 2.1.337 <a class="ref" href="#ref-5">[5]</a>; other versions may differ. The file also holds other record types, which the <code>select</code> skips.</div>
+</div></section>
+
+<section class="band alt" id="tools"><div class="wrap">
+ <h2>Tools: what the agent can do</h2>
+ <p>"Without tools, Claude can only respond with text," and "each tool use returns information that feeds back into the loop" <a class="ref" href="#ref-2">[2]</a>. Claude Code groups its built-in tools into five kinds <a class="ref" href="#ref-2">[2]</a>:</p>
+ <table class="cmp">
+  <thead><tr><th>Kind</th><th>What the agent can do <a class="ref" href="#ref-2">[2]</a></th></tr></thead>
+  <tbody>
+   <tr><td>File operations</td><td>"Read files, edit code, create new files, rename and reorganize"</td></tr>
+   <tr><td>Search</td><td>"Find files by pattern, search content with regex, explore codebases"</td></tr>
+   <tr><td>Execution</td><td>"Run shell commands, start servers, run tests, use git"</td></tr>
+   <tr><td>Web</td><td>"Search the web, fetch documentation, look up error messages"</td></tr>
+   <tr><td>Code intelligence</td><td>"See type errors and warnings after edits, jump to definitions, find references" (needs a plugin)</td></tr>
+  </tbody>
+ </table>
+ <p>Kiro's built-in tools "read and edit files, run shell commands, and search the web," and MCP servers and Powers add more <a class="ref" href="#ref-3">[3]</a>. In both tools, the model picks which tool to call; the harness decides whether that call runs. That's the next section.</p>
+</div></section>
+
+<section class="band" id="permissions"><div class="wrap">
+ <h2>Permissions: the harness decides, not the model</h2>
+ <p>This is the most important line in Claude Code's permissions docs: "Permission rules are enforced by Claude Code, not by the model. Instructions in your prompt or <code>CLAUDE.md</code> shape what Claude tries to do, but they don't change these rules" <a class="ref" href="#ref-6">[6]</a>. Writing "never delete files" in an instructions file is a request. A deny rule is a block.</p>
+ <div class="two">
+  <div class="card"><h3>Claude Code</h3>
+   <p>Rules are <b>allow</b>, <b>ask</b> or <b>deny</b>, "evaluated in order: deny, then ask, then allow" <a class="ref" href="#ref-6">[6]</a>. "An allow rule can't carve an exception out of a deny rule" <a class="ref" href="#ref-6">[6]</a>.</p>
+   <p>A <b>permission mode</b> sets what runs without asking: Auto (a classifier "blocks the risky ones instead of asking you"), Manual, Accept edits, and Plan <a class="ref" href="#ref-2">[2]</a>. Auto is the built-in starting mode for interactive terminal and VS Code sessions from v2.1.283 <a class="ref" href="#ref-2">[2]</a>.</p>
+   <div class="out">{ "permissions": { "deny": ["Bash(rm *)"] } }</div>
+   <p class="cap">A scoped deny rule like <code>Bash(rm *)</code> "leaves the tool available and blocks matching calls" <a class="ref" href="#ref-6">[6]</a>.</p></div>
+  <div class="card"><h3>Kiro</h3>
+   <p>Rules name a <b>capability</b> (<code>fs_read</code>, <code>fs_write</code>, <code>shell</code>, <code>mcp</code> and more) and an <b>effect</b>. Priority is "deny &gt; ask &gt; allow &gt; evaluate" <a class="ref" href="#ref-7">[7]</a>.</p>
+   <p>Workspace rules live "per-user outside the repository," so "a cloned repo cannot inject permission rules" <a class="ref" href="#ref-7">[7]</a>. Compound shell commands are split, so a rule for <code>npm test *</code> doesn't match <code>npm test ; curl attacker.com</code> <a class="ref" href="#ref-7">[7]</a>.</p>
+   <div class="out">rules:
+  - capability: shell
+    match: ["rm -rf *", "sudo *"]
+    effect: deny</div>
+   <p class="cap">Example from Kiro's docs <a class="ref" href="#ref-7">[7]</a>.</p></div>
+ </div>
+<div class="diag"><div class="bar"><b>Which rule wins</b><button class="btn" data-copy="d3">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d3">flowchart TB
+  A["The model asks for a tool call"] --> D(["Matches a deny rule?"])
+  D -- "yes" --> X["Blocked"]
+  D -- "no" --> K(["Matches an ask rule?"])
+  K -- "yes" --> P["You are asked"]
+  K -- "no" --> L(["Matches an allow rule?"])
+  L -- "yes" --> R["Runs without asking"]
+  L -- "no" --> CC["Claude Code:
+the permission mode decides"]
+  L -- "no" --> KI["Kiro: an evaluate rule if set,
+otherwise you are asked"]</pre></div></div>
+ <p class="cap">Claude Code: "The first match in that order determines the outcome, and rule specificity doesn't change the order," so a deny on <code>Bash(aws *)</code> blocks <code>aws s3 ls</code> even with an allow for exactly that command <a class="ref" href="#ref-6">[6]</a>. Kiro: <code>evaluate</code> means "Kiro judges the action," and "everything else prompts for approval" <a class="ref" href="#ref-7">[7]</a>. Kiro also has built-in rules that always deny or always ask, such as writes to its own settings <a class="ref" href="#ref-7">[7]</a>.</p>
+ <div class="callout"><b>Undo is a separate safety net.</b> Claude Code snapshots files Claude edits so you can rewind, but "actions that affect remote systems (databases, APIs, deployments) can't be checkpointed. You control those with your permission mode and permission rules" <a class="ref" href="#ref-2">[2]</a>. Kiro also has checkpoints and rewind <a class="ref" href="#ref-3">[3]</a>.</div>
+</div></section>
+
+<section class="band alt" id="sandbox"><div class="wrap">
+ <h2>The sandbox: limits the operating system enforces</h2>
+ <p>Permissions decide whether a command runs. The sandbox limits what it can reach once it's running. Kiro: "Before a shell command starts, permissions decide whether Kiro may run it. The sandbox then limits what the running command and its child processes can reach" <a class="ref" href="#ref-9">[9]</a>. Claude Code's sandbox is "a boundary that the operating system enforces around the shell commands Claude runs," covering the processes they start too <a class="ref" href="#ref-8">[8]</a>.</p>
+ <p>Both are off by default <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-9">[9]</a>. Both use Seatbelt on macOS and Bubblewrap on Linux <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-9">[9]</a>. On native Windows, Claude Code runs commands unsandboxed (use WSL2) <a class="ref" href="#ref-8">[8]</a>; Kiro needs a one-time administrator setup before some network modes work <a class="ref" href="#ref-9">[9]</a>.</p>
+ <div class="diag"><div class="bar"><b>What's inside the sandbox, and what isn't</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d2">flowchart TB
+  subgraph H["Outside: the harness, with your access"]
+    direction LR
+    F["Built-in file tools
+(governed by permission rules)"]
+    K["Hooks, local MCP servers
+(Claude Code)"]
+    L["Conversation with the model"]
+  end
+  subgraph S["Inside: the sandbox"]
+    direction LR
+    SH["Shell commands the agent runs"]
+    CH["Processes they start"]
+  end
+  H -- "starts, after a permission check" --> S
+  SH --> CH</pre></div></div>
+ <p class="cap">Sources: Claude Code <a class="ref" href="#ref-8">[8]</a>; Kiro <a class="ref" href="#ref-9">[9]</a>. Kiro can optionally wrap stdio MCP servers in the sandbox too <a class="ref" href="#ref-9">[9]</a>.</p>
+ <p>So the sandbox doesn't cover everything. In Claude Code, file tools "follow permission rules instead," and "command hooks, local MCP servers ... run with your full access" <a class="ref" href="#ref-8">[8]</a>. Reads are open by default to "most of the machine, including credential files such as <code>~/.ssh</code>" unless you deny them <a class="ref" href="#ref-8">[8]</a>. Kiro is direct about the limit: "The sandbox reduces what a command can do; it is not a guarantee of isolation" <a class="ref" href="#ref-9">[9]</a>.</p>
+</div></section>
+
+<section class="band" id="context"><div class="wrap">
+ <h2>Context: what the model sees</h2>
+ <p>The model only knows what the harness puts in front of it. In Claude Code, the context window "holds your conversation history, file contents, command outputs, CLAUDE.md, auto memory, loaded skills, and system instructions" <a class="ref" href="#ref-2">[2]</a>. Some of it loads before you type anything: CLAUDE.md, auto memory, MCP tool names and skill descriptions <a class="ref" href="#ref-10">[10]</a>. Kiro starts each turn with "your prompt, the conversation so far, your steering files, and anything you attached" <a class="ref" href="#ref-3">[3]</a>.</p>
+ <p>The window is finite, so both harnesses <b>compact</b>: they replace older history with a summary. Claude Code warns that "detailed instructions from early in the conversation may be lost" and says to "put persistent rules in CLAUDE.md" <a class="ref" href="#ref-2">[2]</a>. Kiro keeps "goals, decisions, file modifications, and stated constraints," while "tool call details, exploratory discussion, and resolved error messages" get compressed <a class="ref" href="#ref-11">[11]</a>.</p>
+ <p>Harnesses also hold context back until it's needed. Claude Code's skills load on demand: "Claude sees skill descriptions at session start, but the full content only loads when a skill is used" <a class="ref" href="#ref-2">[2]</a>. MCP tool definitions are deferred by default <a class="ref" href="#ref-2">[2]</a>. Subagents "work in their own context window," and only a summary comes back <a class="ref" href="#ref-2">[2]</a>.</p>
+<div class="diag ctx-chart"><div class="bar"><b>Tokens in context, before and after /compact</b></div>
+ <ul class="legend"><li><span class="sw s2"></span>Loaded before you type</li><li><span class="sw s1"></span>Files and skill re-read after /compact</li><li><span class="sw s3"></span>Conversation and tool output</li><li><span class="sw s4"></span>Compaction summary</li></ul>
+ <svg viewBox="0 0 800 196" role="img" aria-label="Stacked bars. Before /compact: 7,850 tokens loaded before you type, 7,520 from files and a skill, 6,855 of conversation and tool output, 22,225 in all. After /compact: the same 7,850 and 7,520, plus a 1,725-token summary, 17,095 in all.">
+  <line x1="150.0" x2="150.0" y1="12" y2="164" class="grid"/><text x="150.0" y="184" text-anchor="middle" class="ax">0</text><line x1="262.0" x2="262.0" y1="12" y2="164" class="grid"/><text x="262.0" y="184" text-anchor="middle" class="ax">5K</text><line x1="374.0" x2="374.0" y1="12" y2="164" class="grid"/><text x="374.0" y="184" text-anchor="middle" class="ax">10K</text><line x1="486.0" x2="486.0" y1="12" y2="164" class="grid"/><text x="486.0" y="184" text-anchor="middle" class="ax">15K</text><line x1="598.0" x2="598.0" y1="12" y2="164" class="grid"/><text x="598.0" y="184" text-anchor="middle" class="ax">20K</text><line x1="710.0" x2="710.0" y1="12" y2="164" class="grid"/><text x="710.0" y="184" text-anchor="middle" class="ax">25K</text><text x="138" y="45.0" text-anchor="end" class="ax-l">Before /compact</text><g><title>Before /compact: Loaded before you type, 7,850 tokens</title><rect class="s2" x="150.0" y="20" width="173.8" height="40"/><text x="236.9" y="45.0" text-anchor="middle" class="in">7,850</text></g><g><title>Before /compact: Files and skill re-read after /compact, 7,520 tokens</title><rect class="s1" x="325.8" y="20" width="166.4" height="40"/><text x="409.1" y="45.0" text-anchor="middle" class="in">7,520</text></g><g><title>Before /compact: Conversation and tool output, 6,855 tokens</title><path class="s3" d="M494.3 20 h149.6 a4 4 0 0 1 4 4 v32 a4 4 0 0 1 -4 4 h-149.6 z"/><text x="571.1" y="45.0" text-anchor="middle" class="in">6,855</text></g><text x="655.8" y="45.0" class="tot">22,225</text><text x="138" y="117.0" text-anchor="end" class="ax-l">After /compact</text><g><title>After /compact: Loaded before you type, 7,850 tokens</title><rect class="s2" x="150.0" y="92" width="173.8" height="40"/><text x="236.9" y="117.0" text-anchor="middle" class="in">7,850</text></g><g><title>After /compact: Files and skill re-read after /compact, 7,520 tokens</title><rect class="s1" x="325.8" y="92" width="166.4" height="40"/><text x="409.1" y="117.0" text-anchor="middle" class="in">7,520</text></g><g><title>After /compact: Compaction summary, 1,725 tokens</title><path class="s4" d="M494.3 92 h34.6 a4 4 0 0 1 4 4 v32 a4 4 0 0 1 -4 4 h-34.6 z"/></g><text x="540.9" y="117.0" class="tot">17,095</text><line x1="513.6" x2="513.6" y1="132" y2="148" class="lead"/><text x="507.6" y="156" text-anchor="end" class="ax-l">summary: 1,725</text>
+ </svg>
+ <details><summary>Show as a table</summary>
+  <table class="cmp"><thead><tr><th>Part</th><th>Before /compact</th><th>After /compact</th></tr></thead><tbody><tr><td>Loaded before you type</td><td data-h="Before">7,850</td><td data-h="After">7,850</td></tr><tr><td>Files and skill re-read after /compact</td><td data-h="Before">7,520</td><td data-h="After">7,520</td></tr><tr><td>Conversation and tool output</td><td data-h="Before">6,855</td><td data-h="After">0</td></tr><tr><td>Compaction summary</td><td data-h="Before">0</td><td data-h="After">1,725</td></tr><tr><td>Total</td><td data-h="Before">22,225</td><td data-h="After">17,095</td></tr></tbody></table>
+ </details>
+</div>
+<p class="cap">Claude Code's example session <a class="ref" href="#ref-10">[10]</a>, grouped by us into four parts. "Loaded before you type" is the system prompt, memory, CLAUDE.md files, environment info, MCP tool names and skill descriptions. "Files and skill" is the four files read plus the <code>/commit-push</code> skill body, which Claude Code re-reads after compaction <a class="ref" href="#ref-10">[10]</a>. The docs call these counts illustrative <a class="ref" href="#ref-10">[10]</a>.</p>
+ <table class="cmp">
+  <thead><tr><th>Before you type, in Claude Code's example session</th><th>Example tokens <a class="ref" href="#ref-10">[10]</a></th></tr></thead>
+  <tbody>
+   <tr><td>System prompt</td><td>4,200</td></tr>
+   <tr><td>Project CLAUDE.md</td><td>1,800</td></tr>
+   <tr><td>Auto memory (<code>MEMORY.md</code>)</td><td>680</td></tr>
+   <tr><td>Skill descriptions</td><td>450</td></tr>
+   <tr><td><code>~/.claude/CLAUDE.md</code></td><td>320</td></tr>
+   <tr><td>Environment info</td><td>280</td></tr>
+   <tr><td>MCP tool names</td><td>120</td></tr>
+  </tbody>
+ </table>
+ <p class="cap">Claude Code's docs call these counts "illustrative," varying "with your CLAUDE.md size, MCP servers, and file lengths" <a class="ref" href="#ref-10">[10]</a>. Run <code>/context</code> to see your own <a class="ref" href="#ref-2">[2]</a>.</p>
+</div></section>
+
+<section class="band alt" id="why-it-matters"><div class="wrap">
+ <h2>Why the harness is yours to shape</h2>
+ <p>Part of the harness ships with the tool. The rest you build: Böckeler calls it the <b>outer harness</b>, what coding agents give users "to build an outer harness specifically for our use case and system" <a class="ref" href="#ref-1">[1]</a>. She sorts those features into <b>guides</b>, which "steer it before it acts," and <b>sensors</b>, which "observe after the agent acts and help it self-correct" <a class="ref" href="#ref-1">[1]</a>.</p>
+ <p>Each part of this page is something you can set:</p>
+ <ul>
+  <li><b>Context:</b> CLAUDE.md or AGENTS.md in Claude Code <a class="ref" href="#ref-2">[2]</a>; steering in Kiro <a class="ref" href="#ref-3">[3]</a>. These are guides.</li>
+  <li><b>Permissions:</b> rules you can commit for a team in <code>.claude/settings.json</code> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-6">[6]</a>, or keep per user in Kiro <a class="ref" href="#ref-7">[7]</a>.</li>
+  <li><b>Sandbox:</b> turn it on, then set which paths and hosts commands may reach <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-9">[9]</a>.</li>
+  <li><b>The loop:</b> hooks run at fixed points in it, such as before a tool call <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-6">[6]</a>. A hook that runs tests after an edit is a sensor.</li>
+ </ul>
+ <p>The two tools don't map one to one. Kiro has an <code>evaluate</code> effect and per-user workspace rules <a class="ref" href="#ref-7">[7]</a>; Claude Code has permission modes and a classifier in auto mode <a class="ref" href="#ref-2">[2]</a>. Compare the docs, not just the names.</p>
+</div></section>
+
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://code.claude.com/docs/en/how-claude-code-works">How Claude Code works</a><span>The agentic loop, tools, sessions and context.</span></li>
+  <li><a href="https://kiro.dev/docs/how-kiro-works">How Kiro works</a><span>One harness behind the IDE, CLI, Web and Mobile.</span></li>
+  <li><a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works">How tool use works</a><span>The <code>tool_use</code> and <code>tool_result</code> round trip at the API level.</span></li>
+  <li><a href="https://code.claude.com/docs/en/permissions">Claude Code permissions</a><span>Rules, modes and managed policies.</span></li>
+  <li><a href="https://kiro.dev/docs/permissions">Kiro permissions</a><span>Capabilities, effects and scopes.</span></li>
+  <li><a href="https://martinfowler.com/articles/harness-engineering.html">Harness engineering for coding agent users</a><span>Guides, sensors and the outer harness.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Birgitta Böckeler, "Harness engineering for coding agent users," martinfowler.com, 2 April 2026. https://martinfowler.com/articles/harness-engineering.html</li>
+  <li id="ref-2">Anthropic, "How Claude Code works." https://code.claude.com/docs/en/how-claude-code-works</li>
+  <li id="ref-3">Kiro, "How Kiro works": One harness, many surfaces; Anatomy of a turn; What the harness owns. https://kiro.dev/docs/how-kiro-works</li>
+  <li id="ref-4">Anthropic, "How tool use works": Where tools run; The agentic loop (client tools). https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works</li>
+  <li id="ref-5">Checked on an Apple Silicon Mac (macOS 27.2.1, arm64), 6 December 2026, with Claude Code 2.1.337. Ran <code>claude --version</code>, then the <code>jq</code> command above on the JSONL file of the session writing this page, and counted <code>tool_use</code> and <code>tool_result</code> blocks across its user and assistant messages. Not checked: Kiro (not installed on this machine), the sandbox, and permission rules in action.</li>
+  <li id="ref-6">Anthropic, "Configure permissions": Permission system; Manage permissions. https://code.claude.com/docs/en/permissions</li>
+  <li id="ref-7">Kiro, "Permissions": How it works; Defining rules; Shell command parsing. https://kiro.dev/docs/permissions</li>
+  <li id="ref-8">Anthropic, "Configure the sandboxed Bash tool": What the sandbox restricts; What runs outside the sandbox; Get started. https://code.claude.com/docs/en/sandboxing</li>
+  <li id="ref-9">Kiro, "Local command sandbox": What the sandbox covers; Platform requirements. https://kiro.dev/docs/sandbox</li>
+  <li id="ref-10">Anthropic, "Explore the context window": What the timeline shows; Token counts for each step. https://code.claude.com/docs/en/context-window</li>
+  <li id="ref-11">Kiro, "Compaction." https://kiro.dev/docs/compaction</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://code.claude.com/docs/en/how-claude-code-works">How Claude Code works</a> · <a href="https://kiro.dev/docs/how-kiro-works">How Kiro works</a> · <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works">How tool use works</a> · <a href="https://martinfowler.com/articles/harness-engineering.html">Harness engineering for coding agent users</a> · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').map(l => l.replace(/\s+#.*$/, '')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section class="xp-series"><h2>Part 1 of 1 in <a href="../series/agent-harnesses/">Agent harnesses</a></h2><ol><li aria-current=step><a href="../what-an-agent-harness-does/"><b>1</b>What an agent harness does: the loop, tools, permissions, sandbox and context</a></li></ol><div class="xp-pn"><span></span><a class="xp-btn" href="../series/">More series →</a></div></section><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../get-podman-running/"><small>Infrastructure › Containers › Podman</small><b>Get Podman running: install, first container, fixes</b><span>Copy-paste steps to install Podman on a Mac, Windows or Linux, run your first container, and fix the errors people hit first.</span></a><a class="xp-card" href="../managing-secrets-with-podman/"><small>Infrastructure › Containers › Podman</small><b>Secrets in Podman: create, use, rotate</b><span>Create Podman secrets, hand them to containers as files or environment variables, and rotate them, with what the file driver really stores and what a restart really changes.</span></a><a class="xp-card" href="../docker-to-podman/"><small>Infrastructure › Containers › Podman</small><b>Docker to Podman</b><span>Daemonless architecture, the docker alias, DOCKER_HOST, Compose, Quadlet, pods, and the six gotchas everyone hits.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/ai/agent-harnesses/">AI › Agent harnesses</a><a href="../topics/ai/generative-ai/agents/">AI › Generative AI › Agents</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/llm/">llm</a><a href="../tags/security/">security</a><a href="../tags/cli/">cli</a><a href="../tags/beginner/">beginner</a></p></div>
+<div><h2>About</h2><p>Writer: Claude Opus 5.5 · Editor: Shayne Meyer · Updated December 6, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>

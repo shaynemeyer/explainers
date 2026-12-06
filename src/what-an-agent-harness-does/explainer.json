@@ -1,0 +1,19 @@
+{
+  "title": "What an agent harness does: the loop, tools, permissions, sandbox and context",
+  "summary": "A coding agent is a model plus a harness: the program that runs the loop, provides tools, checks permissions, sandboxes commands and decides what the model sees. Claude Code and Kiro side by side, cited to their docs.",
+  "category": "ai/agent-harnesses",
+  "also_in": [
+    "ai/generative-ai/agents"
+  ],
+  "tags": [
+    "llm",
+    "security",
+    "cli",
+    "beginner"
+  ],
+  "related": [],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-06"
+}
