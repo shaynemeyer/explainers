@@ -1,6 +1,6 @@
 # AI explainer ideas
 
-Backlog for the AI topics added in `78afcce`. Ideas marked **Done** are published; the rest are not written yet. Sources are the products' own doc indexes ([Claude Code](https://code.claude.com/docs/llms.txt), [Kiro](https://kiro.dev/docs/)), read on 2026-12-05; only page titles were read unless noted.
+Backlog for the AI topics added in `78afcce` (plus `antigravity` and `perplexity` added 2026-12-06). Ideas marked **Done** are published; the rest are not written yet. Sources are the products' own doc indexes ([Claude Code](https://code.claude.com/docs/llms.txt), [Kiro](https://kiro.dev/docs/), read on 2026-12-05; [Google Antigravity](https://antigravity.google/llms.txt) and [Perplexity](https://docs.perplexity.ai/llms.txt), noted on 2026-12-06); only page titles were read unless noted.
 
 ## Topics
 
@@ -11,7 +11,9 @@ AI
 │  └─ Models           ai/generative-ai/models
 └─ Agent harnesses     ai/agent-harnesses
    ├─ Claude Code      ai/agent-harnesses/claude-code
-   └─ Kiro             ai/agent-harnesses/kiro
+   ├─ Kiro             ai/agent-harnesses/kiro
+   ├─ Google Antigravity ai/agent-harnesses/antigravity
+   └─ Perplexity       ai/agent-harnesses/perplexity
 ```
 
 AWS AI services live under `cloud/aws/bedrock` (TAXONOMY.md rule 2) and cross-list into `ai/...` with `also_in`.
@@ -33,13 +35,19 @@ AWS AI services live under `cloud/aws/bedrock` (TAXONOMY.md rule 2) and cross-li
 | 11 | Securing Kiro: guardrails with hooks | `.../kiro` | See below |
 | 12 | **Done** (`the-layers-of-an-agent-harness`, part 2 of Engineering the harness). Context cost measured in Claude Code 2.1.337 (Haiku); Kiro from docs only. The layers of an agent harness: always-on, on-demand, isolated, event-driven, external, packaged. Context cost per layer, both tools. Absorbs idea 4 | `ai/agent-harnesses` | [features-overview.md](https://code.claude.com/docs/en/features-overview.md) (read 2026-12-06), [Kiro steering](https://kiro.dev/docs/steering.md) |
 | 13 | **Done** (`one-set-of-instructions-for-both-tools`, part 3 of Engineering the harness). CLAUDE.md, AGENTS.md and Kiro steering: one set of instructions for both tools, with this repo as the example. Claude Code side tested on 2.1.337 (Haiku); Kiro from docs only. Still to check in Kiro: AGENTS.md pickup, an extra `paths:` key in steering frontmatter, `@` imports | `ai/agent-harnesses` | [memory.md](https://code.claude.com/docs/en/memory.md), [Kiro steering](https://kiro.dev/docs/steering.md), [agents.md](https://agents.md/) (all read 2026-12-06) |
-| 14 | Skills in Claude Code and Kiro. Whether the file formats are compatible is unverified | `ai/agent-harnesses` | [skills.md](https://code.claude.com/docs/en/skills.md), [Kiro skills](https://kiro.dev/docs/skills.md) |
+| 14 | **Done** (`skills-in-claude-code-and-kiro`, part 4 of Engineering the harness). Skills in Claude Code and Kiro: both follow the Agent Skills spec (`SKILL.md`). Claude Code side tested on 2.1.337 (Haiku): `.agents/skills/` ignored, per-skill and whole-directory symlinks work, `disable-model-invocation: true` hides startup cost. Kiro from docs only. Still to check in Kiro: extra Claude-only frontmatter keys, `.agents/skills/` in Kiro IDE, symlink following, `$` positional argument indexing in CLI | `ai/agent-harnesses` | [skills.md](https://code.claude.com/docs/en/skills.md), [Kiro skills](https://kiro.dev/docs/skills.md), [Agent Skills spec](https://agentskills.io/specification) (all read 2026-12-06) |
 | 15 | Subagents and custom agents in both: context isolation and what it costs | `ai/agent-harnesses` | [sub-agents.md](https://code.claude.com/docs/en/sub-agents.md), [Kiro custom agents](https://kiro.dev/docs/custom-agents.md) |
 | 16 | Packaging and sharing a setup: Claude Code plugins and Kiro powers | `ai/agent-harnesses` | [plugins overview](https://code.claude.com/docs/en/plugins/overview.md), [Kiro powers](https://kiro.dev/docs/powers.md) |
 | 17 | Kiro specs, and the nearest Claude Code workflow (counterpart not yet identified) | `.../kiro`, also_in `.../claude-code` | [Kiro specs](https://kiro.dev/docs/specs.md) |
 | 18 | Extensions that lower token spend: moving always-on context to on-demand | `ai/agent-harnesses` | features-overview.md "Context cost by feature"; measured with observability idea 18 (`docs/observability-explainer-ideas.md`) |
 | 19 | Capstone: this repo's "new explainer" workflow as a skill plus a hook, built in both tools | `ai/agent-harnesses` | Hands-on, both tools |
 | 20 | MCP in Claude Desktop: local servers, connectors and approvals. Outside the harness series; `related` to `mcp-explained`. Desktop extensions and connectors not yet read | `ai/generative-ai/agents` | [Connect to local MCP servers](https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers.md), [Connect to remote MCP servers](https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-remote-servers.md). Checked 2026-12-06: Desktop 18.35363.2 connected to a stdio server with the legacy `initialize` handshake (2025-11-25), not `server/discover` |
+| 21 | How Google Antigravity works: surfaces (IDE, desktop app, CLI), permissions and terminal sandbox | `.../antigravity` | [Getting Started](https://antigravity.google/docs/getting-started.md), [Permissions](https://antigravity.google/docs/permissions.md), [Terminal Sandbox](https://antigravity.google/docs/sandbox.md) (not yet fetched) |
+| 22 | Customizing Antigravity: rules (`GEMINI.md`, `AGENTS.md`, `.agents/rules`), skills, hooks and plugins | `.../antigravity` | [Rules](https://antigravity.google/docs/rules.md), [Skills](https://antigravity.google/docs/skills.md), [Hooks](https://antigravity.google/docs/hooks.md), [Plugins](https://antigravity.google/docs/plugins.md), [MCP](https://antigravity.google/docs/mcp.md) (not yet fetched) |
+| 23 | Securing Antigravity: permissions, terminal sandbox and guardrail hooks (`related` to ideas 10 and 11) | `.../antigravity` | [Permissions](https://antigravity.google/docs/permissions.md), [Terminal Sandbox](https://antigravity.google/docs/sandbox.md), [Hooks](https://antigravity.google/docs/hooks.md) (not yet fetched) |
+| 24 | Sharing instructions, skills and MCP across Claude Code, Kiro and Antigravity | `ai/agent-harnesses`, also_in `.../antigravity`, `.../claude-code`, `.../kiro` | Builds on 13, 14 and 22; `AGENTS.md` and `.agents/skills` compatibility across Claude Code and Antigravity can be tested locally |
+| 25 | How Perplexity Computer works: cloud-hosted sandboxes, multi-model orchestration and connectors | `.../perplexity` | [Perplexity docs index](https://docs.perplexity.ai/llms.txt) (not yet fetched) |
+| 26 | Connecting Claude Code to Perplexity Computer over MCP | `.../perplexity`, also_in `.../claude-code`, `ai/generative-ai/agents` | [Perplexity docs index](https://docs.perplexity.ai/llms.txt) (not yet fetched); `related` to `mcp-explained` |
 
 Suggested series:
 
@@ -87,7 +95,7 @@ Outline:
 
 ## Open questions
 
-- Testing: Claude Code 2.1.337 is installed on the writing machine; Kiro is not. Kiro is installed on the editor's work machine, so Kiro claims are validated there and the reference says which machine, Kiro version and OS. Until then, Kiro behavior is cited from docs only.
+- Testing: Claude Code 2.1.337 and Antigravity CLI (`agy`) 1.5.25 are installed on the writing machine; Kiro is not. Kiro is installed on the editor's work machine, so Kiro claims are validated there and the reference says which machine, Kiro version and OS. Until then, Kiro behavior is cited from docs only.
 - Kiro checks to run on the work machine: hook STDIN fields (does any trigger carry usage?), skill file format compared with Claude Code's, steering inclusion modes, AGENTS.md pickup, and whether a `PreToolUse` hook that crashes lets the tool run.
 - Tag vocabulary has no AI tags yet. Add a few (for example `mcp`, `llm`) to `src/taxonomy.json` before the first explainer.
 - Deferred: claim-by-claim source audit of Quadlet, Deploying with Podman, Secrets in Podman and Compose on Podman. Links, contrast and citations already pass (checked 2026-12-05).
