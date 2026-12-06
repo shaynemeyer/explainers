@@ -95,6 +95,11 @@
           "name": "Operating systems",
           "blurb": "Linux, Windows and macOS internals.",
           "children": {}
+        },
+        "observability": {
+          "name": "Observability",
+          "blurb": "Metrics, logs, traces and uptime checks: collecting them, storing them and looking at them.",
+          "children": {}
         }
       }
     },
@@ -113,6 +118,10 @@
             "models": {
               "name": "Models",
               "blurb": "How models work and how to run them."
+            },
+            "llm-observability": {
+              "name": "LLM observability",
+              "blurb": "Tracing, cost tracking and evaluation for apps built on models."
             }
           }
         },
@@ -192,6 +201,11 @@
     "cli": "Command-line workflows.",
     "testing": "Test frameworks and CI.",
     "beginner": "Assumes little prior knowledge.",
-    "deep-dive": "Assumes you already use the thing."
+    "deep-dive": "Assumes you already use the thing.",
+    "observability": "Collecting and using telemetry to understand a running system.",
+    "metrics": "Numeric measurements over time, such as counters and gauges.",
+    "logging": "Collecting, storing and querying log lines.",
+    "tracing": "Following one request across services as a tree of spans.",
+    "self-hosted": "Runs on infrastructure you operate, not a vendor's cloud."
   }
 }
