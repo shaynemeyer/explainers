@@ -21,7 +21,7 @@ AWS AI services live under `cloud/aws/bedrock` (TAXONOMY.md rule 2) and cross-li
 | # | Explainer | Home | Main sources |
 | --- | --- | --- | --- |
 | 1 | **Done** (`what-an-agent-harness-does`, series part 1). What an agent harness does: loop, tools, permissions, sandbox, context | `ai/agent-harnesses` | [How Claude Code works](https://code.claude.com/docs/en/how-claude-code-works.md), [How Kiro works](https://kiro.dev/docs/how-kiro-works.md) |
-| 2 | Claude Code and Kiro side by side | `ai/agent-harnesses` | Both doc sets. Equivalences (CLAUDE.md vs steering, subagents vs custom agents, plugins vs powers) are unverified |
+| 2 | **Done** (`claude-code-and-kiro-side-by-side`, part 1 of Engineering the harness). Claude Code and Kiro side by side | `ai/agent-harnesses` | Both doc sets and Böckeler's article (read 2026-12-06). Pairings are ours; skill and plugin compatibility still unverified. Docs only: neither tool run |
 | 3 | **Done** (`how-claude-code-remembers`, series part 3). How Claude Code remembers your project (this repo's `CLAUDE.md` -> `@AGENTS.md` as the example) | `.../claude-code` | [memory.md](https://code.claude.com/docs/en/memory.md) (read 2026-12-06), checked with an `InstructionsLoaded` hook on Claude Code 2.1.337 |
 | 4 | Skills, hooks, subagents, MCP or plugins: which to use when | `.../claude-code` | [features-overview.md](https://code.claude.com/docs/en/features-overview.md) |
 | 5 | **Done** (`spec-driven-development-in-kiro`, series part 4). Spec-driven development in Kiro | `.../kiro` | [Specs](https://kiro.dev/docs/specs.md) and its subpages, plus the [EARS guide](https://alistairmavin.com/ears/) (read 2026-12-06). Docs only: Kiro not run |
