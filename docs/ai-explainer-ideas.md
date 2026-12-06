@@ -1,6 +1,6 @@
 # AI explainer ideas
 
-Backlog for the AI topics added in `78afcce`. Nothing here is written yet. Sources are the products' own doc indexes ([Claude Code](https://code.claude.com/docs/llms.txt), [Kiro](https://kiro.dev/docs/)), read on 2026-12-05; only page titles were read unless noted.
+Backlog for the AI topics added in `78afcce`. Ideas marked **Done** are published; the rest are not written yet. Sources are the products' own doc indexes ([Claude Code](https://code.claude.com/docs/llms.txt), [Kiro](https://kiro.dev/docs/)), read on 2026-12-05; only page titles were read unless noted.
 
 ## Topics
 
@@ -20,14 +20,14 @@ AWS AI services live under `cloud/aws/bedrock` (TAXONOMY.md rule 2) and cross-li
 
 | # | Explainer | Home | Main sources |
 | --- | --- | --- | --- |
-| 1 | What an agent harness does: loop, tools, permissions, sandbox, context | `ai/agent-harnesses` | [How Claude Code works](https://code.claude.com/docs/en/how-claude-code-works.md), [How Kiro works](https://kiro.dev/docs/how-kiro-works.md) |
+| 1 | **Done** (`what-an-agent-harness-does`, series part 1). What an agent harness does: loop, tools, permissions, sandbox, context | `ai/agent-harnesses` | [How Claude Code works](https://code.claude.com/docs/en/how-claude-code-works.md), [How Kiro works](https://kiro.dev/docs/how-kiro-works.md) |
 | 2 | Claude Code and Kiro side by side | `ai/agent-harnesses` | Both doc sets. Equivalences (CLAUDE.md vs steering, subagents vs custom agents, plugins vs powers) are unverified |
 | 3 | How Claude Code remembers your project (this repo's `CLAUDE.md` -> `@AGENTS.md` as the example) | `.../claude-code` | [memory.md](https://code.claude.com/docs/en/memory.md) |
 | 4 | Skills, hooks, subagents, MCP or plugins: which to use when | `.../claude-code` | [features-overview.md](https://code.claude.com/docs/en/features-overview.md) |
 | 5 | Spec-driven development in Kiro | `.../kiro` | [Specs](https://kiro.dev/docs/specs.md) |
 | 6 | Steering and hooks in Kiro | `.../kiro` | [Steering](https://kiro.dev/docs/steering.md), [Hooks](https://kiro.dev/docs/hooks.md) |
 | 7 | Claude Code on Amazon Bedrock | `cloud/aws/bedrock`, also_in `.../claude-code` | [amazon-bedrock.md](https://code.claude.com/docs/en/amazon-bedrock.md) |
-| 8 | MCP explained | `ai/generative-ai/agents` | Spec at modelcontextprotocol.io (not yet checked) |
+| 8 | **Done** (`mcp-explained`, series part 2). MCP explained | `ai/generative-ai/agents` | [MCP spec 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28) (read 2026-12-06) |
 | 9 | Context windows and prompt caching | `ai/generative-ai/models` | [context-window.md](https://code.claude.com/docs/en/context-window.md), [prompt-caching.md](https://code.claude.com/docs/en/prompt-caching.md) |
 | 10 | Securing Claude Code: guardrails with hooks | `.../claude-code` | See below |
 | 11 | Securing Kiro: guardrails with hooks | `.../kiro` | See below |
