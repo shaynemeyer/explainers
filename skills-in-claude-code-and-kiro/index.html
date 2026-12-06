@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skills in Claude Code and Kiro: One Format, Two Folders</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites a numbered reference; our own recommendations and test results say so
+   LAYOUT: short answer, progressive disclosure, side-by-side comparison, frontmatter compatibility, what we tested, sharing setup, try it */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:20ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:19%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.feat{margin:18px 0 6px}.feat svg{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/ai/">AI</a><i aria-hidden="true">›</i><a href="../topics/ai/agent-harnesses/">Agent harnesses</a><i aria-hidden="true">›</i><span aria-current="page">Skills in Claude Code and Kiro: one format, two folders</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">Skills in Claude Code and Kiro: one format, two folders</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#progressive-disclosure">How progressive disclosure saves context</a></li><li><a href="#side-by-side">Claude Code and Kiro side by side</a></li><li><a href="#frontmatter">Frontmatter: the portable core vs. Claude Code extensions</a></li><li><a href="#what-we-tested">What we tested in Claude Code</a></li><li><a href="#sharing-setup">Sharing one skill folder across both tools</a></li><li><a href="#try-it">Try it yourself</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Skills in Claude Code and Kiro: one format, two folders</h1>
+   <p>Both Claude Code and Kiro implement the open Agent Skills standard: a folder with a <code>SKILL.md</code> file, optional scripts and reference docs, loaded on demand instead of on every turn <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>. So one skill file can serve both tools, if you keep it inside the portable subset.</p>
+   <p>Where they split is the plumbing around the file: folder paths, name-clash precedence, frontmatter extensions, and shell injection. We tested the Claude Code side in Claude Code 2.1.337 <a class="ref" href="#ref-5">[5]</a>. Kiro claims come from its docs only. This is part 4 of "Engineering the harness for your team."</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 320" role="img" aria-label="Progressive disclosure of a skill folder. Stage 1 at startup loads only name and description. Stage 2 on activation loads the full SKILL.md body. Stage 3 during execution reads scripts, references, and assets only when needed. Both Claude Code and Kiro follow this three-stage model.">
+    <g font-family="Inter" font-size="13">
+     <rect x="20" y="16" width="420" height="62" rx="12" fill="#e3f3fc" stroke="#10223a" stroke-width="2"/>
+     <text x="36" y="42" fill="#10223a" font-family="Outfit" font-weight="700" font-size="16">1. Startup — metadata only</text>
+     <text x="36" y="63" fill="#10223a">name + description (~100 tokens per skill in the spec)</text>
+
+     <path d="M230 78 L230 104" stroke="#10223a" stroke-width="2.5"/><path d="M230 106 l-6 -9 h12 z" fill="#10223a"/>
+     <text x="242" y="96" fill="#10223a" font-size="12" font-weight="600">request matches or /skill-name</text>
+
+     <rect x="20" y="108" width="420" height="64" rx="12" fill="#ff7a1a"/>
+     <text x="36" y="135" fill="#10223a" font-family="Outfit" font-weight="700" font-size="16">2. Activation — full SKILL.md body</text>
+     <text x="36" y="156" fill="#10223a">instructions enter context (spec recommends &lt; 5,000 tokens)</text>
+
+     <path d="M230 172 L230 198" stroke="#10223a" stroke-width="2.5"/><path d="M230 200 l-6 -9 h12 z" fill="#10223a"/>
+     <text x="242" y="190" fill="#10223a" font-size="12" font-weight="600">only when instructions point to them</text>
+
+     <rect x="20" y="202" width="420" height="64" rx="12" fill="#10223a"/>
+     <text x="36" y="229" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="16">3. Execution — supporting files</text>
+     <text x="36" y="250" fill="#e6eef7">scripts/ · references/ · assets/ read or run as needed</text>
+
+     <text x="230" y="296" fill="#10223a" text-anchor="middle" font-size="12.5" font-weight="600">Same Agent Skills layout in Claude Code and Kiro</text>
+    </g>
+   </svg>
+   <figcaption>Three-stage progressive disclosure from the Agent Skills spec <a class="ref" href="#ref-3">[3]</a>, Kiro <a class="ref" href="#ref-2">[2]</a> and Claude Code <a class="ref" href="#ref-1">[1]</a>; verified in Claude Code <a class="ref" href="#ref-5">[5]</a>.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Yes, the skill file format is compatible across Claude Code and Kiro. Both tools follow the <a href="https://agentskills.io/specification">Agent Skills</a> open specification: a directory containing <code>SKILL.md</code> (YAML frontmatter plus Markdown instructions) and optional <code>scripts/</code>, <code>references/</code> and <code>assets/</code> folders <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>.</p>
+ <p>No, the two tools don't look in the same directory by default. Claude Code reads <code>.claude/skills/</code> <a class="ref" href="#ref-1">[1]</a>. Kiro reads <code>.kiro/skills/</code>, and Kiro CLI 3.7.1 or later also reads <code>.agents/skills/</code> <a class="ref" href="#ref-2">[2]</a>. In our test, Claude Code 2.1.337 ignored <code>.agents/skills/</code> completely <a class="ref" href="#ref-5">[5]</a>. To maintain one copy of each shared skill, keep it in <code>.kiro/skills/</code> (or <code>.agents/skills/</code> if your team uses Kiro CLI 3.7.1+) and symlink it into <code>.claude/skills/</code>, while limiting its frontmatter to the five portable spec fields <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-5">[5]</a>.</p>
+ <div class="callout"><b>Skills are still guides, not guarantees.</b> Like <code>AGENTS.md</code> and steering, a skill is an inferential guide in Böckeler's terms <a class="ref" href="#ref-4">[4]</a>. Claude Code's own troubleshooting says that if a rule must hold every time, move it out of the skill and into a hook or permission rule <a class="ref" href="#ref-1">[1]</a>.</div>
+</div></section>
+
+<section class="band alt" id="progressive-disclosure"><div class="wrap">
+ <h2>How progressive disclosure saves context</h2>
+ <p>In part 3, every line in <code>AGENTS.md</code> loaded on every session. Skills move multi-step procedures and reference checklists off that always-on path: "a skill's body loads only when it's used, so long reference material costs almost nothing until you need it" <a class="ref" href="#ref-1">[1]</a>. The Agent Skills spec recommends keeping <code>SKILL.md</code> under 500 lines and splitting deep reference material into separate files one level deep <a class="ref" href="#ref-3">[3]</a>.</p>
+ <div class="diag"><div class="bar"><b>When each piece of a skill enters the context window</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">flowchart LR
+  S(["Session starts"]) --> L["Name and description
+loaded into skill listing"]
+  L --> T{"Triggered by
+description match
+or /skill-name?"}
+  T -- No --> Z["Body never loads
+(listing cost only)"]
+  T -- Yes --> B["Full SKILL.md body
+enters conversation"]
+  B --> R{"Instructions point to
+references/ or scripts/?"}
+  R -- Yes --> F["Read reference file
+or execute script"]
+  R -- No --> D(["Follow body instructions"])</pre></div>
+ </div>
+ <p class="cap">Progressive disclosure flow from Claude Code <a class="ref" href="#ref-1">[1]</a>, Kiro <a class="ref" href="#ref-2">[2]</a> and the Agent Skills spec <a class="ref" href="#ref-3">[3]</a>. Both tools skip duplicating an already-loaded skill whose content hasn't changed <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</p>
+ <div class="two">
+  <div class="card"><span class="tag">Startup budget</span><h3>Descriptions still aren't free</h3>
+   <p>The spec estimates roughly 100 tokens of metadata per skill <a class="ref" href="#ref-3">[3]</a>. In Claude Code, the skill listing is budgeted at 1% of the model's context window (configurable via <code>skillListingBudgetFraction</code> or <code>SLASH_COMMAND_TOOL_CHAR_BUDGET</code>); if it overflows, Claude Code drops descriptions for your least-used skills first, and caps each entry's <code>description</code> plus <code>when_to_use</code> at 1,536 characters <a class="ref" href="#ref-1">[1]</a>.</p>
+   <p>To audit unused skills in Claude Code, run <code>/skill-doctor</code> (v2.1.252+) or <code>/doctor</code>, or collapse noisy entries to <code>"name-only"</code> or <code>"off"</code> in <code>skillOverrides</code> <a class="ref" href="#ref-1">[1]</a>. In Kiro CLI, run <code>/context show</code> to see which skills are loaded <a class="ref" href="#ref-2">[2]</a>.</p></div>
+  <div class="card"><span class="tag">After activation</span><h3>What happens across turns and compaction</h3>
+   <p>Once invoked, a skill's body stays in the conversation across later turns without being re-read, so write standing rules rather than one-off nudges <a class="ref" href="#ref-1">[1]</a>. In Kiro IDE 1.4.178+, a skill of 30,000 characters or more loads in full when there is room rather than as a shortened preview <a class="ref" href="#ref-2">[2]</a>.</p>
+   <p>When Claude Code auto-compacts a long conversation, it re-attaches the most recent invocation of each skill up to 5,000 tokens per skill inside a 25,000-token combined budget, keeping the newest skills first and dropping older ones if the budget fills <a class="ref" href="#ref-1">[1]</a>. Put the rules that matter most near the top of <code>SKILL.md</code> <a class="ref" href="#ref-1">[1]</a>.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="side-by-side"><div class="wrap">
+ <h2>Claude Code and Kiro side by side</h2>
+ <p>The file inside the folder matches. Most of the surrounding behavior differs.</p>
+ <table class="cmp">
+  <thead><tr><th></th><th>Claude Code</th><th>Kiro</th></tr></thead>
+  <tbody>
+   <tr><td>Standard and layout</td><td data-h="Claude Code">Agent Skills spec: <code>&lt;skill&gt;/SKILL.md</code> plus supporting files; older <code>.claude/commands/*.md</code> files still work <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a></td><td data-h="Kiro">Agent Skills spec: <code>&lt;skill&gt;/SKILL.md</code> with optional <code>scripts/</code>, <code>references/</code> and <code>assets/</code> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a></td></tr>
+   <tr><td>Project / workspace path</td><td data-h="Claude Code"><code>.claude/skills/&lt;name&gt;/SKILL.md</code> (walks up to repo root; nested subdirectories load lazily when Claude touches files there, except while the sandbox is on) <a class="ref" href="#ref-1">[1]</a></td><td data-h="Kiro"><code>.kiro/skills/&lt;name&gt;/SKILL.md</code> in IDE, CLI, Web and Mobile <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td>Personal / global path</td><td data-h="Claude Code"><code>~/.claude/skills/&lt;name&gt;/SKILL.md</code> (local sessions only; Cowork and cloud sessions sync from claude.ai instead) <a class="ref" href="#ref-1">[1]</a></td><td data-h="Kiro"><code>~/.kiro/skills/&lt;name&gt;/SKILL.md</code> in IDE and CLI; personal skills in Web live under Agent Config &gt; Skills <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td><code>.agents/skills/</code> support</td><td data-h="Claude Code">Not documented <a class="ref" href="#ref-1">[1]</a>; ignored in our test on v2.1.337 <a class="ref" href="#ref-5">[5]</a></td><td data-h="Kiro">Supported in Kiro CLI 3.7.1+ (<code>.agents/skills/</code> and <code>~/.agents/skills/</code>); <code>.kiro/skills/</code> wins on conflict within one scope <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td>Precedence on name clash</td><td data-h="Claude Code">Enterprise &gt; <b>personal</b> &gt; <b>project</b>. Personal <code>~/.claude/skills/deploy</code> overrides the repo's <code>.claude/skills/deploy</code> <a class="ref" href="#ref-1">[1]</a></td><td data-h="Kiro"><b>Workspace</b> &gt; <b>global</b>. A project skill overrides your global <code>~/.kiro/skills/</code> skill <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td>Invocation</td><td data-h="Claude Code">Automatic by description match, or <code>/skill-name</code> (up to six inline skills can be stacked in one terminal message) <a class="ref" href="#ref-1">[1]</a></td><td data-h="Kiro">Automatic by description match, or <code>/skill-name</code> in IDE and CLI <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td>Arguments</td><td data-h="Claude Code"><code>$ARGUMENTS</code>, <code>$ARGUMENTS[N]</code> / <code>$N</code> (0-based), and named <code>$name</code> via <code>arguments:</code> frontmatter; appended as <code>ARGUMENTS:</code> if unused <a class="ref" href="#ref-1">[1]</a></td><td data-h="Kiro"><code>$ARGUMENTS</code> and <code>$</code> placeholders in <b>CLI only</b>; IDE passes trailing text after <code>/skill-name</code> as extra context <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td>Invocation control</td><td data-h="Claude Code"><code>disable-model-invocation: true</code> (manual only, hides description from startup) and <code>user-invocable: false</code> (model only) <a class="ref" href="#ref-1">[1]</a></td><td data-h="Kiro">No equivalent skill frontmatter flags documented (Kiro separates manual vs. automatic modes in steering instead) <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td>Dynamic shell injection</td><td data-h="Claude Code"><code>!`command`</code> and fenced <code>```!</code> blocks run before Claude sees the prompt; <code>${CLAUDE_SKILL_DIR}</code> and <code>${CLAUDE_PROJECT_DIR}</code> expand <a class="ref" href="#ref-1">[1]</a></td><td data-h="Kiro">Not documented in Kiro's skills docs <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td>Subagents / custom agents</td><td data-h="Claude Code"><code>context: fork</code> runs a skill in an isolated subagent (defaulting to background) with the type set in <code>agent:</code> <a class="ref" href="#ref-1">[1]</a></td><td data-h="Kiro">Custom agents don't load skills by default; add <code>skill://.kiro/skills/*/SKILL.md</code> to the agent's <code>resources</code> list <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td>Skills from MCP servers</td><td data-h="Claude Code">Supported in v2.1.331+; local-only frontmatter, <code>!</code> commands, <code>@</code> refs and <code>${CLAUDE_*}</code> are disabled for MCP skills <a class="ref" href="#ref-1">[1]</a></td><td data-h="Kiro">Supported in Kiro CLI 3.7+ via <code>io.modelcontextprotocol/skills</code>, loaded as <code>mcp/&lt;server&gt;::&lt;skill&gt;</code> with a permission prompt <a class="ref" href="#ref-2">[2]</a></td></tr>
+  </tbody>
+ </table>
+ <p class="cap">Note the opposite precedence rule: a personal skill shadows a project skill in Claude Code <a class="ref" href="#ref-1">[1]</a>, while a workspace skill shadows a global skill in Kiro <a class="ref" href="#ref-2">[2]</a>. Avoid giving personal and project skills the same name if your team runs both.</p>
+</div></section>
+
+<section class="band alt" id="frontmatter"><div class="wrap">
+ <h2>Frontmatter: the portable core vs. Claude Code extensions</h2>
+ <p>The Agent Skills spec defines five standard fields plus one experimental field (<code>allowed-tools</code>) <a class="ref" href="#ref-3">[3]</a>. Kiro lists those five standard fields and marks <code>name</code> and <code>description</code> as required <a class="ref" href="#ref-2">[2]</a>. Claude Code makes every field optional, accepts all six spec fields, and adds fourteen extensions of its own <a class="ref" href="#ref-1">[1]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 285" role="img" aria-label="Three buckets of SKILL.md frontmatter fields. Bucket 1, Portable core supported by Claude Code, Kiro, and the Agent Skills spec: name, description, license, compatibility, metadata. Bucket 2, Experimental in the spec and supported by Claude Code and claude.ai, not listed in Kiro: allowed-tools. Bucket 3, Claude Code only extensions: disable-model-invocation, user-invocable, when_to_use, argument-hint, arguments, disallowed-tools, model, effort, context, agent, background, hooks, paths, shell.">
+   <g font-family="Inter" font-size="13.5">
+    <rect x="6" y="10" width="232" height="260" rx="14" fill="#ff7a1a"/>
+    <text x="22" y="38" fill="#10223a" font-family="Outfit" font-weight="700" font-size="17">Portable core</text>
+    <text x="22" y="58" fill="#10223a" font-size="12.5">Spec + Kiro + Claude Code</text>
+    <g fill="#10223a" font-family="JetBrains Mono" font-size="13">
+     <text x="22" y="92">name  (req. in Kiro/spec)</text>
+     <text x="22" y="118">description  (req.)</text>
+     <text x="22" y="144">license</text>
+     <text x="22" y="170">compatibility</text>
+     <text x="22" y="196">metadata</text>
+    </g>
+    <text x="22" y="236" fill="#10223a" font-size="12.5">name must match folder</text>
+    <text x="22" y="254" fill="#10223a" font-size="12.5">(lowercase, digits, hyphens)</text>
+
+    <rect x="256" y="10" width="212" height="260" rx="14" fill="#e3f3fc" stroke="#4fb3e8" stroke-width="2"/>
+    <text x="272" y="38" fill="#10223a" font-family="Outfit" font-weight="700" font-size="17">Spec experimental</text>
+    <text x="272" y="58" fill="#10223a" font-size="12.5">Claude Code + claude.ai</text>
+    <text x="272" y="92" fill="#10223a" font-family="JetBrains Mono" font-size="13">allowed-tools</text>
+    <text x="272" y="132" fill="#10223a" font-size="12.5">Marked experimental in the</text>
+    <text x="272" y="150" fill="#10223a" font-size="12.5">Agent Skills spec. Not listed</text>
+    <text x="272" y="168" fill="#10223a" font-size="12.5">in Kiro's frontmatter table.</text>
+    <text x="272" y="218" fill="#10223a" font-size="12.5">Pre-approves tools for one</text>
+    <text x="272" y="236" fill="#10223a" font-size="12.5">turn in Claude Code.</text>
+
+    <rect x="486" y="10" width="268" height="260" rx="14" fill="#10223a" stroke="#4fb3e8" stroke-width="1.5"/>
+    <text x="502" y="38" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="17">Claude Code extensions</text>
+    <text x="502" y="58" fill="#9fb3c8" font-size="12.5">Rejected by claude.ai; unverified in Kiro</text>
+    <g fill="#e6eef7" font-family="JetBrains Mono" font-size="12.5">
+     <text x="502" y="90">disable-model-invocation</text>
+     <text x="502" y="112">user-invocable · when_to_use</text>
+     <text x="502" y="134">argument-hint · arguments</text>
+     <text x="502" y="156">disallowed-tools · hooks</text>
+     <text x="502" y="178">model · effort · shell</text>
+     <text x="502" y="200">context · agent · background</text>
+     <text x="502" y="222">paths</text>
+    </g>
+    <text x="502" y="254" fill="#9fb3c8" font-size="12">Claude Code ignores unknown keys</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Frontmatter fields from Claude Code <a class="ref" href="#ref-1">[1]</a>, Kiro <a class="ref" href="#ref-2">[2]</a> and the Agent Skills spec <a class="ref" href="#ref-3">[3]</a>. Name constraints (1–64 chars, lowercase letters/digits/hyphens, no leading/trailing/consecutive hyphens, matching directory name) come from the spec <a class="ref" href="#ref-3">[3]</a> and Kiro <a class="ref" href="#ref-2">[2]</a>.</figcaption>
+ </figure>
+ <p>Why the split matters even inside Anthropic's own products: Claude Code silently ignores unrecognized frontmatter keys, but uploading a skill to claude.ai, the Skills API or packaging it with <code>package_skill.py</code> enforces the six-field spec strictly and fails with a hard error <a class="ref" href="#ref-1">[1]</a>:</p>
+ <div class="sh"><pre>Unexpected key(s) in SKILL.md frontmatter: argument-hint. Allowed properties are: allowed-tools, compatibility, description, license, metadata, name</pre><button>Copy</button></div>
+ <p><b>Unverified:</b> how Kiro treats Claude Code-only frontmatter fields such as <code>disable-model-invocation</code> or <code>allowed-tools</code>. Kiro's docs list only the five portable fields and don't say whether extra keys are ignored or rejected <a class="ref" href="#ref-2">[2]</a>. Test an extra key in Kiro before mixing Claude-only frontmatter into a shared skill.</p>
+</div></section>
+
+<section class="band" id="what-we-tested"><div class="wrap">
+ <h2>What we tested in Claude Code</h2>
+ <p>We built a five-field Agent Skills file (<code>name</code>, <code>description</code>, <code>license</code>, <code>compatibility</code>, <code>metadata</code>) with a marker in its description, a second marker in its body, and <code>$ARGUMENTS</code>, then tested five repository layouts in Claude Code 2.1.337 on Haiku <a class="ref" href="#ref-5">[5]</a>. First, <code>claude plugin validate</code> passed on the skill folder without warnings <a class="ref" href="#ref-5">[5]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 344" role="img" aria-label="Results of five skill layouts tested in Claude Code 2.1.337 with the Skill tool enabled. Empty repo baseline: 6,826 input tokens, skill absent. .agents/skills only: 6,832 tokens, ignored, and direct /hello-spec failed. Per-skill symlink .claude/skills/hello-spec to .kiro/skills/hello-spec: 6,902 tokens idle (description only, +76) and 7,096 tokens when invoked with /hello-spec staging-check (+194 body and arguments). Whole-directory symlink .claude/skills to .kiro/skills: 6,902 idle and 7,098 invoked. Manual-only disable-model-invocation true: 6,832 tokens idle (hidden from listing) and ran when invoked directly.">
+   <g font-family="Inter" font-size="13.5">
+    <text x="0" y="22" fill="currentColor" font-family="Outfit" font-weight="700" font-size="17">Claude Code 2.1.337: discovery, symlinks and progressive disclosure</text>
+    <g fill="currentColor" font-weight="600" text-anchor="middle">
+     <text x="395" y="54">Idle (startup)</text>
+     <text x="535" y="54">Body at startup?</text>
+     <text x="675" y="54">Invoked /hello-spec</text>
+    </g>
+
+    <g fill="currentColor">
+     <text x="0" y="92" font-weight="600">Empty repo (baseline)</text>
+     <text x="0" y="110" font-size="12">no project skills</text>
+
+     <text x="0" y="148" font-weight="600">.agents/skills/ only</text>
+     <text x="0" y="166" font-size="12">Kiro CLI 3.7.1+ path, no .claude/</text>
+
+     <text x="0" y="204" font-weight="600">Per-skill symlink</text>
+     <text x="0" y="222" font-size="12">.claude/skills/hello-spec → .kiro/…</text>
+
+     <text x="0" y="260" font-weight="600">Directory symlink</text>
+     <text x="0" y="278" font-size="12">.claude/skills → ../.kiro/skills</text>
+
+     <text x="0" y="314" font-weight="600">disable-model-invocation: true</text>
+     <text x="0" y="330" font-size="12">manual-only skill in .claude/skills/</text>
+    </g>
+
+    <g text-anchor="middle" font-weight="600" font-size="13">
+     <rect x="330" y="74" width="130" height="38" rx="8" fill="none" stroke="currentColor"/><text x="395" y="98" fill="currentColor">6,826 tok</text>
+     <rect x="470" y="74" width="130" height="38" rx="8" fill="none" stroke="currentColor"/><text x="535" y="98" fill="currentColor">No skill</text>
+     <rect x="610" y="74" width="130" height="38" rx="8" fill="none" stroke="currentColor"/><text x="675" y="98" fill="currentColor">—</text>
+
+     <rect x="330" y="130" width="130" height="38" rx="8" fill="#ff7a1a"/><text x="395" y="154" fill="#10223a">6,832 (ignored)</text>
+     <rect x="470" y="130" width="130" height="38" rx="8" fill="#ff7a1a"/><text x="535" y="154" fill="#10223a">Not listed</text>
+     <rect x="610" y="130" width="130" height="38" rx="8" fill="#ff7a1a"/><text x="675" y="154" fill="#10223a">Not installed</text>
+
+     <rect x="330" y="186" width="130" height="38" rx="8" fill="#4fb3e8"/><text x="395" y="210" fill="#10223a">6,902 (+76)</text>
+     <rect x="470" y="186" width="130" height="38" rx="8" fill="#e3f3fc" stroke="#4fb3e8"/><text x="535" y="210" fill="#10223a">Desc only</text>
+     <rect x="610" y="186" width="130" height="38" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="675" y="210" fill="#ffffff">7,096 (+194)</text>
+
+     <rect x="330" y="242" width="130" height="38" rx="8" fill="#4fb3e8"/><text x="395" y="266" fill="#10223a">6,902 (+76)</text>
+     <rect x="470" y="242" width="130" height="38" rx="8" fill="#e3f3fc" stroke="#4fb3e8"/><text x="535" y="266" fill="#10223a">Desc only</text>
+     <rect x="610" y="242" width="130" height="38" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="675" y="266" fill="#ffffff">7,098 (+196)</text>
+
+     <rect x="330" y="296" width="130" height="38" rx="8" fill="#e3f3fc" stroke="#4fb3e8"/><text x="395" y="320" fill="#10223a">6,832 (hidden)</text>
+     <rect x="470" y="296" width="130" height="38" rx="8" fill="#e3f3fc" stroke="#4fb3e8"/><text x="535" y="320" fill="#10223a">Not listed</text>
+     <rect x="610" y="296" width="130" height="38" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="675" y="320" fill="#ffffff">Ran directly</text>
+    </g>
+   </g>
+  </svg>
+  <figcaption class="cap">Our test: Claude Code 2.1.337, model <code>claude-haiku-5-5</code>, <code>--setting-sources project --strict-mcp-config --tools Skill</code>, with <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1</code> <a class="ref" href="#ref-5">[5]</a>. The +6 tokens on the ignored and hidden runs come from the untracked directory line in git status. Kiro was not tested.</figcaption>
+ </figure>
+ <p>Three takeaways stood out from those runs <a class="ref" href="#ref-5">[5]</a>:</p>
+ <ul>
+  <li><b><code>.agents/skills/</code> is not a shared zero-config path yet.</b> Kiro CLI 3.7.1+ reads it <a class="ref" href="#ref-2">[2]</a>, but Claude Code 2.1.337 did not list the skill or run <code>/hello-spec</code> from it <a class="ref" href="#ref-5">[5]</a>.</li>
+  <li><b>Both symlink styles worked cleanly in Claude Code.</b> Symlinking one skill folder (<code>.claude/skills/hello-spec</code>) and symlinking the entire folder (<code>.claude/skills</code>) produced the same +76-token startup cost (description only, body absent) and expanded <code>$ARGUMENTS</code> when invoked <a class="ref" href="#ref-5">[5]</a>.</li>
+  <li><b><code>disable-model-invocation: true</code> removes the startup description cost.</b> The idle token count dropped back to the empty-repo level, the skill disappeared from the model's listing, and typing <code>/hello-spec manual-arg</code> still ran it directly <a class="ref" href="#ref-5">[5]</a>.</li>
+ </ul>
+ <div class="callout"><b>What still needs checking in Kiro.</b> Kiro isn't installed on this machine, so four questions stay <b>Unverified</b> until tested in Kiro: (1) whether Kiro silently ignores Claude-only frontmatter keys like <code>disable-model-invocation</code>, (2) whether Kiro IDE (not just Kiro CLI 3.7.1+) reads <code>.agents/skills/</code>, (3) whether Kiro follows symlinked skill directories, and (4) whether Kiro CLI's <code>$</code> positional argument numbering is 0-based like Claude Code's <code>$0</code> or 1-based.</div>
+</div></section>
+
+<section class="band alt" id="sharing-setup"><div class="wrap">
+ <h2>Sharing one skill folder across both tools</h2>
+ <p>Putting it together. The repository layout below is our recommendation, built from the documented rules and the Claude Code tests above.</p>
+ <div class="diag"><div class="bar"><b>One canonical skill folder, two tools</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d2">flowchart TB
+  subgraph REPO["Repository"]
+    subgraph KS[".kiro/skills/"]
+      SH["deploy-check/
+SKILL.md (5 portable fields)
+scripts/ · references/"]
+    end
+    subgraph CS[".claude/skills/"]
+      LN["deploy-check
+symlink to .kiro/skills/deploy-check"]
+      CO["pr-summary/
+SKILL.md (Claude-only:
+context: fork, ! commands)"]
+    end
+  end
+  LN -. "points to" .-> SH
+  SH --> KIRO(["Kiro
+reads .kiro/skills/"])
+  LN --> CC(["Claude Code
+reads .claude/skills/"])
+  CO --> CC</pre></div>
+ </div>
+ <p class="cap">Our layout. Symlinking per skill (instead of the whole <code>.claude/skills/</code> folder) lets shared skills stay strictly portable while Claude-only skills using <code>context: fork</code>, <code>disable-model-invocation</code> or <code>!</code> commands live cleanly beside them <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-5">[5]</a>. Claude Code edges were tested <a class="ref" href="#ref-5">[5]</a>; Kiro edges are from docs <a class="ref" href="#ref-2">[2]</a>.</p>
+ <div class="two">
+  <div class="card"><span class="tag rec">Shared</span><h3>Keep portable skills minimal</h3>
+   <p>Use only <code>name</code> (matching the folder), <code>description</code> (under 1,024 chars, keywords first), and optionally <code>license</code>, <code>compatibility</code> and <code>metadata</code> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>. Reference bundled files by relative paths from the skill root (<code>references/guide.md</code>, <code>scripts/check.py</code>) rather than <code>${CLAUDE_SKILL_DIR}</code> <a class="ref" href="#ref-3">[3]</a>. Write argument instructions so they make sense even if Kiro IDE passes trailing text as extra context instead of expanding <code>$ARGUMENTS</code> <a class="ref" href="#ref-2">[2]</a>.</p></div>
+  <div class="card"><span class="tag">Claude-only</span><h3>Separate extensions that won't port</h3>
+   <p>Keep skills that rely on <code>disable-model-invocation: true</code>, <code>context: fork</code>, <code>!`command`</code> shell injection, <code>${CLAUDE_*}</code> variables, or <code>allowed-tools</code> directly inside <code>.claude/skills/</code> without linking them into Kiro <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>. If your team uses only Kiro CLI 3.7.1+ (not Kiro IDE), you can also store shared skills under <code>.agents/skills/</code> and symlink into <code>.claude/skills/</code> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-5">[5]</a>.</p></div>
+  <div class="card"><span class="tag">Gotchas</span><h3>Precedence, Windows and custom agents</h3>
+   <p>Don't reuse a project skill's name in your personal folder: personal wins in Claude Code <a class="ref" href="#ref-1">[1]</a>, workspace wins in Kiro <a class="ref" href="#ref-2">[2]</a>. Committed symlinks need <code>core.symlinks</code> on Windows, just like the rules symlink in part 3 <a class="ref" href="#ref-1">[1]</a>. And in Kiro, custom agents start without skills until you add <code>skill://.kiro/skills/*/SKILL.md</code> to their <code>resources</code> list <a class="ref" href="#ref-2">[2]</a>.</p></div>
+  <div class="card"><span class="tag">Security</span><h3>Review committed skills before running</h3>
+   <p>In Claude Code, a repository skill's <code>allowed-tools</code> applies even in a <code>-p</code> run inside a folder you've never trusted, unless your organization enforces <code>allowManagedPermissionRulesOnly</code> <a class="ref" href="#ref-1">[1]</a>. Injected <code>!</code> commands run while the skill loads and skip <code>PreToolUse</code> hooks—they check permission rules and <code>PreSkillShellCommand</code> hooks instead, or can be disabled globally with <code>disableSkillShellExecution</code> <a class="ref" href="#ref-1">[1]</a>.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="try-it"><div class="wrap">
+ <h2>Try it yourself</h2>
+ <p>This reproduces our portable-skill symlink test outside any agent scratchpad folder:</p>
+ <div class="sh"><pre>mkdir skills-test && cd skills-test && git init -q
+mkdir -p .kiro/skills/hello-spec .claude/skills
+cat &lt;&lt;'EOF' &gt; .kiro/skills/hello-spec/SKILL.md
+---
+name: hello-spec
+description: Echo a diagnostic marker for TIGER_DESC_MARKER tests. Use when asked to run hello-spec.
+license: Apache-2.0
+---
+Report ZEBRA_BODY_MARKER and echo the arguments: $ARGUMENTS
+EOF
+ln -s ../../.kiro/skills/hello-spec .claude/skills/hello-spec</pre><button>Copy</button></div>
+ <p>Validate the skill folder, then ask Claude Code what it sees before and after invoking it. <code>TIGER_DESC_MARKER</code> should appear at startup, while <code>ZEBRA_BODY_MARKER</code> should appear only on the second run:</p>
+ <div class="sh"><pre>claude plugin validate .kiro/skills
+claude -p "List available skills and quote TIGER_DESC_MARKER or ZEBRA_BODY_MARKER." --model haiku --setting-sources project --strict-mcp-config --tools Skill
+claude -p "/hello-spec staging-check" --model haiku --setting-sources project --strict-mcp-config --tools Skill</pre><button>Copy</button></div>
+ <p>In Kiro, open the same folder and run <code>/hello-spec staging-check</code> (or <code>/context show</code> in Kiro CLI). To run the remaining unverified check, add <code>disable-model-invocation: true</code> to the frontmatter and see whether Kiro still loads the skill.</p>
+</div></section>
+
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://code.claude.com/docs/en/skills">Extend Claude with skills</a><span>Locations, frontmatter extensions, progressive disclosure, budgets, evals and security in Claude Code.</span></li>
+  <li><a href="https://kiro.dev/docs/skills/">Kiro Agent Skills</a><span>Workspace and global scopes, <code>.agents/skills/</code> in CLI 3.7.1+, custom agent <code>skill://</code> resources and MCP skills.</span></li>
+  <li><a href="https://agentskills.io/specification">Agent Skills specification</a><span>The open format: directory structure, frontmatter constraints and progressive disclosure guidelines.</span></li>
+  <li><a href="https://martinfowler.com/articles/harness-engineering.html">Harness engineering for coding agent users</a><span>Birgitta Böckeler: why guides steer and sensors verify.</span></li>
+  <li><a href="../one-set-of-instructions-for-both-tools/">One set of instructions for both tools</a><span>Part 3: sharing always-on rules with <code>AGENTS.md</code> and scoped folders.</span></li>
+  <li><a href="../the-layers-of-an-agent-harness/">The layers of an agent harness</a><span>Part 2: where skills sit among the six layers and what each costs in context.</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Anthropic, Claude Code "Extend Claude with skills": introduction; Choose where skills load (Symlinked folders, Load skills in monorepos and subdirectories, Resolve skills that share a name, Skills from MCP servers); Configure skills (Frontmatter reference, Using skill frontmatter outside Claude Code, Available string substitutions, Control who invokes a skill, Skill content lifecycle, Pre-approve tools for a skill, Pass arguments to skills, Stack several skills in one message); Advanced patterns (Inject dynamic context, Permission checks on injected commands, Run skills in a subagent, Override skill visibility from settings, Find unused skills); Troubleshooting (Skill not triggering, Claude stops following a skill, Skill descriptions are cut short). Read 6 December 2026. https://code.claude.com/docs/en/skills</li>
+  <li id="ref-2">Kiro, "Agent Skills": What are skills?; How skills work; Using skills (IDE, CLI, Web, Skills from MCP servers, Passing arguments to a skill); Skill scope (workspace, global, <code>.agents/skills/</code> in Kiro CLI 3.7.1+, Custom agents and skills); Creating a skill (SKILL.md format, Frontmatter fields, Reference files); How skills differ from steering and powers. Read 6 December 2026. https://kiro.dev/docs/skills/</li>
+  <li id="ref-3">Agent Skills, "Specification": Directory structure; SKILL.md format; Frontmatter (<code>name</code>, <code>description</code>, <code>license</code>, <code>compatibility</code>, <code>metadata</code>, <code>allowed-tools</code>); Optional directories (<code>scripts/</code>, <code>references/</code>, <code>assets/</code>); Progressive disclosure; File references. Read 6 December 2026. https://agentskills.io/specification</li>
+  <li id="ref-4">Birgitta Böckeler, "Harness engineering for coding agent users," martinfowler.com, 2 April 2026: Feedforward and Feedback; Computational vs Inferential. Read 6 December 2026. https://martinfowler.com/articles/harness-engineering.html</li>
+  <li id="ref-5">What we checked. Run on 6 December 2026 on an Apple Silicon Mac (macOS) with Claude Code 2.1.337 (<code>claude --version</code>) and model <code>claude-haiku-5-5</code>, using <code>claude -p</code> with <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 --setting-sources project --strict-mcp-config --output-format json</code> in fresh git repositories under <code>/tmp</code>. Each skill used the five portable Agent Skills frontmatter fields (<code>name</code>, <code>description</code> with <code>TIGER_DESC_MARKER</code>, <code>license</code>, <code>compatibility</code>, <code>metadata</code>) and a body containing <code>ZEBRA_BODY_MARKER</code> and <code>$ARGUMENTS</code>. (1) <code>claude plugin validate</code> on the <code>.kiro/skills</code> folder reported <code>Validation passed</code>. (2) With <code>--tools Skill</code>: empty baseline used 6,826 input tokens (skill absent); <code>.agents/skills/hello-spec/SKILL.md</code> only used 6,832 tokens (skill not listed) and invoking <code>/hello-spec agents-arg</code> reported the skill was not installed; per-skill symlink <code>.claude/skills/hello-spec</code> to <code>../../.kiro/skills/hello-spec</code> used 6,902 tokens idle (listed with <code>TIGER_DESC_MARKER</code>, body absent) and 7,096 tokens on <code>/hello-spec staging-check</code> (returned <code>ZEBRA_BODY_MARKER</code> and <code>staging-check</code>); whole-directory symlink <code>.claude/skills</code> to <code>../.kiro/skills</code> used 6,902 tokens idle and 7,098 tokens on <code>/hello-spec dir-arg</code>; adding <code>disable-model-invocation: true</code> dropped idle input back to 6,832 tokens (hidden from listing) while <code>/hello-spec manual-arg</code> (run with <code>--tools ""</code>) still executed and returned <code>ZEBRA_BODY_MARKER</code> and <code>manual-arg</code>. Input tokens are the sum of <code>input_tokens</code>, <code>cache_creation_input_tokens</code> and <code>cache_read_input_tokens</code>. Not checked: Windows and Linux, other models, symlink deduplication across personal and project scopes, <code>context: fork</code>, <code>!</code> shell injection, MCP-served skills, and anything in Kiro, which is not installed on this machine.</li>
+ </ol>
+</div></section>
+
+<footer class="band alt"><div class="wrap">
+ <p>Sources: <a href="https://code.claude.com/docs/en/skills">Claude Code skills</a> · <a href="https://kiro.dev/docs/skills/">Kiro Agent Skills</a> · <a href="https://agentskills.io/specification">Agent Skills spec</a> · our own tests in Claude Code 2.1.337 · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section class="xp-series"><h2>Part 4 of 4 in <a href="../series/engineering-the-harness/">Engineering the harness for your team</a></h2><ol><li><a href="../claude-code-and-kiro-side-by-side/"><b>1</b>Claude Code and Kiro side by side: the harness you build on top</a></li><li><a href="../the-layers-of-an-agent-harness/"><b>2</b>The layers of an agent harness: which feature to use when</a></li><li><a href="../one-set-of-instructions-for-both-tools/"><b>3</b>CLAUDE.md, AGENTS.md and Kiro steering: one set of instructions for both tools</a></li><li aria-current=step><a href="../skills-in-claude-code-and-kiro/"><b>4</b>Skills in Claude Code and Kiro: one format, two folders</a></li></ol><div class="xp-pn"><a class="xp-btn" href="../one-set-of-instructions-for-both-tools/">← CLAUDE.md, AGENTS.md and Kiro steering: one set of instructions for both tools</a><a class="xp-btn" href="../series/">More series →</a></div></section><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../mcp-explained/"><small>AI › Generative AI › Agents</small><b>MCP explained: how agents connect to tools and data</b><span>MCP is how a coding agent plugs into tools and data beyond its built-ins. What goes over the wire, captured from a real server and Claude Code, what the stateless 2026-07-28 revision changed, and how Claude Code and Kiro handle MCP.</span></a><a class="xp-card" href="../what-an-agent-harness-does/"><small>AI › Agent harnesses</small><b>What an agent harness does: the loop, tools, permissions, sandbox and context</b><span>A coding agent is a model plus a harness: the program that runs the loop, provides tools, checks permissions, sandboxes commands and decides what the model sees. Claude Code and Kiro side by side, cited to their docs.</span></a><a class="xp-card" href="../why-podman-is-more-secure/"><small>Infrastructure › Containers › Podman</small><b>Why Podman is safer by default: rootless and daemonless</b><span>Docker and Podman can both run rootless. The difference is the default: no root daemon, root in the container mapped to you on the host, and fewer capabilities. Shown with commands and cited to the docs.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/ai/agent-harnesses/">AI › Agent harnesses</a><a href="../topics/ai/agent-harnesses/claude-code/">AI › Agent harnesses › Claude Code</a><a href="../topics/ai/agent-harnesses/kiro/">AI › Agent harnesses › Kiro</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/llm/">llm</a><a href="../tags/mcp/">mcp</a><a href="../tags/security/">security</a><a href="../tags/deep-dive/">deep-dive</a></p></div>
+<div><h2>About</h2><p>Writer: Gemini 4 · Editor: Shayne Meyer · Updated December 6, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>

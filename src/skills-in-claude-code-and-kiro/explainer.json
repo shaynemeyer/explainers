@@ -1,0 +1,24 @@
+{
+  "title": "Skills in Claude Code and Kiro: one format, two folders",
+  "summary": "Both Claude Code and Kiro implement the open Agent Skills standard, so one SKILL.md folder can work in both tools. Where they share a format, where folders, frontmatter, precedence and shell injection diverge, and what we verified in Claude Code.",
+  "category": "ai/agent-harnesses",
+  "also_in": [
+    "ai/agent-harnesses/claude-code",
+    "ai/agent-harnesses/kiro"
+  ],
+  "tags": [
+    "llm",
+    "mcp",
+    "security",
+    "deep-dive"
+  ],
+  "related": [
+    "one-set-of-instructions-for-both-tools",
+    "the-layers-of-an-agent-harness",
+    "claude-code-and-kiro-side-by-side"
+  ],
+  "sequence": 4,
+  "author": "Shayne Meyer",
+  "written_with": "Gemini 4",
+  "date": "2026-12-06"
+}

@@ -136,6 +136,14 @@
             "kiro": {
               "name": "Kiro",
               "blurb": "Agents that plan, build, review and verify engineering work."
+            },
+            "antigravity": {
+              "name": "Google Antigravity",
+              "blurb": "Google's agent-first development platform across IDE, desktop app and CLI."
+            },
+            "perplexity": {
+              "name": "Perplexity",
+              "blurb": "Perplexity Computer and agent APIs: cloud-hosted sandboxes, multi-model orchestration and MCP."
             }
           }
         }
@@ -197,7 +205,8 @@
       "items": [
         "claude-code-and-kiro-side-by-side",
         "the-layers-of-an-agent-harness",
-        "one-set-of-instructions-for-both-tools"
+        "one-set-of-instructions-for-both-tools",
+        "skills-in-claude-code-and-kiro"
       ]
     }
   },
