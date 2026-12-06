@@ -31,7 +31,7 @@ Topics live in `src/taxonomy.json` under `categories`, as **Domain → Area → 
 Cloud → AWS → ECS
 Cloud → Google Cloud → Cloud Storage
 Infrastructure → Containers → Podman
-AI → Agents
+AI → Generative AI → Agents
 ```
 
 Rules:
@@ -53,7 +53,7 @@ The common case: an explainer belongs to one place, but people will look for it 
 | Deploying containers to ECS | `cloud/aws/ecs` | `infrastructure/containers` | It's an ECS how-to, and container people will look under Containers |
 | EKS vs self-managed Kubernetes | `cloud/aws/eks` | `infrastructure/containers/kubernetes` | AWS product, Kubernetes concepts |
 | Docker to Podman | `infrastructure/containers/podman` | `infrastructure/containers/docker` | Docker users will look under Docker |
-| Bedrock for agent builders | `cloud/aws/bedrock` | `ai/agents` | AWS service, agent use case |
+| Bedrock for agent builders | `cloud/aws/bedrock` | `ai/generative-ai/agents` | AWS service, agent use case |
 
 Cross-listed explainers appear on the other topic page under **"Also relevant here"** with a *cross-listed* badge, and in that topic's browse filter. Keep `also_in` to the places a reader would genuinely look first. If you'd list more than three, the explainer is probably two explainers.
 

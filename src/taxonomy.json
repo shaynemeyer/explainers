@@ -102,15 +102,33 @@
       "name": "AI",
       "blurb": "Models, agents and the tooling to build with them.",
       "children": {
-        "agents": {
-          "name": "Agents",
-          "blurb": "Agentic systems, tools and MCP.",
-          "children": {}
+        "generative-ai": {
+          "name": "Generative AI",
+          "blurb": "Building with models that generate text, images and code.",
+          "children": {
+            "agents": {
+              "name": "Agents",
+              "blurb": "Agentic systems, tools and MCP."
+            },
+            "models": {
+              "name": "Models",
+              "blurb": "How models work and how to run them."
+            }
+          }
         },
-        "models": {
-          "name": "Models",
-          "blurb": "How models work and how to run them.",
-          "children": {}
+        "agent-harnesses": {
+          "name": "Agent harnesses",
+          "blurb": "The programs that run an agent loop: tools, permissions and context.",
+          "children": {
+            "claude-code": {
+              "name": "Claude Code",
+              "blurb": "Anthropic's agentic coding tool."
+            },
+            "kiro": {
+              "name": "Kiro",
+              "blurb": "Agents that plan, build, review and verify engineering work."
+            }
+          }
         }
       }
     },
