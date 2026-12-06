@@ -1,0 +1,25 @@
+{
+  "title": "Customizing Antigravity: rules, skills, hooks and plugins",
+  "summary": "How Google Antigravity discovers, prioritizes, and budgets customizations across .agents/ and ~/.gemini/config/: GEMINI.md and AGENTS.md rules, modular triggers, progressive-disclosure skills, six lifecycle hooks, lazy vs. eager MCP tools, and versioned plugins.",
+  "category": "ai/agent-harnesses/antigravity",
+  "also_in": [
+    "ai/agent-harnesses"
+  ],
+  "tags": [
+    "llm",
+    "mcp",
+    "cli",
+    "gui",
+    "deep-dive"
+  ],
+  "related": [
+    "how-google-antigravity-works",
+    "the-layers-of-an-agent-harness",
+    "skills-in-claude-code-and-kiro",
+    "securing-claude-code-with-hooks"
+  ],
+  "sequence": 2,
+  "author": "Shayne Meyer",
+  "written_with": "Gemini 4 Neon",
+  "date": "2026-12-06"
+}

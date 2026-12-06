@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Customizing Antigravity: Rules, Skills, Hooks and Plugins</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; diagrams carry the mental model; every factual claim cites a numbered reference
+   LAYOUT: hero, short answer, discovery & precedence, rules & dual budgets, skills, hooks, mcp & custom agents, plugins, live cli checks, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:19ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5.2fr) minmax(0,5.8fr);gap:clamp(20px,4vw,52px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;font:13.5px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-x:auto;color:var(--ink)}
+.alt .out{background:var(--bg)}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:20%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.svgbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .svgbox{background:var(--bg)}
+.svgbox svg{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Customizing Antigravity</h1>
+   <p>Google Antigravity shares one customization layout across the Antigravity App, the CLI (<code>agy</code>), IDE extensions, and the standalone Antigravity IDE: project files live under <code>.agents/</code> (plus <code>AGENTS.md</code> and <code>GEMINI.md</code>), and personal files live under <code>~/.gemini/config/</code> <a class="ref" href="#ref-1">[1]</a>.</p>
+   <p>Instead of dumping everything into one giant prompt, Antigravity splits customizations into <b>rules</b>, <b>skills</b>, <b>custom agents</b>, <b>lifecycle hooks</b>, <b>MCP servers</b>, and <b>plugins</b>—protected by progressive disclosure and two separate 20,000-token context budgets <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 490 364" role="img" aria-label="Architecture diagram of the six Antigravity customization layers feeding into one shared agent harness. At the top, two configuration roots—Workspace (.agents/, AGENTS.md, GEMINI.md) and Personal (~/.gemini/config/)—feed five primitives inside the dark harness container: Rules (always-on, glob, or model-triggered constraints in a 20k-token rules budget), Skills (SKILL.md playbooks loaded on demand or via /name in a 20k-token customization budget), Custom agents (isolated .agents/agents/*.md personas), Lifecycle hooks (6 deterministic JSON stdin/stdout checkpoints in hooks.json), and MCP servers (lazy-by-default stdio or Streamable HTTP tools in mcp_config.json). At the bottom, an orange Plugins bar wraps all five primitives into one versioned, shareable bundle.">
+    <defs>
+     <marker id="ah-dk" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter" font-size="11.5" text-anchor="middle">
+     <!-- Top scopes -->
+     <rect x="8" y="8" width="230" height="50" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.8"/>
+     <text x="123" y="29" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13">Workspace scope (shared in Git)</text>
+     <text x="123" y="46" fill="#10223a" font-size="10.5">.agents/ · AGENTS.md · GEMINI.md</text>
+
+     <rect x="252" y="8" width="230" height="50" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.8"/>
+     <text x="367" y="29" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13">Personal scope (all projects)</text>
+     <text x="367" y="46" fill="#10223a" font-size="10.5">~/.gemini/config/ · ~/.gemini/*.md</text>
+
+     <!-- Arrows down -->
+     <path d="M123 58 V84" stroke="#10223a" stroke-width="1.8" marker-end="url(#ah-dk)"/>
+     <path d="M367 58 V84" stroke="#10223a" stroke-width="1.8" marker-end="url(#ah-dk)"/>
+
+     <!-- Main container -->
+     <rect x="8" y="90" width="474" height="202" rx="16" fill="#10223a"/>
+     <text x="24" y="114" fill="#ffffff" text-anchor="start" font-family="Outfit" font-weight="700" font-size="15">Five customization primitives</text>
+     <text x="466" y="114" fill="#e6eef7" text-anchor="end" font-size="11">loaded across App, CLI &amp; IDEs</text>
+
+     <!-- Row 1 inside container -->
+     <rect x="24" y="128" width="214" height="50" rx="8" fill="#4fb3e8"/>
+     <text x="131" y="149" fill="#10223a" font-weight="700" font-size="12.5">1. Rules</text>
+     <text x="131" y="166" fill="#10223a" font-size="10.5">Constraints · own 20k-token budget</text>
+
+     <rect x="252" y="128" width="214" height="50" rx="8" fill="#e3f3fc"/>
+     <text x="359" y="149" fill="#10223a" font-weight="700" font-size="12.5">2. Skills</text>
+     <text x="359" y="166" fill="#10223a" font-size="10.5">On-demand SKILL.md · /slash cmds</text>
+
+     <!-- Row 2 inside container -->
+     <rect x="24" y="188" width="140" height="50" rx="8" fill="#e3f3fc"/>
+     <text x="94" y="209" fill="#10223a" font-weight="700" font-size="12">3. Custom agents</text>
+     <text x="94" y="226" fill="#10223a" font-size="10">Isolated personas</text>
+
+     <rect x="174" y="188" width="142" height="50" rx="8" fill="#4fb3e8"/>
+     <text x="245" y="209" fill="#10223a" font-weight="700" font-size="12">4. Hooks</text>
+     <text x="245" y="226" fill="#10223a" font-size="10">6 lifecycle events</text>
+
+     <rect x="326" y="188" width="140" height="50" rx="8" fill="#e3f3fc"/>
+     <text x="396" y="209" fill="#10223a" font-weight="700" font-size="12">5. MCP servers</text>
+     <text x="396" y="226" fill="#10223a" font-size="10">Lazy-by-default tools</text>
+
+     <text x="245" y="266" fill="#9fb3c8" font-size="10.5">Skills, agents, workflows &amp; MCP share a second 20k-token budget</text>
+     <text x="245" y="281" fill="#e6eef7" font-size="10.5">Rules &amp; skills re-read before every turn (no restart needed)</text>
+
+     <!-- Bottom arrow -->
+     <path d="M245 304 V292" stroke="#10223a" stroke-width="1.8" marker-end="url(#ah-dk)"/>
+
+     <!-- Plugins bundle bar -->
+     <rect x="8" y="304" width="474" height="52" rx="12" fill="#ff7a1a" stroke="#10223a" stroke-width="1.8"/>
+     <text x="245" y="326" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">6. Plugins (plugin.json) — bundle all five into one unit</text>
+     <text x="245" y="344" fill="#10223a" font-size="10.5">Validate with agy plugin validate · share via Git, folder, or Marketplace</text>
+    </g>
+   </svg>
+   <figcaption>Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-7">[7]</a>. Every component lives in the same directory layout so one repository setup works across surfaces.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>When you customize Google Antigravity, the main design decision is <b>how often the model should pay for the context—and whether you want probabilistic guidance or deterministic code</b> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a>. Rules shape behavior continuously or by file glob; skills load multi-step procedures only when needed; hooks execute shell commands at exact checkpoints in the loop; MCP connects external APIs and databases; and plugins package any combination of them for one-command installation <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a>.</p>
+ <table class="cmp">
+  <thead><tr><th>Primitive</th><th>Standard path</th><th>When it enters context / runs</th><th>Best used for</th></tr></thead>
+  <tbody>
+   <tr><td><b>Rules</b></td><td data-h="Standard path"><code>AGENTS.md</code>, <code>GEMINI.md</code>, <code>.agents/rules/*.md</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a></td><td data-h="When it enters context / runs">Always on, matched by file <code>glob</code>, chosen by <code>model_decision</code>, or explicit <code>@</code>-mention (<code>manual</code>). Own 20,000-token budget <a class="ref" href="#ref-2">[2]</a></td><td data-h="Best used for">Short coding invariants, style rules, architectural boundaries ("Never import <code>internal/</code> across packages") <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td><b>Skills</b></td><td data-h="Standard path"><code>.agents/skills/&lt;name&gt;/SKILL.md</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a></td><td data-h="When it enters context / runs">Name + description indexed every turn (shared 20,000-token customization budget); full body read on demand or via <code>/&lt;skill-name&gt;</code> <a class="ref" href="#ref-3">[3]</a></td><td data-h="Best used for">Multi-step workflows, checklists, and helper scripts ("How to run database migrations") <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a></td></tr>
+   <tr><td><b>Custom agents</b></td><td data-h="Standard path"><code>.agents/agents/&lt;name&gt;.md</code> or <code>&lt;name&gt;/agent.md</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-9">[9]</a></td><td data-h="When it enters context / runs">Metadata indexed in shared customization budget; spawns in an isolated context window via <code>invoke_subagent</code> or as main agent (<code>agy --agent</code>) <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-9">[9]</a></td><td data-h="Best used for">Dedicated reviewers or specialists with restricted tool allowlists and model tiers <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-9">[9]</a></td></tr>
+   <tr><td><b>Hooks</b></td><td data-h="Standard path"><code>.agents/hooks.json</code>, <code>~/.gemini/config/hooks.json</code> <a class="ref" href="#ref-4">[4]</a></td><td data-h="When it enters context / runs">Synchronous shell commands fired at 6 loop events (<code>SessionStart</code>, <code>PreInvocation</code>, <code>PostInvocation</code>, <code>PreToolUse</code>, <code>PostToolUse</code>, <code>Stop</code>) <a class="ref" href="#ref-4">[4]</a></td><td data-h="Best used for">Deterministic gates, argument rewrites, audit logging, post-edit linters, and stop-condition checks <a class="ref" href="#ref-4">[4]</a></td></tr>
+   <tr><td><b>MCP servers</b></td><td data-h="Standard path"><code>.agents/mcp_config.json</code>, <code>~/.gemini/config/mcp_config.json</code> <a class="ref" href="#ref-7">[7]</a></td><td data-h="When it enters context / runs">Lazy-loaded by default (schemas cached on disk, invoked via <code>call_mcp_tool</code>); opt-in <code>"eager": true</code> registers native <code>mcp_&lt;server&gt;_&lt;tool&gt;</code> <a class="ref" href="#ref-7">[7]</a></td><td data-h="Best used for">Live database schemas, SaaS APIs, issue trackers, and interactive MCP Apps UIs <a class="ref" href="#ref-7">[7]</a></td></tr>
+   <tr><td><b>Plugins</b></td><td data-h="Standard path"><code>.agents/plugins/&lt;dir&gt;/</code>, <code>~/.gemini/config/plugins/&lt;dir&gt;/</code> <a class="ref" href="#ref-5">[5]</a></td><td data-h="When it enters context / runs">Loads all bundled skills, rules, agents, hooks, and MCP servers while enabled; validated with <code>agy plugin validate</code> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-6">[6]</a></td><td data-h="Best used for">Distributing versioned team kits or partner integrations via Git, local paths, or Marketplace <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-8">[8]</a></td></tr>
+  </tbody>
+ </table>
+ <div class="callout"><b>Scope &amp; what we checked live.</b> We tested <b>Antigravity CLI 1.5.25</b> on an Apple Silicon Mac (macOS 27.2.1) against throwaway Git repositories to verify upward-walk rule discovery, <code>@[label](path)</code> file inlining, silent discard of camelCase <code>trigger: alwaysOn</code>, one-level scan depth, <code>rules.json</code> / <code>skills.json</code> discovery manifests, <code>PreToolUse</code> hook <code>deny</code> / <code>overwrite</code> / fail-open crash behavior, and <code>agy plugin validate</code> multi-tool warnings <a class="ref" href="#ref-11">[11]</a>. Antigravity App UI panels, IDE extension menus, Marketplace OAuth flows, Remote Agents, <code>manual</code> rule <code>@</code>-mentions, and the 20,000-token eviction threshold are cited from Antigravity's official docs and shipped CLI docs and were not exercised live <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-11">[11]</a>.</div>
+</div></section>
+
+<section class="band alt" id="discovery"><div class="wrap">
+ <h2>Where Antigravity looks—and which customization wins</h2>
+ <p>Before writing a single rule or skill, it helps to know the exact filesystem traversal rules—because most "why didn't my file load?" bugs come from one of three boundaries: <b>upward-only traversal</b>, <b>one-level scan depth</b>, or <b>scope precedence</b> <a class="ref" href="#ref-1">[1]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 342" role="img" aria-label="Filesystem discovery diagram showing how Antigravity scans a repository when started in services/api/. Arrows walk upward from services/api/ to the repository root (the folder containing .git), loading AGENTS.md, GEMINI.md, and .agents/ at each ancestor directory, then stopping at the repo root. Two red-orange warning boxes show what is skipped: subfolders below the workspace (such as services/api/routes/AGENTS.md) are never scanned, and folders nested two levels deep inside .agents/rules/ or .agents/skills/ (such as rules/security/api-keys.md or skills/database/migrate-schema/) are ignored unless explicitly listed in rules.json or skills.json. On the right, Personal scope shows ~/.gemini/config/ plus ~/.gemini/AGENTS.md and GEMINI.md shared across App and CLI, plus CLI-only skill folders ~/.gemini/antigravity-cli/skills/ and ~/.gemini/skills/.">
+   <g font-family="Inter" font-size="11.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Upward-only traversal and one-level scan depth</text>
+
+    <!-- Left: Repo tree -->
+    <rect x="0" y="36" width="468" height="296" rx="12" fill="#10223a"/>
+    <text x="16" y="60" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13">Workspace traversal (CLI started in services/api/)</text>
+
+    <!-- Repo root box -->
+    <rect x="16" y="74" width="436" height="72" rx="8" fill="#4fb3e8"/>
+    <text x="28" y="94" fill="#10223a" font-weight="700" font-size="12">repo-root/  (.git — walk STOPS here)</text>
+    <text x="28" y="112" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">✓ AGENTS.md · GEMINI.md · .agents/rules/style.md</text>
+    <text x="28" y="128" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">✓ .agents/skills/add-endpoint/SKILL.md · .agents/rules.json</text>
+
+    <!-- Upward arrow between sub and root -->
+    <path d="M90 166 V149" stroke="#ffffff" stroke-width="2"/>
+    <polygon points="90,146 85,154 95,154" fill="#ffffff"/>
+    <text x="102" y="161" fill="#e6eef7" font-size="10.5">walks UP to .git root</text>
+
+    <!-- Workspace CWD box -->
+    <rect x="16" y="168" width="436" height="54" rx="8" fill="#e3f3fc"/>
+    <text x="28" y="188" fill="#10223a" font-weight="700" font-size="12">services/api/  (workspace folder / CWD or --add-dir)</text>
+    <text x="28" y="206" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">✓ AGENTS.md · GEMINI.md · .agents/* (1 level deep)</text>
+
+    <!-- Skipped boxes -->
+    <rect x="16" y="236" width="212" height="82" rx="8" fill="#ff7a1a"/>
+    <text x="26" y="255" fill="#10223a" font-weight="700" font-size="11.5">SKIPPED: Subfolders below CWD</text>
+    <text x="26" y="273" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">services/api/routes/AGENTS.md</text>
+    <text x="26" y="290" fill="#10223a" font-size="10.5">Not loaded even when the agent</text>
+    <text x="26" y="305" fill="#10223a" font-size="10.5">reads or edits files in routes/.</text>
+
+    <rect x="240" y="236" width="212" height="82" rx="8" fill="#ff7a1a"/>
+    <text x="250" y="255" fill="#10223a" font-weight="700" font-size="11.5">SKIPPED: 2+ levels deep</text>
+    <text x="250" y="273" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">.agents/rules/sec/keys.md</text>
+    <text x="250" y="288" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">.agents/skills/db/migrate/</text>
+    <text x="250" y="306" fill="#10223a" font-size="10">Add via rules.json / skills.json.</text>
+
+    <!-- Right: Personal + Shared Repo Personal -->
+    <rect x="488" y="36" width="272" height="172" rx="12" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="502" y="59" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">Personal scope (App + CLI + IDE)</text>
+    <text x="502" y="80" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">~/.gemini/AGENTS.md</text>
+    <text x="502" y="96" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">~/.gemini/GEMINI.md</text>
+    <text x="502" y="112" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">~/.gemini/config/</text>
+    <text x="514" y="129" fill="#10223a" font-size="10.5">rules/, skills/, agents/, plugins/,</text>
+    <text x="514" y="144" fill="#10223a" font-size="10.5">hooks.json, mcp_config.json, *.json</text>
+    <rect x="500" y="156" width="248" height="40" rx="6" fill="#10223a"/>
+    <text x="510" y="173" fill="#4fb3e8" font-weight="700" font-size="10.5">Also recognized (legacy folder names):</text>
+    <text x="510" y="188" fill="#e6eef7" font-family="JetBrains Mono,monospace" font-size="10">.agent/ · _agents/ · _agent/</text>
+
+    <rect x="488" y="220" width="272" height="112" rx="12" fill="#10223a"/>
+    <text x="502" y="242" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13">Special overrides</text>
+    <text x="502" y="263" fill="#4fb3e8" font-weight="700" font-size="10.5">CLI-only skill folders (top priority):</text>
+    <text x="502" y="278" fill="#e6eef7" font-family="JetBrains Mono,monospace" font-size="10">~/.gemini/antigravity-cli/skills/</text>
+    <text x="502" y="292" fill="#e6eef7" font-family="JetBrains Mono,monospace" font-size="10">~/.gemini/skills/ (App ignores)</text>
+    <text x="502" y="313" fill="#9fb3c8" font-size="10">Shared repo per-user dir: .gemini/config.json</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, verified for upward walk, subfolder skip, and one-level depth in <code>agy 1.5.25</code> <a class="ref" href="#ref-11">[11]</a>.</figcaption>
+ </figure>
+
+ <p>When two skills or custom agents share the same name, Antigravity picks one using a strict priority stack <a class="ref" href="#ref-1">[1]</a>. Two things never collide: <b>rules are cumulative</b> (Antigravity loads every matching rule it discovers and deduplicates by resolved path), and <b>plugin skills are namespaced</b> as <code>&lt;plugin&gt;:&lt;skill&gt;</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-10">[10]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 298" role="img" aria-label="Precedence stack diagram for same-name skills and custom agents from highest to lowest priority: 1. Antigravity CLI only: ~/.gemini/antigravity-cli/skills/ and ~/.gemini/skills/ (beats everything and ignores manifest exclude lists); 2. Personal folder inside a shared repository configured via .gemini/config.json personal_customization_dir; 3. Workspace .agents/ folders and manifests walking up to repo root; 4. Personal ~/.gemini/config/ folder and personal manifests; 5. Built-in skills and agents. A side note highlights that Rules never override each other (cumulative) and Plugin skills use plugin:skill namespacing.">
+   <g font-family="Inter" font-size="11.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Precedence stack when two skills or custom agents share a name</text>
+
+    <rect x="0" y="34" width="490" height="46" rx="8" fill="#ff7a1a"/>
+    <text x="14" y="53" fill="#10223a" font-weight="700" font-size="12">1. CLI-only skill folders (Antigravity CLI only)</text>
+    <text x="28" y="70" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">~/.gemini/antigravity-cli/skills/ · ~/.gemini/skills/</text>
+
+    <rect x="0" y="86" width="490" height="46" rx="8" fill="#4fb3e8"/>
+    <text x="14" y="105" fill="#10223a" font-weight="700" font-size="12">2. Per-user folder inside a shared repository</text>
+    <text x="28" y="122" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">.gemini/config.json → personal_customization_dir</text>
+
+    <rect x="0" y="138" width="490" height="46" rx="8" fill="#10223a"/>
+    <text x="14" y="157" fill="#ffffff" font-weight="700" font-size="12">3. Workspace .agents/ &amp; discovery manifests</text>
+    <text x="28" y="174" fill="#e6eef7" font-family="JetBrains Mono,monospace" font-size="10">Current folder walking up to .git root</text>
+
+    <rect x="0" y="190" width="490" height="46" rx="8" fill="#e3f3fc" stroke="#10223a" stroke-width="1.3"/>
+    <text x="14" y="209" fill="#10223a" font-weight="700" font-size="12">4. Personal global configuration</text>
+    <text x="28" y="226" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">~/.gemini/config/ &amp; personal manifests</text>
+
+    <rect x="0" y="242" width="490" height="46" rx="8" fill="#e3f3fc" stroke="#10223a" stroke-width="1.3"/>
+    <text x="14" y="261" fill="#10223a" font-weight="700" font-size="12">5. Built-in skills &amp; agents</text>
+    <text x="28" y="278" fill="#10223a" font-size="10.5">Mounted by Antigravity (lowest priority)</text>
+
+    <!-- Right side exceptions -->
+    <rect x="510" y="34" width="250" height="254" rx="12" fill="#10223a"/>
+    <text x="524" y="60" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13.5">Three rules to remember</text>
+    <text x="524" y="92" fill="#4fb3e8" font-weight="700" font-size="11.5">• Rules are cumulative</text>
+    <text x="534" y="110" fill="#e6eef7" font-size="10.5">Every rule loads; none overrides</text>
+    <text x="534" y="125" fill="#e6eef7" font-size="10.5">another (deduped by file path).</text>
+    <text x="524" y="159" fill="#4fb3e8" font-weight="700" font-size="11.5">• Plugin skills are namespaced</text>
+    <text x="534" y="177" fill="#e6eef7" font-size="10.5">Exposed as &lt;plugin&gt;:&lt;skill&gt; so</text>
+    <text x="534" y="192" fill="#e6eef7" font-size="10.5">they do not collide with local ones.</text>
+    <text x="524" y="226" fill="#ff7a1a" font-weight="700" font-size="11.5">• CLI-only skills ignore exclude</text>
+    <text x="534" y="244" fill="#e6eef7" font-size="10.5">Manifest exclude lists cannot</text>
+    <text x="534" y="259" fill="#e6eef7" font-size="10.5">hide skills in tier #1.</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-10">[10]</a>. To share personal skills across both the App and CLI, put them in <code>~/.gemini/config/skills/</code> rather than the CLI-only folders <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+ </figure>
+
+ <h3>Discovery manifests: pulling in nested or shared folders</h3>
+ <p>Because automatic scanning stays one level deep inside <code>.agents/</code>, Antigravity provides four optional JSON discovery manifests—<code>skills.json</code>, <code>rules.json</code>, <code>agents.json</code>, and <code>plugins.json</code>—that <b>add to</b> (never replace) the standard folders <a class="ref" href="#ref-1">[1]</a>. Each manifest supports <code>entries</code> (folders or single items to load), <code>inherits</code> (other manifests of the same type), and a top-level <code>exclude</code> list that hides matching items across every location (except CLI-only skills) <a class="ref" href="#ref-1">[1]</a>. Items in <code>include_only</code> and <code>exclude</code> match exact names or relative paths—wildcards like <code>load-*</code> are not supported, and the public discovery docs note that <code>~</code> is not expanded in manifest paths (use absolute paths for home directories) <a class="ref" href="#ref-1">[1]</a>.</p>
+ <div class="sh"><pre><span class="c">// .agents/skills.json — add a shared team folder and a 2-level-deep skill</span>
+{
+  "inherits": [
+    {
+      "path": "/home/developer/team-config/.agents/skills.json",
+      "include_only": ["fix-lint-errors"]
+    }
+  ],
+  "entries": [
+    {
+      "path": "tools/agent-skills",
+      "exclude": ["load-test"]
+    },
+    {
+      "path": ".agents/skills",
+      "include_only": ["database/migrate-schema"]
+    }
+  ]
+}</pre><button>Copy</button></div>
+ <p>Teams working in a monorepo can also add <code>.gemini/config.json</code> at the repository root with <code>{"personal_customization_dir": "people/{user}"}</code>, replacing <code>{user}</code> from <code>USER</code> (<code>USERNAME</code> on Windows) so each engineer's personal <code>.agents/</code> folder inside the repo takes priority over shared workspace defaults <a class="ref" href="#ref-1">[1]</a>. To inspect what actually loaded, open <b>Settings &gt; Projects &gt; Customizations</b> in the App or run <code>/skills</code>, <code>/agents</code>, <code>/hooks</code>, <code>/mcp</code>, and <code>/plugin</code> in the CLI <a class="ref" href="#ref-1">[1]</a>.</p>
+</div></section>
+
+<section class="band" id="rules"><div class="wrap">
+ <h2>Rules: GEMINI.md, AGENTS.md and .agents/rules</h2>
+ <p>Antigravity supports two complementary rule formats: <b>standalone Markdown files</b> (<code>AGENTS.md</code> and <code>GEMINI.md</code>) for universal always-on project instructions, and <b>modular rule files</b> under <code>.agents/rules/*.md</code> (or global <code>~/.gemini/config/rules/*.md</code>) that control when they activate via YAML frontmatter <a class="ref" href="#ref-2">[2]</a>. Both formats are re-read before every turn, so edits apply on your very next message without restarting <a class="ref" href="#ref-1">[1]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 286" role="img" aria-label="Comparison diagram of Antigravity rule formats and file includes. On the left, Standalone files (AGENTS.md and GEMINI.md in workspace, .agents/, or ~/.gemini/) require no YAML frontmatter and are always_on. In the center, Modular rules (.agents/rules/*.md and ~/.gemini/config/rules/*.md) require YAML frontmatter with one of four snake_case trigger values: always_on, model_decision (with description), glob (with comma-separated globs string), or manual (@-mention in App/IDE only; not supported in CLI). An orange warning notes that missing frontmatter or invalid camelCase triggers like alwaysOn are silently discarded. On the right, File include syntax compares @[label](path), which inlines target file contents and strips YAML frontmatter before the 24 KB check, against @filename, which does not inline content and instead rewrites to a canonical @/workspace/path reference.">
+   <g font-family="Inter" font-size="11.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Standalone vs. modular rules, plus the two @-include syntaxes</text>
+
+    <!-- Col 1: Standalone -->
+    <rect x="0" y="36" width="224" height="240" rx="12" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="14" y="60" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">Standalone rules</text>
+    <text x="14" y="80" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">AGENTS.md / GEMINI.md</text>
+    <text x="14" y="96" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">.agents/AGENTS.md</text>
+    <text x="14" y="112" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">~/.gemini/AGENTS.md</text>
+    <text x="14" y="128" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">~/.gemini/config/GEMINI.md</text>
+    <rect x="14" y="144" width="196" height="54" rx="8" fill="#4fb3e8"/>
+    <text x="24" y="164" fill="#10223a" font-weight="700" font-size="11">No frontmatter needed</text>
+    <text x="24" y="180" fill="#10223a" font-size="10.5">Plain Markdown, continuously</text>
+    <text x="24" y="193" fill="#10223a" font-size="10.5">active (always_on).</text>
+    <text x="14" y="220" fill="#10223a" font-size="10.5">Also loads automatically in</text>
+    <text x="14" y="235" fill="#10223a" font-size="10.5">Remote Agents for attached</text>
+    <text x="14" y="250" fill="#10223a" font-size="10.5">GitHub repos &amp; remote ~/.gemini.</text>
+
+    <!-- Col 2: Modular -->
+    <rect x="238" y="36" width="268" height="240" rx="12" fill="#10223a"/>
+    <text x="252" y="59" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13.5">Modular rules (rules/*.md)</text>
+    <text x="252" y="76" fill="#4fb3e8" font-family="JetBrains Mono,monospace" font-size="10">.agents/rules/*.md</text>
+    <text x="252" y="90" fill="#4fb3e8" font-family="JetBrains Mono,monospace" font-size="10">~/.gemini/config/rules/*.md</text>
+    <text x="252" y="110" fill="#ffffff" font-weight="700" font-size="11">Required YAML frontmatter trigger:</text>
+    <text x="252" y="127" fill="#e6eef7" font-family="JetBrains Mono,monospace" font-size="10">• always_on       (every turn)</text>
+    <text x="252" y="143" fill="#e6eef7" font-family="JetBrains Mono,monospace" font-size="10">• model_decision  (+ description)</text>
+    <text x="252" y="159" fill="#e6eef7" font-family="JetBrains Mono,monospace" font-size="10">• glob            (+ globs: "a, b")</text>
+    <text x="252" y="175" fill="#e6eef7" font-family="JetBrains Mono,monospace" font-size="10">• manual          (@-mention; no CLI)</text>
+
+    <rect x="252" y="190" width="240" height="74" rx="8" fill="#ff7a1a"/>
+    <text x="262" y="209" fill="#10223a" font-weight="700" font-size="11.5">Watch out: silent discard!</text>
+    <text x="262" y="226" fill="#10223a" font-size="10.5">Omitting frontmatter or using camelCase</text>
+    <text x="262" y="241" fill="#10223a" font-size="10.5">(alwaysOn, modelDecision) silently</text>
+    <text x="262" y="256" fill="#10223a" font-size="10.5">drops the file with no error.</text>
+
+    <!-- Col 3: @ includes -->
+    <rect x="520" y="36" width="240" height="240" rx="12" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="534" y="60" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">Two @-include syntaxes</text>
+
+    <rect x="534" y="74" width="212" height="90" rx="8" fill="#10223a"/>
+    <text x="544" y="93" fill="#4fb3e8" font-family="JetBrains Mono,monospace" font-weight="700" font-size="11">@[label](path)</text>
+    <text x="544" y="111" fill="#ffffff" font-size="10.5">Inlines full file text before size</text>
+    <text x="544" y="126" fill="#ffffff" font-size="10.5">checks &amp; strips YAML frontmatter.</text>
+    <text x="544" y="146" fill="#9fb3c8" font-size="9.8">Relative to rule file; ~/ supported.</text>
+
+    <rect x="534" y="174" width="212" height="88" rx="8" fill="#4fb3e8"/>
+    <text x="544" y="193" fill="#10223a" font-family="JetBrains Mono,monospace" font-weight="700" font-size="11">@filename</text>
+    <text x="544" y="211" fill="#10223a" font-size="10.5">Does NOT inline file text.</text>
+    <text x="544" y="226" fill="#10223a" font-size="10.5">Rewrites to canonical absolute</text>
+    <text x="544" y="241" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">@/workspace/path</text>
+    <text x="544" y="255" fill="#10223a" font-size="10">so agent can read on demand.</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, verified live for <code>@[label](path)</code> frontmatter-stripped inlining and silent discard of <code>trigger: alwaysOn</code> in <code>agy 1.5.25</code> <a class="ref" href="#ref-11">[11]</a>.</figcaption>
+ </figure>
+
+ <table class="cmp">
+  <thead><tr><th><code>trigger</code> value</th><th>Required frontmatter</th><th>How Antigravity loads it</th><th>Surface note</th></tr></thead>
+  <tbody>
+   <tr><td><code>always_on</code></td><td data-h="Required frontmatter"><code>trigger</code> (<code>description</code> recommended as fallback if demoted) <a class="ref" href="#ref-2">[2]</a></td><td data-h="How Antigravity loads it">Full body injected on every turn; prefer standalone <code>AGENTS.md</code> when no frontmatter is needed <a class="ref" href="#ref-2">[2]</a></td><td data-h="Surface note">All surfaces <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td><code>model_decision</code></td><td data-h="Required frontmatter"><code>trigger</code> + <code>description</code> <a class="ref" href="#ref-2">[2]</a></td><td data-h="How Antigravity loads it">Only path + <code>description</code> injected upfront; agent reads the full rule on demand when the task matches <a class="ref" href="#ref-2">[2]</a></td><td data-h="Surface note">Best for domain-specific rules (SQL migrations, IAM) <a class="ref" href="#ref-2">[2]</a></td></tr>
+   <tr><td><code>glob</code></td><td data-h="Required frontmatter"><code>trigger</code> + <code>globs</code> (or singular <code>glob</code>) <a class="ref" href="#ref-2">[2]</a></td><td data-h="How Antigravity loads it">Comma-separated string (e.g., <code>"*.ts, *.tsx"</code>, quoted so YAML does not treat <code>*</code> as an anchor); activates when matching files are touched <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-6">[6]</a></td><td data-h="Surface note">Not a YAML array—must be a comma-separated string <a class="ref" href="#ref-6">[6]</a></td></tr>
+   <tr><td><code>manual</code></td><td data-h="Required frontmatter"><code>trigger</code> <a class="ref" href="#ref-2">[2]</a></td><td data-h="How Antigravity loads it">Never loads automatically; injected only when explicitly <code>@</code>-mentioned in your message <a class="ref" href="#ref-2">[2]</a></td><td data-h="Surface note">Antigravity CLI does <b>not</b> support rule <code>@</code>-mentions <a class="ref" href="#ref-2">[2]</a></td></tr>
+  </tbody>
+ </table>
+
+ <h3>Two separate 20,000-token context budgets</h3>
+ <p>A subtle architectural detail in Antigravity is that <b>rules do not compete with skills and MCP tools for the same startup budget</b> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-10">[10]</a>. Antigravity enforces two separate 20,000-token ceilings—each with its own graceful degradation policy—so a bulky plugin catalog will not evict your coding rules, and large <code>AGENTS.md</code> files will not wipe out your skill index <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 228" role="img" aria-label="Dual budget diagram comparing Antigravity's two independent 20,000-token budgets. Left side: Rules Budget (20,000 tokens, defaultRulesBudget) covering global and always_on rules, with a 24 KB (24,000-byte) per-file truncation cap after expanding @[label](path) includes; when over 20,000 tokens, Antigravity demotes the largest rules from inline text to lightweight path-and-description pointers so the agent can read them on demand; built-in plugin rules are exempt. Right side: Customization Budget (20,000 tokens) shared by active skills (name, path, description), custom subagents, workflows, and MCP tools; when over 20,000 tokens, Antigravity evicts the largest items first, reducing evicted skills to name-only entries without descriptions.">
+   <g font-family="Inter" font-size="11.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Two isolated 20,000-token budgets protect your context window</text>
+
+    <!-- Bucket 1: Rules -->
+    <rect x="0" y="36" width="368" height="184" rx="12" fill="#10223a"/>
+    <text x="16" y="60" fill="#4fb3e8" font-family="Outfit" font-weight="700" font-size="13">Bucket A · Rules budget (20,000 tokens)</text>
+    <text x="16" y="81" fill="#e6eef7" font-size="11">Applies to: global &amp; always_on rules</text>
+    <text x="16" y="99" fill="#e6eef7" font-size="11">Per-file cap: 24 KB (24,000 bytes) after @[label](path)</text>
+    <text x="16" y="114" fill="#9fb3c8" font-size="10.5">expansion; truncated on line boundaries if over cap.</text>
+
+    <rect x="16" y="128" width="336" height="52" rx="8" fill="#4fb3e8"/>
+    <text x="26" y="148" fill="#10223a" font-weight="700" font-size="11">When total exceeds 20,000 tokens:</text>
+    <text x="26" y="166" fill="#10223a" font-size="10.2">Largest files demote to pointers: - &lt;path&gt;: &lt;description&gt;</text>
+
+    <text x="16" y="204" fill="#9fb3c8" font-size="10">Exempt: built-in plugin rules always stay inlined in full.</text>
+
+    <!-- Bucket 2: Customizations -->
+    <rect x="392" y="36" width="368" height="184" rx="12" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="408" y="60" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13">Bucket B · Customization budget (20,000 tokens)</text>
+    <text x="408" y="81" fill="#10223a" font-size="11">Shared by: skills + custom subagents + workflows + MCP</text>
+    <text x="408" y="99" fill="#10223a" font-size="11">Each skill counts its name, path, and description on</text>
+    <text x="408" y="114" fill="#10223a" font-size="10.5">every turn (full SKILL.md body loads on demand).</text>
+
+    <rect x="408" y="128" width="336" height="52" rx="8" fill="#ff7a1a"/>
+    <text x="418" y="148" fill="#10223a" font-weight="700" font-size="11">When total exceeds 20,000 tokens:</text>
+    <text x="418" y="166" fill="#10223a" font-size="10.2">Largest items evict first → skills shrink to name-only.</text>
+
+    <text x="408" y="204" fill="#10223a" font-size="10">Tip: keep skill descriptions short so they are not evicted first.</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-10">[10]</a>. Separate budgets mean verbose MCP tools cannot crowd out <code>AGENTS.md</code>, and vice versa.</figcaption>
+ </figure>
+</div></section>
+
+<section class="band alt" id="skills"><div class="wrap">
+ <h2>Skills: progressive disclosure and slash commands</h2>
+ <p>Skills follow the open <a href="https://agentskills.io/specification">Agent Skills specification</a>: each skill is a directory inside <code>.agents/skills/&lt;skill-name&gt;/</code> (or <code>~/.gemini/config/skills/&lt;skill-name&gt;/</code>) containing a required <code>SKILL.md</code> with YAML frontmatter plus optional <code>references/</code>, <code>scripts/</code>, <code>examples/</code>, and <code>resources/</code> folders <a class="ref" href="#ref-3">[3]</a>. Every discovered skill is automatically exposed as a manual <code>/&lt;skill-name&gt;</code> slash command in both the App and the CLI (run <code>/skills reload</code> in an active CLI session after adding or editing a skill) <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a>.</p>
+
+ <figure class="diag">
+  <div class="bar"><b>Progressive disclosure: how a skill loads without bloating startup context</b><button class="btn" data-copy="m1">Copy Mermaid</button></div>
+  <div class="mm">
+   <pre class="mermaid" id="m1">flowchart LR
+    A["Session turn starts
+(Discovery)"] -->|"name + description
+indexed in prompt"| B{"Task matches
+or user types /name?"}
+    B -->|"No"| C["Full SKILL.md never read
+(zero body token cost)"]
+    B -->|"Yes
+(Activation)"| D["Agent reads SKILL.md
+(up to 800 lines / 45 KiB per read)"]
+    D -->|"Needs deep docs"| E["Reads references/*.md
+on demand"]
+    D -->|"Needs automation"| F["Runs scripts/*
+as black-box CLI"]</pre>
+  </div>
+  <figcaption class="cap">Source: <a class="ref" href="#ref-3">[3]</a>. Keep <code>SKILL.md</code> concise and move bulky lookup tables into <code>references/</code> or executable helpers into <code>scripts/</code> so activation finishes in one file read <a class="ref" href="#ref-3">[3]</a>.</figcaption>
+ </figure>
+
+ <div class="two">
+  <div class="card">
+   <span class="tag rec">Frontmatter &amp; negative triggers</span>
+   <h3>Preventing over-triggering</h3>
+   <p><code>SKILL.md</code> requires <code>description</code>; <code>name</code> defaults to the folder name in standalone skills (and is required to match the folder name in plugins) <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-6">[6]</a>. Add <code>disable-model-invocation: true</code> when a skill should run only via explicit <code>/&lt;name&gt;</code> <a class="ref" href="#ref-6">[6]</a>. For autonomous skills with overlapping vocabulary, add a brief negative trigger ("Don't use for...") naming the right sibling skill <a class="ref" href="#ref-3">[3]</a>:</p>
+   <div class="sh"><pre>---
+name: database-migrations
+description: &gt;-
+  Creates, validates, and applies PostgreSQL
+  migrations with Prisma. Use for schema changes.
+  Don't use for ad-hoc read queries or seed data
+  (use database-query instead).
+---</pre><button>Copy</button></div>
+  </div>
+  <div class="card">
+   <span class="tag">Runtime limits</span>
+   <h3>Size ceilings to design around</h3>
+   <p>Antigravity enforces three concrete thresholds alongside the Agent Skills spec guidelines (<code>name</code> ≤ 64 chars, <code>description</code> ≤ 1,024 chars, body under 500 lines) <a class="ref" href="#ref-3">[3]</a>:</p>
+   <ul>
+    <li><b>800 lines or 45 KiB (<code>46,080</code> bytes)</b> per file read when activated on demand—longer files require extra read calls <a class="ref" href="#ref-3">[3]</a>.</li>
+    <li><b>24 KB (<code>24,000</code> bytes)</b> preloaded body cap—when Antigravity inlines a skill directly, it truncates from the bottom (and <code>agy plugin validate</code> warns over 24 KB) <a class="ref" href="#ref-3">[3]</a>.</li>
+    <li><b>20,000 tokens</b> shared customization budget across skills, subagents, workflows, and MCP tools <a class="ref" href="#ref-3">[3]</a>.</li>
+   </ul>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="hooks"><div class="wrap">
+ <h2>Hooks: deterministic checkpoints in the agent loop</h2>
+ <p>Rules and skills persuade the model; <b>hooks execute deterministic shell commands</b> at six exact points in Antigravity's execution loop <a class="ref" href="#ref-4">[4]</a>. Hooks live in <code>.agents/hooks.json</code> (workspace), <code>~/.gemini/config/hooks.json</code> (global), or <code>&lt;plugin-root&gt;/hooks.json</code> (plugin)—hooks placed inside <code>~/.gemini/antigravity-cli/settings.json</code> are <b>not</b> loaded <a class="ref" href="#ref-4">[4]</a>. Each hook runs synchronously via <code>sh -c</code> (Unix) or <code>cmd /c</code> (Windows) with its working directory set to the folder containing <code>hooks.json</code>, receiving camelCase JSON on <code>stdin</code> and returning JSON on <code>stdout</code> (default timeout: 30 seconds; only <code>"type": "command"</code> is supported) <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-10">[10]</a>.</p>
+
+ <figure class="diag">
+  <div class="bar"><b>Where all six lifecycle hooks fire in Antigravity's agent loop</b><button class="btn" data-copy="m2">Copy Mermaid</button></div>
+  <div class="mm">
+   <pre class="mermaid" id="m2">flowchart TD
+    S["1. SessionStart
+(once per session; flat array)
+→ injectSteps"] --> PI["2. PreInvocation
+(before model call; flat array)
+→ injectSteps / terminate"]
+    PI -->|"Proceed"| M["Model invocation"]
+    PI -.->|"terminationBehavior: terminate"| END["Turn ends"]
+    M --> PO["3. PostInvocation
+(after model call; flat array)
+→ injectSteps / force_continue / terminate"]
+    PO -->|"Model called a tool"| PT["4. PreToolUse
+(matcher regex on tool name)
+→ allow / auto_approve / deny /
+ask / force_ask / overwrite"]
+    PT -->|"Blocked (deny)"| M
+    PT -->|"Allowed (or rewritten)"| T["Tool executes"]
+    T --> POT["5. PostToolUse
+(matcher regex on tool name)
+→ audit / log / overwriteResult"]
+    POT --> PI
+    PO -->|"No tool call"| ST["6. Stop
+(loop ending; flat array)
+→ check continuationActive"]
+    ST -->|"decision: continue"| PI
+    ST -->|"Other / empty {}"| END</pre>
+  </div>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-10">[10]</a>. <code>PreToolUse</code> and <code>PostToolUse</code> wrap handlers in <code>{"matcher": "...", "hooks": [...]}</code>; the other four events take a flat list of handler objects directly <a class="ref" href="#ref-4">[4]</a>.</figcaption>
+ </figure>
+
+ <table class="cmp">
+  <thead><tr><th>Event</th><th>Structure &amp; matcher</th><th>Key <code>stdin</code> fields (plus common metadata)</th><th>Key <code>stdout</code> response fields</th></tr></thead>
+  <tbody>
+   <tr><td><code>SessionStart</code></td><td data-h="Structure &amp; matcher">Flat handler list (matcher ignored) <a class="ref" href="#ref-4">[4]</a></td><td data-h="Key stdin fields"><code>conversationId</code>, <code>workspacePaths</code>, <code>transcriptPath</code>, <code>artifactDirectoryPath</code>, <code>modelName</code>, <code>lastUserInput</code>, <code>hookEventName</code>, <code>cwd</code> <a class="ref" href="#ref-4">[4]</a></td><td data-h="Key stdout response"><code>injectSteps</code> (e.g., <code>systemMessage</code>, <code>userMessage</code>, <code>errorMessage</code>) <a class="ref" href="#ref-4">[4]</a></td></tr>
+   <tr><td><code>PreInvocation</code></td><td data-h="Structure &amp; matcher">Flat handler list <a class="ref" href="#ref-4">[4]</a></td><td data-h="Key stdin fields"><code>invocationNum</code> (0-indexed), <code>initialNumSteps</code> <a class="ref" href="#ref-4">[4]</a></td><td data-h="Key stdout response"><code>injectSteps</code> (persist across turns—avoid repeating every turn) and <code>terminationBehavior: "terminate"</code> <a class="ref" href="#ref-4">[4]</a></td></tr>
+   <tr><td><code>PostInvocation</code></td><td data-h="Structure &amp; matcher">Flat handler list <a class="ref" href="#ref-4">[4]</a></td><td data-h="Key stdin fields">Same as <code>PreInvocation</code> <a class="ref" href="#ref-4">[4]</a></td><td data-h="Key stdout response"><code>injectSteps</code> and <code>terminationBehavior</code> (<code>"force_continue"</code> or <code>"terminate"</code>) <a class="ref" href="#ref-4">[4]</a></td></tr>
+   <tr><td><code>PreToolUse</code></td><td data-h="Structure &amp; matcher">Grouped <code>matcher</code> regex on verbatim tool names (<code>run_command</code>, <code>edit_file|write_file</code>, <code>call_mcp_tool|mcp_.*</code>; legacy names like <code>view_file</code> do not match) <a class="ref" href="#ref-4">[4]</a></td><td data-h="Key stdin fields"><code>toolCall</code> (<code>id</code>, <code>name</code>, <code>args</code>), <code>stepIdx</code> <a class="ref" href="#ref-4">[4]</a></td><td data-h="Key stdout response"><code>decision</code> (<code>allow</code>, <code>auto_approve</code>, <code>deny</code>, <code>ask</code>, <code>force_ask</code>, <code>deny_unless_prior_grant</code>), <code>reason</code>, shallow top-level <code>overwrite</code> of <code>args</code>, <code>permissionOverrides</code> <a class="ref" href="#ref-4">[4]</a></td></tr>
+   <tr><td><code>PostToolUse</code></td><td data-h="Structure &amp; matcher">Grouped <code>matcher</code> regex on tool name <a class="ref" href="#ref-4">[4]</a></td><td data-h="Key stdin fields"><code>toolCall</code>, <code>stepIdx</code>, <code>error</code> (does not receive raw tool output) <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-6">[6]</a></td><td data-h="Key stdout response"><code>{}</code> in public docs; CLI <code>1.5.25</code> built-in docs also document <code>overwriteResult</code> to replace/redact the returned string <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-10">[10]</a></td></tr>
+   <tr><td><code>Stop</code></td><td data-h="Structure &amp; matcher">Flat handler list <a class="ref" href="#ref-4">[4]</a></td><td data-h="Key stdin fields"><code>executionNum</code>, <code>terminationReason</code> (e.g. <code>NO_TOOL_CALL</code>), <code>fullyIdle</code>, <code>continuationActive</code> <a class="ref" href="#ref-4">[4]</a></td><td data-h="Key stdout response"><code>{"decision": "continue", "reason": "..."}</code> to keep the loop going—check <code>continuationActive</code> to avoid infinite loops <a class="ref" href="#ref-4">[4]</a></td></tr>
+  </tbody>
+ </table>
+
+ <div class="callout"><b>Critical security caveat: user &amp; workspace hooks fail open.</b> If a command in <code>.agents/hooks.json</code> or <code>~/.gemini/config/hooks.json</code> crashes, exits non-zero, times out, or prints invalid JSON, Antigravity logs the error and <b>allows the tool call to proceed</b> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-10">[10]</a>. Unlike Claude Code (where exit code <code>2</code> blocks), an Antigravity <code>PreToolUse</code> hook must exit <code>0</code> and print <code>{"decision": "deny", "reason": "..."}</code> on <code>stdout</code> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-10">[10]</a>. Organization-required <code>PreToolUse</code> hooks, sandbox host-execution refusals, and MCP/SDK policy hooks remain <b>fail-closed</b>—so always treat Antigravity's built-in permission rules and OS terminal sandbox as your primary security boundary, not a local hook script <a class="ref" href="#ref-10">[10]</a>.</div>
+
+ <div class="sh"><pre><span class="c">// .agents/hooks.json — guard run_command and verify before Stop</span>
+{
+  "team-guard": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          { "type": "command", "command": "python3 ./scripts/check-cmd.py", "timeout": 10 }
+        ]
+      }
+    ],
+    "Stop": [
+      { "type": "command", "command": "python3 ./scripts/check-tests.py", "timeout": 15 }
+    ]
+  }
+}</pre><button>Copy</button></div>
+</div></section>
+
+<section class="band alt" id="mcp-and-agents"><div class="wrap">
+ <h2>MCP servers and custom agents</h2>
+ <p>Two more primitives share the <code>.agents/</code> and <code>~/.gemini/config/</code> directories—and both plug directly into Antigravity's plugin system <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a>:</p>
+ <div class="two">
+  <div class="card">
+   <span class="tag rec">MCP · mcp_config.json</span>
+   <h3>Lazy-by-default tools &amp; Streamable HTTP</h3>
+   <p>Configure servers in <code>~/.gemini/config/mcp_config.json</code> (global), <code>.agents/mcp_config.json</code> (workspace), or <code>&lt;plugin&gt;/mcp_config.json</code>, or manage them with <code>agy mcp add|list|enable|disable|remove</code> and <code>/mcp</code> <a class="ref" href="#ref-7">[7]</a>.</p>
+   <ul>
+    <li><b>Two transports only:</b> local <code>stdio</code> (<code>command</code>, <code>args</code>, <code>env</code>, <code>cwd</code>) and remote <b>Streamable HTTP</b> (<code>serverUrl</code> or <code>url</code>). Legacy HTTP+SSE (<code>sseUrl</code> / <code>httpUrl</code>) is unsupported <a class="ref" href="#ref-7">[7]</a>.</li>
+    <li><b>Lazy vs. eager loading:</b> By default, Antigravity caches each tool's JSON schema to <code>&lt;app-data-dir&gt;/mcp/&lt;server&gt;/&lt;tool&gt;.json</code>, lists only tool names in the prompt, and invokes them via <code>call_mcp_tool</code>. Set <code>"tools": {"&lt;tool&gt;": {"eager": true}}</code> to register high-frequency tools directly as <code>mcp_&lt;server&gt;_&lt;tool&gt;</code> <a class="ref" href="#ref-7">[7]</a>.</li>
+    <li><b>Auth, timeouts &amp; permissions:</b> Defaults to 300 s connect / 180 s per call (override via <code>timeoutSeconds</code>; <code>-1</code> disables) <a class="ref" href="#ref-7">[7]</a>. Supports custom <code>headers</code>, <code>authProviderType: "google_credentials"</code> (ADC on trusted Google/local domains), and OAuth 2.0 PKCE with Client ID Metadata Documents (<code>https://antigravity.google/oauth/client-metadata.json</code> on local surfaces) or RFC 7591 Dynamic Client Registration <a class="ref" href="#ref-7">[7]</a>. Unconfigured MCP tools default to <b>Ask</b> and are controlled via <code>mcp(server/tool)</code> rules <a class="ref" href="#ref-7">[7]</a>.</li>
+   </ul>
+  </div>
+  <div class="card">
+   <span class="tag">Custom agents · agents/*.md</span>
+   <h3>Isolated personas &amp; subagents</h3>
+   <p>Define reusable agents in <code>.agents/agents/&lt;name&gt;.md</code> (or <code>&lt;name&gt;/agent.md</code>) and <code>~/.gemini/config/agents/</code>—or run them from plugins via <code>agy agents</code> and <code>agy --agent &lt;name&gt;</code> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-9">[9]</a>.</p>
+   <ul>
+    <li><b>Dual roles:</b> YAML frontmatter sets <code>mainAgent</code> (selectable as primary session agent) and <code>subagent</code> (spawned in the background via <code>invoke_subagent</code> with an isolated context window, inheriting parent permissions and sandbox up to a 10-level nesting limit) <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-9">[9]</a>.</li>
+    <li><b>Least-privilege scoping:</b> Restrict <code>tools</code> (omitting file-edit and shell tools creates a read-only auditor), pick a <code>model</code> tier (<code>inherit</code>, <code>flash_lite</code>, <code>flash</code>, <code>pro</code>), set <code>commandExecutionPolicy</code> (<code>off</code>, <code>auto</code>, <code>eager</code>, <code>sandbox</code>), and control <code>inheritMcp</code> / <code>inheritCustomizations</code> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-9">[9]</a>.</li>
+    <li><b>Watch out:</b> Antigravity's docs note a known issue where a misspelled tool name in <code>tools</code> can hang the subagent—double-check exact active tool names like <code>read_file</code> and <code>run_command</code> <a class="ref" href="#ref-9">[9]</a>.</li>
+   </ul>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="plugins"><div class="wrap">
+ <h2>Plugins: packaging everything into one installable unit</h2>
+ <p>Once a team setup grows past a couple of Markdown files—combining domain rules, skills, a custom reviewer agent, a <code>PreToolUse</code> hook, and an MCP server—copy-pasting files into every repository stops scaling. An Antigravity <b>plugin</b> wraps all five primitives into one versioned directory marked by <code>plugin.json</code> (or <code>.antigravity-plugin/plugin.json</code> for multi-tool repos that also ship <code>.claude-plugin/</code> or <code>.cursor-plugin/</code>) <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-6">[6]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 302" role="img" aria-label="Anatomy of an Antigravity plugin folder showing required manifest plugin.json (or .antigravity-plugin/plugin.json for multi-tool repos) alongside optional README.md, assets/logo.svg, skills/name/SKILL.md, rules/AGENTS.md or rules/rule.md, agents/name.md, hooks.json (must be at plugin root for native plugins), mcp_config.json, and scripts/. On the right, Path variables and scoping show how ${PLUGIN_ROOT}, ${PLUGIN_DATA}, and ${VARIABLE_NAME} expand in mcp_config.json (while hooks.json runs with cwd at plugin root and uses relative paths like ./scripts/policy.mjs), how skills namespace as plugin:skill and MCP servers as plugin_server, and how ~/.gemini/config/config.json stores user enable/disable choices outside the plugin folder so preferences survive updates.">
+   <g font-family="Inter" font-size="11.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Inside an Antigravity plugin bundle</text>
+
+    <!-- Left: Tree -->
+    <rect x="0" y="36" width="404" height="258" rx="12" fill="#10223a"/>
+    <text x="14" y="60" fill="#4fb3e8" font-family="JetBrains Mono,monospace" font-weight="700" font-size="12.5">my-team-kit/</text>
+    <text x="14" y="82" fill="#ffffff" font-family="JetBrains Mono,monospace" font-size="10">├── plugin.json</text>
+    <text x="192" y="82" fill="#9fb3c8" font-size="9.8">required (or .antigravity-plugin/)</text>
+    <text x="14" y="102" fill="#e6eef7" font-family="JetBrains Mono,monospace" font-size="10">├── README.md</text>
+    <text x="192" y="102" fill="#9fb3c8" font-size="9.8">shown in Marketplace detail view</text>
+    <text x="14" y="122" fill="#e6eef7" font-family="JetBrains Mono,monospace" font-size="10">├── assets/logo.svg</text>
+    <text x="192" y="122" fill="#9fb3c8" font-size="9.8">1:1 icon (≥128px, light &amp; dark)</text>
+    <text x="14" y="142" fill="#4fb3e8" font-family="JetBrains Mono,monospace" font-size="10">├── skills/&lt;name&gt;/SKILL.md</text>
+    <text x="192" y="142" fill="#e6eef7" font-size="9.8">frontmatter name = dir name</text>
+    <text x="14" y="162" fill="#4fb3e8" font-family="JetBrains Mono,monospace" font-size="10">├── rules/AGENTS.md</text>
+    <text x="192" y="162" fill="#e6eef7" font-size="9.8">or rules/*.md (root AGENTS ignored)</text>
+    <text x="14" y="182" fill="#4fb3e8" font-family="JetBrains Mono,monospace" font-size="10">├── agents/&lt;name&gt;.md</text>
+    <text x="192" y="182" fill="#e6eef7" font-size="9.8">custom agents / subagents</text>
+    <text x="14" y="202" fill="#4fb3e8" font-family="JetBrains Mono,monospace" font-size="10">├── hooks.json</text>
+    <text x="192" y="202" fill="#e6eef7" font-size="9.8">MUST sit at plugin root (cwd = root)</text>
+    <text x="14" y="222" fill="#4fb3e8" font-family="JetBrains Mono,monospace" font-size="10">├── mcp_config.json</text>
+    <text x="192" y="222" fill="#e6eef7" font-size="9.8">servers, OAuth, or user variables</text>
+    <text x="14" y="242" fill="#e6eef7" font-family="JetBrains Mono,monospace" font-size="10">└── scripts/</text>
+    <text x="192" y="242" fill="#9fb3c8" font-size="9.8">helpers (0755 in Marketplace zip)</text>
+    <rect x="14" y="256" width="376" height="26" rx="6" fill="#ff7a1a"/>
+    <text x="24" y="273" fill="#10223a" font-weight="700" font-size="9.8">Installed to ~/.gemini/config/plugins/&lt;name&gt;/ (read-only)</text>
+
+    <!-- Right: Variables, Namespacing, State -->
+    <rect x="418" y="36" width="342" height="122" rx="12" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="430" y="59" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13">Path variables &amp; namespacing</text>
+    <text x="430" y="79" fill="#10223a" font-size="10">• <tspan font-weight="700">mcp_config.json</tspan> expands <tspan font-family="JetBrains Mono,monospace" font-size="9.5">${PLUGIN_ROOT}</tspan>,</text>
+    <text x="440" y="94" fill="#10223a" font-size="10"><tspan font-family="JetBrains Mono,monospace" font-size="9.5">${PLUGIN_DATA}</tspan> (writable cache), &amp; <tspan font-family="JetBrains Mono,monospace" font-size="9.5">${VAR}</tspan>.</text>
+    <text x="430" y="113" fill="#10223a" font-size="10">• <tspan font-weight="700">hooks.json</tspan> runs at plugin root (relative paths;</text>
+    <text x="440" y="128" fill="#10223a" font-size="10">env gets <tspan font-family="JetBrains Mono,monospace" font-size="9.5">PLUGIN_ROOT</tspan> &amp; <tspan font-family="JetBrains Mono,monospace" font-size="9.5">PLUGIN_DATA</tspan>).</text>
+    <text x="430" y="147" fill="#10223a" font-size="10">• Namespaces: <tspan font-family="JetBrains Mono,monospace" font-size="9.5">&lt;plugin&gt;:&lt;skill&gt;</tspan> &amp; <tspan font-family="JetBrains Mono,monospace" font-size="9.5">&lt;plugin&gt;_&lt;srv&gt;</tspan>.</text>
+
+    <rect x="418" y="170" width="342" height="124" rx="12" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="430" y="193" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13">Enable/disable &amp; credential rules</text>
+    <text x="430" y="213" fill="#10223a" font-size="10">• User toggle lives in <tspan font-family="JetBrains Mono,monospace" font-size="9.5">~/.gemini/config/config.json</tspan></text>
+    <text x="440" y="228" fill="#10223a" font-size="10">under <tspan font-family="JetBrains Mono,monospace" font-size="9.5">plugins.&lt;dir&gt;.enabled</tspan>—survives updates.</text>
+    <text x="430" y="247" fill="#10223a" font-size="10">• MCP <tspan font-family="JetBrains Mono,monospace" font-size="9.5">variables</tspan> → installs <tspan font-weight="700">disabled</tspan> until</text>
+    <text x="440" y="262" fill="#10223a" font-size="10">configured in <tspan font-family="JetBrains Mono,monospace" font-size="9.5">/plugin</tspan> or App UI.</text>
+    <text x="430" y="281" fill="#10223a" font-size="10">• OAuth-only MCP → installs <tspan font-weight="700">enabled</tspan> (browser auth).</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-10">[10]</a>. Note that root <code>AGENTS.md</code> inside a plugin repo is ignored so contributor docs do not leak into end-user sessions—put plugin rules in <code>rules/AGENTS.md</code> <a class="ref" href="#ref-6">[6]</a>.</figcaption>
+ </figure>
+
+ <figure class="diag">
+  <div class="bar"><b>Authoring, validating, installing, and importing plugins</b><button class="btn" data-copy="m3">Copy Mermaid</button></div>
+  <div class="mm">
+   <pre class="mermaid" id="m3">flowchart LR
+    A["Author plugin folder
+(plugin.json + components)"] --> B["agy plugin validate
+(--strict / --json)"]
+    B -->|"Errors"| A
+    B -->|"Passes
+(or multi-tool warnings filtered)"| C{"How to distribute?"}
+    C -->|"1 repo only"| D["Commit under
+.agents/plugins/"]
+    C -->|"GitHub / local path"| E["agy plugin install
+&lt;url-or-path&gt;"]
+    C -->|"Official / Partner
+Marketplace"| F["App Marketplace UI or
+agy plugin install name@mp"]
+    G["Existing Claude Code or
+Gemini CLI extensions"] -->|"agy plugin import
+claude / gemini"| H["Stages hooks/hooks.json
+into root hooks.json"]
+    E --> I["~/.gemini/config/plugins/
+(auto-synced across App &amp; CLI)"]
+    F --> I
+    H --> I</pre>
+  </div>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-10">[10]</a>. Native plugins must place <code>hooks.json</code> directly at the plugin root; automatic staging from <code>hooks/hooks.json</code> runs only during <code>agy plugin import</code> of Claude Code or Gemini CLI extensions <a class="ref" href="#ref-10">[10]</a>.</figcaption>
+ </figure>
+
+ <p>In multi-tool repositories that share files with Claude Code or Cursor, <code>agy plugin validate</code> intentionally emits warnings for files Antigravity ignores or shadows (<code>.mcp.json</code>, <code>mcp.json</code>, root <code>AGENTS.md</code>, or a root <code>plugin.json</code> shadowed by <code>.antigravity-plugin/plugin.json</code>) <a class="ref" href="#ref-6">[6]</a>. In CI, either run <code>agy plugin validate</code> without <code>--strict</code> (which exits non-zero only on errors) or parse <code>agy plugin validate --json</code> with <code>jq</code> to ignore only those known multi-tool files while failing on real errors and other warnings <a class="ref" href="#ref-6">[6]</a>. Plugins installed in the Antigravity App sync automatically with the CLI's <code>/plugin</code> <b>Installed</b> tab, and curated Google (<code>antigravity-plugins-official</code>) and partner (<code>antigravity-plugins-partners</code>) Marketplace plugins can also be enabled in Remote Agents when they use hosted HTTPS MCP servers instead of local <code>stdio</code> binaries <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-8">[8]</a>.</p>
+</div></section>
+
+<section class="band alt" id="live-checks"><div class="wrap">
+ <h2>What we checked live in Antigravity CLI 1.5.25</h2>
+ <p>To confirm that the filesystem rules, manifests, hooks, and validator match reality, we ran four experiments in throwaway Git repositories under <code>/tmp/agy-custom-lab</code> with <b>Antigravity CLI 1.5.25</b> on an Apple Silicon Mac (macOS 27.2.1), without touching our personal <code>~/.gemini/config/</code> <a class="ref" href="#ref-11">[11]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 760 364" role="img" aria-label="Live verification scoreboard for four tests run in Antigravity CLI 1.5.25 on Apple Silicon macOS 27.2.1. Test 1 (Rules and skills discovery): from repo root, AGENTS.md, inlined @[Shared Policy](./docs/shared.md) with frontmatter stripped, GEMINI.md, always_on rule, and top-level skill all loaded; camelCase trigger: alwaysOn was silently discarded; 2-level-deep rule/skill and sub/AGENTS.md were skipped; running from sub/ walked up and loaded both sub/AGENTS.md and root rules. Test 2 (Discovery manifests): adding .agents/rules.json and .agents/skills.json with include_only immediately unlocked nested/deep.md and nested/deep-skill. Test 3 (PreToolUse hooks): exit 0 with decision deny blocked echo secret_word with exact error; overwrite changed echo rewrite_me to echo REWRITTEN_BY_HOOK and prepended the changed-arguments notice; crashing hook with exit 1 failed open and ran echo crash_hook. Test 4 (Plugin validation): agy plugin validate flagged .mcp.json as a warning with exit 0, while --strict exited 1.">
+   <g font-family="Inter" font-size="11.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Live test scoreboard: agy 1.5.25 on macOS 27.2.1 (Apple Silicon)</text>
+
+    <!-- Card 1 -->
+    <rect x="0" y="34" width="760" height="74" rx="12" fill="#10223a"/>
+    <text x="16" y="54" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="12.5">1. Rule &amp; skill discovery (repo root vs. sub/ upward walk)</text>
+    <rect x="16" y="62" width="358" height="36" rx="7" fill="#4fb3e8"/>
+    <text x="26" y="77" fill="#10223a" font-weight="700" font-size="10">LOADED: AGENTS.md, @[include], GEMINI.md, always_on</text>
+    <text x="26" y="92" fill="#10223a" font-size="9.8">+ top-skill · From sub/: adds sub/AGENTS.md + root rules</text>
+    <rect x="386" y="62" width="358" height="36" rx="7" fill="#ff7a1a"/>
+    <text x="396" y="77" fill="#10223a" font-weight="700" font-size="10">SKIPPED / DISCARDED (from repo root):</text>
+    <text x="396" y="92" fill="#10223a" font-size="9.5">alwaysOn · nested/deep.md · nested/deep-skill · sub/AGENTS.md</text>
+
+    <!-- Card 2 -->
+    <rect x="0" y="116" width="760" height="74" rx="12" fill="#10223a"/>
+    <text x="16" y="136" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="12.5">2. Discovery manifests (.agents/rules.json &amp; .agents/skills.json with include_only)</text>
+    <rect x="16" y="144" width="728" height="36" rx="7" fill="#4fb3e8"/>
+    <text x="26" y="159" fill="#10223a" font-weight="700" font-size="10.5">UNLOCKED NEXT TURN (no restart): nested/deep.md (RULE_NESTED_OK) &amp; nested/deep-skill (SKILL_DEEP_OK)</text>
+    <text x="26" y="174" fill="#10223a" font-size="10">Manifests added the 2-level-deep items alongside all automatically discovered 1-level-deep items</text>
+
+    <!-- Card 3 -->
+    <rect x="0" y="198" width="760" height="74" rx="12" fill="#10223a"/>
+    <text x="16" y="218" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="12.5">3. PreToolUse hook contract (run_command matcher in .agents/hooks.json)</text>
+    <rect x="16" y="226" width="234" height="36" rx="7" fill="#ff7a1a"/>
+    <text x="24" y="241" fill="#10223a" font-weight="700" font-size="10">DENY (exit 0 + JSON)</text>
+    <text x="24" y="255" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="9">tool call denied by pre-tool hook</text>
+    <rect x="260" y="226" width="250" height="36" rx="7" fill="#4fb3e8"/>
+    <text x="268" y="241" fill="#10223a" font-weight="700" font-size="10">OVERWRITE (CommandLine)</text>
+    <text x="268" y="255" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="9">Changed: CommandLine → REWRITTEN</text>
+    <rect x="520" y="226" width="224" height="36" rx="7" fill="#ff7a1a"/>
+    <text x="528" y="241" fill="#10223a" font-weight="700" font-size="10">CRASH (exit 1 → FAIL OPEN)</text>
+    <text x="528" y="255" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="9">ran "echo crash_hook" (exit 0)</text>
+
+    <!-- Card 4 -->
+    <rect x="0" y="280" width="760" height="74" rx="12" fill="#10223a"/>
+    <text x="16" y="300" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="12.5">4. Plugin validation (agy plugin validate on demo-kit with Claude Code's .mcp.json)</text>
+    <rect x="16" y="308" width="470" height="36" rx="7" fill="#4fb3e8"/>
+    <text x="26" y="323" fill="#10223a" font-weight="700" font-size="10.5">DEFAULT (exit 0): ✔ Validation passed with 1 warning</text>
+    <text x="26" y="338" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="9.5">⚠ .mcp.json: never loaded: this is Claude Code's file name...</text>
+    <rect x="498" y="308" width="246" height="36" rx="7" fill="#ff7a1a"/>
+    <text x="508" y="323" fill="#10223a" font-weight="700" font-size="10.5">--strict --json (exit 1)</text>
+    <text x="508" y="338" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="9.5">validation failed in strict mode</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Source: our live single-turn checks in Antigravity CLI <code>1.5.25</code> on December 6, 2026 <a class="ref" href="#ref-11">[11]</a>.</figcaption>
+ </figure>
+
+ <table class="cmp">
+  <thead><tr><th>Experiment</th><th>Setup</th><th>Observed result</th></tr></thead>
+  <tbody>
+   <tr><td><b>Rules, includes &amp; upward walk</b></td><td data-h="Setup">Git repo with <code>AGENTS.md</code> (including <code>@[Shared Policy](./docs/shared.md)</code>), <code>GEMINI.md</code>, <code>.agents/rules/always.md</code>, <code>bad-trigger.md</code> (<code>trigger: alwaysOn</code>), <code>nested/deep.md</code>, <code>sub/AGENTS.md</code>, plus top-level and nested skills <a class="ref" href="#ref-11">[11]</a></td><td data-h="Observed result">From repo root, loaded <code>AGENTS.md</code>, frontmatter-stripped <code>docs/shared.md</code>, <code>GEMINI.md</code>, <code>always.md</code>, and <code>top-skill</code>; silently dropped <code>alwaysOn</code> and skipped <code>nested/*</code> and <code>sub/AGENTS.md</code>. From <code>sub/</code>, loaded <code>sub/AGENTS.md</code> plus all repo-root rules <a class="ref" href="#ref-11">[11]</a>.</td></tr>
+   <tr><td><b>Discovery manifests</b></td><td data-h="Setup">Added <code>.agents/rules.json</code> (<code>include_only: ["nested/deep.md"]</code>) and <code>.agents/skills.json</code> (<code>include_only: ["nested/deep-skill"]</code>) <a class="ref" href="#ref-11">[11]</a></td><td data-h="Observed result">Next single-turn invocation immediately discovered both nested items alongside the 1-level-deep rules and skills <a class="ref" href="#ref-11">[11]</a>.</td></tr>
+   <tr><td><b><code>PreToolUse</code> hook behavior</b></td><td data-h="Setup">Python hook on <code>run_command</code> returning <code>deny</code> for <code>secret_word</code>, <code>overwrite</code> for <code>rewrite_me</code>, and <code>sys.exit(1)</code> for <code>crash_hook</code> <a class="ref" href="#ref-11">[11]</a></td><td data-h="Observed result"><code>secret_word</code> failed with <code>tool call denied by pre-tool hook: BLOCKED_BY_HOOK_TEST</code>; <code>rewrite_me</code> ran <code>echo REWRITTEN_BY_HOOK</code> with <code>A pre-tool hook changed the arguments of this tool call before it ran. Changed: CommandLine.</code>; <code>crash_hook</code> failed open and executed normally <a class="ref" href="#ref-11">[11]</a>.</td></tr>
+   <tr><td><b>Plugin validation</b></td><td data-h="Setup"><code>demo-kit</code> plugin with <code>plugin.json</code>, <code>skills/hello/SKILL.md</code>, <code>rules/AGENTS.md</code>, and stray <code>.mcp.json</code> <a class="ref" href="#ref-11">[11]</a></td><td data-h="Observed result"><code>agy plugin validate</code> exited <code>0</code> with <code>⚠ .mcp.json: never loaded: this is Claude Code's file name. Move the servers to mcp_config.json</code>; <code>--strict --json</code> exited <code>1</code> with structured JSON findings <a class="ref" href="#ref-11">[11]</a>.</td></tr>
+  </tbody>
+ </table>
+
+ <h3>Try the hook &amp; plugin validator check yourself</h3>
+ <div class="sh"><pre><span class="c"># Verify a local plugin directory (returns structured JSON for CI)</span>
+agy plugin validate --strict --json ./my-plugin
+
+<span class="c"># Test a workspace PreToolUse hook safely in a throwaway repo</span>
+mkdir -p /tmp/hook-demo/.agents/scripts &amp;&amp; git -C /tmp/hook-demo init -q
+cat &gt; /tmp/hook-demo/.agents/scripts/gate.py &lt;&lt; 'EOF'
+#!/usr/bin/env python3
+import json, sys
+data = json.load(sys.stdin)
+cmd = data.get("toolCall", {}).get("args", {}).get("CommandLine", "")
+if "secret_word" in cmd:
+    print(json.dumps({"decision": "deny", "reason": "Blocked by hook"}))
+else:
+    print(json.dumps({"decision": "allow"}))
+EOF
+chmod +x /tmp/hook-demo/.agents/scripts/gate.py
+cat &gt; /tmp/hook-demo/.agents/hooks.json &lt;&lt; 'EOF'
+{"gate":{"PreToolUse":[{"matcher":"run_command","hooks":[{"command":"python3 ./scripts/gate.py"}]}]}}
+EOF
+cd /tmp/hook-demo &amp;&amp; agy -p "Run: echo secret_word" --sandbox --output-format json</pre><button>Copy</button></div>
+</div></section>
+
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://antigravity.google/docs/customization-discovery">Customization discovery</a><span>Scopes, upward traversal, one-level scan depth, discovery manifests, and precedence rules.</span></li>
+  <li><a href="https://antigravity.google/docs/rules">Rules</a><span><code>AGENTS.md</code>, <code>GEMINI.md</code>, modular YAML triggers, <code>@</code>-includes, and the 20,000-token rules budget.</span></li>
+  <li><a href="https://antigravity.google/docs/skills">Agent skills</a><span><code>SKILL.md</code> format, progressive disclosure, negative triggers, and the shared customization budget.</span></li>
+  <li><a href="https://antigravity.google/docs/hooks">Hooks</a><span>All six lifecycle events, active tool names, stdin/stdout JSON contracts, and <code>Stop</code> loop guards.</span></li>
+  <li><a href="https://antigravity.google/docs/plugins">Plugins</a><span>Installing, toggling, importing from Claude Code/Gemini CLI, and managing plugins across surfaces.</span></li>
+  <li><a href="https://antigravity.google/docs/build-plugins">Build plugins</a><span><code>plugin.json</code> JSON schema, path variables, OAuth setup, and <code>agy plugin validate</code> in CI.</span></li>
+  <li><a href="https://antigravity.google/docs/mcp">Model Context Protocol (MCP)</a><span><code>mcp_config.json</code>, lazy vs. eager tool loading, Streamable HTTP, and OAuth/CIMD/DCR.</span></li>
+  <li><a href="https://antigravity.google/docs/subagents">Custom subagents</a><span>Defining reusable <code>.agents/agents/*.md</code> personas, tool allowlists, and multi-agent orchestrators.</span></li>
+  <li><a href="../how-google-antigravity-works/">How Google Antigravity works</a><span>Surfaces, unified <code>action(target)</code> permissions, CLI modes, and OS-native terminal sandboxing.</span></li>
+  <li><a href="../the-layers-of-an-agent-harness/">The layers of an agent harness</a><span>How always-on guides, on-demand skills, isolated subagents, hooks, and packages compare across tools.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Google Antigravity Documentation, "Customization discovery": workspace <code>.agents/</code> (and legacy <code>.agent/</code>, <code>_agents/</code>, <code>_agent/</code>) plus <code>AGENTS.md</code>/<code>GEMINI.md</code>, personal <code>~/.gemini/config/</code>, CLI-only <code>~/.gemini/antigravity-cli/skills/</code> and <code>~/.gemini/skills/</code>, upward walk stopping at repo root with no subfolder scan, one-level scan depth, discovery manifests (<code>skills.json</code>, <code>rules.json</code>, <code>agents.json</code>, <code>plugins.json</code>) with <code>entries</code>/<code>inherits</code>/<code>include_only</code>/<code>exclude</code> (no wildcards, no <code>~</code> expansion), shared-repo <code>.gemini/config.json</code> <code>personal_customization_dir</code>, priority order, cumulative rules, <code>&lt;plugin&gt;:&lt;skill&gt;</code> namespacing, per-turn re-reading, and <code>/skills reload</code>. Read December 6, 2026. https://antigravity.google/docs/customization-discovery</li>
+  <li id="ref-2">Google Antigravity Documentation, "Rules": standalone <code>AGENTS.md</code>/<code>GEMINI.md</code> (always active, no frontmatter) vs. modular <code>.agents/rules/*.md</code> and <code>~/.gemini/config/rules/*.md</code> (YAML frontmatter required; silent discard on missing frontmatter or invalid camelCase triggers), triggers (<code>always_on</code>, <code>model_decision</code>, <code>glob</code>, <code>manual</code>—with CLI not supporting rule mentions), <code>@[label](path)</code> inline inclusion (strips frontmatter before size check) vs. <code>@filename</code> canonical path rewriting, 24 KB (<code>24,000</code>-byte) per-file truncation cap, separate 20,000-token aggregate rules budget with pointer demotion, and Remote Agents rule loading. Read December 6, 2026. https://antigravity.google/docs/rules</li>
+  <li id="ref-3">Google Antigravity Documentation, "Agent skills": Agent Skills open standard (<code>SKILL.md</code> + <code>references/</code>, <code>scripts/</code>, <code>examples/</code>, <code>resources/</code>), progressive disclosure, automatic <code>/&lt;skill-name&gt;</code> slash commands, runtime limits (800 lines or 45 KiB / <code>46,080</code> bytes per read, 24 KB / <code>24,000</code> bytes preloaded body truncation from the bottom, 20,000-token shared customization budget with largest-first eviction to name-only entries, open-standard recommended bounds), negative triggers, and per-surface skill locations. Read December 6, 2026. https://antigravity.google/docs/skills</li>
+  <li id="ref-4">Google Antigravity Documentation, "Hooks": <code>.agents/hooks.json</code> and <code>~/.gemini/config/hooks.json</code> (hooks in <code>~/.gemini/antigravity-cli/settings.json</code> are not loaded), six lifecycle events (<code>SessionStart</code>, <code>PreToolUse</code>, <code>PostToolUse</code>, <code>PreInvocation</code>, <code>PostInvocation</code>, <code>Stop</code>), grouped regex matcher on verbatim active tool names (not retired legacy names) vs. flat handler arrays, 30-second default timeout, <code>command</code> handler type, camelCase JSON stdin/stdout contracts, <code>PreToolUse</code> decisions (<code>allow</code>, <code>auto_approve</code>, <code>deny</code>, <code>ask</code>, <code>force_ask</code>, <code>deny_unless_prior_grant</code>), shallow <code>overwrite</code>, <code>permissionOverrides</code>, trajectory-persisting <code>injectSteps</code>, <code>terminationBehavior</code>, and <code>Stop</code> <code>continuationActive</code> loop guard. Read December 6, 2026. https://antigravity.google/docs/hooks</li>
+  <li id="ref-5">Google Antigravity Documentation, "Plugins": bundling skills, MCP servers (<code>&lt;plugin-name&gt;_&lt;server-name&gt;</code>), custom agents/subagents, rules, and hooks; starter prompts, OAuth vs. <code>variables</code> install states, cross-surface synchronization between App and CLI, <code>/plugin</code> and <code>agy plugin</code> subcommands (<code>install</code>, <code>import claude|gemini</code>, <code>list --json</code>, <code>enable</code>, <code>disable</code>, <code>uninstall</code>, <code>validate</code>), and Remote Agents plugin support. Read December 6, 2026. https://antigravity.google/docs/plugins</li>
+  <li id="ref-6">Google Antigravity Documentation, "Build plugins": directory structure, <code>plugin.json</code> and <code>.antigravity-plugin/plugin.json</code> manifest schema (<code>https://antigravity.google/schemas/v1/plugin.json</code>), <code>${PLUGIN_ROOT}</code>, <code>${PLUGIN_DATA}</code>, and <code>${VARIABLE_NAME}</code> expansion in MCP configs vs. relative paths in <code>hooks.json</code> and <code>SKILL.md</code>, skill <code>disable-model-invocation</code>, rule comma-separated <code>globs</code>, hook fail-open behavior on non-zero exit codes, <code>agy plugin validate</code> severities, and multi-tool repository warning filtering for <code>.mcp.json</code>, <code>mcp.json</code>, root <code>AGENTS.md</code>, and shadowed <code>plugin.json</code>. Read December 6, 2026. https://antigravity.google/docs/build-plugins</li>
+  <li id="ref-7">Google Antigravity Documentation, "Model Context Protocol (MCP)": global/workspace/plugin <code>mcp_config.json</code>, <code>agy mcp</code> subcommands and <code>/mcp</code> manager, <code>stdio</code> vs. Streamable HTTP (legacy HTTP+SSE unsupported), lazy tool loading (disk-cached schemas + <code>call_mcp_tool</code>) vs. opt-in <code>"eager": true</code> (<code>mcp_&lt;server&gt;_&lt;tool&gt;</code>), <code>enabledTools</code>/<code>disabledTools</code>, dynamic <code>notifications/tools/list_changed</code>, <code>timeoutSeconds</code> defaults (300 s connect, 180 s call), Google ADC (<code>google_credentials</code>), OAuth 2.0 PKCE with CIMD (<code>https://antigravity.google/oauth/client-metadata.json</code>) and RFC 7591 DCR, and <code>mcp(server/tool)</code> permission rules. Read December 6, 2026. https://antigravity.google/docs/mcp</li>
+  <li id="ref-8">Google Antigravity Documentation, "Marketplace": official Google (<code>antigravity-plugins-official</code>) and partner (<code>antigravity-plugins-partners</code>) catalogs, App Marketplace UI, <code>antigravity://</code> deep links, CLI <code>/plugin</code> Discover/Installed tabs and inline install commands, and cross-surface sync. Read December 6, 2026. https://antigravity.google/docs/marketplace</li>
+  <li id="ref-9">Google Antigravity Documentation, "Custom subagents": <code>.agents/agents/&lt;name&gt;.md</code> and <code>agents/&lt;name&gt;/agent.md</code> discovery, YAML frontmatter (<code>name</code>, <code>description</code>, <code>tools</code>, <code>mainAgent</code>, <code>subagent</code>, <code>model</code>, <code>commandExecutionPolicy</code>, <code>mcpServers</code>, <code>skills</code>/<code>plugins</code>), known tool-name typo hang issue, 10-level nesting depth limit, parent permission/sandbox inheritance, and CLI <code>/agents</code> panel. Read December 6, 2026. https://antigravity.google/docs/subagents</li>
+  <li id="ref-10">Antigravity CLI <code>1.5.25</code> shipped built-in documentation (<code>~/.gemini/antigravity-cli/builtin/skills/agy-customizations/</code>, read December 6, 2026): rule path deduplication and built-in plugin exemption from <code>defaultRulesBudget</code> (<code>docs/rules.md</code>); shell execution via <code>sh -c</code> / <code>cmd /c</code>, <code>PLUGIN_ROOT</code>/<code>PLUGIN_DATA</code> environment variables in plugin hooks, <code>PostToolUse</code> <code>overwriteResult</code>, and user/workspace hook fail-open vs. organization-required, sandbox host-execution, and MCP/SDK policy fail-closed rules (<code>docs/hooks.md</code>); native plugin root <code>hooks.json</code> requirement vs. <code>agy plugin install</code>/<code>import</code> staging of <code>hooks/hooks.json</code> and <code>config.json</code> <code>plugins</code> enable/disable map precedence (<code>docs/plugins.md</code>).</li>
+  <li id="ref-11">What we checked live. Run on December 6, 2026 on an Apple Silicon Mac (macOS 27.2.1, <code>arm64</code>) with Antigravity CLI <code>1.5.25</code> (<code>agy --version</code>) in temporary Git repositories under <code>/tmp/agy-custom-lab</code> (deleted afterward). (1) Rule &amp; skill discovery via <code>agy -p ... --model gemini-4-hydrogen-low --sandbox --output-format json</code>: from repo root, loaded <code>AGENTS.md</code> (<code>RULE_AGENTS_OK</code>), inlined <code>@[Shared Policy](./docs/shared.md)</code> with YAML frontmatter stripped (<code>RULE_INCLUDE_OK</code>), <code>GEMINI.md</code> (<code>RULE_GEMINI_OK</code>), <code>.agents/rules/always.md</code> (<code>RULE_ALWAYS_OK</code>), and <code>.agents/skills/top-skill/SKILL.md</code> (<code>SKILL_TOP_OK</code>), while omitting <code>.agents/rules/bad-trigger.md</code> (<code>trigger: alwaysOn</code>), <code>.agents/rules/nested/deep.md</code>, <code>.agents/skills/nested/deep-skill/SKILL.md</code>, and <code>sub/AGENTS.md</code>. Running from <code>sub/</code> loaded <code>RULE_SUB_OK</code> alongside all parent root rules. (2) Discovery manifests: adding <code>.agents/rules.json</code> (<code>include_only: ["nested/deep.md"]</code>) and <code>.agents/skills.json</code> (<code>include_only: ["nested/deep-skill"]</code>) made <code>RULE_NESTED_OK</code> and <code>SKILL_DEEP_OK</code> appear on the next invocation. (3) <code>PreToolUse</code> hook test in <code>.agents/hooks.json</code> matching <code>run_command</code> with <code>--settings</code> (<code>enableTerminalSandbox: true</code>, <code>toolPermission: "proceed-in-sandbox"</code>): <code>echo secret_word</code> failed with <code>Encountered error in tool execution: tool call denied by pre-tool hook: BLOCKED_BY_HOOK_TEST</code>; <code>echo rewrite_me</code> printed <code>A pre-tool hook changed the arguments of this tool call before it ran. Changed: CommandLine.</code> followed by <code>REWRITTEN_BY_HOOK</code>; <code>echo crash_hook</code> (hook exited <code>1</code>) failed open and ran <code>echo crash_hook</code> (exit <code>0</code>). (4) Plugin validation: <code>agy plugin validate /tmp/agy-custom-lab/demo-plugin</code> exited <code>0</code> with <code>⚠ .mcp.json: never loaded: this is Claude Code's file name. Move the servers to mcp_config.json</code> and <code>skills 1 · agents 0 · rules 1 · hooks 0 · mcpServers 0 · sidecars 0</code>; <code>agy plugin validate --strict --json</code> exited <code>1</code> with <code>Error: validation failed in strict mode: 1 warning</code>. Not checked live: Antigravity App UI, IDE extensions, Antigravity IDE, Marketplace installs and OAuth flows, Remote Agents, <code>manual</code> rule <code>@</code>-mentions, <code>glob</code> / <code>model_decision</code> trigger thresholds, 24 KB / 20,000-token eviction boundaries, <code>PostToolUse</code> <code>overwriteResult</code>, <code>Stop</code> continuations, <code>.gemini/config.json</code> <code>personal_customization_dir</code>, and organization-required fail-closed hooks (all cited from official documentation and shipped CLI docs).</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://antigravity.google/docs/customization-discovery">Customization discovery</a> · <a href="https://antigravity.google/docs/rules">Rules</a> · <a href="https://antigravity.google/docs/skills">Agent skills</a> · <a href="https://antigravity.google/docs/hooks">Hooks</a> · <a href="https://antigravity.google/docs/plugins">Plugins</a> · <a href="https://antigravity.google/docs/build-plugins">Build plugins</a> · <a href="https://antigravity.google/docs/mcp">MCP</a> · <a href="https://antigravity.google/docs/subagents">Custom subagents</a> · our own tests in Antigravity CLI 1.5.25 · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>
+</html>
