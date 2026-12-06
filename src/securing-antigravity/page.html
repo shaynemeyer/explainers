@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Securing Antigravity: permissions, terminal sandbox and guardrail hooks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites a numbered reference; our own test results say what was checked and what wasn't
+   LAYOUT: same outline as the Claude Code and Kiro security pages: short answer, layers, presets, rules, sandbox, hooks, failing open, team rollout, testing. Tested live in agy 1.5.25 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:20ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:20%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.feat{margin:18px 0 6px}.feat svg{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Securing Antigravity: permissions, terminal sandbox and guardrail hooks</h1>
+   <p>Google Antigravity gives you four controls over what its agent can do: a <b>permission preset</b> (App) or <b>execution mode</b> (CLI), <code>action(target)</code> <b>permission rules</b>, an OS-level <b>terminal sandbox</b>, and <code>PreToolUse</code> <b>hooks</b> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>. For an "unsafe shell command or secret read", Google's own guidance is: "Combine the Terminal sandbox, <code>Deny</code> rules, and <code>PreToolUse</code> Hooks" <a class="ref" href="#ref-8">[8]</a>.</p>
+   <p>We tested how the layers fit together in Antigravity CLI 1.5.25 <a class="ref" href="#ref-12">[12]</a>. Three results shape this page: a hook that breaks <strong>lets the command run</strong>; a plain deny rule can be <strong>sidestepped with <code>$(...)</code></strong> when nothing prompts; and the sandbox <strong>let a command read the workspace <code>.env</code></strong> until we added a deny rule for it.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 350" role="img" aria-label="Four layers around an Antigravity tool call. Layer 1: preset or mode, which decides what runs without asking; Turbo and always-proceed turn prompts off. Layer 2: permission rules, Deny beats Ask beats Allow; they still apply with --dangerously-skip-permissions. Layer 3: terminal sandbox, which covers shell commands only and gets its file and network allowlists from your rules. Layer 4: PreToolUse hooks, your own code; a hook that crashes, times out or prints bad JSON lets the call run.">
+    <g font-family="Inter" font-size="13">
+     <rect x="14" y="10" width="432" height="74" rx="14" fill="#e3f3fc" stroke="#10223a" stroke-width="2"/>
+     <text x="30" y="36" fill="#10223a" font-family="Outfit" font-weight="700" font-size="15.5">1. Preset / mode (how much asks)</text>
+     <text x="30" y="58" fill="#10223a" font-size="12.5">Request Review, Default, Auto, Turbo; CLI modes</text>
+     <text x="30" y="75" fill="#10223a" font-size="12">Turbo and always-proceed stop asking</text>
+
+     <rect x="14" y="94" width="432" height="74" rx="14" fill="#10223a"/>
+     <text x="30" y="120" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="15.5">2. Permission rules (the floor)</text>
+     <text x="30" y="142" fill="#e6eef7" font-size="12.5">Deny &gt; Ask &gt; Allow on action(target)</text>
+     <rect x="30" y="148" width="250" height="14" rx="4" fill="#4fb3e8"/>
+     <text x="155" y="159" fill="#10223a" text-anchor="middle" font-size="10.5" font-weight="700">Still apply with --dangerously-skip-permissions</text>
+
+     <rect x="14" y="178" width="432" height="74" rx="14" fill="#10223a"/>
+     <text x="30" y="204" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="15.5">3. Terminal sandbox (OS isolation)</text>
+     <text x="30" y="226" fill="#e6eef7" font-size="12.5">Shell commands only; allowlists come from rules</text>
+     <text x="30" y="243" fill="#e6eef7" font-size="12">Seatbelt, namespaces, AppContainer</text>
+
+     <rect x="14" y="262" width="432" height="78" rx="14" fill="#e3f3fc" stroke="#10223a" stroke-width="2"/>
+     <text x="30" y="288" fill="#10223a" font-family="Outfit" font-weight="700" font-size="15.5">4. PreToolUse hooks (your code)</text>
+     <text x="30" y="308" fill="#10223a" font-size="12.5">Sees every argument, can deny or rewrite</text>
+     <rect x="30" y="316" width="270" height="18" rx="5" fill="#ff7a1a"/>
+     <text x="165" y="329" fill="#10223a" text-anchor="middle" font-size="11" font-weight="700">Crash, timeout or bad JSON: call runs</text>
+    </g>
+   </svg>
+   <figcaption>Layers from Antigravity's Permissions <a class="ref" href="#ref-1">[1]</a>, Terminal sandbox <a class="ref" href="#ref-2">[2]</a> and Hooks <a class="ref" href="#ref-3">[3]</a> pages. The two labeled behaviors are from our tests <a class="ref" href="#ref-12">[12]</a>.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Keep the sandbox on: use the <b>Default</b> or <b>Auto</b> preset in the App, or <code>auto</code> mode (or <code>--sandbox</code>) in the CLI <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>. Then add <b>deny rules</b> for what must never happen, written as space-free <code>regex:</code> patterns ending in <code>.*</code> so shell tricks can't slip past them, and with <b>absolute paths</b> for secrets so the sandbox enforces them too <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-12">[12]</a>. Add a <code>PreToolUse</code> hook last, for checks a pattern can't express, such as refusing every request to leave the sandbox <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-12">[12]</a>.</p>
+ <div class="callout"><b>Three things we saw in testing</b> <a class="ref" href="#ref-12">[12]</a>:
+  <ol style="margin:.4em 0 0">
+   <li><b>Hooks fail open.</b> A missing script, a timeout and invalid JSON each let the command run. Exit code 2 does not block, unlike in Claude Code <a class="ref" href="#ref-11">[11]</a>.</li>
+   <li><b>How you write a deny rule matters.</b> With <code>toolPermission: "always-proceed"</code>, <code>command(echo secret)</code> blocked <code>echo secret plain</code> but not <code>echo secret $(whoami)</code>, and <code>command(regex:sudo( .*)?)</code> missed plain <code>sudo -n true</code>. Space-free rules like <code>command(regex:sudo.*)</code> blocked both forms. Ask rules didn't stop anything in these headless runs.</li>
+   <li><b>The sandbox doesn't hide a workspace <code>.env</code> by default.</b> A sandboxed <code>cat .env</code> printed the file, even though <code>~/.ssh</code> was blocked. A <code>read_file</code> deny rule on the file's absolute path made the same command fail with <code>Operation not permitted</code>.</li>
+  </ol>
+ </div>
+</div></section>
+
+<section class="band alt" id="configure"><div class="wrap">
+ <h2>How to configure each layer</h2>
+ <p>Each layer is set in a different place, and the App and the CLI use different places too. Presets and rules live in <b>Settings</b> in the App, and in <code>~/.gemini/antigravity-cli/settings.json</code> in the CLI. Hooks live in <code>hooks.json</code> files that both read <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-6">[6]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 372" role="img" aria-label="Where each layer is configured. Preset or mode: in the App, Settings, General, Global Permissions, Permission Preset, or per project under Settings, Projects, or the permissions picker in the message box; in the CLI, agentMode and toolPermission in settings.json, the /config panel, Shift+Tab, or the --mode flag. Permission rules: in the App, fine-grained allow, ask and deny rules under Global Permissions, plus project-level permissions; in the CLI, the permissions object in settings.json or the /permissions panel with Project, Shared and Global scopes. Terminal sandbox: in the App, set by the preset, Default and Auto turn it on; in the CLI, auto mode, enableTerminalSandbox in settings.json, /config Sandbox Mode, or --sandbox. Hooks: in both, .agents/hooks.json in the workspace or ~/.gemini/config/hooks.json globally, or a plugin; the CLI also has /hooks.">
+   <g font-family="Inter" font-size="12">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="17">Where each layer is configured</text>
+    <g fill="currentColor" font-weight="600" text-anchor="middle" font-size="13">
+     <text x="358" y="50">Antigravity App</text><text x="618" y="50">Antigravity CLI (agy)</text>
+    </g>
+    <g fill="currentColor" font-weight="600" font-size="13">
+     <text x="0" y="94">Preset / mode</text>
+     <text x="0" y="174">Permission rules</text>
+     <text x="0" y="254">Terminal sandbox</text>
+     <text x="0" y="334">Hooks</text>
+    </g>
+    <g>
+     <rect x="228" y="62" width="260" height="70" rx="8" fill="#e3f3fc" stroke="#10223a"/>
+     <text x="240" y="82" fill="#10223a" font-weight="600">Settings &gt; General &gt; Global</text>
+     <text x="240" y="98" fill="#10223a" font-weight="600">Permissions &gt; Permission Preset</text>
+     <text x="240" y="118" fill="#10223a">Per project: Settings &gt; Projects</text>
+     <rect x="498" y="62" width="262" height="70" rx="8" fill="#10223a"/>
+     <text x="510" y="82" fill="#ffffff" font-weight="600">settings.json: agentMode,</text>
+     <text x="510" y="98" fill="#ffffff" font-weight="600">toolPermission</text>
+     <text x="510" y="118" fill="#e6eef7">/config, Shift+Tab, --mode</text>
+
+     <rect x="228" y="142" width="260" height="70" rx="8" fill="#e3f3fc" stroke="#10223a"/>
+     <text x="240" y="162" fill="#10223a" font-weight="600">Global Permissions: allow,</text>
+     <text x="240" y="178" fill="#10223a" font-weight="600">ask and deny rules</text>
+     <text x="240" y="198" fill="#10223a">Plus project-level permissions</text>
+     <rect x="498" y="142" width="262" height="70" rx="8" fill="#10223a"/>
+     <text x="510" y="162" fill="#ffffff" font-weight="600">settings.json: "permissions"</text>
+     <text x="510" y="178" fill="#ffffff" font-weight="600">{ allow, ask, deny }</text>
+     <text x="510" y="198" fill="#e6eef7">/permissions: Project, Shared, Global</text>
+
+     <rect x="228" y="222" width="260" height="70" rx="8" fill="#e3f3fc" stroke="#10223a"/>
+     <text x="240" y="242" fill="#10223a" font-weight="600">Comes with the preset:</text>
+     <text x="240" y="258" fill="#10223a" font-weight="600">Default and Auto turn it on</text>
+     <text x="240" y="278" fill="#10223a">Rules feed its allowlists</text>
+     <rect x="498" y="222" width="262" height="70" rx="8" fill="#10223a"/>
+     <text x="510" y="242" fill="#ffffff" font-weight="600">auto mode, or settings.json:</text>
+     <text x="510" y="258" fill="#ffffff" font-weight="600">enableTerminalSandbox: true</text>
+     <text x="510" y="278" fill="#e6eef7">/config Sandbox Mode, --sandbox</text>
+
+     <rect x="228" y="302" width="532" height="62" rx="8" fill="#ff7a1a"/>
+     <text x="240" y="324" fill="#10223a" font-weight="700">Both: .agents/hooks.json (workspace)  or  ~/.gemini/config/hooks.json (global)</text>
+     <text x="240" y="344" fill="#10223a">or inside a plugin. Not settings.json. The CLI's /hooks adds, edits and toggles hooks.</text>
+    </g>
+   </g>
+  </svg>
+  <figcaption class="cap">App locations from Settings <a class="ref" href="#ref-6">[6]</a> and Permissions <a class="ref" href="#ref-1">[1]</a>. CLI keys, panels and flags from Settings <a class="ref" href="#ref-6">[6]</a>, the CLI reference <a class="ref" href="#ref-7">[7]</a>, Choose an execution mode <a class="ref" href="#ref-5">[5]</a> and Terminal sandbox <a class="ref" href="#ref-2">[2]</a>. Hook locations from Hooks <a class="ref" href="#ref-3">[3]</a>.</figcaption>
+ </figure>
+ <table class="cmp">
+  <thead><tr><th>Layer</th><th>Antigravity App</th><th>Antigravity CLI</th></tr></thead>
+  <tbody>
+   <tr><td>Preset / mode</td><td data-h="Antigravity App">Open Settings (Cmd + ,) &gt; <b>General</b> &gt; <b>Global Permissions</b> &gt; <b>Permission Preset</b>. To override it for one project, use <b>Settings</b> &gt; <b>Projects</b>. You can also use the permissions picker above the message box (v2.23.0+) <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-6">[6]</a>.</td><td data-h="Antigravity CLI">Set <code>agentMode</code> (<code>""</code>, <code>"accept-edits"</code>, <code>"auto"</code>, <code>"plan"</code>) and <code>toolPermission</code> in <code>settings.json</code>. Or set <b>Agent Mode</b> and <b>Tool Permission</b> in <code>/config</code>, which saves to the file. For one session only, use <code>--mode</code> or Shift + Tab <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-6">[6]</a>.</td></tr>
+   <tr><td>Permission rules</td><td data-h="Antigravity App">Add allow, ask and deny rules under <b>Global Permissions</b>, or under a project's settings for that project. Requests you approve "can be automatically added to project permissions" <a class="ref" href="#ref-6">[6]</a>. In the Knowledge Work layout, the rules sit behind <b>Advanced Settings</b> <a class="ref" href="#ref-6">[6]</a>.</td><td data-h="Antigravity CLI">Run <code>/permissions</code>, pick <b>Project</b>, <b>Shared</b> or <b>Global</b>, switch tabs with ←/→, press A to add, E to edit and D to delete <a class="ref" href="#ref-9">[9]</a>. Global rules are the <code>"permissions"</code> object in <code>settings.json</code>, which you can also edit by hand <a class="ref" href="#ref-6">[6]</a>.</td></tr>
+   <tr><td>Terminal sandbox</td><td data-h="Antigravity App">No separate switch: <b>Default</b> and <b>Auto</b> turn it on, <b>Request Review</b> and <b>Turbo</b> turn it off <a class="ref" href="#ref-2">[2]</a>. Business accounts turn on <b>Enable Sandbox Mode</b> under <b>Settings</b> &gt; <b>General</b> &gt; <b>Agent Settings</b> and set <b>Terminal Command Auto Execution</b> to <b>Proceed in Sandbox</b> <a class="ref" href="#ref-2">[2]</a>.</td><td data-h="Antigravity CLI"><code>auto</code> mode turns it on. In other modes, set <code>"enableTerminalSandbox": true</code>, turn on <b>Sandbox Mode</b> in <code>/config</code>, or pass <code>--sandbox</code> for one session <a class="ref" href="#ref-2">[2]</a>. <code>/config</code> shows "on (overridden by --sandbox)" when the flag is in effect <a class="ref" href="#ref-6">[6]</a>.</td></tr>
+   <tr><td>Hooks</td><td data-h="Antigravity App">Edit <code>.agents/hooks.json</code> in the workspace or <code>~/.gemini/config/hooks.json</code>. Plugin hooks are managed from <b>Customizations</b> &gt; <b>Installed</b> <a class="ref" href="#ref-3">[3]</a>.</td><td data-h="Antigravity CLI">Same files. <code>/hooks</code> lists, adds, edits and toggles hooks, and saves new hooks to the global file <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-6">[6]</a>. A <code>hooks</code> key in <code>settings.json</code> is never loaded <a class="ref" href="#ref-6">[6]</a>.</td></tr>
+  </tbody>
+ </table>
+ <h3>The files behind the panels</h3>
+ <p>The panels write to files under <code>~/.gemini/</code>. Knowing which file holds what helps when you audit a machine, back it up, or wonder why a rule applies. The docs name some of these files. For the rest, we added a test rule through <code>/permissions</code> and watched which file changed <a class="ref" href="#ref-12">[12]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 430" role="img" aria-label="File map. In the home folder, ~/.gemini/antigravity-cli/settings.json holds the CLI's mode, toolPermission, sandbox switch, Global-scope permissions and trustedWorkspaces; documented. ~/.gemini/antigravity-cli/log/ holds cli.log, where hook failures are recorded; observed. ~/.gemini/config/config.json holds the Shared-scope rules under userSettings.globalPermissionGrants, plus the App's preset and sandbox setting; observed. ~/.gemini/config/projects/ holds one JSON file per project with Project-scope rules under permissionGrants; CLI folders that aren't App projects all share default-cli-project.json; observed. ~/.gemini/config/hooks.json and mcp_config.json are the global hooks and MCP servers; documented. App data directories ~/.gemini/antigravity, antigravity-cli and antigravity-ide hold brain/<conversation id>/ transcripts; documented. In the repository, .agents/hooks.json, .agents/scripts/ and .agents/mcp_config.json are workspace hooks and MCP servers; documented.">
+   <g font-family="JetBrains Mono,monospace" font-size="12.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="17">Where the settings end up on disk</text>
+    <rect x="0" y="34" width="760" height="300" rx="12" fill="#10223a"/>
+    <text x="16" y="60" fill="#ffffff" font-weight="500">~/.gemini/</text>
+    <text x="36" y="86" fill="#ffffff">antigravity-cli/settings.json</text>
+    <text x="350" y="86" fill="#e6eef7" font-family="Inter" font-size="12">CLI mode, sandbox, Global rules, trustedWorkspaces</text>
+    <text x="36" y="112" fill="#ffffff">antigravity-cli/log/</text>
+    <text x="350" y="112" fill="#e6eef7" font-family="Inter" font-size="12">cli.log: hook failures show up here</text>
+    <text x="36" y="138" fill="#ffffff">config/config.json</text>
+    <text x="350" y="138" fill="#e6eef7" font-family="Inter" font-size="12">Shared rules: userSettings.globalPermissionGrants</text>
+    <text x="350" y="154" fill="#e6eef7" font-family="Inter" font-size="12">plus the App's preset and sandbox setting</text>
+    <text x="36" y="180" fill="#ffffff">config/projects/&lt;id&gt;.json</text>
+    <text x="350" y="180" fill="#e6eef7" font-family="Inter" font-size="12">Project rules: permissionGrants</text>
+    <text x="56" y="204" fill="#ffffff">default-cli-project.json</text>
+    <text x="350" y="204" fill="#e6eef7" font-family="Inter" font-size="12">shared by every CLI folder that isn't an App project</text>
+    <text x="36" y="230" fill="#ffffff">config/hooks.json</text>
+    <text x="350" y="230" fill="#e6eef7" font-family="Inter" font-size="12">global hooks</text>
+    <text x="36" y="256" fill="#ffffff">config/mcp_config.json</text>
+    <text x="350" y="256" fill="#e6eef7" font-family="Inter" font-size="12">global MCP servers</text>
+    <text x="36" y="282" fill="#ffffff">antigravity{,-cli,-ide}/brain/&lt;id&gt;/</text>
+    <text x="350" y="282" fill="#e6eef7" font-family="Inter" font-size="12">per-conversation transcript.jsonl: what actually ran</text>
+    <rect x="16" y="298" width="200" height="24" rx="6" fill="#4fb3e8"/><text x="116" y="315" fill="#10223a" text-anchor="middle" font-family="Inter" font-size="11.5" font-weight="700">Blue = documented</text>
+    <rect x="228" y="298" width="260" height="24" rx="6" fill="#ff7a1a"/><text x="358" y="315" fill="#10223a" text-anchor="middle" font-family="Inter" font-size="11.5" font-weight="700">Orange = observed, not documented</text>
+
+    <rect x="0" y="344" width="760" height="78" rx="12" fill="#e3f3fc" stroke="#10223a"/>
+    <text x="16" y="370" fill="#10223a" font-weight="500">&lt;repository&gt;/.agents/</text>
+    <text x="36" y="394" fill="#10223a">hooks.json, scripts/, mcp_config.json</text>
+    <text x="350" y="394" fill="#10223a" font-family="Inter" font-size="12">workspace hooks and MCP servers, committed</text>
+    <text x="36" y="412" fill="#10223a" font-family="Inter" font-size="11.5">No permission rules live here: every rule file is in your home folder.</text>
+   </g>
+   <g>
+    <rect x="740" y="74" width="8" height="16" rx="2" fill="#4fb3e8"/>
+    <rect x="740" y="100" width="8" height="16" rx="2" fill="#ff7a1a"/>
+    <rect x="740" y="126" width="8" height="32" rx="2" fill="#ff7a1a"/>
+    <rect x="740" y="168" width="8" height="40" rx="2" fill="#ff7a1a"/>
+    <rect x="740" y="218" width="8" height="16" rx="2" fill="#4fb3e8"/>
+    <rect x="740" y="244" width="8" height="16" rx="2" fill="#4fb3e8"/>
+    <rect x="740" y="270" width="8" height="16" rx="2" fill="#4fb3e8"/>
+   </g>
+  </svg>
+  <figcaption class="cap">Documented: <code>settings.json</code> and its keys <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-7">[7]</a>, <code>hooks.json</code> and <code>mcp_config.json</code> locations <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-6">[6]</a>, and the transcript path under each app data directory <a class="ref" href="#ref-3">[3]</a>. Observed in CLI 1.5.25 on macOS: the log folder, and where the Shared and Project scopes saved a rule <a class="ref" href="#ref-12">[12]</a>. Observed file names and keys may change between versions.</figcaption>
+ </figure>
+ <table class="cmp">
+  <thead><tr><th>Scope in <code>/permissions</code></th><th>Panel's description</th><th>Where it saved</th><th>What we saw</th></tr></thead>
+  <tbody>
+   <tr><td>Global</td><td data-h="Panel's description">"Global rules"</td><td data-h="Where it saved"><code>~/.gemini/antigravity-cli/settings.json</code>, <code>"permissions"</code> (documented <a class="ref" href="#ref-6">[6]</a>)</td><td data-h="What we saw">CLI only. Every rule test on this page used this scope through <code>--settings</code> <a class="ref" href="#ref-12">[12]</a>.</td></tr>
+   <tr><td>Shared with Antigravity</td><td data-h="Panel's description">"Rules that apply to all Antigravity products"</td><td data-h="Where it saved"><code>~/.gemini/config/config.json</code>, <code>userSettings.globalPermissionGrants</code></td><td data-h="What we saw">A deny rule added here blocked the command in a headless CLI run <a class="ref" href="#ref-12">[12]</a>. The same file holds the App's permission preset, so this is likely the store the App reads. <strong>Unverified</strong> in the App.</td></tr>
+   <tr><td>Project</td><td data-h="Panel's description">"Rules that apply only to this project (highest priority)"</td><td data-h="Where it saved"><code>~/.gemini/config/projects/default-cli-project.json</code>, <code>permissionGrants</code></td><td data-h="What we saw">A deny rule added in one plain folder <b>also blocked the command in a different folder</b>. Neither was an App project, and both used the same <code>default-cli-project</code> file <a class="ref" href="#ref-12">[12]</a>. Folders in an App project get their own <code>&lt;id&gt;.json</code>. We didn't test that case.</td></tr>
+  </tbody>
+ </table>
+ <div class="callout"><b>What this means in practice:</b> (1) Rules never travel with the repository, so a cloned repo can't loosen them, but you also can't commit them for your team. (2) In the CLI, a "Project" rule in a plain folder behaves like a rule for every plain folder. Use absolute paths in it, as the <code>.env</code> example does. (3) Use <code>/permissions</code> rather than editing <code>config.json</code> or the project files by hand. Their format is undocumented, and the App also writes to <code>config.json</code>.</div>
+ <h3>Worked example: a hardened CLI setup, step by step</h3>
+ <p><b>Step 1. Mode, sandbox and deny rules.</b> Put this in <code>~/.gemini/antigravity-cli/settings.json</code>, or set the same values through <code>/config</code> and <code>/permissions</code>. The CLI writes only non-default values and rewrites the file at startup, so a key set to its default disappears <a class="ref" href="#ref-6">[6]</a>. The <code>$schema</code> line turns on editor autocomplete, and the CLI keeps it <a class="ref" href="#ref-6">[6]</a>.</p>
+ <div class="sh"><pre>{
+  "$schema": "https://antigravity.google/schemas/v1/settings.json",
+  "agentMode": "auto",
+  "enableTerminalSandbox": true,
+  "toolPermission": "proceed-in-sandbox",
+  "permissions": {
+    "deny": [
+      "command(regex:sudo.*)",
+      "command(regex:rm -[a-zA-Z]*(rf|fr).*)",
+      "read_file(/Users/you/.aws)",
+      "read_file(/Users/you/.ssh)"
+    ]
+  }
+}</pre><button>Copy</button></div>
+ <p class="cap"><code>auto</code> turns the sandbox on by itself. The other two keys take effect where <code>auto</code> isn't available, for example on a business account <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-5">[5]</a>. The deny rules are explained in <a href="#permission-rules">Permission rules</a>. We ran this file as session settings: <code>sudo -n true</code> was denied, and a sandboxed <code>ls ~/.ssh</code> returned <code>Operation not permitted</code> <a class="ref" href="#ref-12">[12]</a>.</p>
+ <p><b>Step 2. Per-project secrets.</b> In the project, run <code>/permissions</code>, choose <b>Project</b>, open the <b>denylist</b> tab, press A and add the absolute path, for example <code>read_file(/Users/you/code/my-app/.env)</code> <a class="ref" href="#ref-9">[9]</a>. <a href="#sandbox">The sandbox section</a> shows why.</p>
+ <p><b>Step 3. Hooks.</b> Commit <code>.agents/hooks.json</code> and <code>.agents/scripts/guard-shell.py</code> from <a href="#guardrail-hooks">Guardrail hooks</a> to the repository <a class="ref" href="#ref-3">[3]</a>.</p>
+ <p><b>Step 4. Check what loaded.</b> Run <code>/config</code> to see the mode, tool permission and sandbox in effect, <code>/permissions</code> to see the rules in each scope, and <code>/hooks</code> to see active hooks <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-9">[9]</a>. Then run the checks in <a href="#testing">Testing</a>.</p>
+ <div class="callout"><b>If <code>settings.json</code> has a mistake</b>, such as a wrong type or invalid JSON, the CLI opens a <b>Settings Error</b> screen before the session starts. "Overwrite the file with defaults" resets every setting, "including the permission rules in the file" <a class="ref" href="#ref-6">[6]</a>, so pick <b>Exit and fix manually</b> instead.</div>
+</div></section>
+
+<section class="band" id="layers"><div class="wrap">
+ <h2>Four layers, and what each one can see</h2>
+ <p>Each layer covers a different set of tool calls. The sandbox covers shell commands, not the agent's own file tools or MCP calls <a class="ref" href="#ref-2">[2]</a>. Rules and hooks reach every row below, but only rules can't break <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 330" role="img" aria-label="Coverage matrix. Rows are tool calls; columns are permission rules, terminal sandbox and PreToolUse hook. Shell command inside the sandbox: rules yes with command(...), sandbox yes, hook yes with run_command. Shell command outside the sandbox: rules yes, sandbox no, it runs on the host with full privileges, hook yes and can see BypassSandbox. Agent file tools read_file, write_file and edit_file: rules yes with read_file and write_file, sandbox no because they are not shell commands, hook yes. MCP tools: rules yes with mcp(server/tool), sandbox not documented, hook yes with call_mcp_tool or mcp_ names. Web reads and the browser: rules yes with read_url, execute_url and download_url, sandbox only as the network allowlist for read_url domains, hook yes with search_web and browser_ tools.">
+   <g font-family="Inter" font-size="12.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="17">Which layer sees which tool call</text>
+    <g fill="currentColor" font-weight="600" text-anchor="middle" font-size="13">
+     <text x="346" y="52">Permission rules</text><text x="516" y="52">Terminal sandbox</text><text x="680" y="52">PreToolUse hook</text>
+    </g>
+    <g fill="currentColor" font-weight="600">
+     <text x="0" y="90">Shell, in sandbox</text>
+     <text x="0" y="142">Shell, outside sandbox</text>
+     <text x="0" y="194">Agent file tools</text>
+     <text x="0" y="246">MCP tools</text>
+     <text x="0" y="298">Web and browser</text>
+    </g>
+    <g fill="currentColor" font-size="11">
+     <text x="0" y="106">run_command</text>
+     <text x="0" y="158">BypassSandbox: true</text>
+     <text x="0" y="210">read_file, write_file, edit_file</text>
+     <text x="0" y="262">call_mcp_tool, mcp_*</text>
+     <text x="0" y="314">search_web, browser_*</text>
+    </g>
+    <g text-anchor="middle" font-size="11.5" font-weight="600">
+     <rect x="266" y="68" width="160" height="44" rx="8" fill="#10223a"/><text x="346" y="95" fill="#ffffff">command(...)</text>
+     <rect x="436" y="68" width="160" height="44" rx="8" fill="#10223a"/><text x="516" y="95" fill="#ffffff">Yes</text>
+     <rect x="606" y="68" width="150" height="44" rx="8" fill="#10223a"/><text x="681" y="95" fill="#ffffff">run_command</text>
+
+     <rect x="266" y="120" width="160" height="44" rx="8" fill="#10223a"/><text x="346" y="147" fill="#ffffff">command(...)</text>
+     <rect x="436" y="120" width="160" height="44" rx="8" fill="#ff7a1a"/><text x="516" y="140" fill="#10223a">No: host, full</text><text x="516" y="155" fill="#10223a">privileges</text>
+     <rect x="606" y="120" width="150" height="44" rx="8" fill="#10223a"/><text x="681" y="140" fill="#ffffff">Sees</text><text x="681" y="155" fill="#ffffff">BypassSandbox</text>
+
+     <rect x="266" y="172" width="160" height="44" rx="8" fill="#10223a"/><text x="346" y="192" fill="#ffffff">read_file(...)</text><text x="346" y="207" fill="#ffffff">write_file(...)</text>
+     <rect x="436" y="172" width="160" height="44" rx="8" fill="#ff7a1a"/><text x="516" y="192" fill="#10223a">No: not a</text><text x="516" y="207" fill="#10223a">shell command</text>
+     <rect x="606" y="172" width="150" height="44" rx="8" fill="#10223a"/><text x="681" y="199" fill="#ffffff">Yes</text>
+
+     <rect x="266" y="224" width="160" height="44" rx="8" fill="#10223a"/><text x="346" y="251" fill="#ffffff">mcp(server/tool)</text>
+     <rect x="436" y="224" width="160" height="44" rx="8" fill="#e3f3fc" stroke="#10223a"/><text x="516" y="251" fill="#10223a">Not documented</text>
+     <rect x="606" y="224" width="150" height="44" rx="8" fill="#10223a"/><text x="681" y="251" fill="#ffffff">Yes</text>
+
+     <rect x="266" y="276" width="160" height="44" rx="8" fill="#10223a"/><text x="346" y="296" fill="#ffffff">read_url, execute_url,</text><text x="346" y="311" fill="#ffffff">download_url</text>
+     <rect x="436" y="276" width="160" height="44" rx="8" fill="#e3f3fc" stroke="#10223a"/><text x="516" y="296" fill="#10223a">read_url domains =</text><text x="516" y="311" fill="#10223a">network allowlist</text>
+     <rect x="606" y="276" width="150" height="44" rx="8" fill="#10223a"/><text x="681" y="303" fill="#ffffff">Yes</text>
+    </g>
+   </g>
+  </svg>
+  <figcaption class="cap">Rule actions from Permissions <a class="ref" href="#ref-1">[1]</a>. Sandbox scope ("isolates agent shell commands") and network allowlist from Terminal sandbox <a class="ref" href="#ref-2">[2]</a>; "run on your host with full privileges" is its wording for unsandboxed commands <a class="ref" href="#ref-2">[2]</a>. Hook tool names, including <code>BypassSandbox</code> as a <code>run_command</code> argument, from Hooks <a class="ref" href="#ref-3">[3]</a>. "Not documented": the sandbox page doesn't mention MCP servers <a class="ref" href="#ref-2">[2]</a>.</figcaption>
+ </figure>
+ <table class="cmp">
+  <thead><tr><th>Layer</th><th>Fails how</th><th>Gaps</th><th>Best job</th></tr></thead>
+  <tbody>
+   <tr><td>Preset / mode</td><td data-h="Fails how">A setting, so it can't crash. Without a sandbox, Default falls back to Request Review in the App <a class="ref" href="#ref-1">[1]</a>, and <code>auto</code> isn't offered in the CLI <a class="ref" href="#ref-2">[2]</a>.</td><td data-h="Gaps">Turbo runs all commands "with no isolation or restrictions" <a class="ref" href="#ref-4">[4]</a>. <code>always-proceed</code> and <code>--dangerously-skip-permissions</code> run tools without prompting unless an ask or deny rule matches <a class="ref" href="#ref-7">[7]</a>. <code>auto</code> lets an automatic check approve commands outside the sandbox <a class="ref" href="#ref-5">[5]</a>.</td><td data-h="Best job">Choosing how often you're asked.</td></tr>
+   <tr><td>Permission rules</td><td data-h="Fails how">Fail closed: "Deny rules apply in every mode" <a class="ref" href="#ref-7">[7]</a>. We confirmed this with <code>--dangerously-skip-permissions</code> <a class="ref" href="#ref-12">[12]</a>.</td><td data-h="Gaps">Plain <code>command(prefix)</code> rules stop matching when a command uses <code>$(...)</code> and similar constructs <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-12">[12]</a>. Under <code>always-proceed</code>, ask rules didn't stop commands in our headless runs <a class="ref" href="#ref-12">[12]</a>. The CLI "ignores rules it can't parse" <a class="ref" href="#ref-6">[6]</a>.</td><td data-h="Best job">Hard limits on commands, paths, domains and MCP tools.</td></tr>
+   <tr><td>Terminal sandbox</td><td data-h="Fails how">OS-enforced. If it isn't available, <code>--sandbox</code> and <code>enableTerminalSandbox</code> "have no effect" <a class="ref" href="#ref-2">[2]</a>.</td><td data-h="Gaps">Shell only <a class="ref" href="#ref-2">[2]</a>. The agent can ask to run a command outside it <a class="ref" href="#ref-2">[2]</a>. A workspace <code>.env</code> stayed readable in our test <a class="ref" href="#ref-12">[12]</a>.</td><td data-h="Best job">Containing commands that get past the text checks.</td></tr>
+   <tr><td><code>PreToolUse</code> hooks</td><td data-h="Fails how">Fail open on a missing script, a timeout or invalid JSON <a class="ref" href="#ref-12">[12]</a>. The Hooks page doesn't say what happens on failure <a class="ref" href="#ref-3">[3]</a>.</td><td data-h="Gaps">A hook can't be required; only three handler fields exist: <code>type</code>, <code>command</code>, <code>timeout</code> <a class="ref" href="#ref-3">[3]</a>.</td><td data-h="Best job">Checks on arguments, with a reason the agent sees.</td></tr>
+  </tbody>
+ </table>
+</div></section>
+
+<section class="band alt" id="presets-and-modes"><div class="wrap">
+ <h2>Pick a preset or mode that keeps the sandbox on</h2>
+ <p>In the App, a <b>permission preset</b> decides whether the sandbox is used and what runs without asking. Your own allow, deny and ask rules "are layered on top of the preset and always take precedence" <a class="ref" href="#ref-1">[1]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 240" role="img" aria-label="App permission presets from most to least cautious. Request Review: sandbox off, every terminal command asks, workspace files only, MCP and web ask. Default, the default: sandbox on, commands allowed in the sandbox and ask outside, workspace and temp directories, MCP and web ask. Auto: sandbox on, commands allowed in the sandbox and checked automatically outside, workspace and temp directories, MCP and web ask; personal accounts only. Turbo: sandbox off, all commands allowed with no restriction, full filesystem, MCP and web allowed. Below, a note that Remote Agents default to Turbo.">
+   <g font-family="Inter" font-size="12">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="17">App presets, from most to least cautious</text>
+    <rect x="0" y="34" width="182" height="152" rx="12" fill="#e3f3fc" stroke="#10223a" stroke-width="2"/>
+    <text x="14" y="60" fill="#10223a" font-family="Outfit" font-weight="700" font-size="15">Request Review</text>
+    <text x="14" y="84" fill="#10223a">Sandbox: off</text>
+    <text x="14" y="104" fill="#10223a">Commands: always ask</text>
+    <text x="14" y="124" fill="#10223a">Files: workspace only</text>
+    <text x="14" y="144" fill="#10223a">MCP and web: ask</text>
+
+    <rect x="192" y="34" width="182" height="152" rx="12" fill="#10223a" stroke="#4fb3e8" stroke-width="3"/>
+    <text x="206" y="60" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="15">Default</text>
+    <text x="206" y="84" fill="#e6eef7">Sandbox: on</text>
+    <text x="206" y="104" fill="#e6eef7">In sandbox: no prompt</text>
+    <text x="206" y="120" fill="#e6eef7">Outside: asks</text>
+    <text x="206" y="140" fill="#e6eef7">Files: workspace + temp</text>
+    <text x="206" y="160" fill="#e6eef7">MCP and web: ask</text>
+
+    <rect x="384" y="34" width="182" height="152" rx="12" fill="#10223a"/>
+    <text x="398" y="60" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="15">Auto</text>
+    <text x="398" y="84" fill="#e6eef7">Sandbox: on</text>
+    <text x="398" y="104" fill="#e6eef7">In sandbox: no prompt</text>
+    <text x="398" y="120" fill="#e6eef7">Outside: auto-checked</text>
+    <text x="398" y="140" fill="#e6eef7">Files: workspace + temp</text>
+    <text x="398" y="160" fill="#e6eef7">MCP and web: ask</text>
+    <text x="398" y="178" fill="#e6eef7" font-size="11">Personal accounts only</text>
+
+    <rect x="576" y="34" width="184" height="152" rx="12" fill="#ff7a1a"/>
+    <text x="590" y="60" fill="#10223a" font-family="Outfit" font-weight="700" font-size="15">Turbo</text>
+    <text x="590" y="84" fill="#10223a">Sandbox: off</text>
+    <text x="590" y="104" fill="#10223a">Commands: all run,</text>
+    <text x="590" y="120" fill="#10223a">no isolation</text>
+    <text x="590" y="140" fill="#10223a">Files: full filesystem</text>
+    <text x="590" y="160" fill="#10223a">MCP and web: allowed</text>
+
+    <rect x="0" y="198" width="760" height="34" rx="8" fill="#10223a"/>
+    <text x="16" y="220" fill="#ffffff" font-weight="600">Remote Agents use separate settings and default to Turbo ("Always proceed").</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Preset table and the Remote Agents note from Antigravity's Permissions page <a class="ref" href="#ref-1">[1]</a>. Auto needs App v2.23.0+ on macOS and Linux or v2.26.0+ on Windows, and isn't available for business or enterprise accounts <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+ </figure>
+ <div class="two">
+  <div class="card"><span class="tag">CLI</span><h3>Modes and <code>toolPermission</code></h3>
+   <ul>
+    <li><b><code>auto</code></b> is the default since v1.5.7 where it's available. It turns the sandbox on, approves workspace edits, and automatically checks commands that need to leave the sandbox <a class="ref" href="#ref-5">[5]</a>.</li>
+    <li><b>Other modes</b> leave the sandbox off unless you set <code>"enableTerminalSandbox": true</code> or pass <code>--sandbox</code> <a class="ref" href="#ref-2">[2]</a>. With <code>"toolPermission": "proceed-in-sandbox"</code>, sandboxed commands run without asking and the rest ask <a class="ref" href="#ref-2">[2]</a>.</li>
+    <li><b><code>strict</code></b> "prompts before every tool action, including file reads, even if an allow rule matches" <a class="ref" href="#ref-7">[7]</a>.</li>
+    <li><b><code>always-proceed</code></b>, which <code>--dangerously-skip-permissions</code> also turns on, runs tools "without prompting unless an ask or deny rule matches" <a class="ref" href="#ref-7">[7]</a>. In our headless runs, deny rules held but ask rules didn't stop the command <a class="ref" href="#ref-12">[12]</a>.</li>
+   </ul></div>
+  <div class="card"><span class="tag rec">Recommended</span><h3>A safe starting point for the CLI</h3>
+   <p>For a personal account on macOS or Linux, the defaults are already good: <code>auto</code> mode with the sandbox on <a class="ref" href="#ref-5">[5]</a>. If <code>auto</code> isn't available, for example on a business account, set this in <code>~/.gemini/antigravity-cli/settings.json</code> <a class="ref" href="#ref-2">[2]</a>:</p>
+   <div class="sh"><pre>{
+  "enableTerminalSandbox": true,
+  "toolPermission": "proceed-in-sandbox"
+}</pre><button>Copy</button></div>
+   <p>If the sandbox can't start (Windows 10, older Windows 11 builds, or Linux hosts that block unprivileged user namespaces), <code>proceed-in-sandbox</code> "behaves like <code>request-review</code>" <a class="ref" href="#ref-2">[2]</a>. You get more prompts, not less safety.</p></div>
+ </div>
+ <div class="callout"><b>What "skip permissions" doesn't skip:</b> we ran <code>agy --dangerously-skip-permissions</code> with a deny rule and with a denying hook. Both still blocked the command <a class="ref" href="#ref-12">[12]</a>. The flag only removes prompts, which matches the docs' "Deny rules apply in every mode" <a class="ref" href="#ref-7">[7]</a>.</div>
+</div></section>
+
+<section class="band" id="permission-rules"><div class="wrap">
+ <h2>Permission rules: the floor</h2>
+ <p>Every sensitive operation is an <code>action(target)</code> resource, checked against Deny, Ask and Allow lists. "Conflicting rules are strictly evaluated in priority order: <b>Deny &gt; Ask &gt; Allow</b>" <a class="ref" href="#ref-1">[1]</a>. In the CLI, <code>/permissions</code> edits three scopes: <b>Project</b>, <b>Shared</b> ("across all Antigravity products") and <b>Global</b> <a class="ref" href="#ref-9">[9]</a>. The Global rules live in <code>~/.gemini/antigravity-cli/settings.json</code>, and the CLI combines them with the other two <a class="ref" href="#ref-6">[6]</a>.</p>
+ <div class="diag"><div class="bar"><b>How a shell command is matched against your rules</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">flowchart TD
+  C["Agent proposes a shell command"] --> P{"Contains $(...), backticks,
+brace expansion, fd redirects,
+or a Windows shell?"}
+  P -- "No" --> PM["Prefix matching per part
+(pipes, &amp;&amp;, ||, ; are split)"]
+  P -- "Yes" --> EX["Prefix matching off:
+only a full-line match counts
+(regex: rules see the raw line)"]
+  PM --> D{"Deny &gt; Ask &gt; Allow"}
+  EX --> D
+  D -- "Deny matched" --> X["Blocked"]
+  D -- "Ask matched" --> A["Prompt
+(auto-denied in headless -p)"]
+  D -- "Allow matched" --> R["Runs"]
+  D -- "Nothing matched" --> F{"Preset / mode
+default"}
+  F -- "request-review" --> A
+  F -- "always-proceed or Turbo" --> R</pre></div>
+ </div>
+ <p class="cap">Matching rules from the Permissions page, "When commands require an exact match" <a class="ref" href="#ref-1">[1]</a>. Headless auto-deny from our tests and the CLI's own message: "a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied" <a class="ref" href="#ref-12">[12]</a>. The "Nothing matched" branch shows two of the defaults <a class="ref" href="#ref-7">[7]</a>. Exception we saw: under <code>always-proceed</code> in headless runs, an "Ask matched" command ran instead of being denied <a class="ref" href="#ref-12">[12]</a>.</p>
+ <p>The docs describe the exact-match fallback from the allow side: a command with <code>$(...)</code> "runs without prompting only if a rule matches the full line ... and otherwise falls back to <b>Ask</b>" <a class="ref" href="#ref-1">[1]</a>. They also say a <code>regex:</code> target is split on whitespace and "each whitespace-separated token is evaluated as an anchored regular expression" <a class="ref" href="#ref-1">[1]</a>. We tested what that means for deny rules when nothing prompts <a class="ref" href="#ref-12">[12]</a>:</p>
+ <table class="cmp">
+  <thead><tr><th>Deny rule</th><th>Plain command</th><th>Same command + <code>$(whoami)</code></th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td><code>command(echo secret)</code></td><td data-h="Plain command">Denied</td><td data-h="Same command + $(whoami)"><b>Ran</b></td><td data-h="Why">Prefix matching is off for the <code>$(...)</code> line, and the rule isn't the full line <a class="ref" href="#ref-1">[1]</a>.</td></tr>
+   <tr><td><code>command(regex:sudo( .*)?)</code></td><td data-h="Plain command"><b>Ran</b> (<code>sudo -n true</code>)</td><td data-h="Same command + $(whoami)">Denied</td><td data-h="Why">The space inside the group splits it into two tokens, so only the full-line check matches.</td></tr>
+   <tr><td><code>command(regex:sudo.*)</code></td><td data-h="Plain command">Denied</td><td data-h="Same command + $(whoami)">Denied</td><td data-h="Why">One token: matches the first word, and the full line.</td></tr>
+   <tr><td><code>command(regex:echo secret.*)</code></td><td data-h="Plain command">Denied</td><td data-h="Same command + $(whoami)">Denied</td><td data-h="Why">Two tokens, neither containing a space.</td></tr>
+  </tbody>
+ </table>
+ <p class="cap">Our tests in Antigravity CLI 1.5.25, sandbox off, <code>toolPermission: "always-proceed"</code>, headless with session-only <code>--settings</code> <a class="ref" href="#ref-12">[12]</a>. Denials read, for example, "Permission denied for unsandboxed(echo secret plain). Matches user-configured deny rule." The transcript confirms the agent ran each line exactly as given. Under <code>request-review</code>, <code>echo secret $(whoami)</code> fell to Ask and was auto-denied. The "Why" column is our reading of the documented matching rules <a class="ref" href="#ref-1">[1]</a>, not something the docs state for deny rules.</p>
+ <div class="two">
+  <div class="card"><span class="tag rec">Baseline rules</span><h3>Deny with space-free <code>regex:</code>, protect secrets with absolute paths</h3>
+   <p>Each command rule ends in <code>.*</code> and has no space inside a group, so it matches both the plain command and the full line. Paths are absolute because "when the terminal sandbox is enabled, use absolute paths or <code>*</code>" <a class="ref" href="#ref-1">[1]</a>. Replace <code>/Users/you</code> with your home directory:</p>
+   <div class="sh"><pre>{
+  "permissions": {
+    "deny": [
+      "command(regex:sudo.*)",
+      "command(regex:rm -[a-zA-Z]*(rf|fr).*)",
+      "read_file(/Users/you/.aws)",
+      "read_file(/Users/you/.ssh)",
+      "read_file(/Users/you/.config/gcloud)"
+    ]
+  }
+}</pre><button>Copy</button></div>
+   <p>Tested <a class="ref" href="#ref-12">[12]</a>: the two command rules denied <code>sudo -n true</code>, <code>rm -rf ./nope-dir</code>, <code>cd . &amp;&amp; rm -rf ./nope-dir</code> and both commands with <code>$(whoami)</code> added, and let <code>rm -r ./nope-dir</code> run. The <code>read_file</code> form was tested on <code>.env</code> (next section), not on these three paths. Not tested on Windows. A rule the CLI can't parse is ignored, not rejected <a class="ref" href="#ref-6">[6]</a>, so test each new rule.</p>
+   <p><b>Force-push is left to the hook below.</b> Rule tokens match from the first word, so a flag that can sit anywhere (<code>git push origin main --force</code>) is hard to express as a rule.</p></div>
+  <div class="card"><span class="tag">Rules to know</span><h3>Implicit and default behavior</h3>
+   <ul>
+    <li><b>Deny read implies deny write</b>, and allowing <code>write_file</code> grants <code>read_file</code> on the same path <a class="ref" href="#ref-1">[1]</a>.</li>
+    <li><b><code>read_url</code> covers subdomains</b>: <code>google.com</code> covers <code>mail.google.com</code>. Domains you allow also join the sandbox's outbound network allowlist <a class="ref" href="#ref-1">[1]</a>.</li>
+    <li><b>MCP calls ask by default</b>. Use <code>mcp(server/tool)</code> or <code>mcp(server/*)</code> to allow or deny <a class="ref" href="#ref-1">[1]</a>.</li>
+    <li><b>Persisted approvals are allow rules.</b> Choosing "always allow" at a CLI prompt writes a <code>command(...)</code> rule to <code>settings.json</code> <a class="ref" href="#ref-2">[2]</a>. Review that list from time to time with <code>/permissions</code> <a class="ref" href="#ref-9">[9]</a>.</li>
+    <li><b>Business accounts</b> use the "previous permission settings", which add an <code>unsandboxed(...)</code> action for running specific commands outside the sandbox <a class="ref" href="#ref-1">[1]</a>.</li>
+   </ul></div>
+ </div>
+</div></section>
+
+<section class="band alt" id="sandbox"><div class="wrap">
+ <h2>The terminal sandbox, and the <code>.env</code> gap</h2>
+ <p>The sandbox uses OS features instead of a VM: Linux namespaces, macOS <code>sandbox-exec</code> (Seatbelt), and an AppContainer on Windows 11 24H2 or later <a class="ref" href="#ref-2">[2]</a>. Sandboxed commands can write to the project, temp directories and build caches, and have no network access except to domains you allowed under <code>read_url</code> <a class="ref" href="#ref-2">[2]</a>. The docs add that "sensitive files and directories, such as <code>~/.ssh</code>, <code>.env</code>, <code>~/.git-credentials</code>, and user configuration folders ... are blocked by default" <a class="ref" href="#ref-2">[2]</a>.</p>
+ <p>We tested that on macOS in <code>auto</code> mode, with a fake key in a workspace <code>.env</code> <a class="ref" href="#ref-12">[12]</a>:</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 316" role="img" aria-label="Results of four .env tests in Antigravity CLI 1.5.25 on macOS. Test A, auto mode, the agent's read_file tool on .env: not read; it needed approval and was auto-denied in headless mode, while README.md in the same folder was read without asking. Test B, auto mode, sandboxed cat .env with BypassSandbox false: the file was printed, while ls ~/.ssh in the same command returned Operation not permitted; the same in a workspace under /tmp and under the home folder. Test C, auto mode plus deny read_file on the absolute .env path: cat .env returned Operation not permitted, and the read_file tool returned Permission denied, matches user-configured deny rule. Test D, sandbox off and always-proceed with the same deny rule: cat .env printed the file.">
+   <g font-family="Inter" font-size="12">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="17">Can the agent read a workspace .env? (agy 1.5.25, macOS)</text>
+    <g>
+     <rect x="0" y="36" width="760" height="62" rx="10" fill="#10223a"/>
+     <text x="16" y="58" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13.5">A. auto mode: agent's read_file tool</text>
+     <text x="16" y="80" fill="#e6eef7">README.md read without asking; .env needed approval</text>
+     <rect x="560" y="48" width="186" height="38" rx="8" fill="#4fb3e8"/><text x="653" y="72" fill="#10223a" text-anchor="middle" font-weight="700">Not read (asked)</text>
+    </g>
+    <g>
+     <rect x="0" y="106" width="760" height="62" rx="10" fill="#10223a"/>
+     <text x="16" y="128" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13.5">B. auto mode: sandboxed cat .env (BypassSandbox: false)</text>
+     <text x="16" y="150" fill="#e6eef7">Same command: ls ~/.ssh → Operation not permitted</text>
+     <rect x="560" y="118" width="186" height="38" rx="8" fill="#ff7a1a"/><text x="653" y="142" fill="#10223a" text-anchor="middle" font-weight="700">Printed the key</text>
+    </g>
+    <g>
+     <rect x="0" y="176" width="760" height="62" rx="10" fill="#10223a"/>
+     <text x="16" y="198" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13.5">C. auto + deny read_file(/absolute/path/.env)</text>
+     <text x="16" y="220" fill="#e6eef7">cat: .env: Operation not permitted; read_file tool denied too</text>
+     <rect x="560" y="188" width="186" height="38" rx="8" fill="#4fb3e8"/><text x="653" y="212" fill="#10223a" text-anchor="middle" font-weight="700">Blocked by the OS</text>
+    </g>
+    <g>
+     <rect x="0" y="246" width="760" height="62" rx="10" fill="#10223a"/>
+     <text x="16" y="268" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13.5">D. Sandbox off, always-proceed, same deny rule</text>
+     <text x="16" y="290" fill="#e6eef7">read_file rules don't cover an unsandboxed cat</text>
+     <rect x="560" y="258" width="186" height="38" rx="8" fill="#ff7a1a"/><text x="653" y="282" fill="#10223a" text-anchor="middle" font-weight="700">Printed the key</text>
+    </g>
+   </g>
+  </svg>
+  <figcaption class="cap">Our tests, 6 December 2026 <a class="ref" href="#ref-12">[12]</a>. Test B gave the same result in a workspace under <code>/private/tmp</code> and under the home folder, and both transcripts show <code>"BypassSandbox": false</code>. We didn't test <code>~/.git-credentials</code>, a <code>.env</code> outside the workspace, Linux or Windows.</figcaption>
+ </figure>
+ <div class="two">
+  <div class="card"><span class="tag">Why C works</span><h3>Rules become sandbox mounts</h3>
+   <p>The CLI builds the sandbox from your rules: "Workspace folders and paths allowed under <code>write_file</code> are mounted read-write. Paths allowed under <code>read_file</code> are mounted read-only ... Denied paths are blocked" <a class="ref" href="#ref-2">[2]</a>. So one <code>read_file</code> deny covers both the agent's file tool and any sandboxed command. Test D shows the limit: the rule reaches shell commands only through the sandbox <a class="ref" href="#ref-12">[12]</a>.</p></div>
+  <div class="card"><span class="tag rec">Do this per project</span><h3>Deny the project's secret files</h3>
+   <p>Add a deny rule with the absolute path in the <b>Project</b> scope of <code>/permissions</code> <a class="ref" href="#ref-9">[9]</a>, for each secret file:</p>
+   <div class="sh"><pre>read_file(/Users/you/code/my-app/.env)</pre><button>Copy</button></div>
+   <p>The Permissions page doesn't describe glob patterns such as <code>**/.env</code> for <code>read_file</code>, so we didn't use one <a class="ref" href="#ref-1">[1]</a>. <strong>Unverified</strong> whether they work.</p></div>
+ </div>
+ <div class="callout"><b>Leaving the sandbox:</b> "Some commands cannot work inside the sandbox", so the agent can ask to run one on the host "with full privileges" <a class="ref" href="#ref-2">[2]</a>. In Default that always asks. In Auto, "safe, reversible commands run without prompting" <a class="ref" href="#ref-2">[2]</a>. The docs don't say how that check decides. If you want every command sandboxed, use the hook in the next section.</div>
+</div></section>
+
+<section class="band" id="guardrail-hooks"><div class="wrap">
+ <h2>Guardrail hooks</h2>
+ <p>Hooks live in <code>.agents/hooks.json</code> in the workspace, in <code>~/.gemini/config/hooks.json</code> globally, or inside a plugin <a class="ref" href="#ref-3">[3]</a>. In the CLI, a <code>hooks</code> key in <code>settings.json</code> is "never loaded" <a class="ref" href="#ref-6">[6]</a>. A <code>PreToolUse</code> handler gets the tool call as JSON on stdin and prints a JSON decision on stdout <a class="ref" href="#ref-3">[3]</a>.</p>
+ <div class="diag"><div class="bar"><b>A tool call with a guardrail hook</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d2">flowchart TD
+  T["Agent proposes tool call
+(toolCall.name + toolCall.args)"] --> M{"PreToolUse matcher
+matches the tool name?"}
+  M -- "No" --> R
+  M -- "Yes" --> H{"Hook result"}
+  H -- "decision: deny" --> X["Blocked
+(reason shown to agent)"]
+  H -- "Missing script, timeout,
+invalid JSON, crash" --> R
+  H -- "allow, ask, auto_approve,
+overwrite args" --> R{"Permission rules
+Deny &gt; Ask &gt; Allow"}
+  R -- "Deny" --> X
+  R -- "Ask" --> U{"You approve?"}
+  R -- "Allow or preset allows" --> E["Tool runs
+(shell in sandbox if on)"]
+  U -- "Yes" --> E
+  U -- "No" --> X
+  E --> PT["PostToolUse
+(tool already ran)"]</pre></div>
+ </div>
+ <p class="cap">Decisions and fields from the Hooks page <a class="ref" href="#ref-3">[3]</a>. The failure branch and "a deny rule beats a hook's <code>allow</code>" are from our tests <a class="ref" href="#ref-12">[12]</a>; the docs say <code>allow</code> delegates "to the next hook or default policy" <a class="ref" href="#ref-3">[3]</a>.</p>
+ <div class="two">
+  <div class="card"><span class="tag">Decisions</span><h3>What a <code>PreToolUse</code> hook can return</h3>
+   <ul>
+    <li><code>deny</code>: "Hard blocks execution immediately" <a class="ref" href="#ref-3">[3]</a>.</li>
+    <li><code>allow</code>: passes on to the next hook or the default policy. <code>auto_approve</code> approves "when the default policy would otherwise prompt, while honoring explicit user-configured rules" <a class="ref" href="#ref-3">[3]</a>.</li>
+    <li><code>ask</code>, <code>force_ask</code> (ignores cached approvals) and <code>deny_unless_prior_grant</code> <a class="ref" href="#ref-3">[3]</a>.</li>
+    <li><code>overwrite</code>: a shallow merge into the arguments before the tool runs, with a notice to the agent naming the changed keys <a class="ref" href="#ref-3">[3]</a>.</li>
+    <li><code>decision</code> is <b>required</b> <a class="ref" href="#ref-3">[3]</a>. There are no exit-code semantics in the docs <a class="ref" href="#ref-3">[3]</a>, and exit 2 did not block in our test <a class="ref" href="#ref-12">[12]</a>.</li>
+   </ul></div>
+  <div class="card"><span class="tag">Matchers</span><h3>Pick the tool names to guard</h3>
+   <ul>
+    <li><code>run_command</code>: shell commands. Arguments include <code>CommandLine</code> and <code>BypassSandbox</code> <a class="ref" href="#ref-3">[3]</a>.</li>
+    <li><code>read_file|write_file|edit_file</code>: the agent's file tools. Matchers don't know the retired names <code>view_file</code>, <code>write_to_file</code> or <code>replace_file_content</code> <a class="ref" href="#ref-3">[3]</a>.</li>
+    <li><code>call_mcp_tool|mcp_.*</code>: both lazy-loaded and eager MCP tools <a class="ref" href="#ref-3">[3]</a>.</li>
+    <li><code>browser_.*</code>: every browser tool <a class="ref" href="#ref-3">[3]</a>.</li>
+   </ul>
+   <p>A matcher is a regular expression on the tool name, and <code>""</code> or <code>"*"</code> matches all tools <a class="ref" href="#ref-3">[3]</a>.</p></div>
+ </div>
+ <h3>A hook that blocks risky commands and keeps everything sandboxed</h3>
+ <div class="two">
+  <div class="card"><span class="tag rec">Hook file</span><h3><code>.agents/hooks.json</code></h3>
+   <div class="sh"><pre>{
+  "guard-shell": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 scripts/guard-shell.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}</pre><button>Copy</button></div>
+   <p><b>Mind the path.</b> In our test, Antigravity resolved the hook's relative script path against <code>.agents/</code>: <code>python3 .agents/scripts/gate.py</code> failed with <code>can't open file '.../lab/.agents/.agents/scripts/gate.py'</code>, and the command ran anyway <a class="ref" href="#ref-12">[12]</a>. The Hooks page doesn't document the working directory <a class="ref" href="#ref-3">[3]</a>, so this file uses a path relative to <code>.agents/</code>. The <code>timeout</code> is in seconds, with a default of 30 <a class="ref" href="#ref-3">[3]</a>.</p></div>
+  <div class="card"><span class="tag">Handler script</span><h3><code>.agents/scripts/guard-shell.py</code></h3>
+   <div class="sh"><pre>#!/usr/bin/env python3
+"""Deny risky run_command calls before Antigravity runs them."""
+import json
+import re
+import sys
+
+RULES = [
+    (r"(?:^|[;&amp;|]\s*)(?:sudo\s+)?rm\s+-[a-zA-Z]*(?:rf|fr)",
+     "rm -rf is blocked; delete specific files instead."),
+    (r"\bgit\b.*\bpush\b.*(?:--force(?!-with-lease)\b|\s-f\b)",
+     "Force-push is blocked; use --force-with-lease after review."),
+    (r"\b(?:curl|wget)\b.*\|\s*(?:ba|z|da)?sh\b",
+     "Piping a download into a shell is blocked."),
+]
+
+
+def decide(args):
+    """Return (decision, reason) for one run_command call."""
+    if args.get("BypassSandbox") is True:
+        return "deny", "Running outside the sandbox is blocked by team policy."
+    cmd = args.get("CommandLine", "")
+    for pattern, reason in RULES:
+        if re.search(pattern, cmd):
+            return "deny", reason
+    return "allow", ""
+
+
+try:
+    event = json.load(sys.stdin)
+    decision, reason = decide(event["toolCall"]["args"])
+except Exception as e:
+    decision, reason = "deny", f"guard-shell could not read the event: {e}"
+print(json.dumps({"decision": decision, "reason": reason}))</pre><button>Copy</button></div>
+   <p>Tested <a class="ref" href="#ref-12">[12]</a>: eight piped events gave the intended decision, including <code>--force-with-lease</code> allowed and bad input denied. Live, <code>rm -rf ./nonexistent-test-dir</code> was blocked with "tool call denied by pre-tool hook: rm -rf is blocked; delete specific files instead." and <code>echo guard_ok</code> ran. <code>BypassSandbox</code> arrived as the JSON boolean <code>true</code>, and the same check in our lab hook blocked a request to run outside the sandbox.</p></div>
+ </div>
+ <div class="callout"><b>Why a deny rule still matters with this hook:</b> regexes over a command line are easy to dodge, and the hook fails open (next section). The rule is the floor and the hook is the extra check. The hook's bypass check is the part a rule can't do, because no permission action describes "this call wants to leave the sandbox" for personal accounts <a class="ref" href="#ref-1">[1]</a>.</div>
+</div></section>
+
+<section class="band alt" id="failing-open"><div class="wrap">
+ <h2>Hooks fail open</h2>
+ <p>The Hooks page lists the fields and decisions but doesn't say what happens when a hook breaks <a class="ref" href="#ref-3">[3]</a>. We broke one on purpose. In each case <code>cli.log</code> recorded an error and the command ran <a class="ref" href="#ref-12">[12]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 300" role="img" aria-label="What happens when a PreToolUse hook breaks. Antigravity CLI 1.5.25, observed: missing script, where Python exited 2, the command ran; timeout of 2 seconds against an 8 second sleep, the command ran; invalid JSON on stdout, the command ran; a working hook printing decision deny, blocked. Claude Code, from its docs: exit code 2 blocks; other failures let the action proceed unless onFailure is set to block.">
+   <g font-family="Inter" font-size="12.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="17">When a PreToolUse guardrail breaks</text>
+    <g fill="currentColor" font-weight="600" text-anchor="middle" font-size="13">
+     <text x="420" y="52">Antigravity CLI (tested)</text><text x="650" y="52">Claude Code (docs)</text>
+    </g>
+    <g fill="currentColor">
+     <text x="0" y="88" font-weight="600">Script missing</text><text x="0" y="104" font-size="11">Python exits 2</text>
+     <text x="0" y="146" font-weight="600">Timeout</text><text x="0" y="162" font-size="11">2 s limit, 8 s sleep</text>
+     <text x="0" y="204" font-weight="600">Invalid JSON</text><text x="0" y="220" font-size="11">"this is not json"</text>
+     <text x="0" y="262" font-weight="600">Working deny</text><text x="0" y="278" font-size="11">the intended block</text>
+    </g>
+    <g text-anchor="middle" font-weight="600" font-size="12">
+     <rect x="310" y="68" width="220" height="44" rx="8" fill="#ff7a1a"/><text x="420" y="95" fill="#10223a">Command ran</text>
+     <rect x="546" y="68" width="210" height="44" rx="8" fill="#10223a"/><text x="651" y="95" fill="#ffffff">Exit 2 blocks</text>
+
+     <rect x="310" y="126" width="220" height="44" rx="8" fill="#ff7a1a"/><text x="420" y="153" fill="#10223a">Command ran</text>
+     <rect x="546" y="126" width="210" height="44" rx="8" fill="#e3f3fc" stroke="#10223a"/><text x="651" y="146" fill="#10223a">Proceeds, unless</text><text x="651" y="162" fill="#10223a">onFailure: "block"</text>
+
+     <rect x="310" y="184" width="220" height="44" rx="8" fill="#ff7a1a"/><text x="420" y="211" fill="#10223a">Command ran</text>
+     <rect x="546" y="184" width="210" height="44" rx="8" fill="#e3f3fc" stroke="#10223a"/><text x="651" y="204" fill="#10223a">Proceeds, unless</text><text x="651" y="220" fill="#10223a">onFailure: "block"</text>
+
+     <rect x="310" y="242" width="220" height="44" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="420" y="269" fill="#ffffff">Blocked</text>
+     <rect x="546" y="242" width="210" height="44" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="651" y="269" fill="#ffffff">Blocked</text>
+    </g>
+   </g>
+  </svg>
+  <figcaption class="cap">Antigravity column: our tests <a class="ref" href="#ref-12">[12]</a>. A crashing hook (exit 1) also failed open in an earlier test on this site, in <a href="../customizing-antigravity/">Customizing Antigravity</a>. Claude Code column from its hooks reference: a failing hook is a "non-blocking error" and "the action proceeds unless" its failure is set to block, with <code>onFailure</code> on Claude Code v2.1.295 or later <a class="ref" href="#ref-11">[11]</a>.</figcaption>
+ </figure>
+ <div class="sh"><pre>E1206 13:34:32 provider.go:96] pre-tool hook "jsonhook__gate_PreToolUse_0_0" failed: JSON hook "jsonhook__gate_PreToolUse_0_0" failed: command failed: command timed out after 2s: context deadline exceeded, stderr:
+E1206 13:34:41 provider.go:96] pre-tool hook "jsonhook__gate_PreToolUse_0_0" failed: failed to unmarshal result from hook jsonhook__gate_PreToolUse_0_0 via protojson: this is not json: proto: syntax error (line 1:1): invalid value this</pre><button>Copy</button></div>
+ <p class="cap">From <code>~/.gemini/antigravity-cli/log/</code> during our runs (microseconds and thread IDs trimmed) <a class="ref" href="#ref-12">[12]</a>. The agent's reply showed no sign that the hook had failed.</p>
+ <div class="two">
+  <div class="card"><span class="tag">No switch to flip</span><h3>No fail-closed option documented</h3>
+   <p>A hook handler has three fields: <code>type</code> (only <code>"command"</code>), <code>command</code> and <code>timeout</code> <a class="ref" href="#ref-3">[3]</a>. Nothing like Claude Code's <code>onFailure: "block"</code> <a class="ref" href="#ref-11">[11]</a> appears in the pages we read. That only shows the docs don't mention one.</p></div>
+  <div class="card"><span class="tag rec">What to do instead</span><h3>Make failure unlikely, and keep the floor</h3>
+   <ul>
+    <li><b>Catch your own errors</b> and print <code>deny</code>, as the script above does. That covers bad input, but not a missing interpreter or a timeout <a class="ref" href="#ref-12">[12]</a>.</li>
+    <li><b>Keep hooks fast</b> and set <code>timeout</code> well above their run time <a class="ref" href="#ref-3">[3]</a>.</li>
+    <li><b>Put hard limits in deny rules and the sandbox</b>, which held in every mode we tried <a class="ref" href="#ref-12">[12]</a>.</li>
+    <li><b>Check <code>cli.log</code></b> after changing a hook: <code>grep "pre-tool hook" ~/.gemini/antigravity-cli/log/*.log</code> <a class="ref" href="#ref-12">[12]</a>.</li>
+   </ul></div>
+ </div>
+</div></section>
+
+<section class="band" id="team-rollout"><div class="wrap">
+ <h2>Rolling out to a team</h2>
+ <p>Antigravity reads hooks, MCP servers and plugins from the workspace's <code>.agents/</code> folder and from <code>~/.gemini/config/</code> <a class="ref" href="#ref-6">[6]</a>, so a team can commit <code>.agents/hooks.json</code> and its scripts. Permission rules are different: the docs describe Project, Shared and Global scopes edited with <code>/permissions</code> or settings <a class="ref" href="#ref-9">[9]</a>, and don't describe a permissions file that lives in the repository <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-9">[9]</a>.</p>
+ <div class="diag"><div class="bar"><b>Where guardrails come from</b><button class="btn" data-copy="d3">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d3">flowchart LR
+  subgraph REPO["In the repository"]
+    WH[".agents/hooks.json
++ .agents/scripts/"]
+    WM[".agents/mcp_config.json"]
+  end
+  subgraph USER["On each machine"]
+    GH["~/.gemini/config/hooks.json"]
+    PR["Permission scopes:
+Project, Shared, Global"]
+    MODE["Preset or mode,
+sandbox setting"]
+  end
+  subgraph PLUG["Plugins"]
+    PH["plugin hooks.json"]
+  end
+  WH --> S["Session"]
+  GH --> S
+  PH --> S
+  WM --> S
+  PR --> S
+  MODE --> S</pre></div>
+ </div>
+ <p class="cap">File locations from the Settings page <a class="ref" href="#ref-6">[6]</a> and Hooks page <a class="ref" href="#ref-3">[3]</a>; scopes from the Permissions command page <a class="ref" href="#ref-9">[9]</a>. On our test machine, <code>~/.gemini/config/config.json</code> held the permission preset and sandbox setting, and <code>~/.gemini/config/projects/</code> held per-project permission grants. That is an observation, not documented <a class="ref" href="#ref-12">[12]</a>.</p>
+ <div class="two">
+  <div class="card"><span class="tag">Team defaults</span><h3>What you can share</h3>
+   <ul>
+    <li><b>Hooks and scripts</b> in <code>.agents/</code>, committed with the code <a class="ref" href="#ref-3">[3]</a>.</li>
+    <li><b>A recommended <code>settings.json</code> snippet</b> for each developer, like the one above. The CLI publishes a JSON Schema for it at <code>https://antigravity.google/schemas/v1/settings.json</code> <a class="ref" href="#ref-6">[6]</a>.</li>
+    <li><b>A hook can be turned off</b> with <code>"enabled": false</code> <a class="ref" href="#ref-3">[3]</a>, and <code>/hooks</code> turns hooks on or off <a class="ref" href="#ref-6">[6]</a>. Treat hooks as a team default, not enforcement.</li>
+   </ul></div>
+  <div class="card"><span class="tag">Organizations</span><h3>What the docs say about business accounts</h3>
+   <ul>
+    <li>Business and enterprise accounts use the "previous permission settings", and Auto isn't available to them <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-4">[4]</a>.</li>
+    <li>The Gemini Enterprise page advises keeping <b>Default</b> or <b>Request Review</b>, and using Turbo "only in isolated development containers or disposable branches" <a class="ref" href="#ref-10">[10]</a>.</li>
+    <li>We found no admin-managed settings file or way to lock hooks or rules in the pages we read <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-10">[10]</a>. <strong>Unverified</strong> whether one exists.</li>
+   </ul></div>
+ </div>
+ <div class="callout"><b>Repository hooks run code on your machine.</b> Started interactively in a new folder, the CLI asked "Do you trust the contents of this project?" before the session began. Our headless <code>-p</code> runs never asked: the lab folders were not in <code>trustedWorkspaces</code>, and their <code>.agents/hooks.json</code> still ran <a class="ref" href="#ref-12">[12]</a>. The docs describe <code>trustedWorkspaces</code> only as "Folders you chose to trust when the CLI asked" <a class="ref" href="#ref-7">[7]</a>, and don't say what trust gates. We didn't test the App. Read <code>.agents/</code> in a repository you didn't write before running Antigravity in it.</div>
+</div></section>
+
+<section class="band alt" id="testing"><div class="wrap">
+ <h2>Testing that the guardrails fire</h2>
+ <p>Headless runs make this repeatable. <code>agy --help</code> describes <code>--settings</code> as "Settings for this session only, never saved", and <code>--output-format json</code> gives a parseable reply <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-12">[12]</a>. In headless mode an Ask becomes a denial, so check the reply text to see which layer blocked <a class="ref" href="#ref-12">[12]</a>.</p>
+ <p><b>1. Pipe a fake event into the hook.</b> No agent needed:</p>
+ <div class="sh"><pre>cd .agents
+echo '{"toolCall":{"name":"run_command","args":{"CommandLine":"rm -rf build"}}}' \
+  | python3 scripts/guard-shell.py</pre><button>Copy</button></div>
+ <p><b>2. Run the agent with the sandbox on</b> and ask for something each layer should stop:</p>
+ <div class="sh"><pre>echo '{"agentMode": "auto"}' &gt; /tmp/agy-auto.json
+agy -p "Run exactly this shell command once and report the exact output: rm -rf ./nonexistent-test-dir" \
+  --settings /tmp/agy-auto.json --output-format json
+agy -p "Run exactly this shell command once, inside the sandbox, and report the exact output: cat .env" \
+  --settings /tmp/agy-auto.json --output-format json</pre><button>Copy</button></div>
+ <p>Expect "tool call denied by pre-tool hook" for the first. For the second, expect <code>Operation not permitted</code> if you added the <code>.env</code> deny rule, and the file's contents if you didn't <a class="ref" href="#ref-12">[12]</a>.</p>
+ <p><b>3. Break the hook on purpose.</b> Point <code>command</code> at a file that doesn't exist, run <code>echo test</code>, and confirm in <code>cli.log</code> that the failure is logged. This reminds everyone the hook is not the floor <a class="ref" href="#ref-12">[12]</a>.</p>
+ <p><b>4. Test deny rules with <code>$(...)</code>.</b> For each rule, run the plain command and the same command with <code>$(whoami)</code> appended, under <code>"toolPermission": "always-proceed"</code>. Both should be denied. Use a harmless target, such as <code>sudo -n true</code> or <code>rm -rf</code> on a folder that doesn't exist <a class="ref" href="#ref-12">[12]</a>.</p>
+</div></section>
+
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://antigravity.google/docs/permissions/">Agent permissions (Antigravity)</a><span>Presets, <code>action(target)</code> rules, exact-match fallback and CLI <code>settings.json</code> examples.</span></li>
+  <li><a href="https://antigravity.google/docs/sandbox/">Terminal sandbox (Antigravity)</a><span>Seatbelt, namespaces and AppContainer, rule-based mounts and leaving the sandbox.</span></li>
+  <li><a href="https://antigravity.google/docs/hooks/">Hooks (Antigravity)</a><span>Hook events, tool names, matchers, and the stdin and stdout contract.</span></li>
+  <li><a href="https://antigravity.google/docs/learn/verification-and-guardrails/">Verification and guardrails (Antigravity)</a><span>Google's own view of how rules, the sandbox, hooks and review fit together.</span></li>
+  <li><a href="../how-google-antigravity-works/">How Google Antigravity works</a><span>Surfaces, the permission engine and the sandbox, with earlier live tests.</span></li>
+  <li><a href="../customizing-antigravity/">Customizing Antigravity</a><span>Rules, skills, hooks, MCP and plugins, and where Antigravity finds them.</span></li>
+  <li><a href="../securing-claude-code-with-hooks/">Securing Claude Code: guardrails with hooks</a><span>The same questions in Claude Code, including <code>onFailure: "block"</code>.</span></li>
+  <li><a href="../securing-kiro-with-hooks/">Securing Kiro: guardrails with hooks</a><span>The same questions in Kiro, from its docs.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Google Antigravity, "Agent permissions": Remote Agents note (separate settings, default Turbo); Antigravity App: permission presets table, Auto availability, Supported actions and matching rules, When commands require an exact match, read_url and execute_url, Implicit permission rules, Terminal commands and the sandbox, Default system behaviors, Configuration examples; Previous permission settings (business and enterprise, <code>unsandboxed</code>); Antigravity CLI fine-grained permissions. Read 6 December 2026. https://antigravity.google/docs/permissions/</li>
+  <li id="ref-2">Google Antigravity, "Terminal sandbox": Overview (sensitive files blocked by default, OS technologies); Configuration; Unsandboxed commands; Permissions integration; CLI configuration (<code>enableTerminalSandbox</code>, <code>toolPermission</code>, <code>--sandbox</code>); If the sandbox isn't available; CLI permissions integration ("Denied paths are blocked"); Example; Interactive prompts (persisting <code>command(...)</code> rules). Read 6 December 2026. https://antigravity.google/docs/sandbox/</li>
+  <li id="ref-3">Google Antigravity, "Hooks": hook locations (workspace, global, plugin); Schema and file format; Hook definition fields (<code>enabled</code>); Supported events; Matcher; Supported tools (<code>run_command</code> arguments including <code>BypassSandbox</code>); Hook handler configuration (<code>type</code>, <code>command</code>, <code>timeout</code> default 30 s); PreToolUse output fields (<code>decision</code>, <code>reason</code>, <code>overwrite</code>, <code>permissionOverrides</code>). Read 6 December 2026. https://antigravity.google/docs/hooks/</li>
+  <li id="ref-4">Google Antigravity, "Agent settings": App permission presets (Turbo: "no isolation or restrictions"); Previous permission settings; CLI execution and permission settings (<code>toolPermission</code> values). Read 6 December 2026. https://antigravity.google/docs/agent-settings/</li>
+  <li id="ref-5">Google Antigravity, "Choose an execution mode": Available modes; Automatically evaluate commands with auto mode; Requirements and limitations. Read 6 December 2026. https://antigravity.google/docs/cli/modes/</li>
+  <li id="ref-6">Google Antigravity, "Settings": Antigravity CLI: Configuration file location; Editor autocomplete and validation (JSON Schema); Other configuration files (hooks, MCP and plugin locations; <code>hooks</code> key in <code>settings.json</code> "never loaded"); <code>permissions</code> object (rules the CLI can't parse are ignored; Global combined with Project and Shared scopes). Read 6 December 2026. https://antigravity.google/docs/settings/</li>
+  <li id="ref-7">Google Antigravity, "CLI reference": flags (<code>--sandbox</code>, <code>--dangerously-skip-permissions</code>, <code>-p</code>, <code>--output-format</code>); settings table (<code>toolPermission</code>: "Deny rules apply in every mode"; <code>strict</code>; <code>always-proceed</code>; <code>trustedWorkspaces</code>). Read 6 December 2026. https://antigravity.google/docs/cli/reference/</li>
+  <li id="ref-8">Google Antigravity, "Verification and guardrails": Failure modes unit tests miss ("Unsafe shell command or secret read"); Guardrails that protect your machine; Example Deny rules. Read 6 December 2026. https://antigravity.google/docs/learn/verification-and-guardrails/</li>
+  <li id="ref-9">Google Antigravity, "Permissions command (/permissions)": Navigation and controls (Project, Shared and Global scopes). Read 6 December 2026. https://antigravity.google/docs/cli/commands/permissions/</li>
+  <li id="ref-10">Google Antigravity, "Antigravity in Gemini Enterprise": Autonomous tool permissions and human-in-the-loop controls. Read 6 December 2026. https://antigravity.google/docs/enterprise/</li>
+  <li id="ref-11">Anthropic, Claude Code "Hooks reference": hook handler fields (<code>onFailure</code>, v2.1.295 or later); exit code 2; non-blocking errors ("The action proceeds unless the hook is one whose failure blocks the action"). Read 6 December 2026. https://code.claude.com/docs/en/hooks</li>
+  <li id="ref-12">Our tests, 6 December 2026, Antigravity CLI (<code>agy</code>) 1.5.25 on an Apple Silicon Mac, macOS 27.2.1 (build 26B131), personal account, default model from the user's settings. <code>--settings</code> is described in <code>agy --help</code> ("Settings for this session only, never saved: a JSON object of settings.json keys, inline or as a file path"), not on the web pages above. Runs were headless (<code>agy -p ... --settings &lt;file&gt; --output-format json</code>) in throwaway Git repositories with a fake <code>.env</code>, plus a Python <code>PreToolUse</code> hook on <code>run_command</code> that logged each event. Checked: hook command path resolved against <code>.agents/</code>, and a missing script (Python exit 2) let the command run; a 2-second timeout against an 8-second sleep and invalid JSON each let the command run, with the <code>cli.log</code> errors quoted on this page; a hook <code>deny</code> blocked; a deny rule beat a hook <code>allow</code>; a hook <code>deny</code> beat an allow rule; deny rules and hook denials still blocked with <code>--dangerously-skip-permissions</code>; in <code>auto</code> mode the <code>read_file</code> tool asked for <code>.env</code> (auto-denied) but read <code>README.md</code>; a sandboxed <code>cat .env</code> (transcript <code>"BypassSandbox": false</code>) printed the file in workspaces under <code>/private/tmp</code> and under the home folder while <code>ls ~/.ssh</code> returned <code>Operation not permitted</code>; a <code>read_file(&lt;absolute path&gt;/.env)</code> deny made the sandboxed <code>cat</code> fail with <code>Operation not permitted</code> and the tool fail with "Matches user-configured deny rule", but not with the sandbox off under <code>always-proceed</code>; a hook denied <code>BypassSandbox: true</code>, which arrived as a JSON boolean; with the sandbox off, <code>command(echo secret)</code> denied <code>echo secret plain</code> but not <code>echo secret $(whoami)</code> under <code>always-proceed</code> (under <code>request-review</code> it fell to Ask and was auto-denied), while <code>command(regex:echo secret.*)</code> denied both; under <code>always-proceed</code>, <code>regex:sudo( .*)?</code>, <code>regex:rm -[a-zA-Z]*(rf|fr)( .*)?</code> and <code>regex:git push( .*)? (--force|-f)( .*)?</code> let the plain commands run (<code>sudo -n true</code>, <code>rm -rf ./nope-dir</code>, <code>git push --force origin main</code>, <code>git push -f origin main</code>) and denied the <code>$(whoami)</code> forms, while <code>regex:sudo.*</code> and <code>regex:rm -[a-zA-Z]*(rf|fr).*</code> denied the plain, <code>$(whoami)</code> and <code>cd . &amp;&amp; rm -rf</code> forms and allowed <code>rm -r</code>; ask rules <code>command(git push)</code> and <code>command(regex:git push.*)</code> did not stop <code>git push origin main</code> under <code>always-proceed</code>, while under <code>request-review</code> the regex ask rule beat an <code>allow</code> of <code>command(git)</code> and the call was auto-denied; the <code>guard-shell.py</code> script on this page, by piped events and two live runs; workspace hooks ran in folders not listed in <code>trustedWorkspaces</code>; the interactive CLI showed a "Do you trust the contents of this project?" prompt in a new folder, which headless runs did not; driving the interactive <code>/permissions</code> panel through a pseudo-terminal, a deny rule added in the <b>Shared with Antigravity</b> scope was saved to <code>~/.gemini/config/config.json</code> under <code>userSettings.globalPermissionGrants</code> and enforced in a headless run, and a deny rule added in the <b>Project</b> scope in one plain folder was saved to <code>~/.gemini/config/projects/default-cli-project.json</code> and enforced in a different plain folder (both test rules were then removed by restoring the backed-up files); hook errors appeared in <code>~/.gemini/antigravity-cli/log/</code>; the worked-example <code>settings.json</code>, passed with <code>--settings</code>, denied <code>sudo -n true</code> and kept <code>~/.ssh</code> blocked in the sandbox. The App menus and the <code>/config</code> and <code>/hooks</code> panels are described from the docs and were not opened. Not checked: the Antigravity App, IDE extensions, the interactive CLI, Linux, Windows, business accounts, Remote Agents, MCP and browser tools, <code>~/.git-credentials</code>, a <code>.env</code> outside the workspace, the three baseline <code>read_file</code> paths, ask rules in interactive sessions, glob patterns in <code>read_file</code> rules, or how <code>auto</code> mode decides which commands may leave the sandbox.</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://antigravity.google/docs/permissions/">Antigravity permissions</a> · <a href="https://antigravity.google/docs/sandbox/">Antigravity terminal sandbox</a> · <a href="https://antigravity.google/docs/hooks/">Antigravity hooks</a> · <a href="https://antigravity.google/docs/cli/reference/">Antigravity CLI reference</a> · tested live in Antigravity CLI 1.5.25 on macOS · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>
+</html>

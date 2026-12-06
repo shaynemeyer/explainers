@@ -1,0 +1,25 @@
+{
+  "title": "Securing Antigravity: permissions, terminal sandbox and guardrail hooks",
+  "summary": "Antigravity's presets, Deny > Ask > Allow rules, OS terminal sandbox and PreToolUse hooks, tested in agy 1.5.25: hooks fail open on a missing script, timeout or bad JSON; deny rules hold against $(...) only when written as space-free regex: patterns; and a workspace .env stays readable in the sandbox until you deny it by absolute path.",
+  "category": "ai/agent-harnesses/antigravity",
+  "also_in": [
+    "ai/agent-harnesses"
+  ],
+  "tags": [
+    "security",
+    "llm",
+    "mcp",
+    "cli",
+    "deep-dive"
+  ],
+  "related": [
+    "securing-claude-code-with-hooks",
+    "securing-kiro-with-hooks",
+    "how-google-antigravity-works",
+    "customizing-antigravity"
+  ],
+  "sequence": 3,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-06"
+}
