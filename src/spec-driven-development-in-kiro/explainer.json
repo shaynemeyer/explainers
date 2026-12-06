@@ -1,0 +1,21 @@
+{
+  "title": "Spec-driven development in Kiro: requirements, design and tasks",
+  "summary": "How Kiro turns a feature idea into requirements.md, design.md and tasks.md before writing code: EARS requirements, review gates, bugfix specs, Quick Spec and parallel task waves, from Kiro's own docs.",
+  "category": "ai/agent-harnesses/kiro",
+  "also_in": [
+    "ai/agent-harnesses"
+  ],
+  "tags": [
+    "llm",
+    "testing",
+    "beginner"
+  ],
+  "related": [
+    "what-an-agent-harness-does",
+    "how-claude-code-remembers"
+  ],
+  "sequence": 4,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-06"
+}

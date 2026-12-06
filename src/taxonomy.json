@@ -187,7 +187,8 @@
       "items": [
         "what-an-agent-harness-does",
         "mcp-explained",
-        "how-claude-code-remembers"
+        "how-claude-code-remembers",
+        "spec-driven-development-in-kiro"
       ]
     }
   },
