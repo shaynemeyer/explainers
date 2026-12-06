@@ -110,3 +110,6 @@
 .xtop.show{opacity:1;visibility:visible}
 .xtop:focus-visible{outline:3px solid #4FB3E8;outline-offset:1px}
 @media print{.xtoc,.xtoc-open,.xtop{display:none}body{padding-left:0}.xb{position:static}}
+/* Show code exactly as typed: no -> or == ligatures from the code font.
+   !important because page styles set code fonts with the font shorthand, which resets ligatures. */
+pre,code,.out{font-variant-ligatures:none!important}
