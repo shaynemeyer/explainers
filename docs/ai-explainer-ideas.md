@@ -31,8 +31,27 @@ AWS AI services live under `cloud/aws/bedrock` (TAXONOMY.md rule 2) and cross-li
 | 9 | Context windows and prompt caching | `ai/generative-ai/models` | [context-window.md](https://code.claude.com/docs/en/context-window.md), [prompt-caching.md](https://code.claude.com/docs/en/prompt-caching.md) |
 | 10 | Securing Claude Code: guardrails with hooks | `.../claude-code` | See below |
 | 11 | Securing Kiro: guardrails with hooks | `.../kiro` | See below |
+| 12 | The layers of an agent harness: always-on, on-demand, isolated, event-driven, external, packaged. Context cost per layer, both tools. Absorbs idea 4 | `ai/agent-harnesses` | [features-overview.md](https://code.claude.com/docs/en/features-overview.md) (read 2026-12-06), [Kiro steering](https://kiro.dev/docs/steering.md) |
+| 13 | CLAUDE.md, AGENTS.md and Kiro steering: one set of instructions for both tools, with this repo as the example | `ai/agent-harnesses` | [memory.md](https://code.claude.com/docs/en/memory.md), [Kiro steering](https://kiro.dev/docs/steering.md) (AGENTS.md support and inclusion modes read 2026-12-06) |
+| 14 | Skills in Claude Code and Kiro. Whether the file formats are compatible is unverified | `ai/agent-harnesses` | [skills.md](https://code.claude.com/docs/en/skills.md), [Kiro skills](https://kiro.dev/docs/skills.md) |
+| 15 | Subagents and custom agents in both: context isolation and what it costs | `ai/agent-harnesses` | [sub-agents.md](https://code.claude.com/docs/en/sub-agents.md), [Kiro custom agents](https://kiro.dev/docs/custom-agents.md) |
+| 16 | Packaging and sharing a setup: Claude Code plugins and Kiro powers | `ai/agent-harnesses` | [plugins overview](https://code.claude.com/docs/en/plugins/overview.md), [Kiro powers](https://kiro.dev/docs/powers.md) |
+| 17 | Kiro specs, and the nearest Claude Code workflow (counterpart not yet identified) | `.../kiro`, also_in `.../claude-code` | [Kiro specs](https://kiro.dev/docs/specs.md) |
+| 18 | Extensions that lower token spend: moving always-on context to on-demand | `ai/agent-harnesses` | features-overview.md "Context cost by feature"; measured with observability idea 18 (`docs/observability-explainer-ideas.md`) |
+| 19 | Capstone: this repo's "new explainer" workflow as a skill plus a hook, built in both tools | `ai/agent-harnesses` | Hands-on, both tools |
 
-Suggested series "Agent harnesses": 1 -> 8 -> 3 -> 5, with 7 as the AWS link. The old idea "permissions, modes and the sandbox" is folded into 10.
+Suggested series:
+
+- **Agent harnesses:** 1 -> 8 -> 3 -> 5, with 7 as the AWS link.
+- **Engineering the harness for your team (Claude Code and Kiro):** idea 2 becomes the series hub, built on the builder vs user harness split. 12 (guides and sensors, context cost) -> 13 -> 14 -> 15 -> 10 and 11 -> 16 -> 17 -> 18 -> 19, ending with observability idea 18 to measure the result.
+
+Thesis for the side-by-side series: engineering the harness to suit your team gets more value from each token and from each developer hour. Frame it with [Harness engineering for coding agent users](https://martinfowler.com/articles/harness-engineering.html) (Birgitta Böckeler, 2026-04-02, read 2026-12-06):
+
+- A harness is "everything in an AI agent except the model itself." The vendor ships the builder harness; the team builds the user (outer) harness. This series is about the user harness.
+- Organize features by role, not by product name: guides steer before the agent acts (CLAUDE.md, AGENTS.md, steering, skills); sensors check afterward (hooks running tests and linters, review subagents). Both tools fit this frame, so the comparison stays fair.
+- The article says a good outer harness brings "fewer wasted tokens" but gives no measurements. Claude Code's context cost table gives the mechanism, not the size of the effect. So the series must measure it: observability idea 18 (`docs/observability-explainer-ideas.md`) is the proof page, not a side link. Until measured, savings claims are marked as expected, not shown.
+- Not "skills, agents and hooks are always best": each layer has a different job, and Claude Code's suggested order starts with CLAUDE.md. Two caveats every page keeps: hooks fail open, so permissions and the sandbox come first; and the tools don't map one to one, so show the gaps.
+- Not used: a blog claim that a custom harness beats Claude Code's on a benchmark (secondhand, unverified).
 
 ## Securing with hooks (ideas 10 and 11)
 
@@ -67,6 +86,7 @@ Outline:
 
 ## Open questions
 
-- Is Kiro installed for hands-on testing? If not, the Kiro page must say its hooks were not run. Claude Code is installed.
+- Testing: Claude Code 2.1.337 is installed on the writing machine; Kiro is not. Kiro is installed on the editor's work machine, so Kiro claims are validated there and the reference says which machine, Kiro version and OS. Until then, Kiro behavior is cited from docs only.
+- Kiro checks to run on the work machine: hook STDIN fields (does any trigger carry usage?), skill file format compared with Claude Code's, steering inclusion modes, AGENTS.md pickup, and whether a `PreToolUse` hook that crashes lets the tool run.
 - Tag vocabulary has no AI tags yet. Add a few (for example `mcp`, `llm`) to `src/taxonomy.json` before the first explainer.
 - Deferred: claim-by-claim source audit of Quadlet, Deploying with Podman, Secrets in Podman and Compose on Podman. Links, contrast and citations already pass (checked 2026-12-05).

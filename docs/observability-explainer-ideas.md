@@ -1,0 +1,114 @@
+# Observability explainer ideas
+
+Backlog for open source, self-hostable observability tools. Nothing here is written yet. Licenses were read from each repo with `gh api repos/<repo>` on 2026-12-06.
+
+## Projects and licenses
+
+| Project | Repo | License | Notes |
+| --- | --- | --- | --- |
+| OpenTelemetry Collector | open-telemetry/opentelemetry-collector | Apache-2.0 | |
+| Prometheus | prometheus/prometheus | Apache-2.0 | |
+| Grafana | grafana/grafana | AGPL-3.0 | |
+| Loki | grafana/loki | AGPL-3.0 | |
+| Tempo | grafana/tempo | AGPL-3.0 | Added after the first list |
+| Alertmanager | prometheus/alertmanager | Apache-2.0 | Added after the first list |
+| OpenSearch | opensearch-project/OpenSearch | Apache-2.0 | |
+| OpenObserve | openobserve/openobserve | AGPL-3.0 | Repo also has an enterprise build config (`Cross.ent.toml`); OSS vs enterprise split not yet checked |
+| Uptime Kuma | louislam/uptime-kuma | MIT | |
+| Langfuse | langfuse/langfuse | MIT, except `ee/` dirs | Open core: code under `ee/` uses `ee/LICENSE`. Copyright line reads "ClickHouse, Inc." |
+| Opik | comet-ml/opik | Apache-2.0 | |
+
+### Candidates not on the original list
+
+Same check, same date. Not yet chosen. Tempo and Alertmanager moved to the table above.
+
+| Gap it fills | Project | Repo | License |
+| --- | --- | --- | --- |
+| Trace storage (alternative to Tempo) | Jaeger | jaegertracing/jaeger | Apache-2.0 |
+| Long-term metrics | Grafana Mimir | grafana/mimir | AGPL-3.0 |
+| Long-term metrics | Thanos | thanos-io/thanos | Apache-2.0 |
+| Long-term metrics | VictoriaMetrics | VictoriaMetrics/VictoriaMetrics | Apache-2.0 |
+| Collection agent | Grafana Alloy | grafana/alloy | Apache-2.0 |
+| Log shipping | Fluent Bit | fluent/fluent-bit | Apache-2.0 |
+| Log shipping | Vector | vectordotdev/vector | MPL-2.0 |
+| Profiling | Grafana Pyroscope | grafana/pyroscope | AGPL-3.0 |
+| All-in-one, OTel-native | SigNoz | SigNoz/signoz | MIT, except `ee/` and `cmd/enterprise/` |
+| All-in-one, OTel-native | HyperDX | hyperdxio/hyperdx | MIT |
+| Uptime checks as config | Gatus | TwiN/gatus | Apache-2.0 |
+| Host monitoring | Netdata | netdata/netdata | GPL-3.0 |
+| LLM observability | OpenLIT | openlit/openlit | Apache-2.0 |
+| LLM observability | Helicone | Helicone/helicone | Apache-2.0 |
+
+Excluded: Arize Phoenix (Arize-ai/phoenix) is Elastic License 2.0, which is source-available, not open source.
+
+## Proposed taxonomy changes
+
+```text
+Infrastructure
+└─ Observability            infrastructure/observability   (new)
+AI
+└─ Generative AI
+   └─ LLM observability     ai/generative-ai/llm-observability   (new)
+```
+
+New tags: `observability`, `metrics`, `logging`, `tracing`, `self-hosted`. Existing tags that apply: `compose`, `systemd`, `licensing`, `beginner`, `deep-dive`.
+
+## Ideas
+
+| # | Explainer | Home | Main sources |
+| --- | --- | --- | --- |
+| 1 | Metrics, logs and traces: what each signal is and which tool stores which | `infrastructure/observability` | [OTel: Signals](https://opentelemetry.io/docs/concepts/signals/) |
+| 2 | OpenTelemetry explained: SDKs, OTLP and the Collector | `infrastructure/observability` | [OTel docs](https://opentelemetry.io/docs/), [Collector](https://opentelemetry.io/docs/collector/) |
+| 3 | Prometheus: the pull model, scraping, PromQL and alerting rules | `infrastructure/observability` | [Prometheus docs](https://prometheus.io/docs/) |
+| 4 | Loki: logs indexed by labels, not by content | `infrastructure/observability` | [Loki docs](https://grafana.com/docs/loki/latest/) |
+| 5 | Grafana: one UI over many data sources | `infrastructure/observability` | [Grafana docs](https://grafana.com/docs/grafana/latest/) |
+| 6 | Build it: Collector, Prometheus, Alertmanager, Loki, Tempo and Grafana with Podman Compose | `infrastructure/observability`, also_in `.../podman` | Docs for 2 to 5, 16 and 17, plus a local run |
+| 7 | OpenSearch: search engine, log store, and why it forked from Elasticsearch | `infrastructure/observability` | [OpenSearch docs](https://docs.opensearch.org/), project announcement (not yet checked) |
+| 8 | OpenObserve: logs, metrics and traces in one binary | `infrastructure/observability` | [OpenObserve docs](https://openobserve.ai/docs/) (not yet checked) |
+| 9 | Choosing a log backend: Loki, OpenSearch or OpenObserve | `infrastructure/observability` | 4, 7, 8 |
+| 10 | Uptime Kuma: checking your services from the outside, with status pages | `infrastructure/observability`, also_in `.../podman` | [Uptime Kuma wiki](https://github.com/louislam/uptime-kuma/wiki) |
+| 11 | What's different about observing LLM apps: prompts, tokens, cost, evals | `ai/generative-ai/llm-observability` | [OTel GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/) |
+| 12 | Self-hosting Langfuse: architecture, tracing, and the open-core line | `.../llm-observability` | [Langfuse self-hosting](https://langfuse.com/self-hosting) |
+| 13 | Self-hosting Opik: tracing and evaluations | `.../llm-observability` | [Opik self-host](https://www.comet.com/docs/opik/self-host/overview) |
+| 14 | Langfuse and Opik side by side | `.../llm-observability` | 12, 13 |
+| 15 | Watching Claude Code with OpenTelemetry | `.../claude-code`, also_in `infrastructure/observability` | [monitoring-usage.md](https://code.claude.com/docs/en/monitoring-usage.md), [Agent SDK observability](https://code.claude.com/docs/en/agent-sdk/observability.md) |
+| 16 | Alertmanager: from a firing Prometheus rule to a page, with grouping, silences and routing | `infrastructure/observability` | [Alertmanager docs](https://prometheus.io/docs/alerting/latest/alertmanager/) |
+| 17 | Tempo: storing traces and jumping from a log line or metric to the trace | `infrastructure/observability` | [Tempo docs](https://grafana.com/docs/tempo/latest/) |
+| 18 | Measuring how your team uses Claude Code and Kiro, to lower token spend | `ai/agent-harnesses`, also_in `.../llm-observability`, `infrastructure/observability` | See below |
+
+## Suggested series
+
+- **Self-hosted observability:** 1 -> 2 -> 3 -> 16 -> 4 -> 17 -> 5 -> 6, then 10. Each signal gets its store (Prometheus, Loki, Tempo) before Grafana ties them together. 7, 8 and 9 sit beside it as "other log backends."
+- **Observing LLM apps:** 11 -> 12 -> 13 -> 14 -> 15 -> 18. 18 is where the series pays off: it uses 15's telemetry, the stack from 6, and Opik from 13.
+
+Ideas 6 and 10 can reuse the Podman series (Compose, Quadlet) so readers deploy with tools the site already covers.
+
+## Idea 18: measuring agent use to lower token spend
+
+Angle: hooks look like the obvious tool, but both harnesses already export usage over OpenTelemetry. Collect that, give each number a decision it informs, and measure cost per unit of work, not raw tokens. Docs read on 2026-12-06; nothing here has been run yet.
+
+### Findings to verify on the page
+
+- Claude Code exports `claude_code.token.usage` (`input`, `output`, `cacheRead`, `cacheCreation`), `claude_code.cost.usage`, an `api_request` event per model call (with `query_source`), and a `compaction` event (`pre_tokens`, `post_tokens`). Traces are beta. Prompt text is off unless `OTEL_LOG_USER_PROMPTS=1`; `user.email` is attached with OAuth. [monitoring-usage.md](https://code.claude.com/docs/en/monitoring-usage.md)
+- Claude Code hook input carries `transcript_path`, not token counts; the only `usage` field found is in the Agent tool's result, for the subagent's final request. [hooks.md](https://code.claude.com/docs/en/hooks.md)
+- Kiro's export is an enterprise admin feature: `kiro.chat.message` and `kiro.tool.call` events with credits (not tokens), tool call counts and `kiro.answer.cut_off`. No prompt or response text. [Real-time events](https://kiro.dev/docs/enterprise/monitor-and-track/user-activity/real-time-events.md). Whether Kiro hook STDIN carries usage was not checked.
+- Opik ingests OTLP spans only and reads tokens from `gen_ai.usage.*`. Claude Code doesn't set `gen_ai.usage.*`, so a Collector step would need to rename `input_tokens` and the cache attributes (inference, untested). Kiro sends events, not spans, so it can't feed Opik. [Opik OTel](https://www.comet.com/docs/opik/integrations/opentelemetry)
+- The documented causes of cache misses (a model switch mid-session; MCP tool definitions changing when tool search is off) and the advice to pick the model and effort level at the start of a session and save `/compact` for breaks between tasks. [prompt-caching.md](https://code.claude.com/docs/en/prompt-caching.md)
+
+### Outline
+
+1. Why not hooks: what each harness already exports, with the field tables above.
+2. The pipeline: both harnesses -> OTel Collector -> metrics to Prometheus, events to Loki, traces to Opik -> Grafana.
+3. Start from decisions: default model and effort, CLAUDE.md or steering size, MCP servers, habits to teach.
+4. Normalize: cost per PR per repository (`OTEL_METRICS_INCLUDE_REPOSITORY`, commit and PR counters), segmented by team (`OTEL_RESOURCE_ATTRIBUTES`), model and effort.
+5. Find waste: cache hit rate, `cacheCreation` spikes mid-session, compactions per session, spend by `query_source`, MCP server and skill. Kiro: credits by model, cut-off rate.
+6. Read the tail: the 10 most expensive sessions as traces in Opik.
+7. Add quality: `feedback_survey` events (`CLAUDE_CODE_ENABLE_FEEDBACK_SURVEY_FOR_OTEL`), Opik online evaluation with a prompt rubric, annotation queues to check the judge.
+8. Experiment: one change, one team, two weeks before and after, against a control team.
+9. Trust: report by team, not by person; tell developers what is collected.
+
+Starter dashboard: cost per merged PR by repository; cache hit rate by team; compactions per session; spend by `query_source`, MCP server and skill; developer rating next to cost.
+
+Marked as opinion until shown with data: "a few long sessions drive most spend," the `cacheCreation` spike heuristic, the experiment design, and team-level reporting.
+
+First step to validate: run Claude Code with `CLAUDE_CODE_ENABLE_TELEMETRY=1 OTEL_METRICS_EXPORTER=console OTEL_LOGS_EXPORTER=console` and confirm which fields appear.
