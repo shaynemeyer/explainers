@@ -1,0 +1,26 @@
+{
+  "title": "Sharing instructions, skills and MCP across Claude Code, Kiro and Antigravity",
+  "summary": "One repository can now serve Claude Code, Kiro, and Google Antigravity from a single source of truth for AGENTS.md instructions, Agent Skills, and local stdio MCP servers—once you account for CLAUDE.local.md shadowing, folder bridges, ${VAR} expansion, and remote HTTP type fields.",
+  "category": "ai/agent-harnesses",
+  "also_in": [
+    "ai/agent-harnesses/claude-code",
+    "ai/agent-harnesses/kiro",
+    "ai/agent-harnesses/antigravity"
+  ],
+  "tags": [
+    "llm",
+    "mcp",
+    "cli",
+    "deep-dive"
+  ],
+  "related": [
+    "one-set-of-instructions-for-both-tools",
+    "skills-in-claude-code-and-kiro",
+    "customizing-antigravity",
+    "mcp-explained"
+  ],
+  "sequence": 8,
+  "author": "Shayne Meyer",
+  "written_with": "Gemini 4 Neon",
+  "date": "2026-12-06"
+}
