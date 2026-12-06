@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude Code and Kiro Side by Side: The Harness You Build on Top</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites a numbered reference; equivalences are ours and say so
+   LAYOUT: short answer, builder vs user harness, guides and sensors, feature map, the loop, context cost, scopes, gaps, series */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:20ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.os{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;font:13.5px/1.5 "JetBrains Mono",monospace;white-space:pre;overflow-x:auto;color:var(--ink)}
+.alt .out{background:var(--bg)}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+.steps{list-style:none;padding:0;margin:14px 0 0;counter-reset:s}
+.steps>li{position:relative;padding:12px 0 12px 52px;border-bottom:1px solid var(--line);max-width:none;counter-increment:s}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:12px;width:36px;height:36px;border-radius:50%;background:var(--or);color:#10223a;font:700 16px Outfit;display:grid;place-items:center}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:24%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.card .out{margin-top:8px}
+.feat{margin:18px 0 6px}.feat svg{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/ai/">AI</a><i aria-hidden="true">›</i><a href="../topics/ai/agent-harnesses/">Agent harnesses</a><i aria-hidden="true">›</i><span aria-current="page">Claude Code and Kiro side by side: the harness you build on top</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">Claude Code and Kiro side by side: the harness you build on top</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#guides-and-sensors">Guides and sensors</a></li><li><a href="#feature-map">Feature by feature</a></li><li><a href="#the-loop">Where each layer plugs into the loop</a></li><li><a href="#context-cost">What each layer costs in context</a></li><li><a href="#where-config-lives">Where the setup lives</a></li><li><a href="#caveats">Two caveats for every part of the series</a></li><li><a href="#series">The rest of this series</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Claude Code and Kiro side by side</h1>
+   <p>A harness is "everything in an AI agent except the model itself." Part of it ships with the tool. The rest, the <b>outer harness</b>, is what your team builds on top: instructions, skills, hooks and checks for your own codebase <a class="ref" href="#ref-1">[1]</a>.</p>
+   <p>This page lines up the parts of that outer harness in Claude Code and in Kiro. It sorts them by the job they do, not by product name, and marks where the two tools don't match. It opens the series "Engineering the harness for your team." Everything here is from each tool's docs; we didn't run either tool for this page <a class="ref" href="#ref-18">[18]</a>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 440 300" role="img" aria-label="Three nested layers. At the center, the model. Around it, the builder harness the vendor ships: the loop, built-in tools, permissions and context management. Around that, the outer harness your team builds: instructions, skills, subagents, hooks, MCP servers and packages.">
+    <g font-family="Inter" text-anchor="middle">
+     <rect x="6" y="6" width="428" height="288" rx="22" fill="#e3f3fc" stroke="#10223a" stroke-width="2"/>
+     <text x="220" y="34" fill="#10223a" font-family="Outfit" font-weight="700" font-size="17">Outer harness: your team builds it</text>
+     <text x="220" y="54" fill="#10223a" font-size="12.5">instructions · skills · subagents · hooks · MCP · packages</text>
+     <rect x="46" y="70" width="348" height="204" rx="18" fill="#10223a"/>
+     <text x="220" y="98" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="16">Builder harness: the vendor ships it</text>
+     <text x="220" y="118" fill="#e6eef7" font-size="12.5">loop · built-in tools · permissions · context</text>
+     <circle cx="220" cy="196" r="56" fill="#ff7a1a"/>
+     <text x="220" y="202" fill="#10223a" font-family="Outfit" font-weight="700" font-size="20">Model</text>
+    </g>
+   </svg>
+   <figcaption>"Agent = Model + Harness," and the outer harness built by users, from Böckeler <a class="ref" href="#ref-1">[1]</a>. Builder harness contents from both tools' docs <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Both tools run the same kind of loop: gather context, call the model, check and run tools, feed results back <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>. Both let you add the same kinds of layer on top: always-on instructions, skills that load on demand, subagents with their own context, hooks that fire on events, MCP servers, and a way to package it all <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-3">[3]</a>.</p>
+ <p>The names differ, and so do some details. Kiro also has specs, a structured planning workflow that we have not found a Claude Code counterpart for <a class="ref" href="#ref-16">[16]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 428" role="img" aria-label="The same eight jobs in each tool. Same name in both: skills, subagents, hooks, MCP servers. Different names: CLAUDE.md and steering for always-on instructions; permission rules and permissions.yaml for limits on actions; plugins and powers for packaging. A gap: Kiro has specs for planning before code, and we found no Claude Code counterpart.">
+   <g font-family="Inter" font-size="14">
+    <text x="220" y="30" fill="currentColor" text-anchor="end" font-family="Outfit" font-weight="700" font-size="17">Job</text>
+    <text x="330" y="30" fill="currentColor" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="17">Claude Code</text>
+    <text x="560" y="30" fill="currentColor" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="17">Kiro</text>
+    <text x="220" y="74" fill="currentColor" text-anchor="end" font-weight="600">Always-on instructions</text><rect x="230" y="52" width="200" height="34" rx="8" fill="#ff7a1a"/><text x="330" y="74" fill="#10223a" text-anchor="middle">CLAUDE.md</text><rect x="460" y="52" width="200" height="34" rx="8" fill="#ff7a1a"/><text x="560" y="74" fill="#10223a" text-anchor="middle">Steering</text><text x="220" y="116" fill="currentColor" text-anchor="end" font-weight="600">On-demand know-how</text><rect x="230" y="94" width="200" height="34" rx="8" fill="#e3f3fc"/><text x="330" y="116" fill="#10223a" text-anchor="middle">Skills</text><rect x="460" y="94" width="200" height="34" rx="8" fill="#e3f3fc"/><text x="560" y="116" fill="#10223a" text-anchor="middle">Skills</text><text x="220" y="158" fill="currentColor" text-anchor="end" font-weight="600">Isolated workers</text><rect x="230" y="136" width="200" height="34" rx="8" fill="#e3f3fc"/><text x="330" y="158" fill="#10223a" text-anchor="middle">Subagents</text><rect x="460" y="136" width="200" height="34" rx="8" fill="#e3f3fc"/><text x="560" y="158" fill="#10223a" text-anchor="middle">Sub-agents</text><text x="220" y="200" fill="currentColor" text-anchor="end" font-weight="600">Automation on events</text><rect x="230" y="178" width="200" height="34" rx="8" fill="#e3f3fc"/><text x="330" y="200" fill="#10223a" text-anchor="middle">Hooks</text><rect x="460" y="178" width="200" height="34" rx="8" fill="#e3f3fc"/><text x="560" y="200" fill="#10223a" text-anchor="middle">Hooks</text><text x="220" y="242" fill="currentColor" text-anchor="end" font-weight="600">External tools</text><rect x="230" y="220" width="200" height="34" rx="8" fill="#e3f3fc"/><text x="330" y="242" fill="#10223a" text-anchor="middle">MCP servers</text><rect x="460" y="220" width="200" height="34" rx="8" fill="#e3f3fc"/><text x="560" y="242" fill="#10223a" text-anchor="middle">MCP servers</text><text x="220" y="284" fill="currentColor" text-anchor="end" font-weight="600">Limits on actions</text><rect x="230" y="262" width="200" height="34" rx="8" fill="#ff7a1a"/><text x="330" y="284" fill="#10223a" text-anchor="middle">Permission rules</text><rect x="460" y="262" width="200" height="34" rx="8" fill="#ff7a1a"/><text x="560" y="284" fill="#10223a" text-anchor="middle">permissions.yaml</text><text x="220" y="326" fill="currentColor" text-anchor="end" font-weight="600">Packaging</text><rect x="230" y="304" width="200" height="34" rx="8" fill="#ff7a1a"/><text x="330" y="326" fill="#10223a" text-anchor="middle">Plugins</text><rect x="460" y="304" width="200" height="34" rx="8" fill="#ff7a1a"/><text x="560" y="326" fill="#10223a" text-anchor="middle">Powers</text><text x="220" y="368" fill="currentColor" text-anchor="end" font-weight="600">Plan before code</text><rect x="230" y="346" width="200" height="34" rx="8" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="5 4"/><text x="330" y="368" fill="currentColor" text-anchor="middle">none found</text><rect x="460" y="346" width="200" height="34" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="560" y="368" fill="currentColor" text-anchor="middle">Specs</text>
+    <rect x="680" y="60" width="16" height="16" rx="3" fill="#e3f3fc" stroke="#4fb3e8"/><text x="702" y="73" fill="currentColor" font-size="12.5">same</text>
+    <rect x="680" y="86" width="16" height="16" rx="3" fill="#ff7a1a"/><text x="702" y="99" fill="currentColor" font-size="12.5">renamed</text>
+    <rect x="680" y="112" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-dasharray="3 2"/><text x="702" y="125" fill="currentColor" font-size="12.5">gap</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Names from each tool's docs <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-16">[16]</a>. The job labels and pairings are ours; the table below gives the detail for each row.</figcaption>
+ </figure>
+ <div class="callout"><b>The pairings on this page are ours.</b> Neither vendor publishes a mapping to the other tool. Each pair below is "the nearest feature doing the same job," backed by each tool's own docs. Where two features look alike but we haven't checked that they behave alike, the page says <b>Unverified</b>.</div>
+</div></section>
+
+<section class="band alt" id="guides-and-sensors"><div class="wrap">
+ <h2>Guides and sensors</h2>
+ <p>Böckeler sorts the outer harness by role. <b>Guides</b> (feedforward) "steer it before it acts." <b>Sensors</b> (feedback) "observe after the agent acts and help it self-correct." Each can be <b>computational</b> ("deterministic and fast, run by the CPU") or <b>inferential</b> (AI review, "LLM as judge": "slower and more expensive") <a class="ref" href="#ref-1">[1]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 330" role="img" aria-label="A two by two grid. Columns: guides, before the agent acts; sensors, after it acts. Rows: inferential and computational. Inferential guides: CLAUDE.md or steering, AGENTS.md, skills. Inferential sensors: a review subagent, or a prompt or subagent hook, in Claude Code; a review custom agent or Kiro's validation sub-agent. Computational guides: code intelligence in Claude Code, and MCP tools such as code mods. Computational sensors: hooks that run linters, type checks and tests after an edit, in both tools.">
+   <g font-family="Inter" font-size="14" text-anchor="middle">
+    <text x="300" y="24" fill="currentColor" font-family="Outfit" font-weight="700" font-size="17">Guides: before it acts</text>
+    <text x="610" y="24" fill="currentColor" font-family="Outfit" font-weight="700" font-size="17">Sensors: after it acts</text>
+    <text x="70" y="114" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16">Inferential</text>
+    <text x="70" y="134" fill="currentColor" font-size="12.5">model judges</text>
+    <text x="70" y="254" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16">Computational</text>
+    <text x="70" y="274" fill="currentColor" font-size="12.5">CPU decides</text>
+    <rect x="150" y="40" width="300" height="134" rx="12" fill="#e3f3fc" stroke="#4fb3e8" stroke-width="2"/>
+    <g fill="#10223a"><text x="300" y="80" font-weight="600">CLAUDE.md, or Kiro steering</text><text x="300" y="108">AGENTS.md (both read it)</text><text x="300" y="136">Skills (both)</text></g>
+    <rect x="460" y="40" width="296" height="134" rx="12" fill="#10223a"/>
+    <g fill="#e6eef7"><text x="608" y="80" font-weight="600" fill="#ffffff">A reviewer subagent</text><text x="608" y="108">Claude Code: prompt or subagent hooks</text><text x="608" y="136">Kiro: validation sub-agent</text></g>
+    <rect x="150" y="184" width="300" height="134" rx="12" fill="#e3f3fc" stroke="#4fb3e8" stroke-width="2"/>
+    <g fill="#10223a"><text x="300" y="224" font-weight="600">Code intelligence (LSP)</text><text x="300" y="252">MCP tools, such as code mods</text><text x="300" y="280">Permission rules</text></g>
+    <rect x="460" y="184" width="296" height="134" rx="12" fill="#ff7a1a"/>
+    <g fill="#10223a"><text x="608" y="224" font-weight="600">Hooks after an edit</text><text x="608" y="252">run linters, type checks, tests</text><text x="608" y="280">(both tools)</text></g>
+   </g>
+  </svg>
+  <figcaption class="cap">The grid and its categories are Böckeler's <a class="ref" href="#ref-1">[1]</a>; placing each feature in it is ours. Features from <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-11">[11]</a>. Böckeler lists LSPs as computational guides; permission rules are our addition, since they act before a tool runs.</figcaption>
+ </figure>
+ <p>Böckeler's own examples fit this: AGENTS.md and skills for coding conventions (inferential guides), and "a pre-commit (or coding agent) hook running ArchUnit tests" (a computational sensor) <a class="ref" href="#ref-1">[1]</a>. The goal is fewer surprises reaching human review, "with the added benefit of fewer wasted tokens along the way" <a class="ref" href="#ref-1">[1]</a>. The article gives no measurements for that, and neither does this page.</p>
+</div></section>
+
+<section class="band" id="feature-map"><div class="wrap">
+ <h2>Feature by feature</h2>
+ <table class="cmp">
+  <thead><tr><th>Job</th><th>Claude Code</th><th>Kiro</th></tr></thead>
+  <tbody>
+   <tr><td>Always-on project instructions</td><td data-h="Claude Code"><code>CLAUDE.md</code>, loaded "every conversation"; <code>.claude/rules/</code> with <code>paths</code> load only for matching files <a class="ref" href="#ref-4">[4]</a></td><td data-h="Kiro">Steering files in <code>.kiro/steering/</code>; <code>inclusion: always</code> is the default, <code>fileMatch</code> loads for matching files <a class="ref" href="#ref-5">[5]</a></td></tr>
+   <tr><td>A shared AGENTS.md</td><td data-h="Claude Code">Read "in place of a CLAUDE.md" when there is no CLAUDE.md <a class="ref" href="#ref-2">[2]</a></td><td data-h="Kiro">Read at the workspace root, in subdirectories and in global steering; "always included" <a class="ref" href="#ref-5">[5]</a></td></tr>
+   <tr><td>On-demand knowledge and workflows</td><td data-h="Claude Code">Skills: follow the Agent Skills open standard; run with <code>/name</code> or loaded "when relevant" <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-4">[4]</a></td><td data-h="Kiro">Skills: follow the Agent Skills standard; slash command or automatic. Steering with <code>inclusion: manual</code> or <code>auto</code> works similarly <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-5">[5]</a></td></tr>
+   <tr><td>Isolated workers</td><td data-h="Claude Code">Subagents: "run their own loops in isolated context, returning summaries" <a class="ref" href="#ref-4">[4]</a></td><td data-h="Kiro">Custom agents invoked as sub-agents, each with "its own context window, tools, and permissions" <a class="ref" href="#ref-8">[8]</a></td></tr>
+   <tr><td>Automation on events</td><td data-h="Claude Code">Hooks: a script, HTTP request, MCP tool call, prompt or subagent at a lifecycle event <a class="ref" href="#ref-4">[4]</a></td><td data-h="Kiro">Hooks in <code>.kiro/hooks/</code>: a shell command, or a prompt injected into the conversation <a class="ref" href="#ref-9">[9]</a></td></tr>
+   <tr><td>External tools and data</td><td data-h="Claude Code">MCP servers <a class="ref" href="#ref-4">[4]</a></td><td data-h="Kiro">MCP servers <a class="ref" href="#ref-3">[3]</a></td></tr>
+   <tr><td>What the agent may do</td><td data-h="Claude Code">Permission rules: "deny, then ask, then allow" <a class="ref" href="#ref-12">[12]</a></td><td data-h="Kiro"><code>permissions.yaml</code> by capability: "deny &gt; ask &gt; allow" <a class="ref" href="#ref-13">[13]</a></td></tr>
+   <tr><td>Package and share a setup</td><td data-h="Claude Code">Plugins (<code>.claude-plugin/plugin.json</code>) from marketplaces <a class="ref" href="#ref-14">[14]</a></td><td data-h="Kiro">Powers, in the Agent Plugins format (<code>plugin.json</code>), activated by keywords <a class="ref" href="#ref-15">[15]</a></td></tr>
+   <tr><td>Plan before code</td><td data-h="Claude Code">No counterpart identified yet</td><td data-h="Kiro">Specs: <code>requirements.md</code>, <code>design.md</code>, <code>tasks.md</code> <a class="ref" href="#ref-16">[16]</a></td></tr>
+  </tbody>
+ </table>
+ <p class="cap">Each cell is from that tool's docs; the row labels and pairings are ours. Both tools say their skills follow the Agent Skills standard <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-7">[7]</a>, but whether one skill folder works unchanged in both is <b>Unverified</b>. So is whether a Claude Code plugin installs as a Kiro power, or the reverse.</p>
+ <h3>Example: what a subagent starts with</h3>
+ <p>Same name, different defaults. A Claude Code subagent gets its own system prompt; a Kiro sub-agent shares the main agent's steering and permissions.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 250" role="img" aria-label="Two cards. A Claude Code subagent starts with its own system prompt, not Claude Code's; the full content of skills listed in its skills field; CLAUDE.md and git status, except for the built-in Explore and Plan agents; and whatever the lead agent passes in the prompt. A Kiro sub-agent shares steering files, MCP servers, workspace file access and the permissions configuration with the main agent, and has its own conversation history, context window, spec state and hook triggers.">
+   <g font-family="Inter" font-size="14" text-anchor="middle">
+    <rect x="6" y="6" width="364" height="238" rx="14" fill="#10223a" stroke="#4fb3e8" stroke-width="2"/>
+    <rect x="390" y="6" width="364" height="238" rx="14" fill="#10223a" stroke="#4fb3e8" stroke-width="2"/>
+    <g font-family="Outfit" font-weight="700" font-size="20" fill="#ffffff"><text x="188" y="42">Claude Code subagent</text><text x="572" y="42">Kiro sub-agent</text></g>
+    <rect x="68" y="56" width="240" height="32" rx="16" fill="#e3f3fc"/><text x="188" y="77" fill="#10223a" font-weight="700">starts with</text>
+    <g fill="#e6eef7"><text x="188" y="116">Its own system prompt</text><text x="188" y="142">Skills listed in its skills: field</text><text x="188" y="168">CLAUDE.md and git status</text><text x="188" y="186" font-size="12">(not Explore or Plan)</text><text x="188" y="214">The prompt the lead agent writes</text></g>
+    <rect x="410" y="56" width="160" height="32" rx="16" fill="#e3f3fc"/><text x="490" y="77" fill="#10223a" font-weight="700">shares</text>
+    <rect x="580" y="56" width="160" height="32" rx="16" fill="#ff7a1a"/><text x="660" y="77" fill="#10223a" font-weight="700">its own</text>
+    <g fill="#e6eef7"><text x="490" y="116">Steering files</text><text x="490" y="142">MCP servers</text><text x="490" y="168">Workspace files</text><text x="490" y="194">Permissions</text>
+    <text x="660" y="116">History</text><text x="660" y="142">Context window</text><text x="660" y="168">Spec state</text><text x="660" y="194">Hook triggers</text></g>
+   </g>
+  </svg>
+  <figcaption class="cap">Claude Code from "Understand how features load: Subagents" <a class="ref" href="#ref-4">[4]</a>; Kiro from "What sub-agents inherit" <a class="ref" href="#ref-8">[8]</a>. The two docs list different things, so the cards are not a one-to-one comparison.</figcaption>
+ </figure>
+</div></section>
+
+<section class="band alt" id="the-loop"><div class="wrap">
+ <h2>Where each layer plugs into the loop</h2>
+ <p>Kiro describes six steps in each turn <a class="ref" href="#ref-3">[3]</a>. Claude Code describes three blended phases: "gather context, take action, and verify results" <a class="ref" href="#ref-2">[2]</a>. The extension points line up:</p>
+ <div class="diag"><div class="bar"><b>One turn, and where your layers act</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">sequenceDiagram
+  participant You
+  participant H as Harness
+  participant M as Model
+  participant T as Tools
+  You->>H: Prompt
+  Note over H: Context: CLAUDE.md or steering, skill descriptions, prompt-submit hooks
+  H->>M: Context and prompt
+  M->>H: Tool call
+  Note over H: Permission rules, then pre-tool-use hooks
+  H->>T: Run tool (built-in, MCP, subagent)
+  T->>H: Result
+  Note over H: Post-tool-use hooks: lint, test
+  H->>M: Result, plus any hook output
+  M->>You: Answer, when done
+  Note over H: Stop hooks</pre></div>
+ </div>
+ <p class="cap">Steps from Kiro's "Anatomy of a turn" <a class="ref" href="#ref-3">[3]</a>; the matching Claude Code events (<code>UserPromptSubmit</code>, <code>PreToolUse</code>, <code>PostToolUse</code>, <code>Stop</code>) are from its hooks reference <a class="ref" href="#ref-11">[11]</a>. The order of permission rules and pre-tool hooks is simplified: in Claude Code a hook that exits 2 "stops the tool call before permission rules are evaluated" <a class="ref" href="#ref-12">[12]</a>.</p>
+</div></section>
+
+<section class="band" id="context-cost"><div class="wrap">
+ <h2>What each layer costs in context</h2>
+ <p>"Every feature you add consumes some of Claude's context," and too much "can also add noise that makes Claude less effective" <a class="ref" href="#ref-4">[4]</a>. Kiro's docs make the same point about MCP: "Five servers might consume 50,000+ tokens, 40% of your context window, before your first prompt" <a class="ref" href="#ref-15">[15]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 270" role="img" aria-label="Four tiers from most to least context. Always on, every request: CLAUDE.md, Kiro steering with inclusion always, AGENTS.md. Names only until used: skill names and descriptions in both tools, MCP tool names in Claude Code, Kiro powers activated by keyword. Separate context: subagents in both tools. Nothing unless they return output: Claude Code hooks.">
+   <g font-family="Inter" font-size="14">
+    <rect x="6" y="6" width="748" height="58" rx="10" fill="#ff7a1a"/>
+    <text x="22" y="31" fill="#10223a" font-weight="700">Always on: every request</text><text x="22" y="52" fill="#10223a">CLAUDE.md · steering (always) · AGENTS.md</text>
+    <rect x="66" y="72" width="688" height="58" rx="10" fill="#e3f3fc" stroke="#4fb3e8" stroke-width="2"/>
+    <text x="82" y="97" fill="#10223a" font-weight="700">Names first, content when used</text><text x="82" y="118" fill="#10223a">skill descriptions (both) · MCP tool names (Claude Code) · powers (Kiro)</text>
+    <rect x="126" y="138" width="628" height="58" rx="10" fill="#10223a"/>
+    <text x="142" y="163" fill="#ffffff" font-weight="700">Separate context window</text><text x="142" y="184" fill="#e6eef7">subagents (both): only a summary comes back</text>
+    <rect x="186" y="204" width="568" height="58" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2" stroke-dasharray="5 4"/>
+    <text x="202" y="229" fill="#10223a" font-weight="700">Zero, unless they return output</text><text x="202" y="250" fill="#10223a">hooks (Claude Code docs)</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Claude Code tiers from "Context cost by feature" <a class="ref" href="#ref-4">[4]</a>. Kiro: steering modes <a class="ref" href="#ref-5">[5]</a>, skills' "progressive disclosure" <a class="ref" href="#ref-7">[7]</a>, powers <a class="ref" href="#ref-15">[15]</a>, sub-agents <a class="ref" href="#ref-8">[8]</a>. Kiro's docs don't state the context cost of its hooks, so they are left off.</figcaption>
+ </figure>
+ <p>Moving content down a tier is how you save context: from always-on instructions into a skill, a path-scoped rule or a <code>fileMatch</code> steering file. Claude Code's docs say "Keep CLAUDE.md under 200 lines. If it's growing, move reference content to skills" <a class="ref" href="#ref-4">[4]</a>. How much that saves in practice is not measured here; a later part of the series will measure it.</p>
+</div></section>
+
+<section class="band alt" id="where-config-lives"><div class="wrap">
+ <h2>Where the setup lives</h2>
+ <p>Both tools keep the team's setup in a folder you commit. Claude Code puts permissions and hooks in one settings file; Kiro gives hooks their own folder and keeps workspace permissions out of the repo <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-13">[13]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 330" role="img" aria-label="Two repository trees. Claude Code: CLAUDE.md or AGENTS.md at the root; .mcp.json; .claude/settings.json holding permissions and hooks; .claude/settings.local.json, kept out of git; .claude/rules/; .claude/skills/; .claude/agents/. Kiro: AGENTS.md at the root, optional; .kiro/steering/; .kiro/skills/; .kiro/agents/; .kiro/hooks/; .kiro/specs/; .kiro/settings/mcp.json. Kiro workspace permissions are not in the repository; they live in the home folder.">
+   <g font-family="JetBrains Mono, monospace" font-size="14">
+    <rect x="6" y="6" width="364" height="318" rx="14" fill="#e3f3fc" stroke="#4fb3e8" stroke-width="2"/>
+    <rect x="390" y="6" width="364" height="318" rx="14" fill="#e3f3fc" stroke="#4fb3e8" stroke-width="2"/>
+    <g font-family="Outfit" font-weight="700" font-size="19" fill="#10223a"><text x="26" y="38">Claude Code repo</text><text x="410" y="38">Kiro repo</text></g>
+    <g fill="#10223a">
+     <text x="26" y="72">CLAUDE.md (or AGENTS.md)</text>
+     <text x="26" y="98">.mcp.json</text>
+     <text x="26" y="124">.claude/</text>
+     <text x="46" y="150">settings.json</text><text x="200" y="150" font-family="Inter" font-size="12.5">permissions, hooks</text>
+     <text x="46" y="176">settings.local.json</text><text x="236" y="176" font-family="Inter" font-size="12.5">not in git</text>
+     <text x="46" y="202">rules/</text>
+     <text x="46" y="228">skills/</text>
+     <text x="46" y="254">agents/</text><text x="120" y="254" font-family="Inter" font-size="12.5">subagents</text>
+     <text x="410" y="72">AGENTS.md (optional)</text>
+     <text x="410" y="98">.kiro/</text>
+     <text x="430" y="124">steering/</text>
+     <text x="430" y="150">skills/</text>
+     <text x="430" y="176">agents/</text>
+     <text x="430" y="202">hooks/</text><text x="510" y="202" font-family="Inter" font-size="12.5">one JSON file each</text>
+     <text x="430" y="228">specs/</text>
+     <text x="430" y="254">settings/mcp.json</text>
+    </g>
+    <rect x="404" y="270" width="336" height="44" rx="8" fill="#ff7a1a"/>
+    <text x="572" y="290" fill="#10223a" font-family="Inter" font-size="12.5" text-anchor="middle">Workspace permissions live outside the repo,</text>
+    <text x="572" y="306" fill="#10223a" font-family="Inter" font-size="12.5" text-anchor="middle">in ~/.kiro/workspace-roots/&lt;hash&gt;/</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Claude Code paths from <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-19">[19]</a> <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-4">[4]</a>; Kiro paths from <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-20">[20]</a> <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-13">[13]</a>. Not every file is needed; the trees show where each one goes.</figcaption>
+ </figure>
+ <table class="cmp">
+  <thead><tr><th>Scope</th><th>Claude Code</th><th>Kiro</th></tr></thead>
+  <tbody>
+   <tr><td>Project, shared with the team</td><td data-h="Claude Code"><code>.claude/settings.json</code>, committed: "Team permissions, hooks, plugins" <a class="ref" href="#ref-17">[17]</a></td><td data-h="Kiro"><code>.kiro/</code> in the repository: "steering, specs, agents, hooks, and MCP servers" <a class="ref" href="#ref-3">[3]</a></td></tr>
+   <tr><td>Just you, every project</td><td data-h="Claude Code"><code>~/.claude/settings.json</code> <a class="ref" href="#ref-17">[17]</a></td><td data-h="Kiro"><code>~/.kiro/</code> <a class="ref" href="#ref-3">[3]</a></td></tr>
+   <tr><td>Just you, this project</td><td data-h="Claude Code"><code>.claude/settings.local.json</code>, kept out of git <a class="ref" href="#ref-17">[17]</a></td><td data-h="Kiro">Workspace trust in <code>~/.kiro/workspace-roots/&lt;hash&gt;/</code>, outside the repo, "so a cloned repository can never grant itself trust" <a class="ref" href="#ref-3">[3]</a></td></tr>
+   <tr><td>Organization</td><td data-h="Claude Code">Managed settings: "Security policy and compliance requirements" <a class="ref" href="#ref-17">[17]</a></td><td data-h="Kiro">Enterprise permission policies in <code>managed-settings.json</code> (deny and ask only) <a class="ref" href="#ref-13">[13]</a>; team steering pushed to <code>~/.kiro/steering</code> "via MDM solutions or Group Policies" <a class="ref" href="#ref-5">[5]</a></td></tr>
+  </tbody>
+ </table>
+ <p class="cap">The Kiro row for "this project" is the nearest we found, not an exact match. In Kiro, "the most restrictive effect wins regardless of which scope it came from" <a class="ref" href="#ref-13">[13]</a>. Kiro also syncs personal setup to cloud sessions <a class="ref" href="#ref-3">[3]</a>.</p>
+</div></section>
+
+<section class="band" id="caveats"><div class="wrap">
+ <h2>Two caveats for every part of the series</h2>
+ <div class="two">
+  <div class="card"><span class="tag rec">Caveat 1</span><h3>Hooks fail open</h3>
+   <p>Claude Code: "On most events, when a hook fails or times out, Claude Code still carries out the action. A policy hook with a wrong path or a crashing script then lets everything through." Setting <code>"onFailure": "block"</code> fixes that, from v2.1.295 <a class="ref" href="#ref-11">[11]</a>.</p>
+   <p>Kiro: for a Pre Tool Use hook, exit codes other than 0 and 2 "Show STDERR warning to user, allow tool execution" <a class="ref" href="#ref-10">[10]</a>. We found no option to fail closed.</p>
+   <p>So put hard limits in permission rules first. In Claude Code, "PreToolUse hook decisions don't bypass permission rules" <a class="ref" href="#ref-12">[12]</a>.</p></div>
+  <div class="card"><span class="tag">Caveat 2</span><h3>The tools don't map one to one</h3>
+   <p>Kiro specs have no Claude Code counterpart that we have identified <a class="ref" href="#ref-16">[16]</a>. Claude Code hooks can call an HTTP endpoint, an MCP tool or a subagent; Kiro hooks run a command or inject a prompt <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-9">[9]</a>.</p>
+   <p>Kiro sub-agents share the main agent's steering files and permissions <a class="ref" href="#ref-8">[8]</a>. On Kiro Web, <code>permissions.yaml</code> doesn't apply: the cloud sandbox "approves every action by default" <a class="ref" href="#ref-13">[13]</a>.</p></div>
+ </div>
+ <div class="diag"><div class="bar"><b>A pre-tool-use guardrail hook: what happens when it runs</b><button class="btn" data-copy="d3">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d3">flowchart LR
+  H["Guardrail hook
+before a tool call"] --> E0{"Exit code?"}
+  E0 -- "0" --> A["Tool runs"]
+  E0 -- "2" --> B["Tool blocked
+(both tools)"]
+  E0 -- "Crash, timeout
+or other code" --> T{"Which tool?"}
+  T -- "Claude Code" --> O{"onFailure:
+block set?"}
+  O -- Yes --> B2["Tool blocked"]
+  O -- No --> R1["Tool runs anyway"]
+  T -- Kiro --> R2["Warning shown,
+tool runs anyway"]</pre></div>
+ </div>
+ <p class="cap">Claude Code from the hooks reference: <code>PreToolUse</code> "Can block it," "Non-blocking error," and "Block the action when a hook fails" <a class="ref" href="#ref-11">[11]</a>. Kiro from "Pre Tool Use: Exit Code Behavior" <a class="ref" href="#ref-10">[10]</a>. Exit code 0 can also return a JSON decision in both tools; that path isn't drawn.</p>
+ <h3>Which layer to add first</h3>
+ <p>Claude Code's docs give an order: "most teams add them in roughly this order," each with a trigger <a class="ref" href="#ref-4">[4]</a>. We didn't find a matching list in Kiro's docs.</p>
+ <div class="diag"><div class="bar"><b>Build your setup over time (Claude Code's triggers)</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d2">flowchart LR
+  A["Same mistake twice"] --> A2["CLAUDE.md
+(Kiro: steering)"]
+  B["Same prompt again
+and again"] --> B2["Skill"]
+  C["Copying data from
+a tab Claude can't see"] --> C2["MCP server"]
+  D["Side task floods
+the conversation"] --> D2["Subagent"]
+  E["Must happen every
+time, without asking"] --> E2["Hook"]
+  F["A second repo
+needs the same setup"] --> F2["Plugin
+(Kiro: power)"]</pre></div>
+ </div>
+ <p class="cap">Triggers from "Build your setup over time" <a class="ref" href="#ref-4">[4]</a>, shortened; the Kiro names in brackets are our pairings from the table above.</p>
+</div></section>
+
+<section class="band alt" id="series"><div class="wrap">
+ <h2>The rest of this series</h2>
+ <p>Each later part takes one row of the table, in both tools. They are planned, not yet written:</p>
+ <ol class="steps">
+  <li><b>The layers of a harness</b> and their context cost, in more depth.</li>
+  <li><b>One set of instructions for both tools:</b> CLAUDE.md, AGENTS.md and steering, using this site's repo.</li>
+  <li><b>Skills in both tools,</b> including whether one skill works in both.</li>
+  <li><b>Subagents and custom agents:</b> context isolation and what it costs.</li>
+  <li><b>Guardrails with hooks,</b> one page per tool.</li>
+  <li><b>Packaging a setup:</b> plugins and powers.</li>
+  <li><b>Kiro specs and the nearest Claude Code workflow.</b></li>
+  <li><b>Measuring the token savings,</b> rather than assuming them.</li>
+ </ol>
+ <p>For the basics of the loop itself, start with <a href="../what-an-agent-harness-does/">What an agent harness does</a>.</p>
+</div></section>
+
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://martinfowler.com/articles/harness-engineering.html">Harness engineering for coding agent users</a><span>Birgitta Böckeler: guides, sensors and the outer harness.</span></li>
+  <li><a href="https://code.claude.com/docs/en/features-overview">Extend Claude Code</a><span>Which feature to use when, and what each costs in context.</span></li>
+  <li><a href="https://kiro.dev/docs/how-kiro-works/">How Kiro works</a><span>Kiro's one harness, the turn, and where the setup lives.</span></li>
+  <li><a href="../how-claude-code-remembers/">How Claude Code remembers your project</a><span>CLAUDE.md and AGENTS.md in detail.</span></li>
+  <li><a href="../spec-driven-development-in-kiro/">Spec-driven development in Kiro</a><span>The Kiro feature with no Claude Code counterpart yet.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Birgitta Böckeler, "Harness engineering for coding agent users," martinfowler.com, 2 April 2026: introduction; Feedforward and Feedback; Computational vs Inferential. Read 6 December 2026. https://martinfowler.com/articles/harness-engineering.html</li>
+  <li id="ref-2">Anthropic, "How Claude Code works": The agentic loop; What Claude can access. Read 6 December 2026. https://code.claude.com/docs/en/how-claude-code-works</li>
+  <li id="ref-3">Kiro, "How Kiro works": One harness, many surfaces; Anatomy of a turn; What the harness owns; Your setup travels with you. Read 6 December 2026. https://kiro.dev/docs/how-kiro-works/</li>
+  <li id="ref-4">Anthropic, "Extend Claude Code": Overview; Match features to your goal; Build your setup over time; Compare similar features; Understand context costs. Read 6 December 2026. https://code.claude.com/docs/en/features-overview</li>
+  <li id="ref-5">Kiro, "Steering": Steering file scope; Team steering; Agents.md; Inclusion modes. Read 6 December 2026. https://kiro.dev/docs/steering/</li>
+  <li id="ref-6">Anthropic, Claude Code "Skills": introduction (Agent Skills open standard). Read 6 December 2026. https://code.claude.com/docs/en/skills</li>
+  <li id="ref-7">Kiro, "Agent Skills": What are skills?; How skills work; Using skills. Read 6 December 2026. https://kiro.dev/docs/skills/</li>
+  <li id="ref-8">Kiro, "Invoking as sub-agents": How sub-agents work; What sub-agents inherit; Built-in sub-agents. Read 6 December 2026. https://kiro.dev/docs/custom-agents/subagents/</li>
+  <li id="ref-9">Kiro, "Hooks": How hooks work; Hook file schema. Read 6 December 2026. https://kiro.dev/docs/hooks/</li>
+  <li id="ref-10">Kiro, "Hook types": Pre Tool Use (Exit Code Behavior). Read 6 December 2026. https://kiro.dev/docs/hooks/types/</li>
+  <li id="ref-11">Anthropic, Claude Code hooks reference: Hook lifecycle (event list); Block the action when a hook fails. Read 6 December 2026. https://code.claude.com/docs/en/hooks</li>
+  <li id="ref-12">Anthropic, Claude Code "Configure permissions": Manage permissions (rule order); Precedence among rules, hooks, and mods. Read 6 December 2026. https://code.claude.com/docs/en/permissions</li>
+  <li id="ref-13">Kiro, "Permissions": capability table and priority; Web. Read 6 December 2026. https://kiro.dev/docs/permissions/</li>
+  <li id="ref-14">Anthropic, Claude Code "Plugins" overview: what a plugin is; marketplaces. Read 6 December 2026. https://code.claude.com/docs/en/plugins/overview</li>
+  <li id="ref-15">Kiro, "Powers": The problem: context overload; How powers work; What's in a power? Read 6 December 2026. https://kiro.dev/docs/powers/</li>
+  <li id="ref-16">Kiro, "Specs": What are specs?; Core Structure. Read 6 December 2026. https://kiro.dev/docs/specs/. The lack of a Claude Code counterpart is our finding from the Claude Code feature list in [4], not a vendor statement.</li>
+  <li id="ref-17">Anthropic, Claude Code "Settings": configuration scopes table. Read 6 December 2026. https://code.claude.com/docs/en/settings</li>
+  <li id="ref-18">What we checked. All docs were read through their Markdown versions on 6 December 2026. Claude Code 2.1.337 is installed on the writing machine (Apple Silicon Mac, macOS), confirmed with <code>claude --version</code>, but nothing on this page was run in it. Kiro is not installed there. Not checked by running either tool: any pairing in the feature table, skill or plugin compatibility between the tools, hook failure behavior, and context costs.</li>
+  <li id="ref-19">Anthropic, Claude Code "Create custom subagents": subagent scopes (<code>.claude/agents/</code>). Read 6 December 2026. https://code.claude.com/docs/en/sub-agents</li>
+  <li id="ref-20">Kiro, "Custom agents": configuration file formats (<code>.kiro/agents/</code>). Read 6 December 2026. https://kiro.dev/docs/custom-agents/</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://martinfowler.com/articles/harness-engineering.html">Böckeler, Harness engineering</a> · <a href="https://code.claude.com/docs/en/features-overview">Extend Claude Code</a> · <a href="https://kiro.dev/docs/how-kiro-works/">How Kiro works</a> · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section class="xp-series"><h2>Part 1 of 1 in <a href="../series/engineering-the-harness/">Engineering the harness for your team</a></h2><ol><li aria-current=step><a href="../claude-code-and-kiro-side-by-side/"><b>1</b>Claude Code and Kiro side by side: the harness you build on top</a></li></ol><div class="xp-pn"><span></span><a class="xp-btn" href="../series/">More series →</a></div></section><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../what-an-agent-harness-does/"><small>AI › Agent harnesses</small><b>What an agent harness does: the loop, tools, permissions, sandbox and context</b><span>A coding agent is a model plus a harness: the program that runs the loop, provides tools, checks permissions, sandboxes commands and decides what the model sees. Claude Code and Kiro side by side, cited to their docs.</span></a><a class="xp-card" href="../how-claude-code-remembers/"><small>AI › Agent harnesses › Claude Code</small><b>How Claude Code remembers your project: CLAUDE.md, AGENTS.md and auto memory</b><span>Each Claude Code session starts fresh. How CLAUDE.md files, AGENTS.md and auto memory carry your project&#x27;s instructions from one session to the next, what loads at launch and what waits, checked with a load-logging hook.</span></a><a class="xp-card" href="../spec-driven-development-in-kiro/"><small>AI › Agent harnesses › Kiro</small><b>Spec-driven development in Kiro: requirements, design and tasks</b><span>How Kiro turns a feature idea into requirements.md, design.md and tasks.md before writing code: EARS requirements, review gates, bugfix specs, Quick Spec and parallel task waves, from Kiro&#x27;s own docs.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/ai/agent-harnesses/">AI › Agent harnesses</a><a href="../topics/ai/agent-harnesses/claude-code/">AI › Agent harnesses › Claude Code</a><a href="../topics/ai/agent-harnesses/kiro/">AI › Agent harnesses › Kiro</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/llm/">llm</a><a href="../tags/mcp/">mcp</a><a href="../tags/security/">security</a></p></div>
+<div><h2>About</h2><p>Writer: Claude Opus 5.5 · Editor: Shayne Meyer · Updated December 6, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "title": "Claude Code and Kiro side by side: the harness you build on top",
+  "summary": "The vendor ships the harness; your team builds the layer on top. Claude Code and Kiro feature by feature, sorted into guides and sensors, with where each loads, what it costs in context, and where the two don't match.",
+  "category": "ai/agent-harnesses",
+  "also_in": [
+    "ai/agent-harnesses/claude-code",
+    "ai/agent-harnesses/kiro"
+  ],
+  "tags": [
+    "llm",
+    "mcp",
+    "security"
+  ],
+  "related": [
+    "what-an-agent-harness-does",
+    "how-claude-code-remembers",
+    "spec-driven-development-in-kiro"
+  ],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-06"
+}
