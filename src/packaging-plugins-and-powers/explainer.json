@@ -1,0 +1,25 @@
+{
+  "title": "Packaging a setup: Claude Code plugins and Kiro powers",
+  "summary": "Claude Code plugins and Kiro powers both bundle skills and MCP servers into one installable folder, but manifests, file names, path variables, loading and updates differ. Inside the Agent Plugins format, install stages, migration, versions and name clashes, plus measured context cost and what happened when one folder served both tools in Claude Code.",
+  "category": "ai/agent-harnesses",
+  "also_in": [
+    "ai/agent-harnesses/claude-code",
+    "ai/agent-harnesses/kiro"
+  ],
+  "tags": [
+    "llm",
+    "mcp",
+    "security",
+    "deep-dive"
+  ],
+  "related": [
+    "skills-in-claude-code-and-kiro",
+    "sharing-instructions-skills-and-mcp",
+    "the-layers-of-an-agent-harness",
+    "mcp-explained"
+  ],
+  "sequence": 9,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-06"
+}

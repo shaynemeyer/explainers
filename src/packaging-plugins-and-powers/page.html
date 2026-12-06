@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Packaging a Setup: Claude Code Plugins and Kiro Powers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites a numbered reference; our own recommendations and test results say so
+   LAYOUT: short answer, what a package holds, how each loads, one folder for both (tested), sharing with a team, trust and policy, try it */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:20ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:19%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.feat{margin:18px 0 6px}.feat svg{width:100%;height:auto;display:block}
+.svgo{fill:light-dark(#b13a08,#ffb27a)}.svgt{fill:var(--ink)}.svgm{fill:var(--mute)}.svgl{stroke:var(--line)}.svgc{fill:var(--card)}.svgb{fill:var(--bg)}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Packaging a setup: Claude Code plugins and Kiro powers</h1>
+   <p>Once a team has shared skills, MCP servers and hooks, the next step is to ship them as one installable unit. Claude Code calls that unit a plugin <a class="ref" href="#ref-1">[1]</a>. Kiro calls it a power, and new powers follow the open Agent Plugins format <a class="ref" href="#ref-11">[11]</a> <a class="ref" href="#ref-14">[14]</a>.</p>
+   <p>Both are a folder with a <code>plugin.json</code> manifest, a <code>skills/</code> directory and an MCP file, but the manifest sits in a different place, the MCP file has a different name and the path variable is spelled differently. We tested the Claude Code side in Claude Code 2.1.337 <a class="ref" href="#ref-17">[17]</a>. Kiro claims come from its docs only. This is part 8 of "Engineering the harness for your team."</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 330" role="img" aria-label="Two folder trees side by side. Left, a Claude Code plugin: .claude-plugin/plugin.json, skills, agents, hooks/hooks.json and .mcp.json. Right, a Kiro power in Agent Plugins format: plugin.json at the root, skills, mcp.json and dev.kiro with INSTRUCTIONS.md and steering. Skills are shared; the manifest location and MCP file name differ.">
+    <g font-family="JetBrains Mono, monospace" font-size="12.5">
+     <rect x="8" y="10" width="216" height="300" rx="14" fill="#e3f3fc" stroke="#10223a" stroke-width="2"/>
+     <text x="24" y="38" fill="#10223a" font-family="Outfit" font-weight="700" font-size="16">Claude Code plugin</text>
+     <text x="24" y="70" fill="#10223a">my-plugin/</text>
+     <rect x="30" y="80" width="186" height="24" rx="6" fill="#ff7a1a"/>
+     <text x="36" y="97" fill="#10223a" font-size="11">.claude-plugin/plugin.json</text>
+     <rect x="30" y="110" width="186" height="24" rx="6" fill="#ffffff"/>
+     <text x="36" y="127" fill="#10223a">skills/&lt;name&gt;/SKILL.md</text>
+     <text x="36" y="157" fill="#10223a">agents/</text>
+     <text x="36" y="183" fill="#10223a">hooks/hooks.json</text>
+     <rect x="30" y="194" width="186" height="24" rx="6" fill="#ff7a1a"/>
+     <text x="36" y="211" fill="#10223a">.mcp.json</text>
+     <text x="36" y="241" fill="#10223a">bin/  monitors  LSP ...</text>
+     <text x="24" y="290" fill="#10223a" font-family="Inter" font-size="12.5">${CLAUDE_PLUGIN_ROOT}</text>
+
+     <rect x="236" y="10" width="216" height="300" rx="14" fill="#10223a" stroke="#4fb3e8"/>
+     <text x="252" y="38" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="16">Kiro power</text>
+     <text x="252" y="70" fill="#e6eef7">my-power/</text>
+     <rect x="258" y="80" width="186" height="24" rx="6" fill="#ff7a1a"/>
+     <text x="264" y="97" fill="#10223a">plugin.json</text>
+     <rect x="258" y="110" width="186" height="24" rx="6" fill="#ffffff"/>
+     <text x="264" y="127" fill="#10223a">skills/&lt;name&gt;/SKILL.md</text>
+     <rect x="258" y="140" width="186" height="24" rx="6" fill="#ff7a1a"/>
+     <text x="264" y="157" fill="#10223a">mcp.json</text>
+     <text x="264" y="187" fill="#e6eef7">dev.kiro/INSTRUCTIONS.md</text>
+     <text x="264" y="211" fill="#e6eef7">dev.kiro/steering/</text>
+     <text x="252" y="290" fill="#e6eef7" font-family="Inter" font-size="12.5">${PLUGIN_ROOT} · keywords</text>
+    </g>
+   </svg>
+   <figcaption>White rows are the same in both; orange rows differ. Layouts from Claude Code <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a> and Kiro <a class="ref" href="#ref-13">[13]</a>, with the Agent Plugins spec <a class="ref" href="#ref-14">[14]</a>.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>A Claude Code plugin is "a directory of skills, agents, hooks, MCP servers, or other components that Claude Code installs and loads as one unit," with an optional manifest at <code>.claude-plugin/plugin.json</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a>. A Kiro power is a directory with a required <code>plugin.json</code> at its root, optional <code>skills/</code>, an optional <code>mcp.json</code> and an optional Kiro-only <code>dev.kiro/</code> folder <a class="ref" href="#ref-13">[13]</a>. Kiro loads a power when its <code>keywords</code> match the conversation <a class="ref" href="#ref-11">[11]</a>. Claude Code makes an enabled plugin "part of every session, not only the sessions where you use it" <a class="ref" href="#ref-1">[1]</a>.</p>
+ <p>The skills are the shared part: both formats keep them in <code>skills/&lt;name&gt;/SKILL.md</code> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-14">[14]</a>. In our test, one folder carrying both manifests loaded in Claude Code with its skill, agent, hook and MCP server, as long as the MCP file Claude Code reads (<code>.mcp.json</code>) used <code>${CLAUDE_PLUGIN_ROOT}</code>. The Agent Plugins placeholder <code>${PLUGIN_ROOT}</code> was not expanded <a class="ref" href="#ref-17">[17]</a>. We did not run Kiro.</p>
+ <div class="callout"><b>A package runs as you.</b> Both vendors say so. Claude Code: a plugin "can run code with your user privileges" <a class="ref" href="#ref-1">[1]</a>. Kiro: a power's local MCP server "runs on your machine with your user's access unless you sandbox it" <a class="ref" href="#ref-12">[12]</a>. Review a package before you install it, and before you ship one to your team.</div>
+ <div class="diag"><div class="bar"><b>Do you need a package at all?</b><button class="btn" data-copy="d0">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d0">flowchart TD
+  Q1{"Does the setup serve
+one project or only you?"} -- Yes --> A1["Keep standalone files
+in .claude/ or .kiro/"]
+  Q1 -- No --> Q2{"Share it, use it in many
+projects or ship versions?"}
+  Q2 -- No --> A1
+  Q2 -- Yes --> CC["Claude Code:
+make a plugin"]
+  Q2 -- Yes --> K{"Kiro: what is it?"}
+  K -- "Tools plus guidance" --> KP["Power"]
+  K -- "A reusable workflow" --> KS["Skill, alone
+or inside a power"]
+  K -- "Project standards" --> KT["Steering"]</pre></div>
+ </div>
+ <p class="cap">Claude Code: "Keep that standalone setup while it serves one project or only you. Make a plugin when you want to share the setup with others, install it in several projects, or publish versioned releases" <a class="ref" href="#ref-2">[2]</a>. Kiro: powers are for "integrations where you need both tools and guidance," skills for "reusable workflows," steering for "project standards and conventions" <a class="ref" href="#ref-11">[11]</a>.</p>
+</div></section>
+
+<section class="band alt" id="what-a-package-holds"><div class="wrap">
+ <h2>What each package can hold</h2>
+ <p>Claude Code plugins can carry more kinds of component. Agent Plugins v1, the format Kiro uses for new powers, "defines exactly two component types: skills and MCP servers." Commands, hooks, agents, rules and LSP servers "remain too client-specific" for v1 <a class="ref" href="#ref-14">[14]</a>. Kiro adds two Kiro-only items through its <code>dev.kiro/</code> extension folder: an <code>INSTRUCTIONS.md</code> overview and steering files <a class="ref" href="#ref-13">[13]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 400" role="img" aria-label="Grid of component types against two columns, Claude Code plugin and Kiro power. Skills: both. MCP servers: both. Subagents: Claude Code only. Hooks: Claude Code only. Hooks module or mod: Claude Code only. LSP servers, monitors and bin executables: Claude Code only. Steering files: Kiro only, through dev.kiro/steering. Overview document: Kiro only, dev.kiro/INSTRUCTIONS.md. Activation keywords: Kiro only.">
+   <g font-family="Inter" font-size="14">
+    <rect class="svgc svgl" x="1" y="1" width="758" height="398" rx="14" stroke-width="1.5"/>
+    <text class="svgm" x="24" y="34" font-weight="600" font-size="13">COMPONENT</text>
+    <text class="svgm" x="430" y="34" font-weight="600" font-size="13" text-anchor="middle">CLAUDE CODE PLUGIN</text>
+    <text class="svgm" x="640" y="34" font-weight="600" font-size="13" text-anchor="middle">KIRO POWER</text>
+    <g>
+     <text class="svgt" x="24" y="72">Skills (SKILL.md)</text>
+     <rect x="360" y="54" width="140" height="28" rx="8" fill="#4fb3e8"/><text x="430" y="73" text-anchor="middle" fill="#10223a" font-weight="600">skills/</text>
+     <rect x="570" y="54" width="140" height="28" rx="8" fill="#4fb3e8"/><text x="640" y="73" text-anchor="middle" fill="#10223a" font-weight="600">skills/</text>
+    </g>
+    <g>
+     <text class="svgt" x="24" y="112">MCP servers</text>
+     <rect x="360" y="94" width="140" height="28" rx="8" fill="#ff7a1a"/><text x="430" y="113" text-anchor="middle" fill="#10223a" font-weight="600">.mcp.json</text>
+     <rect x="570" y="94" width="140" height="28" rx="8" fill="#ff7a1a"/><text x="640" y="113" text-anchor="middle" fill="#10223a" font-weight="600">mcp.json</text>
+    </g>
+    <g>
+     <text class="svgt" x="24" y="152">Subagents</text>
+     <rect x="360" y="134" width="140" height="28" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="430" y="153" text-anchor="middle" fill="#ffffff" font-weight="600">agents/</text>
+     <text class="svgm" x="640" y="153" text-anchor="middle">not in a power</text>
+    </g>
+    <g>
+     <text class="svgt" x="24" y="192">Hooks</text>
+     <rect x="360" y="174" width="140" height="28" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="430" y="193" text-anchor="middle" fill="#ffffff" font-weight="600">hooks/hooks.json</text>
+     <text class="svgm" x="640" y="193" text-anchor="middle">not in a power</text>
+    </g>
+    <g>
+     <text class="svgt" x="24" y="232">Mods (JavaScript hooks module)</text>
+     <rect x="360" y="214" width="140" height="28" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="430" y="233" text-anchor="middle" fill="#ffffff" font-weight="600">hooks module</text>
+     <text class="svgm" x="640" y="233" text-anchor="middle">not in a power</text>
+    </g>
+    <g>
+     <text class="svgt" x="24" y="272">LSP servers, monitors, bin/</text>
+     <rect x="360" y="254" width="140" height="28" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="430" y="273" text-anchor="middle" fill="#ffffff" font-weight="600">yes</text>
+     <text class="svgm" x="640" y="273" text-anchor="middle">not in a power</text>
+    </g>
+    <g>
+     <text class="svgt" x="24" y="312">Steering and overview</text>
+     <text class="svgm" x="430" y="313" text-anchor="middle">not in a plugin</text>
+     <rect x="570" y="294" width="140" height="28" rx="8" fill="#e3f3fc" stroke="#10223a"/><text x="640" y="313" text-anchor="middle" fill="#10223a" font-weight="600">dev.kiro/</text>
+    </g>
+    <g>
+     <text class="svgt" x="24" y="352">Activation keywords</text>
+     <text class="svgm" x="430" y="353" text-anchor="middle">always on when enabled</text>
+     <rect x="570" y="334" width="140" height="28" rx="8" fill="#e3f3fc" stroke="#10223a"/><text x="640" y="353" text-anchor="middle" fill="#10223a" font-weight="600">keywords</text>
+    </g>
+   </g>
+  </svg>
+ </figure>
+ <p class="cap">Claude Code components from its plugin docs <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-8">[8]</a>. Kiro power components from its "Create powers" page, which lists <code>plugin.json</code>, <code>skills/</code>, <code>mcp.json</code> and the two <code>dev.kiro/</code> items <a class="ref" href="#ref-13">[13]</a>. "Not in a power" means Kiro's power docs list no such component; it does not mean Kiro lacks hooks or custom agents elsewhere.</p>
+ <table class="cmp">
+  <thead><tr><th></th><th>Claude Code plugin</th><th>Kiro power (Agent Plugins format)</th></tr></thead>
+  <tbody>
+   <tr><td>Manifest</td><td data-h="Claude Code"><code>.claude-plugin/plugin.json</code>, optional; <code>name</code> is the only required key <a class="ref" href="#ref-3">[3]</a></td><td data-h="Kiro"><code>plugin.json</code> at the root, required; Kiro lists <code>$schema</code>, <code>name</code>, <code>version</code>, <code>description</code>, <code>author</code> and <code>keywords</code> as required <a class="ref" href="#ref-13">[13]</a>. The spec itself requires only <code>$schema</code> and <code>name</code> <a class="ref" href="#ref-14">[14]</a></td></tr>
+   <tr><td>MCP file</td><td data-h="Claude Code"><code>.mcp.json</code> at the plugin root, or inline in <code>plugin.json</code> <a class="ref" href="#ref-3">[3]</a></td><td data-h="Kiro"><code>mcp.json</code> at the root, with a required <code>$schema</code>; inline config isn't allowed <a class="ref" href="#ref-14">[14]</a></td></tr>
+   <tr><td>Root path variable</td><td data-h="Claude Code"><code>${CLAUDE_PLUGIN_ROOT}</code>, <code>${CLAUDE_PLUGIN_DATA}</code> <a class="ref" href="#ref-3">[3]</a></td><td data-h="Kiro"><code>${PLUGIN_ROOT}</code>, <code>${PLUGIN_DATA}</code> <a class="ref" href="#ref-14">[14]</a></td></tr>
+   <tr><td>Names after install</td><td data-h="Claude Code">Skills get a prefix: <code>/my-plugin:hello</code> <a class="ref" href="#ref-2">[2]</a>. Our MCP server showed as <code>plugin:team-kit:recorder</code> <a class="ref" href="#ref-17">[17]</a></td><td data-h="Kiro">MCP servers are namespaced: <code>supabase-local</code> becomes <code>power-supabase-supabase-local</code> <a class="ref" href="#ref-13">[13]</a></td></tr>
+   <tr><td>Older format</td><td data-h="Claude Code"><code>commands/</code>, "the older form of skills" <a class="ref" href="#ref-2">[2]</a></td><td data-h="Kiro"><code>POWER.md</code>, which "continue[s] to work"; the Power Builder converts it <a class="ref" href="#ref-11">[11]</a></td></tr>
+  </tbody>
+ </table>
+ <h3>The two manifests, field by field</h3>
+ <figure class="feat">
+  <svg viewBox="0 0 760 430" role="img" aria-label="Two annotated manifests. Claude Code .claude-plugin/plugin.json: name is required; version pins updates; description and author are metadata; skills adds a directory to the default scan; defaultEnabled false installs the plugin turned off. Kiro plugin.json: $schema is required and picks the Agent Plugins version; name is required, kebab-case, and changing it may force a reinstall; version, description and author are required by Kiro; keywords trigger activation; homepage, repository and license are optional.">
+   <g font-family="JetBrains Mono, monospace" font-size="13">
+    <rect class="svgc svgl" x="1" y="1" width="758" height="196" rx="14" stroke-width="1.5"/>
+    <rect x="16" y="14" width="236" height="24" rx="7" fill="#ff7a1a"/><text x="26" y="31" fill="#10223a" font-weight="500">.claude-plugin/plugin.json</text>
+    <text class="svgt" x="24" y="62">{</text>
+    <text class="svgt" x="40" y="82">"name": "team-kit",</text><text x="430" y="82" class="svgo" font-family="Inter" font-weight="600">required, the only one</text>
+    <text class="svgt" x="40" y="102">"version": "1.2.0",</text><text class="svgm" x="430" y="102" font-family="Inter">pins updates until you change it</text>
+    <text class="svgt" x="40" y="122">"description": "...", "author": {...},</text><text class="svgm" x="430" y="122" font-family="Inter">metadata</text>
+    <text class="svgt" x="40" y="142">"skills": "./custom/skills",</text><text class="svgm" x="430" y="142" font-family="Inter">adds to the default skills/ scan</text>
+    <text class="svgt" x="40" y="162">"defaultEnabled": false</text><text class="svgm" x="430" y="162" font-family="Inter">installs turned off</text>
+    <text class="svgt" x="24" y="182">}</text>
+
+    <rect class="svgc svgl" x="1" y="210" width="758" height="218" rx="14" stroke-width="1.5"/>
+    <rect x="16" y="223" width="120" height="24" rx="7" fill="#10223a" stroke="#4fb3e8"/><text x="26" y="240" fill="#ffffff" font-weight="500">plugin.json</text>
+    <text class="svgt" x="24" y="270">{</text>
+    <text class="svgt" x="40" y="290">"$schema": ".../1.0.0/plugin.schema.json",</text><text x="430" y="290" class="svgo" font-family="Inter" font-weight="600">required; picks the spec version</text>
+    <text class="svgt" x="40" y="310">"name": "team-kit",</text><text x="430" y="310" class="svgo" font-family="Inter" font-weight="600">required; renaming may force a reinstall</text>
+    <text class="svgt" x="40" y="330">"version": "1.2.0",</text><text class="svgm" x="430" y="330" font-family="Inter">required by Kiro, optional in the spec</text>
+    <text class="svgt" x="40" y="350">"description": "...", "author": {...},</text><text class="svgm" x="430" y="350" font-family="Inter">required by Kiro, optional in the spec</text>
+    <text class="svgt" x="40" y="370">"keywords": ["deploy", "release"],</text><text x="430" y="370" class="svgo" font-family="Inter" font-weight="600">trigger activation</text>
+    <text class="svgt" x="40" y="390">"homepage", "repository", "license"</text><text class="svgm" x="430" y="390" font-family="Inter">optional</text>
+    <text class="svgt" x="24" y="410">}</text>
+   </g>
+  </svg>
+ </figure>
+ <p class="cap">Claude Code fields from the manifest reference <a class="ref" href="#ref-3">[3]</a> and the install page (<code>defaultEnabled</code>) <a class="ref" href="#ref-4">[4]</a>; "pins updates" from the loading reference <a class="ref" href="#ref-10">[10]</a>. Kiro fields from "Create powers" <a class="ref" href="#ref-13">[13]</a>; what the spec requires from the Agent Plugins manifest rules <a class="ref" href="#ref-14">[14]</a>. Both manifests show placeholder values.</p>
+</div></section>
+
+<section class="band" id="agent-plugins-format"><div class="wrap">
+ <h2>Inside the Agent Plugins format</h2>
+ <p>Agent Plugins is the open format Kiro builds powers on. Its spec is at version 1.0.0, governed by a technical charter <a class="ref" href="#ref-14">[14]</a>, and Kiro says it has "maintainers from Amazon, Cursor, Microsoft, OpenAI, and Vercel" <a class="ref" href="#ref-11">[11]</a>. Three rules shape how a power behaves:</p>
+ <ul>
+  <li><b>Fixed locations.</b> Skills come from <code>skills/</code> (one level deep, no recursive search) and MCP config from <code>mcp.json</code>. "<code>plugin.json</code> cannot override these locations or contain inline component configuration" <a class="ref" href="#ref-14">[14]</a>.</li>
+  <li><b>A closed manifest.</b> Only ten top-level fields are allowed. Client-specific data goes under <code>extensions</code>, keyed by a reverse-domain name, and client-specific files go in a folder with that name, which is why Kiro uses <code>dev.kiro/</code> <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-14">[14]</a>.</li>
+  <li><b>One version throughout.</b> The version in <code>mcp.json</code>'s <code>$schema</code> "MUST match the version declared by <code>plugin.json</code>"; a mismatch disables MCP for that plugin but not its skills <a class="ref" href="#ref-14">[14]</a>.</li>
+ </ul>
+ <figure class="feat">
+  <svg viewBox="0 0 760 330" role="img" aria-label="Failure boundaries in the Agent Plugins spec, from widest to narrowest. A plugin.json schema violation rejects the whole plugin. An invalid mcp.json or a schema version mismatch turns off MCP for that plugin while skills still load. An invalid MCP server entry skips only that server. A SKILL.md that is not valid Agent Skills skips only that skill. An unknown top-level manifest field is reported and ignored.">
+   <g font-family="Inter" font-size="13.5">
+    <rect x="20" y="16" width="720" height="52" rx="10" fill="#10223a" stroke="#4fb3e8"/>
+    <text x="36" y="38" fill="#ffffff" font-weight="700">plugin.json breaks the schema (wrong type, no name)</text>
+    <text x="36" y="58" fill="#e6eef7">Whole plugin rejected: no component is discovered or run</text>
+    <rect x="20" y="78" width="610" height="52" rx="10" fill="#ff7a1a"/>
+    <text x="36" y="100" fill="#10223a" font-weight="700">mcp.json invalid, or its $schema version differs</text>
+    <text x="36" y="120" fill="#10223a">MCP off for this plugin; skills still load</text>
+    <rect x="20" y="140" width="500" height="52" rx="10" fill="#4fb3e8"/>
+    <text x="36" y="162" fill="#10223a" font-weight="700">One MCP server entry invalid</text>
+    <text x="36" y="182" fill="#10223a">That server skipped; the others still load</text>
+    <rect x="20" y="202" width="400" height="52" rx="10" fill="#e3f3fc" stroke="#10223a"/>
+    <text x="36" y="224" fill="#10223a" font-weight="700">One SKILL.md not valid Agent Skills</text>
+    <text x="36" y="244" fill="#10223a">That skill skipped</text>
+    <rect class="svgc svgl" x="20" y="264" width="330" height="52" rx="10" stroke-width="1.5"/>
+    <text class="svgt" x="36" y="286" font-weight="700">Unknown top-level manifest field</text>
+    <text class="svgt" x="36" y="306">Reported and ignored</text>
+    <text class="svgm" x="460" y="250" font-size="13">Wider bar = more of the</text>
+    <text class="svgm" x="460" y="268" font-size="13">plugin lost to one mistake</text>
+   </g>
+  </svg>
+ </figure>
+ <p class="cap">Failure boundaries from the spec's §5, §7.1, §7.2.2, §10.1 and §11.3 <a class="ref" href="#ref-14">[14]</a>. These are the spec's rules for any conformant client; we did not check how Kiro reports each case.</p>
+ <div class="callout"><b>Where Claude Code differs from the spec.</b> The spec lets symlinks resolve to targets inside the plugin root and requires clients to expand <code>${PLUGIN_ROOT}</code> <a class="ref" href="#ref-14">[14]</a>. Claude Code's validator refused to read a symlinked <code>.mcp.json</code>, and Claude Code left <code>${PLUGIN_ROOT}</code> unexpanded <a class="ref" href="#ref-17">[17]</a>. Claude Code doesn't claim Agent Plugins support: it isn't on the compatible-clients list <a class="ref" href="#ref-15">[15]</a>, and its manifest reference names only its own layout <a class="ref" href="#ref-3">[3]</a>.</div>
+</div></section>
+
+<section class="band alt" id="how-they-load"><div class="wrap">
+ <h2>How each one loads</h2>
+ <p>This is the biggest design difference. Kiro reads the task, "evaluates installed powers against the task" and "loads only relevant powers into context," so a power's MCP tools and skills arrive only when its keywords match <a class="ref" href="#ref-11">[11]</a>. Kiro's docs make the case with their own estimate: five MCP servers "might consume 50,000+ tokens, 40% of your context window, before your first prompt" <a class="ref" href="#ref-11">[11]</a>. That figure is Kiro's; we did not measure it.</p>
+ <p>In Claude Code, an enabled plugin is present in every session. The name and description of each skill, agent and command Claude can invoke on its own are in context on every turn, while full bodies load only when used. MCP tools follow Claude Code's MCP tool search <a class="ref" href="#ref-1">[1]</a>. We measured what that listing costs in Claude Code 2.1.337, and compared it with the estimate from <code>claude plugin details</code> <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-18">[18]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 346" role="img" aria-label="Bar chart of always-on input tokens a plugin adds, measured against the plugin details estimate. 1 skill: measured 40, estimate 46. 10 skills: measured 400, estimate 397. 20 skills: measured 800, estimate 787. 10 skills with disable-model-invocation true: measured 0, estimate 407. Baseline with no plugin was 6,754 input tokens.">
+   <g font-family="Inter" font-size="13.5">
+    <rect class="svgc svgl" x="1" y="1" width="758" height="344" rx="14" stroke-width="1.5"/>
+    <rect x="290" y="20" width="14" height="14" rx="3" fill="#ff7a1a"/><text class="svgt" x="310" y="32">Measured (input tokens added)</text>
+    <rect x="530" y="20" width="14" height="14" rx="3" fill="#4fb3e8"/><text class="svgt" x="550" y="32">plugin details estimate</text>
+    <text class="svgt" x="24" y="76" font-weight="600">1 skill</text>
+    <rect x="290" y="62" width="20" height="16" rx="3" fill="#ff7a1a"/><text class="svgt" x="318" y="75">+40</text>
+    <rect x="290" y="80" width="23" height="16" rx="3" fill="#4fb3e8"/><text class="svgm" x="321" y="93">~46</text>
+    <text class="svgt" x="24" y="136" font-weight="600">10 skills</text>
+    <rect x="290" y="122" width="200" height="16" rx="3" fill="#ff7a1a"/><text class="svgt" x="498" y="135">+400</text>
+    <rect x="290" y="140" width="199" height="16" rx="3" fill="#4fb3e8"/><text class="svgm" x="497" y="153">~397</text>
+    <text class="svgt" x="24" y="196" font-weight="600">20 skills</text>
+    <rect x="290" y="182" width="400" height="16" rx="3" fill="#ff7a1a"/><text class="svgt" x="698" y="195">+800</text>
+    <rect x="290" y="200" width="394" height="16" rx="3" fill="#4fb3e8"/><text class="svgm" x="692" y="213">~787</text>
+    <text class="svgt" x="24" y="250" font-weight="600">10 skills, hidden with</text>
+    <text class="svgt" x="24" y="268" font-weight="600">disable-model-invocation</text>
+    <rect x="290" y="242" width="3" height="16" fill="#ff7a1a"/><text class="svgt" x="300" y="255" font-weight="700">+0</text>
+    <rect x="290" y="260" width="204" height="16" rx="3" fill="#4fb3e8"/><text class="svgm" x="502" y="273">~407 (overcounts)</text>
+    <text class="svgm" x="24" y="306" font-size="13">Baseline with no plugin: 6,754 input tokens.</text><text class="svgm" x="24" y="326" font-size="13">Each skill had a one-sentence description and a 40-line body; the body never loaded.</text>
+   </g>
+  </svg>
+ </figure>
+ <p class="cap">Our measurements in Claude Code 2.1.337 with Haiku, two identical runs each <a class="ref" href="#ref-18">[18]</a>. The listing cost grew by 40 tokens per skill. Hidden skills cost nothing, as the Claude Code docs describe for skills Claude can't invoke on its own <a class="ref" href="#ref-1">[1]</a>, but <code>plugin details</code> still counted them. Its output warns that "Token counts are estimates" <a class="ref" href="#ref-9">[9]</a>.</p>
+ <div class="diag"><div class="bar"><b>When a package's pieces reach the model</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">flowchart TB
+  subgraph CC["Claude Code plugin"]
+    C1(["Session starts"]) --> C2["Skill and agent names
+and descriptions in context
+(every turn)"]
+    C2 --> C3{"Skill or agent
+used?"}
+    C3 -- Yes --> C4["Full body loads"]
+    C3 -- No --> C5["Listing cost only"]
+    C1 --> C6["MCP servers start;
+tools follow MCP tool search"]
+    C1 --> C7["Hooks fire on their events
+(no model context)"]
+  end
+  subgraph KI["Kiro power"]
+    K1(["Task starts"]) --> K2{"Keywords match
+an installed power?"}
+    K2 -- Yes --> K3["Power activates:
+INSTRUCTIONS.md, skills,
+MCP tools load"]
+    K2 -- No --> K4["Power not loaded"]
+  end</pre></div>
+ </div>
+ <p class="cap">Claude Code behavior from "Plugins overview" <a class="ref" href="#ref-1">[1]</a> and "Measure plugin cost" <a class="ref" href="#ref-9">[9]</a>. Kiro behavior from "Powers" <a class="ref" href="#ref-11">[11]</a> and "Create powers" <a class="ref" href="#ref-13">[13]</a>. We did not test Kiro's activation.</p>
+ <div class="two">
+  <div class="card"><span class="tag">Claude Code</span><h3>Trim the always-on figure</h3><p>The always-on cost counts each component's name plus its <code>description</code> and <code>when_to_use</code>. To lower it, shorten descriptions or split a large plugin so users install only what they need. A shorter description can stop a skill from triggering, so check with an eval afterward <a class="ref" href="#ref-9">[9]</a>.</p></div>
+  <div class="card"><span class="tag">Kiro</span><h3>Choose keywords carefully</h3><p><code>keywords</code> are the strings "that trigger activation. Use terms that match how developers talk about your tool" <a class="ref" href="#ref-13">[13]</a>. Kiro's example activates a Supabase power when someone says "database" <a class="ref" href="#ref-13">[13]</a>. A broad word like that could also match work meant for another power; we have not tested how Kiro handles overlaps.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="install-mechanics"><div class="wrap">
+ <h2>What installing actually does</h2>
+ <p>In Claude Code, an <code>enabledPlugins</code> entry "becomes a plugin you can use in stages: your settings declare it, Claude Code fetches it to disk, and the running session loads it" <a class="ref" href="#ref-10">[10]</a>. When a plugin doesn't behave the way a settings file suggests, find the stage it stopped at.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 250" role="img" aria-label="Three stages of a Claude Code plugin. Declared in settings files: enabledPlugins and extraKnownMarketplaces. Fetched to disk under ~/.claude/plugins: known_marketplaces.json, installed_plugins.json, and cache/marketplace/plugin/version. Loaded in the running session at startup or after /reload-plugins.">
+   <g font-family="Inter" font-size="13.5">
+    <rect x="10" y="20" width="220" height="190" rx="14" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="26" y="48" fill="#10223a" font-family="Outfit" font-weight="700" font-size="17">1. Declared</text>
+    <text x="26" y="72" fill="#10223a">settings files</text>
+    <text x="26" y="104" fill="#10223a" font-family="JetBrains Mono, monospace" font-size="12">enabledPlugins</text>
+    <text x="26" y="126" fill="#10223a" font-family="JetBrains Mono, monospace" font-size="12">extraKnownMarketplaces</text>
+    <path d="M232 115 L262 115" stroke="#4a5d75" stroke-width="2.5"/><path d="M266 115 l-9 -6 v12 z" fill="#4a5d75"/>
+    <rect x="270" y="20" width="220" height="190" rx="14" fill="#ff7a1a"/>
+    <text x="286" y="48" fill="#10223a" font-family="Outfit" font-weight="700" font-size="17">2. Fetched</text>
+    <text x="286" y="72" fill="#10223a">~/.claude/plugins/</text>
+    <text x="286" y="104" fill="#10223a" font-family="JetBrains Mono, monospace" font-size="12">known_marketplaces.json</text>
+    <text x="286" y="126" fill="#10223a" font-family="JetBrains Mono, monospace" font-size="12">installed_plugins.json</text>
+    <text x="286" y="148" fill="#10223a" font-family="JetBrains Mono, monospace" font-size="12">cache/MARKETPLACE/</text>
+    <text x="286" y="166" fill="#10223a" font-family="JetBrains Mono, monospace" font-size="12">  PLUGIN/VERSION/</text>
+    <path d="M492 115 L522 115" stroke="#4a5d75" stroke-width="2.5"/><path d="M526 115 l-9 -6 v12 z" fill="#4a5d75"/>
+    <rect x="530" y="20" width="220" height="190" rx="14" fill="#10223a" stroke="#4fb3e8"/>
+    <text x="546" y="48" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="17">3. Loaded</text>
+    <text x="546" y="72" fill="#e6eef7">the running session</text>
+    <text x="546" y="104" fill="#e6eef7">at startup, or after</text>
+    <text x="546" y="126" fill="#e6eef7" font-family="JetBrains Mono, monospace" font-size="12">/reload-plugins</text>
+    <text class="svgm" x="380" y="238" text-anchor="middle" font-size="13">${CLAUDE_PLUGIN_ROOT} points at the VERSION folder, so it changes with every version</text>
+   </g>
+  </svg>
+ </figure>
+ <p class="cap">Stages, files and the version folder from the loading reference <a class="ref" href="#ref-10">[10]</a>. <code>known_marketplaces.json</code> is one per user, so "a marketplace you add in one project is available in every project" <a class="ref" href="#ref-10">[10]</a>.</p>
+ <p>The same plugin can be turned on or off in six places. "For each plugin id, the value that applies is the one from the highest-precedence source that mentions the id" <a class="ref" href="#ref-10">[10]</a>:</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 270" role="img" aria-label="Precedence of enabledPlugins sources as rising steps, lowest to highest: --add-dir directory settings, this session only; user settings, you in every project; project settings, everyone who clones; local settings, you in this repository; --settings flag, this session only; managed settings, every covered user, where true forces and false blocks.">
+   <g font-family="Inter" font-size="13">
+    <rect class="svgc svgl" x="10" y="200" width="112" height="50" rx="10" stroke-width="1.5"/>
+    <text class="svgt" x="20" y="221" font-weight="700">--add-dir</text><text class="svgm" x="20" y="239" font-size="12">this session</text>
+    <rect x="132" y="170" width="112" height="80" rx="10" fill="#e3f3fc" stroke="#10223a"/>
+    <text x="142" y="191" fill="#10223a" font-weight="700">user</text><text x="142" y="209" fill="#10223a" font-size="12">you, every</text><text x="142" y="225" fill="#10223a" font-size="12">project</text>
+    <rect x="254" y="140" width="112" height="110" rx="10" fill="#4fb3e8"/>
+    <text x="264" y="161" fill="#10223a" font-weight="700">project</text><text x="264" y="179" fill="#10223a" font-size="12">everyone who</text><text x="264" y="195" fill="#10223a" font-size="12">clones the repo</text>
+    <rect x="376" y="110" width="112" height="140" rx="10" fill="#4fb3e8" stroke="#10223a"/>
+    <text x="386" y="131" fill="#10223a" font-weight="700">local</text><text x="386" y="149" fill="#10223a" font-size="12">you, this repo</text>
+    <rect x="498" y="80" width="112" height="170" rx="10" fill="#ff7a1a"/>
+    <text x="508" y="101" fill="#10223a" font-weight="700">--settings</text><text x="508" y="119" fill="#10223a" font-size="12">this session</text>
+    <rect x="620" y="30" width="130" height="220" rx="10" fill="#10223a" stroke="#4fb3e8"/>
+    <text x="630" y="51" fill="#ffffff" font-weight="700">managed</text><text x="630" y="69" fill="#e6eef7" font-size="12">every covered</text><text x="630" y="85" fill="#e6eef7" font-size="12">user; true forces,</text><text x="630" y="101" fill="#e6eef7" font-size="12">false blocks</text>
+    <text class="svgm" x="10" y="40" font-size="13" font-weight="600">LOWEST</text><text class="svgm" x="10" y="58" font-size="12">to highest, left to right</text>
+   </g>
+  </svg>
+ </figure>
+ <p class="cap">Sources and their reach from "Find where a plugin is enabled" <a class="ref" href="#ref-10">[10]</a>. Managed <code>true</code> force-enables and <code>false</code> blocks, "and no other source overrides them" <a class="ref" href="#ref-10">[10]</a>.</p>
+ <p>Kiro's docs describe less machinery, but one difference matters for MCP: where a power's servers end up depends on its format <a class="ref" href="#ref-12">[12]</a>.</p>
+ <div class="diag"><div class="bar"><b>Where a Kiro power's MCP servers go</b><button class="btn" data-copy="d4">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d4">flowchart LR
+  P{"Which power
+format?"} -- "plugin.json" --> A["MCP servers managed
+inside Kiro, namespaced
+power-NAME-SERVER"]
+  A --> A2["Activate and deactivate
+with the power"]
+  P -- "POWER.md" --> L["Registered in
+~/.kiro/settings/mcp.json
+(Powers section)"]</pre></div>
+ </div>
+ <p class="cap">From "Install powers": Powers with MCPs <a class="ref" href="#ref-12">[12]</a>. Installing from the CLI also differs by route: <code>/powers install</code> in a chat refreshes the current session, while <code>kiro-cli powers install</code> updates the local registry and "the next session loads the updated powers" <a class="ref" href="#ref-12">[12]</a>. Powers installed with the CLI also appear in the IDE's Installed list in Kiro IDE 1.4.26 or later <a class="ref" href="#ref-12">[12]</a>.</p>
+</div></section>
+
+<section class="band alt" id="one-folder-for-both"><div class="wrap">
+ <h2>One folder for both tools: what we tested</h2>
+ <p>Claude Code is not on the Agent Plugins "Compatible Clients" list, which includes Kiro, VS Code, Cursor, GitHub Copilot, ChatGPT and Codex, and Google Antigravity among others <a class="ref" href="#ref-15">[15]</a>. Claude Code's manifest reference names only <code>.claude-plugin/plugin.json</code> <a class="ref" href="#ref-3">[3]</a>. So we built one folder with both layouts and checked what Claude Code 2.1.337 read <a class="ref" href="#ref-17">[17]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 420" role="img" aria-label="Annotated folder tree for a dual package named team-kit. plugin.json at the root: read by Kiro, ignored by Claude Code. .claude-plugin/plugin.json: Claude Code. skills/hello/SKILL.md: both. mcp.json with PLUGIN_ROOT: Kiro. .mcp.json with CLAUDE_PLUGIN_ROOT as a regular file: Claude Code. dev.kiro/ with INSTRUCTIONS.md and steering: Kiro, and Claude Code tolerated it. hooks/hooks.json and agents/: Claude Code. Kiro side is from docs only.">
+   <g font-family="JetBrains Mono, monospace" font-size="14">
+    <rect class="svgc svgl" x="1" y="1" width="758" height="418" rx="14" stroke-width="1.5"/>
+    <text class="svgt" x="24" y="40" font-weight="500">team-kit/</text>
+    <text class="svgm" x="470" y="40" font-family="Inter" font-size="13" font-weight="600">WHO READS IT</text>
+    <g>
+     <text class="svgt" x="44" y="80">plugin.json</text><text class="svgm" x="230" y="80" font-family="Inter" font-size="13">Agent Plugins manifest</text>
+     <rect x="470" y="62" width="120" height="26" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="530" y="80" text-anchor="middle" fill="#ffffff" font-family="Inter" font-size="13" font-weight="600">Kiro *</text>
+     <text class="svgm" x="602" y="80" font-family="Inter" font-size="13">Claude: ignored</text>
+    </g>
+    <g>
+     <text class="svgt" x="44" y="118">.claude-plugin/plugin.json</text>
+     <rect x="470" y="100" width="120" height="26" rx="8" fill="#ff7a1a"/><text x="530" y="118" text-anchor="middle" fill="#10223a" font-family="Inter" font-size="13" font-weight="600">Claude Code</text>
+    </g>
+    <g>
+     <text class="svgt" x="44" y="156">skills/hello/SKILL.md</text>
+     <rect x="470" y="138" width="250" height="26" rx="8" fill="#4fb3e8"/><text x="595" y="156" text-anchor="middle" fill="#10223a" font-family="Inter" font-size="13" font-weight="600">both</text>
+    </g>
+    <g>
+     <text class="svgt" x="44" y="194">mcp.json</text><text class="svgm" x="230" y="194" font-family="Inter" font-size="13">${PLUGIN_ROOT}</text>
+     <rect x="470" y="176" width="120" height="26" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="530" y="194" text-anchor="middle" fill="#ffffff" font-family="Inter" font-size="13" font-weight="600">Kiro *</text>
+     <text class="svgm" x="602" y="194" font-family="Inter" font-size="13">Claude: ignored</text>
+    </g>
+    <g>
+     <text class="svgt" x="44" y="232">.mcp.json</text><text class="svgm" x="230" y="232" font-family="Inter" font-size="13">${CLAUDE_PLUGIN_ROOT}</text>
+     <rect x="470" y="214" width="120" height="26" rx="8" fill="#ff7a1a"/><text x="530" y="232" text-anchor="middle" fill="#10223a" font-family="Inter" font-size="13" font-weight="600">Claude Code</text>
+     <text class="svgm" x="602" y="232" font-family="Inter" font-size="13">regular file</text>
+    </g>
+    <g>
+     <text class="svgt" x="44" y="270">dev.kiro/INSTRUCTIONS.md</text>
+     <text class="svgt" x="44" y="296">dev.kiro/steering/</text>
+     <rect x="470" y="262" width="120" height="26" rx="8" fill="#10223a" stroke="#4fb3e8"/><text x="530" y="280" text-anchor="middle" fill="#ffffff" font-family="Inter" font-size="13" font-weight="600">Kiro *</text>
+     <text class="svgm" x="602" y="280" font-family="Inter" font-size="13">Claude: tolerated</text>
+    </g>
+    <g>
+     <text class="svgt" x="44" y="334">hooks/hooks.json</text>
+     <text class="svgt" x="44" y="360">agents/reviewer.md</text>
+     <rect x="470" y="326" width="120" height="26" rx="8" fill="#ff7a1a"/><text x="530" y="344" text-anchor="middle" fill="#10223a" font-family="Inter" font-size="13" font-weight="600">Claude Code</text>
+     <text class="svgm" x="602" y="344" font-family="Inter" font-size="13">Kiro: ignore? *</text>
+    </g>
+    <text class="svgm" x="24" y="400" font-family="Inter" font-size="13">* Kiro side from docs and the Agent Plugins spec only; not run. Claude Code side tested in 2.1.337.</text>
+   </g>
+  </svg>
+ </figure>
+ <p class="cap">Our layout and Claude Code results <a class="ref" href="#ref-17">[17]</a>. Kiro's reading of <code>plugin.json</code>, <code>mcp.json</code> and <code>dev.kiro/</code> is from its docs <a class="ref" href="#ref-13">[13]</a>. The spec says a client "MUST ignore component types they do not support" <a class="ref" href="#ref-14">[14]</a>, so Kiro should skip <code>hooks/</code>, <code>agents/</code> and <code>.claude-plugin/</code>. <b>Unverified:</b> we have not seen Kiro do so.</p>
+ <table class="cmp">
+  <thead><tr><th>What we tried</th><th>What Claude Code 2.1.337 did</th></tr></thead>
+  <tbody>
+   <tr><td>Agent Plugins folder only (root <code>plugin.json</code>, <code>skills/</code>, <code>mcp.json</code>)</td><td data-h="Result"><code>claude plugin validate</code> passed. <code>plugin details</code> listed the skill but showed the description "Plugin from team-kit@inline" instead of the manifest's, and "MCP servers (0)." Root <code>plugin.json</code> and <code>mcp.json</code> were not read <a class="ref" href="#ref-17">[17]</a></td></tr>
+   <tr><td>Add <code>.claude-plugin/plugin.json</code> and copy the Agent Plugins MCP file to <code>.mcp.json</code></td><td data-h="Result"><code>validate --strict</code> passed with the <code>$schema</code> key and <code>"type": "stdio"</code> in place; the MCP server was listed <a class="ref" href="#ref-17">[17]</a></td></tr>
+   <tr><td><code>.mcp.json</code> as a symlink to <code>mcp.json</code></td><td data-h="Result">The loader read it, but the validator did not: "MCP server files are read without following symlinks". <code>--strict</code> failed <a class="ref" href="#ref-17">[17]</a></td></tr>
+   <tr><td><code>${PLUGIN_ROOT}</code> in <code>args</code> and <code>env</code></td><td data-h="Result">Not expanded. The debug log said <code>Missing environment variables: PLUGIN_ROOT</code> and the server got the literal text: <code>sh: ${PLUGIN_ROOT}/rec.sh: No such file or directory</code> <a class="ref" href="#ref-17">[17]</a></td></tr>
+   <tr><td><code>${CLAUDE_PLUGIN_ROOT}</code> in <code>args</code> and <code>env</code></td><td data-h="Result">Expanded to the plugin folder. The process got <code>CLAUDE_PLUGIN_ROOT</code> but not <code>PLUGIN_ROOT</code> or <code>PLUGIN_DATA</code> <a class="ref" href="#ref-17">[17]</a></td></tr>
+   <tr><td><code>"type": "streamable-http"</code> (the spec's name)</td><td data-h="Result">Validated and reported as <code>http</code>; the session started an HTTP transport for it <a class="ref" href="#ref-17">[17]</a></td></tr>
+   <tr><td>Add <code>dev.kiro/</code>, <code>hooks/</code> and <code>agents/</code></td><td data-h="Result"><code>validate --strict</code> passed; <code>plugin details</code> listed 1 skill, 1 agent, 1 hook and 1 MCP server, and said nothing about <code>dev.kiro/</code> <a class="ref" href="#ref-17">[17]</a></td></tr>
+   <tr><td>Run the skill</td><td data-h="Result"><code>/team-kit:hello dual-check</code> returned the body marker and the argument <a class="ref" href="#ref-17">[17]</a></td></tr>
+  </tbody>
+ </table>
+ <figure class="feat">
+  <svg viewBox="0 0 760 230" role="img" aria-label="The path variable trap. The same args entry, PLUGIN_ROOT slash rec.sh, becomes an absolute path in a client that follows Agent Plugins, such as Kiro, but stays literal in Claude Code, which only expands CLAUDE_PLUGIN_ROOT. The fix is two MCP files, one per variable.">
+   <g font-family="Inter" font-size="14">
+    <rect class="svgc svgl" x="1" y="1" width="758" height="228" rx="14" stroke-width="1.5"/>
+    <rect x="24" y="86" width="210" height="56" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="129" y="110" text-anchor="middle" fill="#10223a" font-family="JetBrains Mono, monospace" font-size="13">"${PLUGIN_ROOT}</text>
+    <text x="129" y="130" text-anchor="middle" fill="#10223a" font-family="JetBrains Mono, monospace" font-size="13">/rec.sh"</text>
+    <path d="M236 104 L300 60" stroke="#4a5d75" stroke-width="2"/><path d="M236 124 L300 170" stroke="#4a5d75" stroke-width="2"/>
+    <rect x="304" y="30" width="430" height="60" rx="10" fill="#10223a" stroke="#4fb3e8"/>
+    <text x="320" y="55" fill="#ffffff" font-weight="600">Agent Plugins client (spec §9.2)</text>
+    <text x="320" y="77" fill="#e6eef7" font-family="JetBrains Mono, monospace" font-size="13">/path/to/team-kit/rec.sh</text>
+    <rect x="304" y="140" width="430" height="60" rx="10" fill="#ff7a1a"/>
+    <text x="320" y="165" fill="#10223a" font-weight="600">Claude Code 2.1.337 (tested)</text>
+    <text x="320" y="187" fill="#10223a" font-family="JetBrains Mono, monospace" font-size="13">${PLUGIN_ROOT}/rec.sh  (literal, fails)</text>
+    <text class="svgm" x="24" y="40" font-size="13" font-weight="600">SAME MCP ENTRY</text>
+   </g>
+  </svg>
+ </figure>
+ <p class="cap">Expansion rule from the Agent Plugins spec §9.2 <a class="ref" href="#ref-14">[14]</a>; Claude Code result from our test <a class="ref" href="#ref-17">[17]</a>; Claude Code's own variable from its manifest reference <a class="ref" href="#ref-3">[3]</a>.</p>
+ <div class="two">
+  <div class="card"><span class="tag rec">Our layout</span><h3>Two manifests, two MCP files, one skills folder</h3><p>Keep <code>skills/</code> shared, and keep each skill inside the portable Agent Skills fields from part 4. Write <code>mcp.json</code> for Kiro with <code>${PLUGIN_ROOT}</code> and a regular-file <code>.mcp.json</code> for Claude Code with <code>${CLAUDE_PLUGIN_ROOT}</code>. If a server needs no plugin path (an <code>npx</code> package or a remote URL), the two files can have the same content, since Claude Code accepted the Agent Plugins shape <a class="ref" href="#ref-17">[17]</a>. This is our recommendation, tested only on the Claude Code side.</p></div>
+  <div class="card"><span class="tag">Watch out</span><h3>Secrets and env expansion</h3><p>The spec says clients "MUST NOT perform any other placeholder or environment-variable expansion" and that plugins "MUST NOT embed credentials or other secrets in <code>env</code>" <a class="ref" href="#ref-14">[14]</a>. Kiro's own example puts <code>"${SUPABASE_URL}"</code> in <code>env</code> and says to "use environment variables for API keys and secrets" <a class="ref" href="#ref-13">[13]</a>. <b>Unverified:</b> whether Kiro expands such values.</p></div>
+ </div>
+ <p class="cap">We also tried a plugin-relative <code>"command": "./rec.sh"</code>, which the spec allows <a class="ref" href="#ref-14">[14]</a>. The result was inconclusive: one Claude Code run logged <code>ENOENT</code> for the server and three later runs logged nothing for it <a class="ref" href="#ref-17">[17]</a>. Use <code>${CLAUDE_PLUGIN_ROOT}</code>, as Claude Code documents <a class="ref" href="#ref-3">[3]</a>.</p>
+</div></section>
+
+<section class="band" id="migrating"><div class="wrap">
+ <h2>Migrating what you already have</h2>
+ <p>Most teams don't start from an empty folder. Both vendors document a path from what you have now to a package.</p>
+ <h3>A <code>.claude/</code> setup into a Claude Code plugin</h3>
+ <p>Copy <code>skills/</code>, <code>agents/</code> and <code>commands/</code> to the plugin root, move the <code>hooks</code> object from your settings file into <code>hooks/hooks.json</code> ("The format is the same"), and test with <code>claude --plugin-dir ./my-plugin</code> <a class="ref" href="#ref-2">[2]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 320" role="img" aria-label="Before and after converting a .claude setup to a plugin. Before: .claude/skills/deploy invoked as /deploy, .claude/agents/reviewer.md as reviewer, hooks inside .claude/settings.json. After: my-plugin with .claude-plugin/plugin.json, skills/deploy invoked as /my-plugin:deploy, agents/reviewer.md as my-plugin:reviewer, and hooks/hooks.json. Warning: until you delete the originals both copies load and a hook in both places runs twice.">
+   <g font-family="JetBrains Mono, monospace" font-size="13">
+    <rect class="svgc svgl" x="10" y="10" width="330" height="230" rx="14" stroke-width="1.5"/>
+    <text class="svgm" x="26" y="36" font-family="Inter" font-weight="600">BEFORE: standalone</text>
+    <text class="svgt" x="26" y="68">.claude/</text>
+    <text class="svgt" x="42" y="98">skills/deploy/SKILL.md</text><text class="svgm" x="42" y="116" font-family="Inter">runs as /deploy</text>
+    <text class="svgt" x="42" y="146">agents/reviewer.md</text><text class="svgm" x="42" y="164" font-family="Inter">subagent reviewer</text>
+    <text class="svgt" x="42" y="194">settings.json</text><text class="svgm" x="42" y="212" font-family="Inter">"hooks": { ... }</text>
+    <path d="M346 125 L404 125" stroke="#4a5d75" stroke-width="2.5"/><path d="M410 125 l-10 -7 v14 z" fill="#4a5d75"/>
+    <rect x="416" y="10" width="334" height="230" rx="14" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="432" y="36" fill="#10223a" font-family="Inter" font-weight="600">AFTER: plugin</text>
+    <text x="432" y="68" fill="#10223a">my-plugin/</text>
+    <text x="448" y="92" fill="#10223a">.claude-plugin/plugin.json</text>
+    <text x="448" y="118" fill="#10223a">skills/deploy/SKILL.md</text><text x="448" y="136" fill="#10223a" font-family="Inter" font-weight="600">runs as /my-plugin:deploy</text>
+    <text x="448" y="162" fill="#10223a">agents/reviewer.md</text><text x="448" y="180" fill="#10223a" font-family="Inter" font-weight="600">subagent my-plugin:reviewer</text>
+    <text x="448" y="206" fill="#10223a">hooks/hooks.json</text><text x="448" y="224" fill="#10223a" font-family="Inter">same shape, no prefix</text>
+    <rect x="10" y="256" width="740" height="52" rx="10" fill="#ff7a1a"/>
+    <text x="26" y="278" fill="#10223a" font-family="Inter" font-weight="700">Until you delete the originals, both copies load.</text>
+    <text x="26" y="298" fill="#10223a" font-family="Inter">/deploy and /my-plugin:deploy both work, and a hook in both places runs twice.</text>
+   </g>
+  </svg>
+ </figure>
+ <p class="cap">Steps, renamed invocations and the double-load warning from "Convert an existing <code>.claude/</code> setup" <a class="ref" href="#ref-2">[2]</a>.</p>
+ <h3>A legacy <code>POWER.md</code> power into Agent Plugins</h3>
+ <p>Legacy powers keep working, and Kiro's Power Builder converts them <a class="ref" href="#ref-11">[11]</a>. The pieces map across as follows:</p>
+ <div class="diag"><div class="bar"><b>From POWER.md to the Agent Plugins layout</b><button class="btn" data-copy="d5">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d5">flowchart LR
+  subgraph OLD["Legacy power"]
+    F["POWER.md front matter
+description, author,
+repository, keywords"]
+    B["POWER.md body"]
+    M["MCP servers in
+~/.kiro/settings/mcp.json"]
+  end
+  subgraph NEW["Agent Plugins power"]
+    PJ["plugin.json"]
+    IN["dev.kiro/INSTRUCTIONS.md"]
+    MJ["mcp.json
+(managed by Kiro)"]
+  end
+  F --> PJ
+  B --> IN
+  M --> MJ</pre></div>
+ </div>
+ <p class="cap">Kiro calls <code>dev.kiro/INSTRUCTIONS.md</code> "the Agent Plugins equivalent of the body of a legacy <code>POWER.md</code> file" <a class="ref" href="#ref-13">[13]</a>. It reads the same metadata fields from <code>POWER.md</code> front matter or <code>plugin.json</code> <a class="ref" href="#ref-12">[12]</a>. The MCP locations come from "Powers with MCPs" <a class="ref" href="#ref-12">[12]</a>. The front-matter-to-manifest arrow is our reading of those pages, not a documented conversion rule. Keep the same <code>name</code>: "Changing it after installation may require users to uninstall and reinstall the power" <a class="ref" href="#ref-13">[13]</a>.</p>
+</div></section>
+
+<section class="band alt" id="sharing-with-a-team"><div class="wrap">
+ <h2>Sharing with a team</h2>
+ <p>Claude Code shares through marketplaces: a <code>.claude-plugin/marketplace.json</code> that lists plugins and where to fetch each one. It's "a catalog, not a hosted store" <a class="ref" href="#ref-1">[1]</a>. Kiro shares powers by catalog, repository URL or local folder, with no catalog file of your own in its docs <a class="ref" href="#ref-12">[12]</a>.</p>
+ <div class="diag"><div class="bar"><b>Routes from a package to a teammate</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d2">flowchart LR
+  P[["Your package
+in a git repo"]]
+  subgraph C["Claude Code"]
+    C1["--plugin-dir or .zip
+(one session)"]
+    C2["Your marketplace
+.claude-plugin/marketplace.json"]
+    C3["Project scope
+.claude/settings.json
+(committed)"]
+    C4["Managed settings
+(whole org)"]
+    C5["Anthropic's directory"]
+  end
+  subgraph K["Kiro"]
+    K1["Import from folder
+(IDE) or /powers install path
+(CLI v3)"]
+    K2["Public GitHub or
+GitLab URL (IDE)"]
+    K3["kiro.dev/powers
+catalog"]
+    K4["Web: Upload folder,
+cloud-synced to IDE"]
+  end
+  P --> C1
+  P --> C2 --> C3
+  C2 --> C4
+  P --> C5
+  P --> K1
+  P --> K2
+  P --> K4
+  K3 -. "curated partners" .-> K2</pre></div>
+ </div>
+ <p class="cap">Claude Code routes from "Publish and distribute" <a class="ref" href="#ref-5">[5]</a>, "Host and maintain a marketplace" <a class="ref" href="#ref-6">[6]</a> and the organization page <a class="ref" href="#ref-7">[7]</a>. Kiro routes from "Install powers" <a class="ref" href="#ref-12">[12]</a> and "Powers" <a class="ref" href="#ref-11">[11]</a>. The dotted edge is ours: Kiro describes the catalog as "curated powers from our launch partners" <a class="ref" href="#ref-11">[11]</a>.</p>
+ <div class="two">
+  <div class="card"><span class="tag">Claude Code</span><h3>A repository-level rollout</h3>
+   <p>Add a <code>marketplace.json</code> beside <code>plugin.json</code> with <code>"source": "./"</code> to publish from the plugin's own repository <a class="ref" href="#ref-5">[5]</a>. In each project, run <code>claude plugin marketplace add your-org/your-marketplace --scope project</code> and commit <code>.claude/settings.json</code>. Claude Code registers the marketplace for each teammate who trusts the folder <a class="ref" href="#ref-6">[6]</a>.</p>
+   <p>Enabling is not installing. Each collaborator still runs <code>claude plugin install &lt;name&gt;@&lt;marketplace&gt; --scope project</code> once per clone <a class="ref" href="#ref-4">[4]</a>. Auto-update is "off by default" for your own marketplace <a class="ref" href="#ref-5">[5]</a>.</p></div>
+  <div class="card"><span class="tag">Kiro</span><h3>Repositories and folders</h3>
+   <p>In the IDE, <b>Add Custom Power</b> imports from a public GitHub or GitLab URL (GitLab from IDE 1.4.236). A URL that names no branch installs from <code>main</code>. "Each power must have a valid <code>plugin.json</code> or <code>POWER.md</code> file at its package root," and one repository can hold several powers <a class="ref" href="#ref-12">[12]</a>.</p>
+   <p>For private repositories, "clone the repository locally and install from the local path" <a class="ref" href="#ref-12">[12]</a>. In CLI v3, use <code>/powers install &lt;name|path&gt;</code> or <code>kiro-cli powers install</code>. Updates are a <b>Check for updates</b> button in the Powers panel <a class="ref" href="#ref-12">[12]</a>.</p></div>
+ </div>
+ <p>Both tools also offer a lighter route with no catalog. In Claude Code, a folder with <code>.claude-plugin/plugin.json</code> under <code>.claude/skills/&lt;name&gt;/</code> in a repository, or under <code>~/.claude/skills/</code>, loads as a skills-directory plugin with no install step, unless an administrator blocks it <a class="ref" href="#ref-2">[2]</a>. Claude Code "doesn't scan a project's <code>.claude/plugins/</code> directory" <a class="ref" href="#ref-10">[10]</a>. In Kiro Web, powers under <b>Agent Config &gt; Powers &amp; MCP</b> appear in the installed list in Kiro IDE 1.0.437 or later <a class="ref" href="#ref-11">[11]</a>.</p>
+</div></section>
+
+<section class="band" id="versions-and-conflicts"><div class="wrap">
+ <h2>Versions, updates and name clashes</h2>
+ <p>Shipping a package means shipping updates. Here the two tools differ most in how much they document. Claude Code computes a version for every plugin and only replaces the cached copy when that version changes <a class="ref" href="#ref-10">[10]</a>:</p>
+ <div class="diag"><div class="bar"><b>How Claude Code decides whether an update changes anything</b><button class="btn" data-copy="d6">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d6">flowchart LR
+  S(["claude plugin update
+or auto-update"]) --> A{"version in
+plugin.json?"}
+  A -- Yes --> V["Computed version"]
+  A -- No --> B{"version in the
+marketplace entry?"}
+  B -- Yes --> V
+  B -- No --> C["Derived from the source:
+git = 12-character commit SHA
+archive = SHA-256
+plain local folder = unknown"]
+  C --> V
+  V --> D{"Same as in
+installed_plugins.json?"}
+  D -- Yes --> N["Nothing changes:
+already at the latest version"]
+  D -- No --> U["New cache folder for the version;
+old folder removed 14 days later"]</pre></div>
+ </div>
+ <p class="cap">Resolution order, derived versions and cleanup from "Versions and updates" and "Cleanup of previous versions" <a class="ref" href="#ref-10">[10]</a>. The <code>command</code> source type follows its own rule, not shown.</p>
+ <div class="two">
+  <div class="card"><span class="tag">Claude Code</span><h3>The pinned-version trap</h3><p>"A manifest that pins <code>"version": "1.0.0"</code> keeps every user on the cached copy until its author changes the string, however many commits they push." To let users track commits, leave <code>version</code> out of both the manifest and the marketplace entry <a class="ref" href="#ref-10">[10]</a>. Auto-update runs after a random delay of up to ten minutes from your first message, then asks you to run <code>/reload-plugins</code> <a class="ref" href="#ref-10">[10]</a>.</p></div>
+  <div class="card"><span class="tag">Kiro</span><h3>Check for updates</h3><p>In the Powers panel, <b>Check for updates</b> then <b>Install updates</b>: "The power refreshes from the remote repository and applies the latest version" <a class="ref" href="#ref-12">[12]</a>. The spec says clients "MAY use <code>version</code>" to detect updates <a class="ref" href="#ref-14">[14]</a>. <b>Unverified:</b> whether Kiro compares <code>version</code> or fetches every time; its docs don't say.</p></div>
+ </div>
+ <p>When two enabled Claude Code plugins share a manifest name, one of them wins by origin:</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 300" role="img" aria-label="Which plugin loads when names clash in Claude Code, highest first. 1, a plugin named in managed enabledPlugins locks the name. 2, a --plugin-dir, --plugin-url or CLAUDE_CODE_PLUGIN_DIRS plugin replaces an installed copy, silently for a marketplace plugin. 3, an installed marketplace plugin. 4, a skills-directory plugin, where the copy in ~/.claude/skills beats the project's .claude/skills. 5, a plugin synced from claude.ai.">
+   <g font-family="Inter" font-size="14">
+    <g><rect x="10" y="10" width="740" height="50" rx="10" fill="#10223a" stroke="#4fb3e8"/><circle cx="40" cy="35" r="15" fill="#ff7a1a"/><text x="40" y="40" text-anchor="middle" fill="#10223a" font-weight="700">1</text>
+    <text x="68" y="31" fill="#ffffff" font-weight="700">Named in managed enabledPlugins</text><text x="68" y="50" fill="#e6eef7" font-size="13">Locks the name; a --plugin-dir copy is ignored with a message</text></g>
+    <g><rect x="10" y="68" width="740" height="50" rx="10" fill="#ff7a1a"/><circle cx="40" cy="93" r="15" fill="#10223a"/><text x="40" y="98" text-anchor="middle" fill="#ffffff" font-weight="700">2</text>
+    <text x="68" y="89" fill="#10223a" font-weight="700">--plugin-dir, --plugin-url, CLAUDE_CODE_PLUGIN_DIRS</text><text x="68" y="108" fill="#10223a" font-size="13">Replaces an installed marketplace copy silently; claude plugin list still shows it enabled</text></g>
+    <g><rect x="10" y="126" width="740" height="50" rx="10" fill="#4fb3e8"/><circle cx="40" cy="151" r="15" fill="#10223a"/><text x="40" y="156" text-anchor="middle" fill="#ffffff" font-weight="700">3</text>
+    <text x="68" y="147" fill="#10223a" font-weight="700">Installed marketplace plugin</text><text x="68" y="166" fill="#10223a" font-size="13">A same-named skills-directory plugin shows "Not loaded"</text></g>
+    <g><rect x="10" y="184" width="740" height="50" rx="10" fill="#e3f3fc" stroke="#10223a"/><circle cx="40" cy="209" r="15" fill="#10223a"/><text x="40" y="214" text-anchor="middle" fill="#ffffff" font-weight="700">4</text>
+    <text x="68" y="205" fill="#10223a" font-weight="700">Skills-directory plugin</text><text x="68" y="224" fill="#10223a" font-size="13">~/.claude/skills/ beats the project's .claude/skills/</text></g>
+    <g><rect class="svgc svgl" x="10" y="242" width="740" height="50" rx="10" stroke-width="1.5"/><circle cx="40" cy="267" r="15" fill="#10223a"/><text x="40" y="272" text-anchor="middle" fill="#ffffff" font-weight="700">5</text>
+    <text class="svgt" x="68" y="263" font-weight="700">Synced from claude.ai</text><text class="svgm" x="68" y="282" font-size="13">Loses to any same-named plugin enabled on your machine</text></g>
+   </g>
+  </svg>
+ </figure>
+ <p class="cap">Order and messages from "Name conflicts" <a class="ref" href="#ref-10">[10]</a>. With two same-named marketplace plugins, both show as enabled but only one's hooks run <a class="ref" href="#ref-10">[10]</a>. Pick a plugin name your teammates won't reuse. Kiro namespaces each power's MCP servers "to avoid conflicts" <a class="ref" href="#ref-12">[12]</a>; its docs don't describe what happens when two powers share a <code>name</code>.</p>
+</div></section>
+
+<section class="band alt" id="trust-and-policy"><div class="wrap">
+ <h2>Trust and organization policy</h2>
+ <p>Permission rules in both tools cover the agent's tool calls. In Claude Code, they "cover the tool calls Claude makes, not the code a plugin runs by itself": hooks, monitors, MCP and LSP servers run outside the sandbox <a class="ref" href="#ref-8">[8]</a>. In Kiro, "tool calls from a power follow the same Kiro permission settings as any other tool," and a local MCP server runs with your access unless you sandbox it <a class="ref" href="#ref-12">[12]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 300" role="img" aria-label="What a Claude Code plugin runs and what checks it. Permission rules apply to Claude's tool calls: calls to the plugin's MCP tools and Bash commands that run executables from the plugin's bin directory. Runs as you, outside the sandbox: hook commands, monitors, MCP and LSP server processes, and processes a mod starts. Enters context as instructions: skills, commands and agents. Kiro: tool calls from a power follow Kiro permission settings; a local MCP server runs with your access unless sandboxed.">
+   <g font-family="Inter" font-size="13.5">
+    <text class="svgm" x="10" y="22" font-weight="600" font-size="13">CLAUDE CODE PLUGIN</text>
+    <rect x="10" y="32" width="240" height="160" rx="12" fill="#4fb3e8"/>
+    <text x="24" y="56" fill="#10223a" font-weight="700">Permission rules apply</text>
+    <text x="24" y="84" fill="#10223a">Claude's calls to the</text><text x="24" y="102" fill="#10223a">plugin's MCP tools</text>
+    <text x="24" y="132" fill="#10223a">Bash running a plugin</text><text x="24" y="150" fill="#10223a">bin/ executable</text>
+    <rect x="260" y="32" width="240" height="160" rx="12" fill="#ff7a1a"/>
+    <text x="274" y="56" fill="#10223a" font-weight="700">Runs as you, unsandboxed</text>
+    <text x="274" y="84" fill="#10223a">Hook commands, monitors</text>
+    <text x="274" y="108" fill="#10223a">MCP and LSP server</text><text x="274" y="126" fill="#10223a">processes</text>
+    <text x="274" y="154" fill="#10223a">Processes a mod starts</text>
+    <rect x="510" y="32" width="240" height="160" rx="12" fill="#10223a" stroke="#4fb3e8"/>
+    <text x="524" y="56" fill="#ffffff" font-weight="700">Enters context</text>
+    <text x="524" y="84" fill="#e6eef7">Skills, commands and</text><text x="524" y="102" fill="#e6eef7">agents: instructions that</text><text x="524" y="120" fill="#e6eef7">steer the tools Claude</text><text x="524" y="138" fill="#e6eef7">already has</text>
+    <text class="svgm" x="10" y="222" font-weight="600" font-size="13">KIRO POWER</text>
+    <rect x="10" y="232" width="365" height="56" rx="12" fill="#4fb3e8"/>
+    <text x="24" y="256" fill="#10223a" font-weight="700">Tool calls from a power</text><text x="24" y="276" fill="#10223a">follow Kiro's permission settings</text>
+    <rect x="385" y="232" width="365" height="56" rx="12" fill="#ff7a1a"/>
+    <text x="399" y="256" fill="#10223a" font-weight="700">A local MCP server</text><text x="399" y="276" fill="#10223a">runs with your access unless sandboxed</text>
+   </g>
+  </svg>
+ </figure>
+ <p class="cap">Claude Code from "Understand what a plugin can do" <a class="ref" href="#ref-8">[8]</a>; Kiro from "Install powers: Security and trust" <a class="ref" href="#ref-12">[12]</a>.</p>
+ <div class="diag"><div class="bar"><b>What policy reaches, per tool</b><button class="btn" data-copy="d3">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d3">flowchart TB
+  subgraph CC["Claude Code managed settings"]
+    A1["strictKnownMarketplaces
+(allowlist of sources)"]
+    A2["blockedMarketplaces"]
+    A3["extraKnownMarketplaces +
+enabledPlugins (force-install)"]
+    A4["disableSideloadFlags
+(blocks --plugin-dir)"]
+  end
+  subgraph KI["Kiro profile"]
+    B1["MCP on/off toggle"]
+    B2["MCP registry URL
+(allow-list)"]
+    B3["Powers?
+No power-specific control
+found in docs"]
+  end
+  A1 --> P1(["Checked before download
+and again at session start"])
+  B2 --> P2(["Enforced client side;
+users can get around it"])</pre></div>
+ </div>
+ <p class="cap">Claude Code keys from "Manage plugins for your organization" <a class="ref" href="#ref-7">[7]</a>. Kiro controls from its MCP governance page <a class="ref" href="#ref-16">[16]</a>. We found no Kiro governance page that names powers.</p>
+ <div class="two">
+  <div class="card"><span class="tag">Claude Code</span><h3>Controls and their limits</h3><p>Allowlist and blocklist checks run "before anything downloads and again at session start" <a class="ref" href="#ref-7">[7]</a>. A repository plugin loads only after the folder trust check, and its MCP servers need "the same per-server approval as a project <code>.mcp.json</code>" <a class="ref" href="#ref-10">[10]</a>. Limits: no key hides <code>/plugin</code>, and the allowlist doesn't cover <code>--plugin-dir</code>, while <code>disableSideloadFlags</code> does <a class="ref" href="#ref-7">[7]</a>. Auto-update can change files you reviewed <a class="ref" href="#ref-8">[8]</a>.</p></div>
+  <div class="card"><span class="tag">Kiro</span><h3>Governance goes through MCP</h3><p>Administrators can turn MCP off or publish an allow-list registry. Both apply to IAM Identity Center and API key users, not Builder ID or social sign-in, and "can be circumvented by users" because they're client side <a class="ref" href="#ref-16">[16]</a>. With MCP off, Kiro suppresses "user-configured, legacy, registry, and session-injected" servers <a class="ref" href="#ref-16">[16]</a>. <b>Unverified:</b> that list doesn't name power-bundled servers, and we haven't checked whether the toggle or the registry covers them.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="try-it"><div class="wrap">
+ <h2>Try it yourself</h2>
+ <p>Build a minimal folder for both tools, then check what Claude Code sees:</p>
+ <div class="sh"><pre>mkdir -p team-kit/.claude-plugin team-kit/skills/hello && cd team-kit
+cat &gt; plugin.json &lt;&lt;'EOF'
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "team-kit",
+  "version": "1.0.0",
+  "description": "Shared team setup",
+  "author": { "name": "Example Team" },
+  "keywords": ["deploy", "release"]
+}
+EOF
+cat &gt; .claude-plugin/plugin.json &lt;&lt;'EOF'
+{ "name": "team-kit", "version": "1.0.0", "description": "Shared team setup" }
+EOF
+cat &gt; skills/hello/SKILL.md &lt;&lt;'EOF'
+---
+name: hello
+description: Say hello with a marker. Use when asked to run hello.
+---
+Reply with ZEBRA_BODY_MARKER and the arguments: $ARGUMENTS
+EOF
+cd ..</pre><button>Copy</button></div>
+ <div class="sh"><pre>claude plugin validate ./team-kit
+claude --plugin-dir ./team-kit plugin details team-kit
+claude -p "/team-kit:hello it-works" --plugin-dir ./team-kit --model haiku</pre><button>Copy</button></div>
+ <p>In Kiro, open the Powers panel, choose <b>Add Custom Power</b>, then <b>Import power from a folder</b>, and select <code>team-kit</code>. Or run <code>kiro-cli powers install ./team-kit</code>. Then mention "deploy" in a chat to see whether the power activates <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-13">[13]</a>. This is the Kiro check we haven't run yet.</p>
+</div></section>
+
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://code.claude.com/docs/en/plugins/overview">Claude Code plugins overview</a><span>What a plugin is, when you need one, and what an enabled plugin adds to every session.</span></li>
+  <li><a href="https://code.claude.com/docs/en/plugins/org">Manage plugins for your organization</a><span>Managed settings for marketplaces, forced installs, allowlists and update policy.</span></li>
+  <li><a href="https://kiro.dev/docs/powers/">Kiro powers</a><span>Keyword activation, the Agent Plugins format and cloud-synced powers.</span></li>
+  <li><a href="https://kiro.dev/docs/powers/create/">Create Kiro powers</a><span><code>plugin.json</code>, <code>skills/</code>, <code>mcp.json</code> and the <code>dev.kiro/</code> folder.</span></li>
+  <li><a href="https://agent-plugins.org/specification">Agent Plugins specification</a><span>The open package format v1.0.0: manifest, fixed locations, MCP config and placeholders.</span></li>
+  <li><a href="https://code.claude.com/docs/en/plugins/loading">Plugin loading reference</a><span>Stages, precedence, versions, cache folders and name conflicts in Claude Code.</span></li>
+  <li><a href="../skills-in-claude-code-and-kiro/">Skills in Claude Code and Kiro</a><span>Part 4: the portable skill format that both packages share.</span></li>
+  <li><a href="../sharing-instructions-skills-and-mcp/">Sharing instructions, skills and MCP</a><span>Sharing the same pieces without packaging them, across three tools.</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Anthropic, Claude Code "Plugins overview": Understand what a plugin is; Decide whether you need a plugin; What an enabled plugin adds to your sessions; Get plugins from a marketplace; Tell Anthropic's marketplaces from third-party ones; Understand install scopes. Read 6 December 2026. https://code.claude.com/docs/en/plugins/overview</li>
+  <li id="ref-2">Anthropic, Claude Code "Create a Claude Code plugin": Decide when to use a plugin; Plugin layout; Make a plugin load in every session (skills-directory plugins, Share the plugin through a repository); Convert an existing <code>.claude/</code> setup. Read 6 December 2026. https://code.claude.com/docs/en/plugins/create</li>
+  <li id="ref-3">Anthropic, Claude Code "Plugin manifest reference": manifest location and optionality; Standard layout; <code>mcpServers</code>; path rules; Environment variables (<code>${CLAUDE_PLUGIN_ROOT}</code>, <code>${CLAUDE_PLUGIN_DATA}</code>, Where each variable resolves). Read 6 December 2026. https://code.claude.com/docs/en/plugins/manifest-reference</li>
+  <li id="ref-4">Anthropic, Claude Code "Install and manage plugins": Choose an install scope; Install from your shell. Read 6 December 2026. https://code.claude.com/docs/en/plugins/install</li>
+  <li id="ref-5">Anthropic, Claude Code "Publish and distribute a plugin": Choose how to distribute; Share a plugin without a marketplace; Publish through your own marketplace (Add the marketplace file, Tell users how to install, Ship updates to users). Read 6 December 2026. https://code.claude.com/docs/en/plugins/publish</li>
+  <li id="ref-6">Anthropic, Claude Code "Host and maintain a marketplace": Register the marketplace for everyone in a repository; Distribute through organization settings. Read 6 December 2026. https://code.claude.com/docs/en/plugins/host-marketplace</li>
+  <li id="ref-7">Anthropic, Claude Code "Manage Claude Code plugins for your organization": Pre-install and require plugins; Require plugins per repository; Restrict what users can install; Plan for what managed settings can't enforce. Read 6 December 2026. https://code.claude.com/docs/en/plugins/org</li>
+  <li id="ref-8">Anthropic, Claude Code "Plugin security and trust": Understand what a plugin can do. Read 6 December 2026. https://code.claude.com/docs/en/plugins/security</li>
+  <li id="ref-9">Anthropic, Claude Code "Measure plugin cost and usage": Measure what a plugin costs; Lower the always-on figure. Read 6 December 2026. https://code.claude.com/docs/en/plugins/measure</li>
+  <li id="ref-10">Anthropic, Claude Code "Plugin loading reference": Check which stage a plugin reached; Plugins shared through a repository; Trust check and component limits for repository plugins; Find where a plugin is enabled; Find plugins on disk; Cleanup of previous versions; Versions and updates (How Claude Code computes the version, When auto-update runs); Name conflicts (Hooks when two enabled plugins share a name). Read 6 December 2026. https://code.claude.com/docs/en/plugins/loading</li>
+  <li id="ref-11">Kiro, "Powers": Concept (context overload, How powers work, What's in a power?); What makes powers different; How powers differ from skills and steering; Use cloud-synced Powers in the IDE. Read 6 December 2026. https://kiro.dev/docs/powers/</li>
+  <li id="ref-12">Kiro, "Install powers": Install curated powers; Powers with MCPs; Install custom powers (From public GitHub or GitLab URL, From local path); Update powers; Install and uninstall powers in CLI V3; Managing powers on Web; Security and trust. Read 6 December 2026. https://kiro.dev/docs/powers/installation/</li>
+  <li id="ref-13">Kiro, "Create powers": What you need; Creating plugin.json (Required fields, Optional fields); Adding skills; Adding MCP servers; Adding Kiro-specific files (INSTRUCTIONS.md, Steering files); Directory structure; Testing locally; Sharing your power. Read 6 December 2026. https://kiro.dev/docs/powers/create/</li>
+  <li id="ref-14">Agent Plugins, "Agent Plugins Specification" v1.0.0: §1.1 Governance model; §4.1 General requirements; §4.2 Standard layout; §5 Manifest; §6 Component discovery; §7 Component types (7.1 Skills, 7.2 MCP servers, stdio, Streamable HTTP and legacy HTTP+SSE); §9 Environment variables and placeholder expansion; §10 Versioning; §11 Client conformance; Design Decisions. Read 6 December 2026. https://agent-plugins.org/specification</li>
+  <li id="ref-15">Agent Plugins, "Compatible Clients" (client list as rendered on the page). Read 6 December 2026. https://agent-plugins.org/compatible-clients</li>
+  <li id="ref-16">Kiro, "MCP" (Enterprise governance): introduction; Disabling MCP for your organization; Specifying an MCP allow-list for your organization. Read 6 December 2026. https://kiro.dev/docs/enterprise/governance/mcp/</li>
+  <li id="ref-17">What we checked. Run on 6 December 2026 on an Apple Silicon Mac (macOS) with Claude Code 2.1.337 (<code>claude --version</code>), using <code>claude plugin validate [--strict]</code>, <code>claude --plugin-dir &lt;dir&gt; plugin details team-kit</code>, and <code>claude -p</code> with <code>--plugin-dir</code>, <code>--model haiku</code> (reported as <code>claude-haiku-5-5</code>), <code>--setting-sources project</code> and <code>--debug-file</code> in a fresh git repository. The MCP server was a shell script that appended its arguments and its <code>PLUGIN_ROOT</code>, <code>CLAUDE_PLUGIN_ROOT</code> and <code>PLUGIN_DATA</code> environment variables to a log, then exited. (1) A folder with only root <code>plugin.json</code> (Agent Plugins <code>$schema</code>), <code>skills/hello/SKILL.md</code> and <code>mcp.json</code>: validate printed <code>Validating components in</code> and <code>✔ Validation passed</code>; <code>plugin details</code> showed <code>Description: Plugin from team-kit@inline</code>, <code>Skills (1) hello</code>, <code>MCP servers (0)</code> and <code>Always-on: ~47 tok</code>. (2) With <code>.claude-plugin/plugin.json</code> added and <code>.mcp.json</code> as a symlink to <code>mcp.json</code>: <code>plugin details</code> listed <code>MCP servers (1) recorder</code>; validate warned "MCP server files are read without following symlinks" and <code>--strict</code> exited 1. (3) With <code>.mcp.json</code> as a regular copy (keeping <code>$schema</code> and <code>"type": "stdio"</code>), plus author, license and README: <code>--strict</code> passed. (4) With <code>"${PLUGIN_ROOT}/rec.sh"</code> in <code>args</code> and <code>env</code>: debug log <code>Missing environment variables: PLUGIN_ROOT</code> and <code>sh: ${PLUGIN_ROOT}/rec.sh: No such file or directory</code>; server name <code>plugin:team-kit:recorder</code>. (5) With <code>"${CLAUDE_PLUGIN_ROOT}/rec.sh"</code>: the script ran; <code>env A</code> and <code>CLAUDE_PLUGIN_ROOT</code> held the plugin folder path; <code>PLUGIN_ROOT</code> and <code>PLUGIN_DATA</code> were unset. In a run with <code>--strict-mcp-config</code> the script did not run. (6) <code>"type": "streamable-http"</code> validated as <code>remote http</code> and the debug log showed <code>Initializing HTTP transport</code>. (7) <code>"command": "./rec.sh"</code>: one run logged <code>ENOENT: no such file or directory, posix_spawn 'stdio'</code>; three later runs logged no line for the server; cause not identified. (8) Adding <code>dev.kiro/INSTRUCTIONS.md</code>, <code>dev.kiro/steering/conventions.md</code>, <code>hooks/hooks.json</code> and <code>agents/reviewer.md</code>: <code>--strict</code> passed and <code>plugin details</code> listed Skills (1), Agents (1), Hooks (1), MCP servers (1). (9) <code>/team-kit:hello dual-check</code> returned <code>ZEBRA_BODY_MARKER, arguments: dual-check</code>. One <code>--output-format json</code> run printed no JSON; a repeat printed normal JSON. Not checked: marketplace install, project-scope install, auto-update, managed settings, an MCP server that completes a handshake, Windows and Linux, and anything in Kiro, which is not installed on this machine.</li>
+  <li id="ref-18">What we measured: always-on cost. Run on 6 December 2026 on an Apple Silicon Mac (macOS) with Claude Code 2.1.337 and model <code>claude-haiku-5-5</code> (<code>--model haiku</code>), using <code>claude -p "Reply OK"</code> with <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 --setting-sources project --strict-mcp-config --tools Skill --output-format json</code> in a fresh git repository. Input tokens are the sum of <code>input_tokens</code>, <code>cache_creation_input_tokens</code> and <code>cache_read_input_tokens</code>. Test plugins had only <code>.claude-plugin/plugin.json</code> and N skills, each with a one-sentence description and a 40-line body. Results, identical across two runs: no plugin 6,754; 1 skill 6,794; 10 skills 7,154; 20 skills 7,554; 10 skills with <code>disable-model-invocation: true</code> 6,754. <code>claude plugin details</code> estimated always-on cost as ~46, ~397, ~787 and ~407 tokens for the same plugins, and ~1.2k on-invoke per skill. Not checked: other models, agents and commands, MCP tool cost, and longer descriptions.</li>
+ </ol>
+</div></section>
+
+<footer class="band alt"><div class="wrap">
+ <p>Sources: <a href="https://code.claude.com/docs/en/plugins/overview">Claude Code plugins</a> · <a href="https://kiro.dev/docs/powers/">Kiro powers</a> · <a href="https://agent-plugins.org/specification">Agent Plugins spec</a> · our own tests in Claude Code 2.1.337 · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>
+</html>
