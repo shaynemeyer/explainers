@@ -21,6 +21,8 @@
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:80px}
 body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
+/* Keep the footer at the bottom on short pages. */
+body{min-height:100vh;display:flex;flex-direction:column}main{flex:1}
 a{color:var(--accent)}
 a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sky);outline-offset:2px;border-radius:6px}
 h1,h2,h3{font-family:var(--sans);line-height:1.05;text-wrap:balance;margin:0 0 .4em}
