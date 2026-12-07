@@ -213,7 +213,8 @@
         "securing-kiro-with-hooks",
         "packaging-plugins-and-powers",
         "specs-and-plan-mode",
-        "moving-context-on-demand"
+        "moving-context-on-demand",
+        "the-new-explainer-workflow-as-a-skill-and-a-hook"
       ]
     }
   },

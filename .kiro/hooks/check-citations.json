@@ -1,0 +1,12 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Check citations",
+      "description": "Run the citation check on every explainer page, drafts included, after the agent saves a page.",
+      "trigger": "PostFileSave",
+      "matcher": "src/.+/page\\.html$",
+      "action": { "type": "command", "command": "python3 tools/check_pages.py" }
+    }
+  ]
+}

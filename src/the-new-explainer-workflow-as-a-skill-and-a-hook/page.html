@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capstone: Our New-Explainer Workflow as a Skill and a Hook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites a numbered reference; our own pairings, flowcharts, inferences and measurements say so
+   LAYOUT: short answer, workflow split, the check, Claude Code build, tested, Kiro build, differences, try it */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:20ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:18%}
+.cmp td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td.n{text-align:left}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.feat{margin:18px 0 6px}.feat svg{width:100%;height:auto;display:block}
+</style>
+
+
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Capstone: our new-explainer workflow as a skill and a hook</h1>
+   <p>This site already writes down how a new explainer gets made: scaffold it, research it, write it, rebuild with <code>--strict</code>, hand it to the editor <a class="ref" href="#ref-9">[9]</a>. That list sits in <code>AGENTS.md</code>, which loads every session. Here we turn it into two harness pieces: a <b>skill</b> that guides the agent through the steps, and a <b>hook</b> that checks every page's citations after each edit <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>.</p>
+   <p>We built both in Claude Code and ran them. We built the same thing for Kiro from its docs <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a>. This is part 11 of "Engineering the harness for your team."</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 440 330" role="img" aria-label="The editor asks for an explainer. The new-explainer skill guides the agent. The agent edits page.html. A hook runs check_pages.py. If it finds a problem, the warning goes back to the agent, which fixes it. The finished draft goes back to the editor for review.">
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#10223a"/></marker></defs>
+    <g font-family="Inter" font-size="13" text-anchor="middle">
+     <rect x="20" y="14" width="400" height="44" rx="10" fill="#ffffff" stroke="#10223a"/>
+     <text x="220" y="41" fill="#10223a" font-weight="700">Editor: "/new-explainer 19"</text>
+     <path d="M220 58 V80" stroke="#10223a" stroke-width="2.5" marker-end="url(#ah)"/>
+     <rect x="20" y="84" width="400" height="50" rx="10" fill="#10223a"/>
+     <text x="220" y="106" fill="#ffffff" font-weight="700">Skill: new-explainer</text>
+     <text x="220" y="124" fill="#ffffff">guide: the steps, before the agent acts</text>
+     <path d="M220 134 V156" stroke="#10223a" stroke-width="2.5" marker-end="url(#ah)"/>
+     <rect x="20" y="160" width="190" height="56" rx="10" fill="#ffffff" stroke="#10223a"/>
+     <text x="115" y="184" fill="#10223a" font-weight="700">Agent edits</text>
+     <text x="115" y="203" fill="#10223a">page.html</text>
+     <path d="M210 180 H226" stroke="#10223a" stroke-width="2.5" marker-end="url(#ah)"/>
+     <rect x="230" y="160" width="190" height="56" rx="10" fill="#ff7a1a"/>
+     <text x="325" y="184" fill="#10223a" font-weight="700">Hook: check_pages.py</text>
+     <text x="325" y="203" fill="#10223a">sensor: after each edit</text>
+     <path d="M325 216 V236 H115 V222" stroke="#10223a" stroke-width="2.5" fill="none" marker-end="url(#ah)"/>
+     <text x="220" y="254" fill="#10223a">warning? the agent fixes it</text>
+     <path d="M220 262 V282" stroke="#10223a" stroke-width="2.5" marker-end="url(#ah)"/>
+     <rect x="20" y="286" width="400" height="36" rx="10" fill="#ffffff" stroke="#10223a"/>
+     <text x="220" y="309" fill="#10223a" font-weight="700">Editor reviews the draft</text>
+    </g>
+   </svg>
+   <figcaption>Our design. The guide and sensor terms come from Böckeler <a class="ref" href="#ref-1">[1]</a>. Tested in Claude Code <a class="ref" href="#ref-10">[10]</a>.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Böckeler splits the outer harness into <b>guides</b>, which "anticipate the agent's behaviour and aim to steer it before it acts," and <b>sensors</b>, which "observe after the agent acts and help it self-correct." Use only one and "you get either an agent that keeps repeating the same mistakes (feedback-only) or an agent that encodes rules but never finds out whether they worked (feed-forward-only)" <a class="ref" href="#ref-1">[1]</a>. So the workflow gets one of each:</p>
+ <div class="two">
+  <div class="card"><span class="tag">Guide</span><h3>A <code>new-explainer</code> skill</h3><p>The seven steps, loaded only when someone asks for an explainer. Both tools load just a skill's name and description up front and the full body on demand <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-4">[4]</a>.</p></div>
+  <div class="card"><span class="tag rec">Sensor</span><h3>A hook that runs <code>check_pages.py</code></h3><p>A 22-line script that runs the site's own citation check on every page, drafts included. It exits 2 on a problem, which in Claude Code puts the warning in front of Claude <a class="ref" href="#ref-3">[3]</a>.</p></div>
+ </div>
+ <div class="callout"><b>What we saw in Claude Code 2.1.337.</b> With the hook declared in the skill's frontmatter, it didn't run until the skill was invoked. After that, an edit that cited a missing reference got <code>WARNING: mcp-explained: citation [99] has no reference</code> back. Claude undid the edit rather than make up a source, and the next check passed <a class="ref" href="#ref-10">[10]</a>.</div>
+</div></section>
+
+<section class="band alt" id="the-workflow"><div class="wrap">
+ <h2>The workflow, split into guide, sensor and human</h2>
+ <p>The repo's instructions list five steps for a new explainer, and say Claude writes while "the editor ... chooses the topic and reviews before publishing" <a class="ref" href="#ref-9">[9]</a>. We split them by who does each one and when. Anything the agent has to <i>decide</i> goes in the skill. Anything a script can <i>check</i> goes behind the hook. Approval stays with a person.</p>
+ <div class="diag"><div class="bar"><b>Who does each step</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">flowchart TB
+  E(["Editor picks
+the idea"]) --> S1
+  subgraph G["Guide: the skill"]
+    direction LR
+    S1["Read the backlog row"] --> S2["Scaffold with
+tools/new.py"]
+    S2 --> S3["Research primary
+sources"]
+    S3 --> S4["Write page.html"]
+  end
+  S4 --> H["Sensor: hook runs
+check_pages.py
+after every edit"]
+  H -- "warning" --> S4
+  H -- "clean" --> B["Rebuild with
+build.py --strict"]
+  B --> R(["Editor reviews,
+removes draft"])</pre></div>
+ </div>
+ <p class="cap">Our split of the steps in the repo's "Workflow for a New Explainer" <a class="ref" href="#ref-9">[9]</a>. The guide and sensor terms are Böckeler's <a class="ref" href="#ref-1">[1]</a>.</p>
+ <p>Böckeler says a sensor is "particularly powerful" when it produces "custom linter messages that include instructions for the self-correction" <a class="ref" href="#ref-1">[1]</a>. A citation warning names the page and the number, so the fix is clear.</p>
+</div></section>
+
+<section class="band" id="the-check"><div class="wrap">
+ <h2>The check: why <code>--strict</code> isn't enough</h2>
+ <p>The site's build already checks citations. It warns when a citation has no reference, a reference is never cited, or references aren't numbered 1..n. But the build skips any page marked <code>"draft": true</code> before it reaches that check <a class="ref" href="#ref-9">[9]</a>. A new explainer is a draft for its whole life on the agent's side. So a clean <code>--strict</code> build tells you nothing about the page being written.</p>
+ <figure class="diag feat">
+  <svg viewBox="0 0 720 230" role="img" aria-label="build.py --strict checks citations, topics, tags and related links on published pages and prints skip draft for drafts. check_pages.py imports build to get the same checks on published pages, then runs the citation check on each draft too.">
+   <g font-family="Inter" font-size="14" text-anchor="middle">
+    <text x="180" y="24" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16">build.py --strict</text>
+    <rect x="30" y="40" width="300" height="80" rx="10" fill="#e3f3fc" stroke="#4fb3e8"/>
+    <text x="180" y="72" fill="#10223a" font-weight="700">Published pages</text>
+    <text x="180" y="96" fill="#10223a">citations, topics, tags, related</text>
+    <rect x="30" y="134" width="300" height="80" rx="10" fill="#ffffff" stroke="#4a5d75" stroke-dasharray="6 5"/>
+    <text x="180" y="166" fill="#10223a" font-weight="700">Draft pages</text>
+    <text x="180" y="190" fill="#10223a">"skip draft": not checked</text>
+    <text x="540" y="24" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16">check_pages.py</text>
+    <rect x="390" y="40" width="300" height="80" rx="10" fill="#e3f3fc" stroke="#4fb3e8"/>
+    <text x="540" y="72" fill="#10223a" font-weight="700">Published pages</text>
+    <text x="540" y="96" fill="#10223a">same checks, by importing build</text>
+    <rect x="390" y="134" width="300" height="80" rx="10" fill="#ff7a1a"/>
+    <text x="540" y="166" fill="#10223a" font-weight="700">Draft pages</text>
+    <text x="540" y="190" fill="#10223a">citation check, run directly</text>
+   </g>
+  </svg>
+  <figcaption class="cap">From <code>load_explainers</code> and <code>check_citations</code> in <code>tools/build.py</code> <a class="ref" href="#ref-9">[9]</a>, and our script below <a class="ref" href="#ref-10">[10]</a>.</figcaption>
+ </figure>
+ <p>The script, saved as <code>tools/check_pages.py</code>. Importing <code>build</code> already runs the checks on published pages. Our first version checked every page again and printed each warning twice, so this version checks only the drafts the import skipped <a class="ref" href="#ref-10">[10]</a>:</p>
+ <div class="sh"><pre>#!/usr/bin/env python3
+"""Check every explainer page's citations and metadata, drafts included."""
+import contextlib
+import os
+import sys
+
+with open(os.devnull, "w") as quiet, contextlib.redirect_stdout(quiet):
+    import build
+
+for page in sorted(build.SRC.glob("*/page.html")):
+    if page.parent.name not in build.BY_SLUG:
+        build.check_citations(page.parent.name, page.read_text())
+sys.exit(2 if build.WARN else 0)</pre><button>Copy</button></div>
+ <p>It ignores the hook's input completely. It doesn't need to know which file changed: it checks all 37 pages in about 0.13 seconds <a class="ref" href="#ref-10">[10]</a>. That's also what lets one script serve both tools, because their hooks send different input on STDIN <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-5">[5]</a>.</p>
+</div></section>
+
+<section class="band alt" id="claude-code"><div class="wrap">
+ <h2>Building it in Claude Code</h2>
+ <p>A Claude Code skill can declare its own hooks in its frontmatter, "in the same configuration format as settings-based hooks." Those hooks "don't run before you or Claude invoke the skill," and they're removed when you leave the conversation with a command such as <code>/clear</code> or <code>/resume</code> <a class="ref" href="#ref-3">[3]</a>. So the guide and its sensor ship as one file, and the sensor runs only while the workflow is in use.</p>
+ <div class="sh"><pre>---
+name: new-explainer
+description: Scaffold, research, write and check a new explainer for this site. Use when the editor asks for a new explainer or names a backlog idea by number.
+argument-hint: "[idea number or topic]"
+hooks:
+  PostToolUse:
+    - matcher: "Edit|Write"
+      hooks:
+        - type: command
+          command: 'python3 "${CLAUDE_PROJECT_DIR}"/tools/check_pages.py'
+---
+
+Write a new explainer for: $ARGUMENTS
+
+1. If that is a number, read its row in `docs/ai-explainer-ideas.md` ...
+2. Choose a slug, a title, one home `category`, 3 to 8 tags ... Then scaffold:
+   `python3 tools/new.py &lt;slug&gt; --title "..." --category &lt;path&gt; ...`
+3. Research from primary sources ...
+4. Write `src/&lt;slug&gt;/page.html` by copying the structure and CSS of the newest explainer in the same series ...
+5. A hook runs `tools/check_pages.py` after every edit. If it prints a warning, fix it before you go on.
+6. Rebuild with `python3 tools/build.py --strict` and fix every warning ...
+7. Mark the idea **Draft** in the backlog and hand the page to the editor ...</pre><button>Copy</button></div>
+ <p class="cap">Saved as <code>.claude/skills/new-explainer/SKILL.md</code>. Steps shortened here. The full file is in the repo.</p>
+ <h3>The choices, and why</h3>
+ <table class="cmp">
+  <thead><tr><th>Field</th><th>What we chose</th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td><code>description</code></td><td data-h="Chose">Says when to use it, including "names a backlog idea by number"</td><td data-h="Why">Claude uses it "to decide when to apply the skill" <a class="ref" href="#ref-2">[2]</a>. Editors here ask for ideas by number.</td></tr>
+   <tr><td>Who invokes</td><td data-h="Chose">Default: both you and Claude</td><td data-h="Why"><code>disable-model-invocation: true</code> would block Claude from loading it when you just say "do #19" <a class="ref" href="#ref-2">[2]</a>. The workflow has no side effect that needs that lock: publishing stays with the editor.</td></tr>
+   <tr><td><code>$ARGUMENTS</code></td><td data-h="Chose">The idea number or topic</td><td data-h="Why">Replaced with "whatever follows the skill name" <a class="ref" href="#ref-2">[2]</a>.</td></tr>
+   <tr><td><code>matcher</code></td><td data-h="Chose"><code>Edit|Write</code>, no <code>if</code></td><td data-h="Why">An <code>if</code> rule such as <code>Edit(src/**/page.html)</code> could narrow it, but each handler takes one rule, so <code>Write</code> would need a second handler <a class="ref" href="#ref-3">[3]</a>. At 0.13 seconds a run, we skipped it.</td></tr>
+   <tr><td>Exit code</td><td data-h="Chose">2 on any warning</td><td data-h="Why">On <code>PostToolUse</code>, exit 2 "Shows stderr to Claude; the tool already ran" <a class="ref" href="#ref-3">[3]</a>.</td></tr>
+  </tbody>
+ </table>
+ <div class="diag"><div class="bar"><b>When the skill's hook is live</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d2">sequenceDiagram
+  participant U as Editor
+  participant C as Claude
+  participant H as Hook (check_pages.py)
+  U->>C: Edit a page, skill not invoked
+  C->>C: Edit runs, no hook fires
+  U->>C: new-explainer, then edit
+  C->>C: Skill tool loads SKILL.md, hook registered
+  C->>H: Edit page.html
+  H-->>C: exit 2 and the warning
+  C->>H: Fix (here, undo the edit)
+  H-->>C: exit 0
+  U->>C: /clear
+  C->>C: Skill hooks removed</pre></div>
+ </div>
+ <p class="cap">Everything before <code>/clear</code> was seen in runs A, B and C <a class="ref" href="#ref-10">[10]</a>. The <code>/clear</code> step is from the docs and wasn't run <a class="ref" href="#ref-3">[3]</a>.</p>
+</div></section>
+
+<section class="band" id="tested"><div class="wrap">
+ <h2>What we tested in Claude Code</h2>
+ <p>Three headless runs in a fresh clone of this repo, on <code>claude-haiku-5-5</code>, each asked to add a citation <code>[99]</code> that has no reference <a class="ref" href="#ref-10">[10]</a>:</p>
+ <figure class="diag feat">
+  <svg viewBox="0 0 720 250" role="img" aria-label="Run A: no skill invoked, edit made, no hook ran, broken citation left in the page. Run B: skill invoked, edit made, hook exited 2, Claude received the warning. Run C: skill invoked and told to follow step 5, hook exited 2, Claude undid the edit, hook exited 0.">
+   <g font-family="Inter" font-size="13.5" text-anchor="middle">
+    <rect x="10" y="10" width="220" height="230" rx="12" fill="#ffffff" stroke="#4a5d75"/>
+    <text x="120" y="40" fill="#10223a" font-family="Outfit" font-weight="700" font-size="17">Run A</text>
+    <text x="120" y="64" fill="#10223a">skill not invoked</text>
+    <rect x="30" y="82" width="180" height="40" rx="8" fill="#e3f3fc"/><text x="120" y="107" fill="#10223a">edit made</text>
+    <rect x="30" y="132" width="180" height="40" rx="8" fill="#e3f3fc"/><text x="120" y="157" fill="#10223a">0 PostToolUse lines</text>
+    <rect x="30" y="182" width="180" height="40" rx="8" fill="#10223a"/><text x="120" y="207" fill="#ffffff" font-weight="700">[99] left in page</text>
+    <rect x="250" y="10" width="220" height="230" rx="12" fill="#ffffff" stroke="#4a5d75"/>
+    <text x="360" y="40" fill="#10223a" font-family="Outfit" font-weight="700" font-size="17">Run B</text>
+    <text x="360" y="64" fill="#10223a">skill, then edit, then stop</text>
+    <rect x="270" y="82" width="180" height="40" rx="8" fill="#e3f3fc"/><text x="360" y="107" fill="#10223a">edit made</text>
+    <rect x="270" y="132" width="180" height="40" rx="8" fill="#ff7a1a"/><text x="360" y="157" fill="#10223a" font-weight="700">hook: status 2</text>
+    <rect x="270" y="182" width="180" height="40" rx="8" fill="#e3f3fc"/><text x="360" y="207" fill="#10223a">Claude quotes warning</text>
+    <rect x="490" y="10" width="220" height="230" rx="12" fill="#ffffff" stroke="#4a5d75"/>
+    <text x="600" y="40" fill="#10223a" font-family="Outfit" font-weight="700" font-size="17">Run C</text>
+    <text x="600" y="64" fill="#10223a">skill, edit, then step 5</text>
+    <rect x="510" y="82" width="180" height="40" rx="8" fill="#ff7a1a"/><text x="600" y="107" fill="#10223a" font-weight="700">hook: status 2</text>
+    <rect x="510" y="132" width="180" height="40" rx="8" fill="#e3f3fc"/><text x="600" y="157" fill="#10223a">Claude undoes the edit</text>
+    <rect x="510" y="182" width="180" height="40" rx="8" fill="#4fb3e8"/><text x="600" y="207" fill="#10223a" font-weight="700">hook: status 0</text>
+   </g>
+  </svg>
+  <figcaption class="cap">From each run's debug log, transcript and <code>git diff</code> <a class="ref" href="#ref-10">[10]</a>.</figcaption>
+ </figure>
+ <h3>What Claude actually receives</h3>
+ <p>The session transcript shows the warning reaching the model as a system reminder:</p>
+ <div class="sh"><pre>PostToolUse:Edit hook blocking error from command: "python3 "${CLAUDE_PROJECT_DIR}"/tools/check_pages.py": [python3 "${CLAUDE_PROJECT_DIR}"/tools/check_pages.py]: WARNING: mcp-explained: citation [99] has no reference</pre><button>Copy</button></div>
+ <p>It says "blocking error," but nothing was blocked. The edit was already on disk, as <code>git diff</code> showed after run B <a class="ref" href="#ref-10">[10]</a>. That matches the docs: <code>PostToolUse</code> can't block, because the tool already ran <a class="ref" href="#ref-3">[3]</a>. A post-edit sensor reports. Fixing is up to the agent, which is why step 5 of the skill tells it to.</p>
+ <div class="callout"><b>Run C is the interesting one.</b> Told to follow step 5, Claude didn't invent a reference [99] to make the warning go away. It undid the edit and said why: "rather than invent a reference" <a class="ref" href="#ref-10">[10]</a>. That's one run on one model. It shows the loop working, not how often it will.</div>
+ <h3>Two limits to know</h3>
+ <ul>
+  <li>The hook watches the <code>Edit</code> and <code>Write</code> tools, not the disk. Claude Code "doesn't run a <code>PostToolUse</code> hook matching <code>Edit|Write</code> when a <code>Bash</code> command ... rewrites the same file" <a class="ref" href="#ref-3">[3]</a>. Step 6's strict build is the backstop.</li>
+  <li>An organization can stop skill hooks. Under the <code>strictPluginOnlyCustomization</code> managed setting, a project skill runs "without any of its frontmatter hooks." The fix is to ship the skill in a plugin <a class="ref" href="#ref-3">[3]</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="kiro"><div class="wrap">
+ <h2>Building it in Kiro</h2>
+ <p>Kiro reads the same <code>SKILL.md</code> format, since both follow the Agent Skills standard <a class="ref" href="#ref-4">[4]</a>. But Kiro's documented frontmatter fields are <code>name</code>, <code>description</code>, <code>license</code>, <code>compatibility</code> and <code>metadata</code>. There's no <code>hooks</code> field, and <code>name</code> "must match folder name" <a class="ref" href="#ref-4">[4]</a>. So in Kiro the skill and the hook are two files.</p>
+ <figure class="diag feat">
+  <svg viewBox="0 0 720 250" role="img" aria-label="Claude Code: .claude/skills/new-explainer/SKILL.md holds the steps and the PostToolUse hook. Kiro: .kiro/skills/new-explainer/SKILL.md holds the steps, and .kiro/hooks/check-citations.json holds a PostFileSave hook. Both call tools/check_pages.py.">
+   <g font-family="JetBrains Mono, monospace" font-size="13.5">
+    <text x="20" y="28" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16">Claude Code</text>
+    <rect x="10" y="40" width="330" height="140" rx="10" fill="#e3f3fc" stroke="#4fb3e8"/>
+    <text x="26" y="68" fill="#10223a">.claude/skills/new-explainer/</text>
+    <text x="46" y="94" fill="#10223a">SKILL.md</text>
+    <text x="66" y="118" fill="#10223a" font-family="Inter">steps (guide)</text>
+    <text x="66" y="142" fill="#10223a" font-family="Inter">hooks: PostToolUse (sensor)</text>
+    <text x="380" y="28" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16">Kiro</text>
+    <rect x="370" y="40" width="340" height="70" rx="10" fill="#e3f3fc" stroke="#4fb3e8"/>
+    <text x="386" y="68" fill="#10223a">.kiro/skills/new-explainer/</text>
+    <text x="406" y="94" fill="#10223a">SKILL.md <tspan font-family="Inter">(steps only)</tspan></text>
+    <rect x="370" y="120" width="340" height="60" rx="10" fill="#ff7a1a"/>
+    <text x="386" y="146" fill="#10223a">.kiro/hooks/check-citations.json</text>
+    <text x="386" y="168" fill="#10223a" font-family="Inter">PostFileSave (sensor)</text>
+    <rect x="200" y="200" width="320" height="40" rx="10" fill="#10223a"/>
+    <text x="360" y="225" fill="#ffffff" text-anchor="middle">tools/check_pages.py</text>
+    <path d="M175 180 V196 H226" stroke="currentColor" stroke-width="2" fill="none"/>
+    <path d="M540 180 V196 H494" stroke="currentColor" stroke-width="2" fill="none"/>
+   </g>
+  </svg>
+  <figcaption class="cap">Our layout. Paths from <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a>.</figcaption>
+ </figure>
+ <p>The Kiro <code>SKILL.md</code> is the Claude Code one minus <code>argument-hint</code> and <code>hooks</code>. The hook goes in <code>.kiro/hooks/</code>, where Kiro picks up any <code>.json</code> file. Command actions "run a shell command in your project root," so a relative path works <a class="ref" href="#ref-5">[5]</a>:</p>
+ <div class="sh"><pre>{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Check citations",
+      "description": "Run the citation check on every explainer page, drafts included, after the agent saves a page.",
+      "trigger": "PostFileSave",
+      "matcher": "src/.+/page\\.html$",
+      "action": { "type": "command", "command": "python3 tools/check_pages.py" }
+    }
+  ]
+}</pre><button>Copy</button></div>
+ <p>We used Kiro's file trigger instead of <code>PostToolUse</code>. For file events the <code>matcher</code> is "a regex against the file path," so the hook can target <code>page.html</code> files directly <a class="ref" href="#ref-5">[5]</a>. Like Claude Code's tool hook, it fires only for the agent's own changes: "Manual editor changes do not trigger File Create, File Save, or File Delete hooks" <a class="ref" href="#ref-6">[6]</a>. The docs don't say whether the path is absolute or relative, so the regex has no <code>^</code> anchor and works either way. That's our inference.</p>
+ <div class="diag"><div class="bar"><b>What Kiro does when the check exits 2</b><button class="btn" data-copy="d3">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d3">flowchart LR
+  A["Agent saves
+src/x/page.html"] --> M{"matcher
+src/.+/page.html"}
+  M -- "match" --> C["python3
+tools/check_pages.py"]
+  C -- "exit 0" --> OK(["Agent carries on"])
+  C -- "exit 2" --> S{"Which surface?"}
+  S -- "IDE" --> I["stderr sent to the agent
+as a hook error"]
+  S -- "CLI" --> L["warning shown, work goes on
+(agent sees it? Unverified)"]</pre></div>
+ </div>
+ <p class="cap">From the IDE and CLI tabs of Kiro's "Hook actions" page <a class="ref" href="#ref-7">[7]</a> and the file trigger rows of "Hook types" <a class="ref" href="#ref-6">[6]</a>. Not run: Kiro isn't installed on our test machine.</p>
+ <p>The two tabs of Kiro's "Hook actions" page say different things. The IDE tab says that on any non-zero exit "the stderr output of the command is sent to the agent, and the agent is notified that the hook returned an error." The CLI tab says exit 2 blocks only on <code>PreToolUse</code>, <code>PreTaskExec</code> and <code>UserPromptSubmit</code>, and for other triggers a failed hook will "show a warning and proceed" <a class="ref" href="#ref-7">[7]</a>. Whether the CLI agent sees that warning is <b>Unverified</b>.</p>
+</div></section>
+
+<section class="band" id="differences"><div class="wrap">
+ <h2>Where the two builds differ</h2>
+ <figure class="diag feat">
+  <svg viewBox="0 0 720 220" role="img" aria-label="When the sensor is live. Claude Code skill hook: only after the skill is invoked, until clear or resume. Kiro hooks folder: from session start, every session. Kiro custom agent profile hook, CLI V3 only: only when that agent profile is in use.">
+   <g font-family="Inter" font-size="13.5">
+    <text x="10" y="22" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16">When the sensor is live</text>
+    <text x="10" y="64" fill="currentColor">Claude Code skill hook</text>
+    <rect x="250" y="44" width="460" height="30" rx="6" fill="none" stroke="currentColor" stroke-dasharray="4 4"/>
+    <rect x="400" y="44" width="230" height="30" rx="6" fill="#ff7a1a"/>
+    <text x="515" y="64" fill="#10223a" text-anchor="middle">skill invoked → /clear</text>
+    <text x="10" y="114" fill="currentColor">Kiro .kiro/hooks/ file</text>
+    <rect x="250" y="94" width="460" height="30" rx="6" fill="#ff7a1a"/>
+    <text x="480" y="114" fill="#10223a" text-anchor="middle">every session, from the start</text>
+    <text x="10" y="164" fill="currentColor">Kiro agent profile hook</text>
+    <rect x="250" y="144" width="460" height="30" rx="6" fill="none" stroke="currentColor" stroke-dasharray="4 4"/>
+    <rect x="320" y="144" width="390" height="30" rx="6" fill="#4fb3e8"/>
+    <text x="515" y="164" fill="#10223a" text-anchor="middle">while that profile is in use (CLI V3)</text>
+    <text x="250" y="204" fill="currentColor">session start</text>
+    <text x="710" y="204" fill="currentColor" text-anchor="end">session end</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Claude Code from <a class="ref" href="#ref-3">[3]</a>; Kiro from <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-8">[8]</a>. Bar lengths are for illustration, not measured.</figcaption>
+ </figure>
+ <table class="cmp">
+  <thead><tr><th></th><th>Claude Code</th><th>Kiro</th></tr></thead>
+  <tbody>
+   <tr><td>Where the hook lives</td><td data-h="Claude Code">In the skill's frontmatter, or in <code>.claude/settings.json</code> to run every session <a class="ref" href="#ref-3">[3]</a></td><td data-h="Kiro">A <code>.kiro/hooks/*.json</code> file, which activates "automatically when a session starts" <a class="ref" href="#ref-5">[5]</a>; or a custom agent's <code>hooks</code> field, CLI V3 only <a class="ref" href="#ref-8">[8]</a></td></tr>
+   <tr><td>Trigger</td><td data-h="Claude Code"><code>PostToolUse</code> on <code>Edit|Write</code> <a class="ref" href="#ref-3">[3]</a></td><td data-h="Kiro"><code>PostFileSave</code> on a path regex, in IDE and CLI V3 <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-6">[6]</a></td></tr>
+   <tr><td>Exit 2 after an edit</td><td data-h="Claude Code">stderr shown to Claude, edit stays. Verified <a class="ref" href="#ref-10">[10]</a></td><td data-h="Kiro">IDE: stderr sent to the agent. CLI: warning, agent sees it <b>Unverified</b> <a class="ref" href="#ref-7">[7]</a></td></tr>
+   <tr><td><code>$ARGUMENTS</code> in the skill</td><td data-h="Claude Code">Replaced with what follows <code>/new-explainer</code> <a class="ref" href="#ref-2">[2]</a></td><td data-h="Kiro">Replaced in the CLI only. In the IDE, trailing text goes along "as extra context" <a class="ref" href="#ref-4">[4]</a></td></tr>
+   <tr><td>Tested here</td><td data-h="Claude Code">Yes, 2.1.337 <a class="ref" href="#ref-10">[10]</a></td><td data-h="Kiro">No, docs only</td></tr>
+  </tbody>
+ </table>
+ <p>An always-on Kiro hook costs little here. The script takes about 0.13 seconds and is silent when every page passes <a class="ref" href="#ref-10">[10]</a>. To scope it the way the Claude Code skill does, Kiro CLI V3 lets a custom agent profile carry "profile-scoped inline Hooks," and a custom agent gets skills through <code>skill://</code> URIs in its <code>resources</code> field <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-4">[4]</a>. We haven't built that version.</p>
+ <div class="callout"><b>To check in Kiro (Unverified):</b> (1) a <code>PostFileSave</code> hook with this regex fires when the agent edits a <code>page.html</code>; (2) in the CLI, whether the agent sees the stderr of a <code>PostFileSave</code> hook that exits 2; (3) whether the matcher gets an absolute or a relative path; (4) what the IDE does with the literal <code>$ARGUMENTS</code> in the skill body.</div>
+</div></section>
+
+<section class="band alt" id="try-it"><div class="wrap">
+ <h2>Try it yourself</h2>
+ <p>In a clone of this repo with the three files above in place:</p>
+ <div class="sh"><pre>python3 tools/check_pages.py; echo "exit=$?"</pre><button>Copy</button></div>
+ <p>On a clean tree this prints nothing and <code>exit=0</code>. Then, in Claude Code, invoke the skill and break a citation on purpose:</p>
+ <div class="sh"><pre>claude -p 'Call the Skill tool with skill "new-explainer" and args "hook test". Do not scaffold or write a new page. Instead: in src/mcp-explained/page.html, add &lt;a class=&quot;ref&quot; href=&quot;#ref-99&quot;&gt;[99]&lt;/a&gt; at the end of the first &lt;p&gt; of the page body with the Edit tool. After that, follow step 5 of the skill.' \
+  --allowedTools "Edit Read Grep Skill" --debug-file hook-test.log
+grep "PostToolUse:Edit \[" hook-test.log</pre><button>Copy</button></div>
+ <p>Expect a line that ends <code>finished with status 2</code>, then one with <code>status 0</code> once Claude has fixed the page <a class="ref" href="#ref-10">[10]</a>. Run <code>git diff</code> to see what it changed. To see that the hook is scoped to the skill, rerun without the Skill step: the debug log has no <code>PostToolUse</code> lines.</p>
+ <p>Where this goes next: with the workflow in a skill, <code>AGENTS.md</code> could drop its "Workflow for a New Explainer" section, the move part 10 measured <a class="ref" href="#ref-9">[9]</a>. We haven't made that change or measured it here.</p>
+</div></section>
+
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://code.claude.com/docs/en/skills">Extend Claude with skills</a><span>Frontmatter, arguments, who can invoke a skill.</span></li>
+  <li><a href="https://code.claude.com/docs/en/hooks">Hooks reference</a><span>Hooks in skills, exit code 2 per event, PostToolUse.</span></li>
+  <li><a href="https://kiro.dev/docs/hooks/">Kiro hooks</a><span>Hook file schema and the <code>.kiro/hooks/</code> folder.</span></li>
+  <li><a href="https://kiro.dev/docs/skills/">Kiro Agent Skills</a><span>SKILL.md format and slash commands.</span></li>
+  <li><a href="../skills-in-claude-code-and-kiro/">Skills in Claude Code and Kiro</a><span>Part 4: how skills load and what carries across.</span></li>
+  <li><a href="../moving-context-on-demand/">Moving always-on context to on-demand</a><span>Part 10: what moving text out of CLAUDE.md saved.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Birgitta Böckeler, "Harness engineering for coding agent users," martinfowler.com, 2 April 2026: Feedforward and Feedback; Computational vs Inferential. Read 6 December 2026. https://martinfowler.com/articles/harness-engineering.html</li>
+  <li id="ref-2">Anthropic, "Extend Claude with skills": Frontmatter reference; Control who invokes a skill; Pass arguments to skills. Read 6 December 2026. https://code.claude.com/docs/en/skills</li>
+  <li id="ref-3">Anthropic, "Hooks reference": Hook locations; Hooks in skills and agents; Limits on skill hooks; Common fields (<code>if</code>); Exit code 2; Exit code 2 behavior per event; PostToolUse. Read 6 December 2026. https://code.claude.com/docs/en/hooks</li>
+  <li id="ref-4">Kiro, "Agent Skills": How skills work; Using skills (Passing arguments to a skill); Skill scope; Frontmatter fields; Troubleshooting. Read 6 December 2026. https://kiro.dev/docs/skills/</li>
+  <li id="ref-5">Kiro, "Hooks": How hooks work; Hook file schema; Field reference; File naming and location. Read 6 December 2026. https://kiro.dev/docs/hooks/</li>
+  <li id="ref-6">Kiro, "Hook types": Availability by surface; File Create; File Save. Read 6 December 2026. https://kiro.dev/docs/hooks/types/</li>
+  <li id="ref-7">Kiro, "Hook actions": Shell Command action, IDE and CLI tabs. The <code>.md</code> export runs both tabs together. The HTML page renders only the IDE tab, which is how we told them apart. Page updated 30 November 2026, read 6 December 2026. https://kiro.dev/docs/hooks/actions/</li>
+  <li id="ref-8">Kiro, "Agent configuration reference": Hooks field. Read 6 December 2026. https://kiro.dev/docs/custom-agents/configuration-reference/</li>
+  <li id="ref-9">This repo: <code>AGENTS.md</code> ("Workflow for a New Explainer") and <code>tools/build.py</code> (<code>load_explainers</code> prints "skip draft" and moves on before calling <code>check_citations</code>). https://github.com/shaynemeyer/explainers</li>
+  <li id="ref-10">What we checked. Run on 6 December 2026 on an Apple Silicon Mac, macOS 27.2.1, with Claude Code 2.1.337 (<code>claude --version</code>) and model <code>claude-haiku-5-5</code> (from the transcript), in a fresh <code>git clone</code> of this repo plus the three files on this page. <code>check_pages.py</code> took 0.12 to 0.14 s wall time over three runs on 37 pages (<code>/usr/bin/time -p</code>) and 131 to 149 ms as a hook (debug logs), exited 0 on the clean tree, and exited 2 with one warning each for a published page given a citation <code>[99]</code> and for a new <code>tools/new.py</code> placeholder page. Its first version printed each published-page warning twice, because importing <code>build</code> already checks those pages. Run A, the <code>[99]</code> edit without the skill: the debug log had 0 <code>PostToolUse</code> lines and the edit stayed. Run B, the Skill tool then the same edit: the debug log showed "Added session hook for event PostToolUse" and the hook "finished with status 2", the session transcript held the system reminder quoted on this page, and <code>git diff</code> showed the edit on disk. Run C, the same plus "follow step 5 of the skill": status 2 then status 0, and Claude reported it "reverted that one edit rather than invent a reference." Not checked: other models, interactive sessions, the <code>Write</code> tool, removal of skill hooks on <code>/clear</code>, the full workflow end to end, and anything in Kiro, which isn't installed on this machine.</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://code.claude.com/docs/en/skills">Extend Claude with skills</a> · <a href="https://code.claude.com/docs/en/hooks">Hooks reference</a> · <a href="https://kiro.dev/docs/hooks/">Kiro hooks</a> · <a href="https://kiro.dev/docs/skills/">Kiro Agent Skills</a> · <a href="https://martinfowler.com/articles/harness-engineering.html">Böckeler</a> · our own runs in Claude Code 2.1.337 · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>
+</html>
+

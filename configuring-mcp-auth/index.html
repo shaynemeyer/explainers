@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Configuring MCP Authentication: Hands-On OAuth 2.1 with Podman, Keycloak, TypeScript, and Python</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical, step-by-step, evidence-first; every command and server snippet tested live against Podman Keycloak 26.8.2
+   LAYOUT: hero, lab blueprint, step 1 podman keycloak, step 2 keycloak CIMD policies, step 3 TS server, step 4 Python server, step 5 clients, step 6 live verification, production & troubleshooting, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.25em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(32px,4.4vw,50px);max-width:20ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5.0fr) minmax(0,6.0fr);gap:clamp(20px,4vw,52px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.tag.ok{background:#166534;color:#ffffff}
+.tag.bad{background:#991b1b;color:#ffffff}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;font:13.2px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-x:auto;color:var(--ink)}
+.alt .out{background:var(--bg)}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:22%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:18px}
+.svgbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .svgbox{background:var(--bg)}
+.svgbox svg{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/ai/">AI</a><i aria-hidden="true">›</i><a href="../topics/ai/generative-ai/">Generative AI</a><i aria-hidden="true">›</i><a href="../topics/ai/generative-ai/agents/">Agents</a><i aria-hidden="true">›</i><span aria-current="page">Configuring MCP authentication: hands-on OAuth 2.1 with Podman, Keycloak, TypeScript, and Python</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">Configuring MCP authentication: hands-on OAuth 2.1 with Podman, Keycloak, TypeScript, and Python</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#lab-blueprint">What you will build (and why two servers prove audience binding)</a></li><li><a href="#podman-keycloak">Step 1: Run Keycloak 26.8.2 in Podman with CIMD and Resource Indicators</a></li><li><a href="#keycloak-cimd">Step 2: Configure Keycloak CIMD policies for VS Code, Claude Code, and Claude Desktop</a></li><li><a href="#typescript-server">Step 3: Build the protected TypeScript MCP server (:3001)</a></li><li><a href="#python-server">Step 4: Build the protected Python MCP server (:3002)</a></li><li><a href="#configure-clients">Step 5: Configure interactive and headless MCP clients</a></li><li><a href="#live-verification">Step 6: Verify every guardrail live (our captured test suite)</a></li><li><a href="#production-and-troubleshooting">Moving beyond localhost: TLS, CORS, hosted IdPs, and troubleshooting</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Configuring MCP authentication: hands-on OAuth 2.1 with Podman, Keycloak, TypeScript, and Python</h1>
+   <p>In <a href="../securing-mcp/"><b>Securing MCP</b></a> we broke down the OAuth 2.1 specifications, discovery waterfalls, and threat models behind MCP <code>2026-07-28</code>. This page is the hands-on build guide: you will stand up a local <b>Keycloak 26.8.2</b> authorization server in <b>Podman</b> with CIMD and RFC 8707 Resource Indicators enabled, protect both a <b>TypeScript</b> and a <b>Python</b> MCP server side by side, connect interactive and headless clients, and watch every guardrail fire live <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-9">[9]</a>.</p>
+   <p>Every snippet, realm configuration, and wire capture on this page was executed live on 6 December 2026 using Podman <code>6.2.0</code>, Keycloak <code>26.8.2</code>, <code>@modelcontextprotocol/server</code> <code>2.4.0</code>, and Python <code>mcp</code> <code>2.3.0</code>—exposing real behavioral differences between the TypeScript and Python SDKs that you will hit in production <a class="ref" href="#ref-9">[9]</a>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 530 390" role="img" aria-label="Local hands-on MCP OAuth 2.1 lab topology. Top center shows Clients (MCP Inspector CLI on 127.0.0.1:6276, Claude Code on localhost:8090, VS Code desktop, and TypeScript/Python M2M SDK clients). Middle right shows the Podman container running Keycloak 26.8.2 on 127.0.0.1:8080 with realm mcp-demo, --features=cimd,resource-indicators, KC_HOSTNAME=http://localhost:8080, scopes mcp:read and mcp:write, and JWKS. Bottom left shows the TypeScript MCP server on 127.0.0.1:3001 expecting aud http://localhost:3001/mcp with per-tool 403 step-up on delete_note. Bottom right shows the Python MCP server on 127.0.0.1:3002 expecting aud http://localhost:3002/mcp. A red barrier between the two servers shows cross-server token replay blocked with HTTP 401 in both directions.">
+    <defs>
+     <marker id="ah-dk" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter" font-size="10.8" text-anchor="middle">
+     <!-- Top: Clients -->
+     <rect x="8" y="8" width="514" height="74" rx="12" fill="#e3f3fc" stroke="#10223a" stroke-width="1.8"/>
+     <text x="265" y="29" fill="#10223a" font-family="Outfit" font-weight="700" font-size="14">MCP Clients (Interactive &amp; Headless)</text>
+     <text x="265" y="48" fill="#10223a" font-size="10.2">MCP Inspector CLI (:6276) · Claude Code (:8090) · VS Code (CIMD)</text>
+     <text x="265" y="66" fill="#4a5d75" font-size="10">Programmatic TS &amp; Python M2M SDK clients (mcp-ci-service, expectedIssuer pinned)</text>
+
+     <!-- Middle: Podman Keycloak -->
+     <rect x="116" y="114" width="406" height="104" rx="12" fill="#10223a"/>
+     <rect x="128" y="124" width="114" height="20" rx="10" fill="#ff7a1a"/>
+     <text x="185" y="138" fill="#10223a" font-weight="700" font-size="9.5">PODMAN CONTAINER</text>
+     <text x="252" y="139" fill="#ffffff" text-anchor="start" font-family="Outfit" font-weight="700" font-size="13.5">Keycloak 26.8.2 (127.0.0.1:8080)</text>
+     <text x="319" y="160" fill="#7dd3fc" font-family="JetBrains Mono,monospace" font-size="9.6">issuer: http://localhost:8080/realms/mcp-demo</text>
+     <text x="319" y="178" fill="#e6eef7" font-size="10">--features=cimd,resource-indicators · RS256 JWKS · 5m token TTL</text>
+     <text x="319" y="196" fill="#fde68a" font-size="10">Scopes: mcp:read, mcp:write · Rotation: revokeRefreshToken=true</text>
+
+     <!-- Arrows from Clients -->
+     <path d="M319 82 V110" stroke="#10223a" stroke-width="1.8" marker-end="url(#ah-dk)"/>
+     <text x="328" y="100" fill="#10223a" text-anchor="start" font-size="9.4" font-weight="600">PKCE / token + resource=</text>
+     <path d="M74 82 V258" stroke="#10223a" stroke-width="1.8" marker-end="url(#ah-dk)"/>
+     <text x="68" y="174" fill="#10223a" text-anchor="end" font-size="9.2" font-weight="600">Bearer</text>
+
+     <!-- Bottom Left: TS Server -->
+     <rect x="8" y="262" width="244" height="120" rx="12" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <rect x="20" y="272" width="220" height="22" rx="6" fill="#4fb3e8"/>
+     <text x="130" y="287" fill="#10223a" font-family="Outfit" font-weight="700" font-size="11.8">TypeScript MCP Server (:3001)</text>
+     <text x="130" y="309" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="9.2">aud: http://localhost:3001/mcp</text>
+     <text x="130" y="326" fill="#10223a" font-size="9.8">@modelcontextprotocol/express 2.0.2</text>
+     <text x="130" y="342" fill="#14532d" font-size="9.6" font-weight="600">whoami (mcp:read) · delete_note (403 step-up)</text>
+     <text x="130" y="358" fill="#4a5d75" font-size="9.3">401 includes scope · bad Host → 403</text>
+     <text x="130" y="372" fill="#4a5d75" font-size="9.3">JWKS outage → 500</text>
+
+     <!-- Bottom Right: Python Server -->
+     <rect x="278" y="262" width="244" height="120" rx="12" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <rect x="290" y="272" width="220" height="22" rx="6" fill="#10223a"/>
+     <text x="400" y="287" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="11.8">Python MCP Server (:3002)</text>
+     <text x="400" y="309" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="9.2">aud: http://localhost:3002/mcp</text>
+     <text x="400" y="326" fill="#10223a" font-size="9.8">mcp 2.3.0 + pyjwt 2.15.1 + httpx2</text>
+     <text x="400" y="342" fill="#10223a" font-size="9.6" font-weight="600">whoami (mcp:read) · delete_note (in-tool)</text>
+     <text x="400" y="358" fill="#4a5d75" font-size="9.3">401 omits scope · bad Host → 421</text>
+     <text x="400" y="372" fill="#4a5d75" font-size="9.3">JWKS outage → 500</text>
+
+     <!-- JWKS dashed lines -->
+     <path d="M220 218 V258" stroke="#10223a" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ah-dk)"/>
+     <path d="M400 218 V258" stroke="#10223a" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ah-dk)"/>
+     <text x="310" y="242" fill="#10223a" font-size="9.3" font-weight="600">RS256 JWKS verification</text>
+
+     <!-- Cross-replay block badge -->
+     <rect x="224" y="304" width="82" height="34" rx="8" fill="#991b1b"/>
+     <text x="265" y="319" fill="#ffffff" font-weight="700" font-size="8.8">CROSS-REPLAY</text>
+     <text x="265" y="331" fill="#fde68a" font-weight="700" font-size="9">401 BLOCKED</text>
+    </g>
+   </svg>
+   <figcaption>Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-9">[9]</a>. Running two MCP servers against one Keycloak realm lets you verify RFC 8707 audience isolation live.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="lab-blueprint"><div class="wrap">
+ <h2>What you will build (and why two servers prove audience binding)</h2>
+ <p>Most OAuth tutorials wire up one client and one server, see a <code>200 OK</code>, and stop. That leaves the most dangerous MCP bug completely untested: accepting a legitimately signed token from your own identity provider that was minted for a <em>different</em> resource server <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-7">[7]</a>. By running <b>both</b> a TypeScript server on <code>http://localhost:3001/mcp</code> and a Python server on <code>http://localhost:3002/mcp</code> against a single Podman Keycloak realm, you can prove in seconds that a valid Keycloak JWT for <code>:3001</code> is rejected with <code>401</code> at <code>:3002</code>, and vice versa <a class="ref" href="#ref-9">[9]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 780 146" role="img" aria-label="Six-step hands-on build roadmap. Step 1: Run Keycloak 26.8.2 in Podman with realm-mcp.json, CIMD, and resource-indicators. Step 2: Configure CIMD client policies for VS Code, Claude Code, and Claude Desktop. Step 3: Build TypeScript MCP server on :3001 with per-tool 403 step-up. Step 4: Build Python MCP server on :3002 with TokenVerifier and AuthSettings. Step 5: Connect Inspector, Claude Code, VS Code, and M2M SDK clients. Step 6: Run live verification tests proving 401, 403 step-up, cross-replay rejection, and Origin/Host guards.">
+   <defs>
+    <marker id="ah-r1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="currentColor"/></marker>
+   </defs>
+   <g font-family="Inter" font-size="10.2" text-anchor="middle">
+    <text x="0" y="20" fill="currentColor" text-anchor="start" font-family="Outfit" font-weight="700" font-size="16">Six-step build and verification roadmap</text>
+
+    <rect x="0" y="34" width="118" height="104" rx="10" fill="#10223a"/>
+    <text x="59" y="54" fill="#ff7a1a" font-family="Outfit" font-weight="700" font-size="11">STEP 1</text>
+    <text x="59" y="72" fill="#ffffff" font-weight="700" font-size="11">Podman Keycloak</text>
+    <text x="59" y="90" fill="#e6eef7" font-size="9.4">realm-mcp.json</text>
+    <text x="59" y="105" fill="#7dd3fc" font-size="9.2">cimd + resource-</text>
+    <text x="59" y="118" fill="#7dd3fc" font-size="9.2">indicators</text>
+
+    <path d="M118 86 H130" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah-r1)"/>
+
+    <rect x="132" y="34" width="118" height="104" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.4"/>
+    <text x="191" y="54" fill="#10223a" font-family="Outfit" font-weight="700" font-size="11">STEP 2</text>
+    <text x="191" y="72" fill="#10223a" font-weight="700" font-size="11">CIMD Policies</text>
+    <text x="191" y="90" fill="#10223a" font-size="9.4">VS Code, Claude</text>
+    <text x="191" y="105" fill="#4a5d75" font-size="9.2">Code &amp; Desktop</text>
+    <text x="191" y="118" fill="#4a5d75" font-size="9.2">trust lists</text>
+
+    <path d="M250 86 H262" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah-r1)"/>
+
+    <rect x="264" y="34" width="118" height="104" rx="10" fill="#4fb3e8"/>
+    <text x="323" y="54" fill="#10223a" font-family="Outfit" font-weight="700" font-size="11">STEP 3</text>
+    <text x="323" y="72" fill="#10223a" font-weight="700" font-size="11">TS Server :3001</text>
+    <text x="323" y="90" fill="#10223a" font-size="9.4">Express + jose</text>
+    <text x="323" y="105" fill="#10223a" font-size="9.2">scopeChallenge</text>
+    <text x="323" y="118" fill="#10223a" font-size="9.2">403 step-up</text>
+
+    <path d="M382 86 H394" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah-r1)"/>
+
+    <rect x="396" y="34" width="118" height="104" rx="10" fill="#10223a"/>
+    <text x="455" y="54" fill="#7dd3fc" font-family="Outfit" font-weight="700" font-size="11">STEP 4</text>
+    <text x="455" y="72" fill="#ffffff" font-weight="700" font-size="11">Py Server :3002</text>
+    <text x="455" y="90" fill="#e6eef7" font-size="9.4">mcp 2.3 + PyJWT</text>
+    <text x="455" y="105" fill="#7dd3fc" font-size="9.2">TokenVerifier +</text>
+    <text x="455" y="118" fill="#7dd3fc" font-size="9.2">AuthSettings</text>
+
+    <path d="M514 86 H526" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah-r1)"/>
+
+    <rect x="528" y="34" width="118" height="104" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.4"/>
+    <text x="587" y="54" fill="#10223a" font-family="Outfit" font-weight="700" font-size="11">STEP 5</text>
+    <text x="587" y="72" fill="#10223a" font-weight="700" font-size="11">Wire Clients</text>
+    <text x="587" y="90" fill="#10223a" font-size="9.4">Inspector, Claude</text>
+    <text x="587" y="105" fill="#4a5d75" font-size="9.2">Code, VS Code,</text>
+    <text x="587" y="118" fill="#4a5d75" font-size="9.2">M2M TS &amp; Py</text>
+
+    <path d="M646 86 H658" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah-r1)"/>
+
+    <rect x="660" y="34" width="120" height="104" rx="10" fill="#166534"/>
+    <text x="720" y="54" fill="#fde68a" font-family="Outfit" font-weight="700" font-size="11">STEP 6</text>
+    <text x="720" y="72" fill="#ffffff" font-weight="700" font-size="11">Verify Live</text>
+    <text x="720" y="90" fill="#dcfce7" font-size="9.4">401 · 403 step-up</text>
+    <text x="720" y="105" fill="#dcfce7" font-size="9.2">Cross-replay 401</text>
+    <text x="720" y="118" fill="#dcfce7" font-size="9.2">Origin/Host block</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-9">[9]</a>. Need Podman installed on macOS or Windows first? See <a href="../get-podman-running/">Get Podman running</a>.</figcaption>
+ </figure>
+
+ <table class="cmp">
+  <thead><tr><th>Component</th><th>Version we tested live</th><th>Role in this lab</th></tr></thead>
+  <tbody>
+   <tr><td><b>Podman</b></td><td data-h="Version tested"><code>podman 6.2.0</code> on Apple Silicon macOS 27.2.1 (<code>applehv</code> VM) <a class="ref" href="#ref-9">[9]</a></td><td data-h="Role">Runs rootless Keycloak container bound strictly to <code>127.0.0.1:8080</code></td></tr>
+   <tr><td><b>Keycloak</b></td><td data-h="Version tested"><code>quay.io/keycloak/keycloak:26.8.2</code> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-9">[9]</a></td><td data-h="Role">OAuth 2.1 Authorization Server with <code>--features=cimd,resource-indicators</code></td></tr>
+   <tr><td><b>TypeScript MCP Server</b></td><td data-h="Version tested">Node <code>24.15.0</code>, <code>@modelcontextprotocol/server 2.4.0</code>, <code>@modelcontextprotocol/express 2.0.2</code>, <code>jose 6.3.0</code>, <code>zod 4.6.7</code> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-9">[9]</a></td><td data-h="Role">Protected Streamable HTTP server on <code>http://localhost:3001/mcp</code></td></tr>
+   <tr><td><b>Python MCP Server</b></td><td data-h="Version tested">Python <code>3.14</code> (<code>uv</code>), <code>mcp 2.3.0</code>, <code>httpx2 2.18.0</code>, <code>pyjwt 2.15.1</code> <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-9">[9]</a></td><td data-h="Role">Protected Streamable HTTP server on <code>http://localhost:3002/mcp</code></td></tr>
+   <tr><td><b>MCP Clients</b></td><td data-h="Version tested"><code>@modelcontextprotocol/client 2.4.0</code> &amp; Python <code>mcp 2.3.0</code> tested live; Inspector CLI, Claude Code, VS Code cited from docs <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-9">[9]</a></td><td data-h="Role">Interactive browser PKCE + headless <code>client_credentials</code> connections</td></tr>
+  </tbody>
+ </table>
+</div></section>
+
+<section class="band alt" id="podman-keycloak"><div class="wrap">
+ <h2>Step 1: Run Keycloak 26.8.2 in Podman with CIMD and Resource Indicators</h2>
+ <p>Keycloak supports OAuth 2.1, RFC 8414, RFC 9207 (<code>iss</code>), and RFC 7591 out of the box, and adds <b>Client ID Metadata Documents</b> and <b>RFC 8707 Resource Indicators</b> behind two experimental feature flags: <code>--features=cimd,resource-indicators</code> <a class="ref" href="#ref-2">[2]</a>. Instead of clicking through twenty Admin Console screens, drop this declarative <code>realm-mcp.json</code> into a fresh directory so Podman imports the complete realm on boot <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-9">[9]</a>:</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 780 264" role="img" aria-label="Inside the mcp-demo Keycloak realm imported by realm-mcp.json. Left column shows two OAuth clients: mcp-cli-client (public PKCE S256 client with loopback redirect URIs for Inspector CLI 6276, Inspector Web 6274, and Claude Code 8090) and mcp-ci-service (confidential M2M client with client_credentials). Center shows Optional Client Scopes (mcp:read, mcp:write, offline_access) and Audience Mappers plus the resource-indicators feature flag. Right column shows the two registered Resource Server clients: mcp-server-ts with resource_url http://localhost:3001/mcp and mcp-server-py with resource_url http://localhost:3002/mcp, plus a red block showing that any unregistered resource URL is rejected by Keycloak with 400 invalid_target.">
+   <defs>
+    <marker id="ah-k" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="currentColor"/></marker>
+   </defs>
+   <g font-family="Inter" font-size="10.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16">How realm-mcp.json wires clients, scopes, and RFC 8707 audiences in Keycloak</text>
+
+    <!-- Left: OAuth Clients -->
+    <rect x="0" y="34" width="234" height="106" rx="11" fill="#10223a"/>
+    <text x="14" y="54" fill="#7dd3fc" font-family="Outfit" font-weight="700" font-size="12.5">mcp-cli-client (Public)</text>
+    <text x="14" y="72" fill="#e6eef7" font-size="9.8">• PKCE S256 enforced · consent ON</text>
+    <text x="14" y="88" fill="#e6eef7" font-size="9.5">• 127.0.0.1:6276 / :6274 (Inspector)</text>
+    <text x="14" y="104" fill="#e6eef7" font-size="9.5">• localhost:8090 (Claude Code)</text>
+    <text x="14" y="122" fill="#fde68a" font-size="9.4">Demo user: alice / alice-password</text>
+
+    <rect x="0" y="150" width="234" height="106" rx="11" fill="#ffffff" stroke="#10223a" stroke-width="1.6"/>
+    <text x="14" y="170" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12.5">mcp-ci-service (M2M)</text>
+    <text x="14" y="188" fill="#10223a" font-size="9.8">• Confidential (service account)</text>
+    <text x="14" y="204" fill="#10223a" font-size="9.8">• grant_type: client_credentials</text>
+    <text x="14" y="220" fill="#10223a" font-size="9.8">• Used for live CI &amp; SDK tests</text>
+    <text x="14" y="238" fill="#4a5d75" font-size="9.3">Prod: swap secret for private_key_jwt</text>
+
+    <!-- Center: Scopes & RFC 8707 Gate -->
+    <rect x="268" y="34" width="236" height="222" rx="11" fill="#10223a"/>
+    <text x="282" y="56" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13">Keycloak RFC 8707 Engine</text>
+    <rect x="282" y="68" width="208" height="58" rx="8" fill="#12304a" stroke="#4fb3e8" stroke-width="1.2"/>
+    <text x="292" y="86" fill="#7dd3fc" font-weight="700" font-size="10.2">Optional Client Scopes</text>
+    <text x="292" y="102" fill="#e6eef7" font-size="9.6">mcp:read (baseline) · mcp:write</text>
+    <text x="292" y="117" fill="#9fb3c8" font-size="9.2">offline_access (refresh rotation ON)</text>
+
+    <rect x="282" y="136" width="208" height="54" rx="8" fill="#4fb3e8"/>
+    <text x="292" y="154" fill="#10223a" font-weight="700" font-size="10.2">Audience Mappers + resource=</text>
+    <text x="292" y="170" fill="#10223a" font-size="9.5">Matches resource= against</text>
+    <text x="292" y="183" fill="#10223a" font-size="9.5">resource_url → mints single aud</text>
+
+    <rect x="282" y="200" width="208" height="44" rx="8" fill="#991b1b"/>
+    <text x="292" y="218" fill="#ffffff" font-weight="700" font-size="9.8">Unknown resource= URL?</text>
+    <text x="292" y="234" fill="#fde68a" font-family="JetBrains Mono,monospace" font-size="9.2">400 {"error":"invalid_target"}</text>
+
+    <!-- Right: Resource Server Clients -->
+    <rect x="538" y="34" width="242" height="106" rx="11" fill="#dcfce7" stroke="#166534" stroke-width="1.6"/>
+    <text x="552" y="55" fill="#14532d" font-family="Outfit" font-weight="700" font-size="12.5">RS 1: mcp-server-ts</text>
+    <text x="552" y="74" fill="#14532d" font-size="9.6" font-weight="600">attributes.resource_url:</text>
+    <text x="552" y="90" fill="#14532d" font-family="JetBrains Mono,monospace" font-size="9.4">http://localhost:3001/mcp</text>
+    <text x="552" y="110" fill="#14532d" font-size="9.5">JWT gets aud = :3001/mcp ONLY</text>
+    <text x="552" y="126" fill="#14532d" font-size="9.2">Rejected (401) by Python :3002</text>
+
+    <rect x="538" y="150" width="242" height="106" rx="11" fill="#dcfce7" stroke="#166534" stroke-width="1.6"/>
+    <text x="552" y="171" fill="#14532d" font-family="Outfit" font-weight="700" font-size="12.5">RS 2: mcp-server-py</text>
+    <text x="552" y="190" fill="#14532d" font-size="9.6" font-weight="600">attributes.resource_url:</text>
+    <text x="552" y="206" fill="#14532d" font-family="JetBrains Mono,monospace" font-size="9.4">http://localhost:3002/mcp</text>
+    <text x="552" y="226" fill="#14532d" font-size="9.5">JWT gets aud = :3002/mcp ONLY</text>
+    <text x="552" y="242" fill="#14532d" font-size="9.2">Rejected (401) by TypeScript :3001</text>
+
+    <!-- Arrows -->
+    <path d="M234 86 H264" stroke="currentColor" stroke-width="1.8" marker-end="url(#ah-k)"/>
+    <path d="M234 202 H264" stroke="currentColor" stroke-width="1.8" marker-end="url(#ah-k)"/>
+    <path d="M504 106 H534" stroke="currentColor" stroke-width="1.8" marker-end="url(#ah-k)"/>
+    <path d="M504 196 H534" stroke="currentColor" stroke-width="1.8" marker-end="url(#ah-k)"/>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-9">[9]</a>. Setting <code>revokeRefreshToken: true</code> and <code>refreshTokenMaxReuse: 0</code> enforces single-use refresh token rotation for public clients as required by OAuth 2.1 §4.3.1 <a class="ref" href="#ref-7">[7]</a>.</figcaption>
+ </figure>
+
+ <h3>1a. Save <code>realm-mcp.json</code></h3>
+ <div class="sh"><pre>{
+  "realm": "mcp-demo",
+  "enabled": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 300,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "clientScopes": [
+    {
+      "name": "mcp:read",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "true" }
+    },
+    {
+      "name": "mcp:write",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "true" }
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "mcp-server-ts",
+      "enabled": true, "protocol": "openid-connect",
+      "publicClient": false, "standardFlowEnabled": false,
+      "attributes": { "resource_url": "http://localhost:3001/mcp" }
+    },
+    {
+      "clientId": "mcp-server-py",
+      "enabled": true, "protocol": "openid-connect",
+      "publicClient": false, "standardFlowEnabled": false,
+      "attributes": { "resource_url": "http://localhost:3002/mcp" }
+    },
+    {
+      "clientId": "mcp-cli-client",
+      "enabled": true, "protocol": "openid-connect",
+      "publicClient": true, "standardFlowEnabled": true, "consentRequired": true,
+      "redirectUris": [
+        "http://127.0.0.1:6276/oauth/callback",
+        "http://127.0.0.1:6274/oauth/callback",
+        "http://localhost:8090/callback",
+        "http://127.0.0.1:8090/callback"
+      ],
+      "webOrigins": ["http://127.0.0.1:6274", "http://localhost:6274"],
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "optionalClientScopes": ["mcp:read", "mcp:write", "offline_access"],
+      "protocolMappers": [
+        {
+          "name": "aud-mcp-server-ts", "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.client.audience": "mcp-server-ts", "id.token.claim": "false", "access.token.claim": "true" }
+        },
+        {
+          "name": "aud-mcp-server-py", "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.client.audience": "mcp-server-py", "id.token.claim": "false", "access.token.claim": "true" }
+        }
+      ]
+    },
+    {
+      "clientId": "mcp-ci-service",
+      "enabled": true, "protocol": "openid-connect",
+      "publicClient": false, "secret": "mcp-ci-demo-secret",
+      "standardFlowEnabled": false, "serviceAccountsEnabled": true,
+      "optionalClientScopes": ["mcp:read", "mcp:write"],
+      "protocolMappers": [
+        {
+          "name": "aud-mcp-server-ts", "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.client.audience": "mcp-server-ts", "id.token.claim": "false", "access.token.claim": "true" }
+        },
+        {
+          "name": "aud-mcp-server-py", "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.client.audience": "mcp-server-py", "id.token.claim": "false", "access.token.claim": "true" }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "alice", "enabled": true, "email": "alice@example.com", "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "alice-password", "temporary": false }]
+    }
+  ]
+}</pre><button>Copy</button></div>
+
+ <h3>1b. Start Keycloak in Podman (and pin <code>KC_HOSTNAME</code>!)</h3>
+ <div class="sh"><pre><span class="c"># macOS / Linux (on SELinux Fedora/RHEL, change :ro to :ro,Z)</span>
+podman run -d --rm --name kc-mcp \
+  -p 127.0.0.1:8080:8080 \
+  -e KC_BOOTSTRAP_ADMIN_USERNAME=admin \
+  -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin \
+  -e KC_HOSTNAME=http://localhost:8080 \
+  -v "$(pwd)/realm-mcp.json:/opt/keycloak/data/import/realm-mcp.json:ro" \
+  quay.io/keycloak/keycloak:26.8.2 \
+  start-dev --import-realm --features=cimd,resource-indicators
+
+<span class="c"># Verify RFC 8414 metadata (~12 seconds after start)</span>
+curl -fsS http://localhost:8080/.well-known/oauth-authorization-server/realms/mcp-demo | jq '{
+  issuer,
+  code_challenge_methods_supported,
+  authorization_response_iss_parameter_supported,
+  client_id_metadata_document_supported,
+  scopes_supported
+}'</pre><button>Copy</button></div>
+
+ <div class="out">{
+  "issuer": "http://localhost:8080/realms/mcp-demo",
+  "code_challenge_methods_supported": ["plain", "S256"],
+  "authorization_response_iss_parameter_supported": true,
+  "client_id_metadata_document_supported": true,
+  "scopes_supported": ["openid", "kc-admin-api", "mcp:read", "offline_access", "mcp:write"]
+}</div>
+
+ <div class="callout"><b>Live trap we caught: always set <code>KC_HOSTNAME=http://localhost:8080</code>.</b> Without <code>KC_HOSTNAME</code>, Keycloak in <code>start-dev</code> mode echoes whichever host the request arrived on (<code>127.0.0.1</code> vs. <code>localhost</code>) into its <code>issuer</code> claim <a class="ref" href="#ref-9">[9]</a>. Because MCP requires character-for-character <code>iss</code> equality, a browser signing in on <code>localhost:8080</code> while your server fetches metadata from <code>127.0.0.1:8080</code> fails every token with <code>401</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-9">[9]</a>. Also note Keycloak 26.8.2's live discovery paths: path-inserted RFC 8414 (<code>/.well-known/oauth-authorization-server/realms/mcp-demo</code>) and path-appended OIDC (<code>/realms/mcp-demo/.well-known/openid-configuration</code>) both return <code>200</code>, while path-inserted OIDC (<code>/.well-known/openid-configuration/realms/mcp-demo</code>) returns <code>404</code> <a class="ref" href="#ref-9">[9]</a>.</div>
+</div></section>
+
+<section class="band" id="keycloak-cimd"><div class="wrap">
+ <h2>Step 2: Configure Keycloak CIMD policies for VS Code, Claude Code, and Claude Desktop</h2>
+ <p>Starting Keycloak with <code>--features=cimd,resource-indicators</code> advertises <code>"client_id_metadata_document_supported": true</code>, but Keycloak denies all URL-formatted <code>client_id</code> domains by default until you attach a <b>Client Policy</b> (<code>client-id-uri</code> condition) and a <b>Client Profile</b> (<code>client-id-metadata-document</code> executor) in the Admin Console at <code>http://localhost:8080</code> (<code>admin</code> / <code>admin</code>) under <b>Realm Settings → Client Policies</b> <a class="ref" href="#ref-2">[2]</a>.</p>
+ <p>When using CIMD with <code>resource-indicators</code>, you do <em>not</em> need manual Audience mappers on CIMD clients—instead, enter your MCP server URLs (<code>http://localhost:3001/mcp</code>, <code>http://localhost:3002/mcp</code>) into the executor's <b>Resource indicator allow list</b>, and Keycloak automatically attaches an Audience mapper for accepted values <a class="ref" href="#ref-2">[2]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 780 318" role="img" aria-label="Keycloak 26.8.2 CIMD executor settings across major MCP clients. Card 1 (VS Code Desktop): client_id on vscode.dev, Trusted domains must include vscode.dev, 127.0.0.1, and code.visualstudio.com (for logo_uri), Restrict same domain OFF because callback is 127.0.0.1. Card 2 (Claude Code + Claude Desktop combined): because both use claude.ai, use one shared policy with Trusted domains claude.ai, localhost, 127.0.0.1, Restrict same domain OFF, and Accept Public Client with Confidential-only Grant Types ON (required because Claude Desktop lists jwt-bearer). Card 3 (Custom Local Dev CIMD): Allow http scheme ON for local testing only (MUST be OFF in production), query strings and fragments always rejected by Keycloak. Bottom bar notes ChatGPT is rejected by default because Keycloak does not yet support token_endpoint_auth_methods_supported from OIDC RP Metadata Choices 1.0.">
+   <g font-family="Inter" font-size="10.4">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16">Keycloak CIMD executor settings by MCP client (Realm Settings → Client Policies)</text>
+
+    <!-- Card 1: VS Code -->
+    <rect x="0" y="34" width="248" height="214" rx="12" fill="#10223a"/>
+    <rect x="12" y="45" width="124" height="20" rx="10" fill="#4fb3e8"/>
+    <text x="74" y="59" fill="#10223a" text-anchor="middle" font-weight="700" font-size="9.4">VS CODE DESKTOP</text>
+    <text x="14" y="84" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13">vscode.dev CIMD</text>
+    <text x="14" y="102" fill="#7dd3fc" font-size="9.5">Condition: https + vscode.dev</text>
+    <text x="14" y="122" fill="#e6eef7" font-size="9.8">• Allow http scheme: OFF</text>
+    <text x="14" y="139" fill="#e6eef7" font-size="9.8">• Restrict same domain: OFF</text>
+    <text x="14" y="156" fill="#e6eef7" font-size="9.8">• Only confidential: OFF</text>
+    <text x="14" y="175" fill="#fde68a" font-weight="700" font-size="9.6">Trusted domains (executor):</text>
+    <text x="14" y="191" fill="#e6eef7" font-family="JetBrains Mono,monospace" font-size="9.1">vscode.dev, 127.0.0.1,</text>
+    <text x="14" y="205" fill="#e6eef7" font-family="JetBrains Mono,monospace" font-size="9.1">code.visualstudio.com</text>
+    <text x="14" y="226" fill="#9fb3c8" font-size="9">(code.visualstudio.com is for logo_uri)</text>
+
+    <!-- Card 2: Claude Code + Desktop Combined -->
+    <rect x="266" y="34" width="248" height="214" rx="12" fill="#10223a"/>
+    <rect x="278" y="45" width="186" height="20" rx="10" fill="#ff7a1a"/>
+    <text x="371" y="59" fill="#10223a" text-anchor="middle" font-weight="700" font-size="9.2">CLAUDE CODE + DESKTOP (1 POLICY)</text>
+    <text x="280" y="84" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13">claude.ai shared CIMD</text>
+    <text x="280" y="102" fill="#7dd3fc" font-size="9.5">Condition: https + claude.ai</text>
+    <text x="280" y="122" fill="#e6eef7" font-size="9.8">• Allow http scheme: OFF</text>
+    <text x="280" y="139" fill="#e6eef7" font-size="9.8">• Restrict same domain: OFF</text>
+    <text x="280" y="156" fill="#fde68a" font-weight="700" font-size="9.5">• Accept confidential-only grants: ON</text>
+    <text x="280" y="175" fill="#7dd3fc" font-weight="700" font-size="9.6">Trusted domains (executor):</text>
+    <text x="280" y="191" fill="#e6eef7" font-family="JetBrains Mono,monospace" font-size="9.1">claude.ai, localhost, 127.0.0.1</text>
+    <text x="280" y="212" fill="#9fb3c8" font-size="9">Why 1 policy? Two claude.ai policies</text>
+    <text x="280" y="226" fill="#9fb3c8" font-size="9">both fire and reject each other!</text>
+
+    <!-- Card 3: SPI & Local Dev -->
+    <rect x="532" y="34" width="248" height="214" rx="12" fill="#e3f3fc" stroke="#10223a" stroke-width="1.6"/>
+    <rect x="544" y="45" width="146" height="20" rx="10" fill="#10223a"/>
+    <text x="617" y="59" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.3">RESOURCE LIST &amp; LIMITS</text>
+    <text x="546" y="84" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13">Executor &amp; SPI defaults</text>
+    <text x="546" y="104" fill="#10223a" font-weight="700" font-size="9.6">Resource indicator allow list:</text>
+    <text x="546" y="120" fill="#14532d" font-family="JetBrains Mono,monospace" font-size="9.1">http://localhost:3001/mcp</text>
+    <text x="546" y="135" fill="#14532d" font-family="JetBrains Mono,monospace" font-size="9.1">http://localhost:3002/mcp</text>
+    <text x="546" y="156" fill="#10223a" font-size="9.5">• min-cache-time: 300s (5m)</text>
+    <text x="546" y="172" fill="#10223a" font-size="9.5">• max-cache-time: 259200s (3d)</text>
+    <text x="546" y="188" fill="#10223a" font-size="9.5">• upper-limit-metadata-bytes: 5000</text>
+    <text x="546" y="208" fill="#7f1d1d" font-size="9.2" font-weight="600">Hard URL rule: query strings (?)</text>
+    <text x="546" y="222" fill="#7f1d1d" font-size="9.2" font-weight="600">and fragments (#) always rejected</text>
+
+    <!-- Bottom warning strip -->
+    <rect x="0" y="260" width="780" height="48" rx="10" fill="#fee2e2" stroke="#991b1b" stroke-width="1.4"/>
+    <text x="16" y="280" fill="#7f1d1d" font-weight="700" font-size="10.5">Known Keycloak 26.8.2 interoperability caveat (ChatGPT CIMD):</text>
+    <text x="16" y="297" fill="#7f1d1d" font-size="9.8">Keycloak rejects ChatGPT's CIMD because ChatGPT sends token_endpoint_auth_methods_supported instead of token_endpoint_auth_method (requires a custom executor).</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Source: Keycloak 26.8.2 official MCP Authorization Server guide <a class="ref" href="#ref-2">[2]</a>. Tune cache/size limits at container startup via <code>--spi-client-policy-executor--client-id-metadata-document--&lt;property&gt;=&lt;value&gt;</code> <a class="ref" href="#ref-2">[2]</a>.</figcaption>
+ </figure>
+
+ <p><b>Using the MCP Inspector Web client with Keycloak DCR?</b> Because the Inspector's web UI runs JavaScript in your browser to register dynamically if you don't pass <code>--client-id</code> or <code>--client-metadata-url</code>, Keycloak's guide notes you must add your MCP scopes to <b>Allowed Client Scopes</b>, the Inspector web origin (<code>http://127.0.0.1:6274</code>) to <b>Allowed Registration Web Origins</b>, and your browser host to <b>Trusted Hosts</b> under <b>Client Registration → Anonymous Access Policies</b> <a class="ref" href="#ref-2">[2]</a>. Using our pre-registered <code>mcp-cli-client</code> or CIMD avoids open DCR completely <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</p>
+</div></section>
+
+<section class="band alt" id="typescript-server"><div class="wrap">
+ <h2>Step 3: Build the protected TypeScript MCP server (<code>:3001</code>)</h2>
+ <p>In the MCP TypeScript SDK v2, the resource-server gate is three composable building blocks: <code>createMcpExpressApp()</code> (Host &amp; Origin protection), <code>mcpAuthMetadataRouter()</code> (RFC 9728 PRM endpoint), and <code>requireBearerAuth()</code> (token verification + 401/403 challenges) <a class="ref" href="#ref-3">[3]</a>. Old v1 Authorization Server helpers (<code>mcpAuthRouter</code>, <code>ProxyOAuthServerProvider</code>) are frozen in <code>@modelcontextprotocol/server-legacy/auth</code>—new servers should always verify tokens from a dedicated IdP like Keycloak <a class="ref" href="#ref-3">[3]</a>.</p>
+
+ <figure class="diag">
+  <div class="bar"><b>Request pipeline inside TypeScript @modelcontextprotocol/express (:3001)</b><button class="btn" data-copy="m1">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m1">flowchart LR
+  Req["Incoming HTTP request
+to localhost:3001"] --> Host{"createMcpExpressApp
+Host and Origin valid?"}
+  Host -- "No" --> H403["403 Forbidden
+(blocks DNS rebinding)"]
+  Host -- "Yes" --> Route{"Request path?"}
+  Route -- "/.well-known/oauth-protected-resource/mcp" --> PRM["mcpAuthMetadataRouter
+200 OK RFC 9728 JSON"]
+  Route -- "POST /mcp" --> Gate["requireBearerAuth
++ verifyAccessToken (jose)"]
+  Gate -- "JWKS unreachable" --> E500["500 Server Error
+(no false re-login)"]
+  Gate -- "Missing, bad sig,
+wrong iss/aud, expired" --> E401["401 Unauthorized
+scope=mcp:read + PRM URL"]
+  Gate -- "Missing mcp:read" --> E403A["403 insufficient_scope
+scope=mcp:read + PRM URL"]
+  Gate -- "Valid AuthInfo" --> Tool{"Tool called?"}
+  Tool -- "whoami" --> Ok1["200 OK
+reads ctx.http.authInfo"]
+  Tool -- "delete_note" --> Step{"scopeChallenge:
+has mcp:write?"}
+  Step -- "No" --> E403B["403 insufficient_scope
+scope=mcp:write + PRM URL"]
+  Step -- "Yes" --> Ok2["200 OK
+Deleted note"]</pre></div>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-9">[9]</a>. Verified live on <code>@modelcontextprotocol/server 2.4.0</code> and <code>@modelcontextprotocol/express 2.0.2</code> <a class="ref" href="#ref-9">[9]</a>.</figcaption>
+ </figure>
+
+ <h3>3a. Initialize and install packages</h3>
+ <div class="sh"><pre>mkdir mcp-auth-ts &amp;&amp; cd mcp-auth-ts
+npm init -y &amp;&amp; npm pkg set type=module
+npm install @modelcontextprotocol/server@^2.4.0 @modelcontextprotocol/express@^2.0.2 \
+  @modelcontextprotocol/node@^2.1.2 express jose zod@4
+npm install --save-dev tsx @types/express</pre><button>Copy</button></div>
+
+ <h3>3b. Create <code>server.ts</code> and run it</h3>
+ <div class="sh"><pre>import {
+  createMcpExpressApp,
+  getOAuthProtectedResourceMetadataUrl,
+  mcpAuthMetadataRouter,
+  requireBearerAuth,
+} from "@modelcontextprotocol/express";
+import { toNodeHandler } from "@modelcontextprotocol/node";
+import {
+  createMcpHandler,
+  McpServer,
+  OAuthError,
+  OAuthErrorCode,
+  requireScopes,
+} from "@modelcontextprotocol/server";
+import type { AuthInfo, OAuthMetadata } from "@modelcontextprotocol/server";
+import { createRemoteJWKSet, errors, jwtVerify } from "jose";
+import * as z from "zod/v4";
+
+const ISSUER = process.env.ISSUER ?? "http://localhost:8080/realms/mcp-demo";
+const METADATA_URL =
+  process.env.METADATA_URL ??
+  "http://localhost:8080/.well-known/oauth-authorization-server/realms/mcp-demo";
+const MCP_SERVER_URL = new URL(
+  process.env.MCP_SERVER_URL ?? "http://localhost:3001/mcp"
+);
+
+const metadataResponse = await fetch(METADATA_URL);
+if (!metadataResponse.ok) {
+  throw new Error(`Metadata request failed: ${metadataResponse.status}`);
+}
+const oauthMetadata = (await metadataResponse.json()) as OAuthMetadata;
+if (oauthMetadata.issuer !== ISSUER) {
+  throw new Error(`Unexpected issuer: ${oauthMetadata.issuer}`);
+}
+const jwks = createRemoteJWKSet(new URL(String(oauthMetadata.jwks_uri)));
+
+// Outages return 500 rather than 401 so clients do not force pointless re-logins
+const JWKS_OUTAGE = ["ERR_JWKS_TIMEOUT", "ERR_JWKS_INVALID", "ERR_JOSE_GENERIC"];
+
+async function verifyAccessToken(token: string): Promise&lt;AuthInfo&gt; {
+  try {
+    const { payload } = await jwtVerify(token, jwks, {
+      algorithms: ["RS256"],
+      issuer: ISSUER,
+      audience: MCP_SERVER_URL.href,
+      requiredClaims: ["exp"],
+      clockTolerance: 30,
+    });
+
+    return {
+      token,
+      clientId: String(payload.client_id ?? payload.azp ?? ""),
+      scopes: typeof payload.scope === "string" ? payload.scope.split(" ") : [],
+      expiresAt: payload.exp, // required by requireBearerAuth (unset -&gt; 401)
+      resource: MCP_SERVER_URL,
+      extra: { sub: payload.sub, preferred_username: payload.preferred_username },
+    };
+  } catch (error) {
+    if (error instanceof errors.JOSEError &amp;&amp; !JWKS_OUTAGE.includes(error.code)) {
+      throw new OAuthError(OAuthErrorCode.InvalidToken, "Invalid access token");
+    }
+    console.error("Could not verify token (JWKS outage):", error);
+    throw error;
+  }
+}
+
+function createServer() {
+  const server = new McpServer({ name: "notes-ts", version: "1.0.0" });
+
+  server.registerTool(
+    "whoami",
+    { description: "Return authenticated caller identity and scopes" },
+    async (ctx) =&gt; {
+      const caller = ctx.http?.authInfo;
+      return {
+        content: [{
+          type: "text",
+          text: JSON.stringify({
+            clientId: caller?.clientId,
+            sub: caller?.extra?.sub,
+            scopes: caller?.scopes,
+            resource: caller?.resource?.href,
+          }),
+        }],
+      };
+    }
+  );
+
+  server.registerTool(
+    "delete_note",
+    {
+      description: "Delete a note (requires mcp:write step-up scope)",
+      inputSchema: z.object({ id: z.string() }),
+      scopeChallenge: requireScopes("mcp:write"),
+    },
+    async ({ id }) =&gt; ({
+      content: [{ type: "text", text: `Deleted note ${id}` }],
+    })
+  );
+
+  return server;
+}
+
+const app = createMcpExpressApp();
+
+app.use(
+  mcpAuthMetadataRouter({
+    oauthMetadata,
+    resourceServerUrl: MCP_SERVER_URL,
+    scopesSupported: ["mcp:read"], // keep baseline minimal; step up to mcp:write on demand
+  })
+);
+
+const requireAuth = requireBearerAuth({
+  verifier: { verifyAccessToken },
+  requiredScopes: ["mcp:read"],
+  expectedResource: MCP_SERVER_URL,
+  resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(MCP_SERVER_URL),
+});
+
+const handler = toNodeHandler(createMcpHandler(createServer));
+app.all("/mcp", requireAuth, (req, res) =&gt; void handler(req, res, req.body));
+
+app.listen(3001, "127.0.0.1", (error) =&gt; {
+  if (error) throw error;
+  console.log(`TS MCP server listening on ${MCP_SERVER_URL}`);
+});</pre><button>Copy</button></div>
+
+ <div class="sh"><pre>npx tsx server.ts</pre><button>Copy</button></div>
+
+ <div class="callout"><b>Two TypeScript v2 details that save hours:</b> (1) Keep <code>audience: MCP_SERVER_URL.href</code> inside <code>jwtVerify()</code>—<code>expectedResource</code> only checks the <code>AuthInfo.resource</code> field your verifier returns, and versions of <code>@modelcontextprotocol/express</code> earlier than <code>2.0.2</code> do not forward <code>expectedResource</code> at all <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a>. (2) Running on Cloudflare Workers, Deno, Bun, or Hono? Import <code>requireBearerAuth</code> and <code>oauthMetadataResponse</code> directly from <code>@modelcontextprotocol/server</code> using web-standard <code>Request</code>/<code>Response</code> with the exact same <code>verifyAccessToken</code> function <a class="ref" href="#ref-3">[3]</a>.</div>
+</div></section>
+
+<section class="band" id="python-server"><div class="wrap">
+ <h2>Step 4: Build the protected Python MCP server (<code>:3002</code>)</h2>
+ <p>The Python MCP SDK (<code>mcp &gt;= 2.2</code>) wraps resource-server protection behind two paired parameters on <code>MCPServer(...)</code>: a <code>TokenVerifier</code> with one async <code>verify_token(token)</code> method and an <code>AuthSettings</code> object (passing one without the other raises <code>ValueError</code> at startup) <a class="ref" href="#ref-4">[4]</a>. Just like TypeScript v2, avoid the legacy <code>auth_server_provider=</code> parameter on new servers—let Keycloak own login and token issuance <a class="ref" href="#ref-4">[4]</a>.</p>
+
+ <h3>4a. Create a virtual environment and install packages</h3>
+ <div class="sh"><pre>mkdir mcp-auth-py &amp;&amp; cd mcp-auth-py
+uv venv &amp;&amp; uv pip install "mcp&gt;=2.2" "httpx2&gt;=2.5" "pyjwt[crypto]&gt;=2.14"</pre><button>Copy</button></div>
+
+ <h3>4b. Create <code>server.py</code> and run it</h3>
+ <div class="sh"><pre>import asyncio
+import json
+import os
+
+import httpx2
+import jwt
+
+from mcp.server import MCPServer
+from mcp.server.auth.middleware.auth_context import get_access_token
+from mcp.server.auth.provider import AccessToken, TokenVerifier
+from mcp.server.auth.settings import AuthSettings
+
+ISSUER = os.getenv("ISSUER", "http://localhost:8080/realms/mcp-demo")
+METADATA_URL = os.getenv(
+    "METADATA_URL",
+    "http://localhost:8080/.well-known/oauth-authorization-server/realms/mcp-demo",
+)
+MCP_SERVER_URL = os.getenv("MCP_SERVER_URL", "http://localhost:3002/mcp")
+
+
+class KeycloakTokenVerifier(TokenVerifier):
+    def __init__(self) -&gt; None:
+        metadata = httpx2.get(METADATA_URL, timeout=5).raise_for_status().json()
+        if metadata["issuer"] != ISSUER:
+            raise RuntimeError(f"Unexpected issuer: {metadata['issuer']}")
+        self.jwks_client = jwt.PyJWKClient(metadata["jwks_uri"], timeout=5)
+
+    async def verify_token(self, token: str) -&gt; AccessToken | None:
+        try:
+            # PyJWKClient uses blocking HTTP; run it off the asyncio event loop
+            signing_key = await asyncio.to_thread(
+                self.jwks_client.get_signing_key_from_jwt, token
+            )
+            claims = jwt.decode(
+                token,
+                signing_key,
+                algorithms=["RS256"],
+                issuer=ISSUER,
+                audience=MCP_SERVER_URL,
+                leeway=30,
+                options={"require": ["exp"]},
+            )
+        except jwt.PyJWKClientConnectionError:
+            raise  # Outage -&gt; 500, not 401
+        except jwt.PyJWTError:
+            return None  # Bad token -&gt; 401
+
+        scope = claims.get("scope")
+        return AccessToken(
+            token=token,
+            client_id=claims.get("client_id") or claims.get("azp") or "",
+            scopes=scope.split() if isinstance(scope, str) else [],
+            expires_at=int(claims["exp"]),
+            resource=MCP_SERVER_URL,
+            subject=claims.get("sub"),
+            claims=claims,
+        )
+
+
+mcp = MCPServer(
+    "NotesPy",
+    token_verifier=KeycloakTokenVerifier(),
+    # model_validate preserves ISSUER verbatim; AnyHttpUrl() would append a trailing "/"
+    auth=AuthSettings.model_validate(
+        {
+            "issuer_url": ISSUER,
+            "resource_server_url": MCP_SERVER_URL,
+            "required_scopes": ["mcp:read"],
+            "validate_token_resource": True,
+        }
+    ),
+)
+
+
+@mcp.tool()
+def whoami() -&gt; str:
+    """Return authenticated caller identity and scopes."""
+    tok = get_access_token()
+    if tok is None:
+        return json.dumps({"authenticated": False})
+    return json.dumps(
+        {
+            "clientId": tok.client_id,
+            "sub": tok.subject,
+            "scopes": tok.scopes,
+            "resource": tok.resource,
+        }
+    )
+
+
+@mcp.tool()
+def delete_note(note_id: str) -&gt; str:
+    """Delete a note (requires mcp:write scope)."""
+    tok = get_access_token()
+    if tok is None or "mcp:write" not in tok.scopes:
+        raise PermissionError("Missing required scope: mcp:write")
+    return f"Deleted note {note_id}"
+
+
+if __name__ == "__main__":
+    mcp.run(transport="streamable-http", host="127.0.0.1", port=3002)</pre><button>Copy</button></div>
+
+ <div class="sh"><pre>.venv/bin/python server.py</pre><button>Copy</button></div>
+
+ <h3>Live behavioral differences between TypeScript 2.4.0 and Python 2.3.0</h3>
+ <p>Running both servers side by side against the same Keycloak realm immediately highlights five real wire differences we observed live on 6 December 2026 <a class="ref" href="#ref-9">[9]</a>:</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 780 318" role="img" aria-label="Side-by-side comparison of live observed wire behavior between TypeScript SDK 2.4.0 on :3001 and Python SDK 2.3.0 on :3002. Row 1 (Unauthenticated 401): TS emits scope=mcp:read in WWW-Authenticate; Python omits scope so clients fall back to PRM scopes_supported. Row 2 (PRM JSON): TS omits bearer_methods_supported; Python includes bearer_methods_supported header. Row 3 (Endpoint missing mcp:read): both return 403 insufficient_scope, with TS including scope=mcp:read and Python putting Required scope: mcp:read only in error_description. Row 4 (Per-tool missing mcp:write): TS scopeChallenge returns HTTP 403 insufficient_scope triggering automatic client step-up; Python raises inside the tool returning HTTP 200 with JSON-RPC isError true (no step-up). Row 5 (Bad Origin): both return HTTP 403. Row 6 (Bad Host): TS returns HTTP 403 while Python returns HTTP 421 Misdirected Request.">
+   <g font-family="Inter" font-size="10.2">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16">Observed live: TypeScript SDK 2.4.0 vs. Python SDK 2.3.0 on identical requests</text>
+
+    <!-- Header -->
+    <rect x="0" y="34" width="780" height="28" rx="7" fill="#10223a"/>
+    <text x="14" y="52" fill="#ffffff" font-weight="700">Live Check</text>
+    <text x="182" y="52" fill="#7dd3fc" font-weight="700">TypeScript (:3001 · express 2.0.2)</text>
+    <text x="486" y="52" fill="#fde68a" font-weight="700">Python (:3002 · mcp 2.3.0)</text>
+
+    <!-- Row 1 -->
+    <rect x="0" y="68" width="780" height="38" rx="7" fill="#e3f3fc" stroke="#10223a" stroke-width="1"/>
+    <text x="14" y="91" fill="#10223a" font-weight="700">1. No token (401)</text>
+    <text x="182" y="84" fill="#14532d" font-weight="700">Includes scope="mcp:read" in WWW-Auth</text>
+    <text x="182" y="99" fill="#4a5d75" font-size="9.2">+ resource_metadata URL</text>
+    <text x="486" y="84" fill="#7f1d1d" font-weight="700">Omits scope= parameter in WWW-Auth</text>
+    <text x="486" y="99" fill="#4a5d75" font-size="9.2">Clients fall back to PRM scopes_supported</text>
+
+    <!-- Row 2 -->
+    <rect x="0" y="112" width="780" height="38" rx="7" fill="#10223a"/>
+    <text x="14" y="135" fill="#ffffff" font-weight="700">2. PRM document</text>
+    <text x="182" y="128" fill="#e6eef7">resource, authorization_servers, scopes_supported</text>
+    <text x="182" y="143" fill="#9fb3c8" font-size="9.2">(also mirrors /.well-known/oauth-authorization-server)</text>
+    <text x="486" y="128" fill="#e6eef7">Same + bearer_methods_supported: ["header"]</text>
+    <text x="486" y="143" fill="#9fb3c8" font-size="9.2">Use model_validate() so issuer lacks trailing /</text>
+
+    <!-- Row 3 -->
+    <rect x="0" y="156" width="780" height="38" rx="7" fill="#e3f3fc" stroke="#10223a" stroke-width="1"/>
+    <text x="14" y="179" fill="#10223a" font-weight="700">3. Missing mcp:read</text>
+    <text x="182" y="172" fill="#14532d" font-weight="700">403 error="insufficient_scope", scope="mcp:read"</text>
+    <text x="182" y="187" fill="#4a5d75" font-size="9.2">Triggers compliant client step-up</text>
+    <text x="486" y="172" fill="#10223a" font-weight="700">403 error="insufficient_scope" (no scope= attr)</text>
+    <text x="486" y="187" fill="#4a5d75" font-size="9.2">Names scope only in error_description</text>
+
+    <!-- Row 4 -->
+    <rect x="0" y="200" width="780" height="44" rx="7" fill="#10223a"/>
+    <text x="14" y="226" fill="#ffffff" font-weight="700">4. Per-tool mcp:write</text>
+    <text x="182" y="218" fill="#86efac" font-weight="700">HTTP 403 insufficient_scope, scope="mcp:write"</text>
+    <text x="182" y="234" fill="#e6eef7" font-size="9.2">Built-in scopeChallenge triggers step-up before tool runs</text>
+    <text x="486" y="218" fill="#fca5a5" font-weight="700">HTTP 200 + JSON-RPC isError: true</text>
+    <text x="486" y="234" fill="#e6eef7" font-size="9.2">No built-in per-tool HTTP 403 challenge yet</text>
+
+    <!-- Row 5 -->
+    <rect x="0" y="250" width="780" height="30" rx="7" fill="#dcfce7" stroke="#166534" stroke-width="1"/>
+    <text x="14" y="269" fill="#14532d" font-weight="700">5. Bad Origin header</text>
+    <text x="182" y="269" fill="#14532d" font-weight="700">403 Forbidden (default localhost guard)</text>
+    <text x="486" y="269" fill="#14532d" font-weight="700">403 Forbidden (default localhost guard)</text>
+
+    <!-- Row 6 -->
+    <rect x="0" y="286" width="780" height="28" rx="7" fill="#e3f3fc" stroke="#10223a" stroke-width="1"/>
+    <text x="14" y="304" fill="#10223a" font-weight="700">6. Bad Host header</text>
+    <text x="182" y="304" fill="#10223a" font-weight="700">403 Forbidden</text>
+    <text x="486" y="304" fill="#10223a" font-weight="700">421 Misdirected Request</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Source: our live local runs against Keycloak 26.8.2 on 6 December 2026 <a class="ref" href="#ref-9">[9]</a>, matching the caveats documented in the official MCP authorization tutorial <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+ </figure>
+</div></section>
+
+<section class="band alt" id="configure-clients"><div class="wrap">
+ <h2>Step 5: Configure interactive and headless MCP clients</h2>
+ <p>With Keycloak on <code>:8080</code> and both servers running on <code>:3001</code> and <code>:3002</code>, you can connect both interactive human clients (PKCE + browser login) and automated machine-to-machine SDK clients <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-8">[8]</a>.</p>
+
+ <figure class="diag">
+  <div class="bar"><b>Interactive browser clients vs. headless M2M SDK clients against our lab</b><button class="btn" data-copy="m2">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m2">sequenceDiagram
+    participant C as MCP Client
+    participant KC as Keycloak (:8080)
+    participant S as MCP Server (:3001 or :3002)
+
+    rect rgba(79, 179, 232, 0.14)
+    Note over C,S: Path A: Interactive Client (Inspector CLI, Claude Code, VS Code)
+    C->>S: POST /mcp (no token)
+    S-->>C: 401 + resource_metadata URL
+    C->>S: GET /.well-known/oauth-protected-resource/mcp
+    S-->>C: authorization_servers [http://localhost:8080/realms/mcp-demo]
+    C->>KC: GET /.well-known/oauth-authorization-server/realms/mcp-demo
+    KC-->>C: Endpoints + S256 PKCE + iss + CIMD
+    C->>KC: Browser login (alice / alice-password) + PKCE S256 + resource=server URL
+    KC-->>C: 302 loopback callback?code=...&amp;state=...&amp;iss=...
+    C->>KC: POST /token (code + code_verifier + resource)
+    KC-->>C: RS256 access_token (aud = server URL) + rotating refresh_token
+    C->>S: POST /mcp + Authorization: Bearer [token]
+    S-->>C: 200 OK (whoami result)
+    end
+
+    rect rgba(22, 163, 74, 0.14)
+    Note over C,S: Path B: Headless M2M Client (TS ClientCredentialsProvider or Python OAuthProvider)
+    Note over C: Client pins expectedIssuer = http://localhost:8080/realms/mcp-demo
+    C->>S: Discovery (401 -> PRM -> Keycloak RFC 8414) and verify issuer matches pin
+    C->>KC: POST /token (grant_type=client_credentials, resource=server URL, scope=mcp:read)
+    KC-->>C: RS256 access_token (aud = server URL)
+    C->>S: POST /mcp + Authorization: Bearer [M2M token]
+    S-->>C: 200 OK (whoami result)
+    end</pre></div>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-9">[9]</a>. Path B was tested end-to-end live across all four client-to-server combinations (TS→TS, TS→Py, Py→TS, Py→Py) <a class="ref" href="#ref-9">[9]</a>.</figcaption>
+ </figure>
+
+ <h3>5a. Interactive clients: MCP Inspector, Claude Code, and VS Code</h3>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 780 184" role="img" aria-label="Loopback OAuth callback URLs and credential storage locations across four interactive MCP clients. Inspector Web uses http://127.0.0.1:6274/oauth/callback. Inspector CLI and TUI share http://127.0.0.1:6276/oauth/callback and store metadata in ~/.mcp-inspector/storage/oauth.json with secrets in the OS keychain. Claude Code picks a random localhost port by default or uses http://localhost:PORT/callback with --callback-port and stores secrets in OS keychain. VS Code desktop uses an ephemeral 127.0.0.1 port with CIMD on vscode.dev. Warning callout notes that localhost and 127.0.0.1 are distinct redirect URIs to Keycloak.">
+   <g font-family="Inter" font-size="10.2">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16">Loopback callback URLs &amp; credential storage across interactive clients</text>
+
+    <rect x="0" y="34" width="186" height="106" rx="10" fill="#10223a"/>
+    <text x="12" y="54" fill="#7dd3fc" font-family="Outfit" font-weight="700" font-size="12">Inspector Web</text>
+    <text x="12" y="72" fill="#fde68a" font-family="JetBrains Mono,monospace" font-size="8.6">127.0.0.1:6274/oauth/callback</text>
+    <text x="12" y="92" fill="#e6eef7" font-size="9.3">Follows browser origin</text>
+    <text x="12" y="108" fill="#9fb3c8" font-size="9">Shares oauth.json + OS</text>
+    <text x="12" y="122" fill="#9fb3c8" font-size="9">keychain with CLI &amp; TUI</text>
+
+    <rect x="198" y="34" width="186" height="106" rx="10" fill="#10223a"/>
+    <text x="210" y="54" fill="#7dd3fc" font-family="Outfit" font-weight="700" font-size="12">Inspector CLI / TUI</text>
+    <text x="210" y="72" fill="#fde68a" font-family="JetBrains Mono,monospace" font-size="8.6">127.0.0.1:6276/oauth/callback</text>
+    <text x="210" y="92" fill="#e6eef7" font-size="9.3">Loopback-only (hard check)</text>
+    <text x="210" y="108" fill="#9fb3c8" font-size="9">Override: --callback-url</text>
+    <text x="210" y="122" fill="#9fb3c8" font-size="9">Reset cache: --relogin</text>
+
+    <rect x="396" y="34" width="186" height="106" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.4"/>
+    <text x="408" y="54" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12">Claude Code</text>
+    <text x="408" y="72" fill="#14532d" font-family="JetBrains Mono,monospace" font-size="8.8">localhost:8090/callback</text>
+    <text x="408" y="92" fill="#10223a" font-size="9.3">Random port unless pinned</text>
+    <text x="408" y="108" fill="#4a5d75" font-size="9">Flag: --callback-port 8090</text>
+    <text x="408" y="122" fill="#4a5d75" font-size="9">Shell: claude mcp login</text>
+
+    <rect x="594" y="34" width="186" height="106" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.4"/>
+    <text x="606" y="54" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12">VS Code Desktop</text>
+    <text x="606" y="72" fill="#14532d" font-family="JetBrains Mono,monospace" font-size="8.6">127.0.0.1:&lt;port&gt;/callback</text>
+    <text x="606" y="92" fill="#10223a" font-size="9.3">CIMD via vscode.dev</text>
+    <text x="606" y="108" fill="#4a5d75" font-size="9">Command Palette:</text>
+    <text x="606" y="122" fill="#4a5d75" font-size="9">MCP: Add Server (HTTP)</text>
+
+    <rect x="0" y="148" width="780" height="30" rx="8" fill="#ff7a1a"/>
+    <text x="390" y="167" fill="#10223a" text-anchor="middle" font-weight="700" font-size="10">Exact-match rule: http://localhost:6276/... and http://127.0.0.1:6276/... are DIFFERENT redirect URIs to Keycloak!</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>. Claude Code v2.1.229 briefly sent <code>127.0.0.1</code> instead of <code>localhost</code> (restored in v2.1.231); registering both in <code>realm-mcp.json</code> prevents redirect-URI mismatches <a class="ref" href="#ref-6">[6]</a>.</figcaption>
+ </figure>
+
+ <div class="two">
+  <div class="card">
+   <span class="tag">MCP Inspector CLI</span>
+   <h3>Test interactive login &amp; step-up</h3>
+   <div class="sh"><pre><span class="c"># Requires Node 22.23.4+, 24.22.1+, or 26.12.1+</span>
+<span class="c"># 1. Log in as alice / alice-password and call whoami (mcp:read)</span>
+npx @modelcontextprotocol/inspector --cli http://localhost:3001/mcp \
+  --transport http --protocol-era modern \
+  --client-id mcp-cli-client \
+  --method tools/call --tool-name whoami
+
+<span class="c"># 2. Trigger live 403 step-up prompt (answer y to upgrade to mcp:write)</span>
+npx @modelcontextprotocol/inspector --cli http://localhost:3001/mcp \
+  --transport http --protocol-era modern \
+  --client-id mcp-cli-client \
+  --method tools/call --tool-name delete_note --tool-arg id=42
+
+<span class="c"># 3. Discard cached tokens &amp; revoke grant after config changes</span>
+npx @modelcontextprotocol/inspector --cli http://localhost:3001/mcp \
+  --transport http --protocol-era modern --client-id mcp-cli-client \
+  --relogin --method tools/list</pre><button>Copy</button></div>
+   <p>Using CIMD instead of a pre-registered client? Swap <code>--client-id mcp-cli-client</code> for <code>--client-metadata-url https://app.example.com/oauth/client-metadata.json</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a>. In CI, pass <code>--stored-auth-only</code> so Inspector fails fast instead of waiting up to 15 minutes for a browser callback <a class="ref" href="#ref-5">[5]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Claude Code &amp; VS Code</span>
+   <h3>Connect your coding agent</h3>
+   <div class="sh"><pre><span class="c"># Claude Code with pre-registered public client + fixed callback port</span>
+claude mcp add --transport http \
+  --client-id mcp-cli-client \
+  --callback-port 8090 \
+  notes-ts http://localhost:3001/mcp
+
+<span class="c"># Complete OAuth login from your shell (or /mcp inside a session)</span>
+claude mcp login notes-ts
+
+<span class="c"># Revoke &amp; clear credentials before removing</span>
+claude mcp logout notes-ts &amp;&amp; claude mcp remove notes-ts</pre><button>Copy</button></div>
+   <p><b>Important Claude Code rules:</b> Never pass a static <code>--header "Authorization: ..."</code> alongside OAuth—Claude Code treats a configured <code>Authorization</code> header as your final credential and skips the OAuth flow <a class="ref" href="#ref-6">[6]</a>. For production servers, you can pin approved scopes in <code>.mcp.json</code> via <code>"oauth": {"scopes": "mcp:read"}</code> (remembering to add new scopes there before re-signing in after a <code>403</code>) <a class="ref" href="#ref-6">[6]</a>. In <b>VS Code</b>, run <b>MCP: Add Server</b> → <b>HTTP</b> → <code>http://localhost:3001/mcp</code> once your Step 2 CIMD policy is active <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</p>
+  </div>
+ </div>
+
+ <h3>5b. Headless M2M SDK clients (live-tested in both TypeScript and Python)</h3>
+ <p>For CI/CD pipelines, cron workers, or backend daemons with no human browser, both official SDKs ship built-in OAuth Client Credentials providers <a class="ref" href="#ref-8">[8]</a>. Both require pinning the authorization server's <code>issuer</code> (<code>expectedIssuer</code> in TypeScript, <code>issuer</code> in Python) so a compromised MCP server can never redirect your credentials to a rogue authorization server <a class="ref" href="#ref-8">[8]</a>:</p>
+
+ <div class="two">
+  <div class="card">
+   <span class="tag ok">TypeScript M2M Client (tested live)</span>
+   <h3><code>client.ts</code></h3>
+   <div class="sh"><pre>import {
+  Client,
+  ClientCredentialsProvider,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
+
+const provider = new ClientCredentialsProvider({
+  clientId: "mcp-ci-service",
+  clientSecret: process.env.MCP_CI_SECRET ?? "mcp-ci-demo-secret",
+  scope: "mcp:read",
+  expectedIssuer: "http://localhost:8080/realms/mcp-demo",
+});
+
+const client = new Client(
+  { name: "ts-m2m-client", version: "1.0.0" },
+  { capabilities: {} }
+);
+
+const url = new URL("http://localhost:3001/mcp"); // works against :3002 too!
+const transport = new StreamableHTTPClientTransport(url, {
+  authProvider: provider,
+});
+
+await client.connect(transport);
+const res = await client.callTool({ name: "whoami", arguments: {} });
+console.log(res.content);
+await transport.close();</pre><button>Copy</button></div>
+  </div>
+  <div class="card">
+   <span class="tag ok">Python M2M Client (tested live)</span>
+   <h3><code>client.py</code></h3>
+   <div class="sh"><pre>import asyncio, os, httpx2
+from mcp import Client
+from mcp.client.auth.extensions.client_credentials import (
+    ClientCredentialsOAuthProvider,
+)
+from mcp.client.streamable_http import streamable_http_client
+from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
+
+class InMemoryStorage:
+    def __init__(self): self.tokens = None; self.info = None
+    async def get_tokens(self) -&gt; OAuthToken | None: return self.tokens
+    async def set_tokens(self, t: OAuthToken): self.tokens = t
+    async def get_client_info(self) -&gt; OAuthClientInformationFull | None: return self.info
+    async def set_client_info(self, c: OAuthClientInformationFull): self.info = c
+
+async def main():
+    url = "http://localhost:3002/mcp"  # works against :3001 too!
+    provider = ClientCredentialsOAuthProvider(
+        server_url=url,
+        storage=InMemoryStorage(),
+        client_id="mcp-ci-service",
+        client_secret=os.getenv("MCP_CI_SECRET", "mcp-ci-demo-secret"),
+        scope="mcp:read",
+        issuer="http://localhost:8080/realms/mcp-demo",
+    )
+    async with httpx2.AsyncClient(auth=provider) as hc:
+        async with Client(streamable_http_client(url, http_client=hc)) as c:
+            res = await c.call_tool("whoami", {})
+            print(res.content[0].text)
+
+asyncio.run(main())</pre><button>Copy</button></div>
+  </div>
+ </div>
+
+ <div class="callout"><b>Production upgrade for M2M:</b> In production, replace long-lived <code>client_secret</code> values with <b>RFC 7523 JWT Bearer Assertions</b> using <code>PrivateKeyJwtProvider</code> (TypeScript) or <code>PrivateKeyJWTOAuthProvider</code> (Python) <a class="ref" href="#ref-8">[8]</a>. Under RFC 10070, set the assertion's <code>aud</code> claim strictly to the authorization server's <code>issuer</code> identifier—never to the token endpoint URL <a class="ref" href="#ref-8">[8]</a>.</div>
+</div></section>
+
+<section class="band" id="live-verification"><div class="wrap">
+ <h2>Step 6: Verify every guardrail live (our captured test suite)</h2>
+ <p>Never trust an OAuth integration until you watch the negative tests fail closed. Below is the exact end-to-end verification trace we executed live on 6 December 2026 against Podman Keycloak <code>26.8.2</code>, TypeScript <code>:3001</code>, and Python <code>:3002</code> <a class="ref" href="#ref-9">[9]</a>.</p>
+
+ <figure class="diag">
+  <div class="bar"><b>Live captured trace: audience isolation (401) and TypeScript step-up (403 → 200)</b><button class="btn" data-copy="m3">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m3">sequenceDiagram
+    participant T as Test Harness
+    participant KC as Keycloak (:8080)
+    participant TS as TS Server (:3001)
+    participant PY as Py Server (:3002)
+
+    T->>KC: POST /token (resource=http://localhost:3001/mcp, scope=mcp:read)
+    KC-->>T: 200 OK JWT (aud=http://localhost:3001/mcp, scope=mcp:read)
+
+    T->>TS: POST /mcp tools/call whoami + TS read token
+    TS-->>T: 200 OK (clientId=mcp-ci-service, resource=:3001/mcp)
+
+    T->>PY: REPLAY same TS read token to Python (:3002)
+    PY-->>T: 401 Unauthorized (aud mismatch rejected!)
+
+    T->>TS: POST /mcp tools/call delete_note + TS read token
+    TS-->>T: 403 Forbidden (error=insufficient_scope, scope=mcp:write)
+
+    T->>KC: Step-up POST /token (resource=:3001/mcp, scope=mcp:read mcp:write)
+    KC-->>T: 200 OK JWT (aud=:3001/mcp, scope=mcp:read mcp:write)
+
+    T->>TS: Retry POST /mcp tools/call delete_note + upgraded token
+    TS-->>T: 200 OK (Deleted note 42)</pre></div>
+  <figcaption class="cap">Source: our live local lab run on 6 December 2026 <a class="ref" href="#ref-9">[9]</a>. Cross-replay in the opposite direction (Python token sent to TypeScript <code>:3001</code>) also returned <code>401 Unauthorized</code> <a class="ref" href="#ref-9">[9]</a>.</figcaption>
+ </figure>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 780 342" role="img" aria-label="Live verification scorecard of ten tests executed on 6 December 2026 against Podman 6.2.0, Keycloak 26.8.2, TypeScript SDK 2.4.0, and Python SDK 2.3.0. All ten checks passed: (1) TS unauth 401 with scope mcp:read; (2) Py unauth 401 omitting scope; (3) Keycloak RFC 8707 minted aud http://localhost:3001/mcp; (4) Unregistered resource https://evil.example/mcp returned 400 invalid_target; (5) TS token replayed to Py returned 401; (6) Py token replayed to TS returned 401; (7) TS delete_note with mcp:read returned 403 insufficient_scope scope=mcp:write and 200 after step-up; (8) Py endpoint without mcp:read returned 403 insufficient_scope; (9) Bad Origin returned 403 on both and bad Host returned 403 TS / 421 Py; (10) All four SDK client-to-server pairs (TS to TS, TS to Py, Py to TS, Py to Py) returned 200 OK.">
+   <g font-family="Inter" font-size="10.2">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16">Live verification scorecard (10 / 10 checks verified on 6 December 2026)</text>
+
+    <!-- Left 5 checks -->
+    <rect x="0" y="34" width="382" height="54" rx="9" fill="#10223a"/>
+    <rect x="10" y="47" width="44" height="24" rx="6" fill="#166534"/><text x="32" y="63" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.5">PASS</text>
+    <text x="64" y="55" fill="#ffffff" font-weight="700">1. Unauth discovery (TS &amp; Py)</text>
+    <text x="64" y="72" fill="#7dd3fc" font-size="9.4">401 + PRM 200; TS includes scope, Py omits scope</text>
+
+    <rect x="0" y="96" width="382" height="54" rx="9" fill="#10223a"/>
+    <rect x="10" y="109" width="44" height="24" rx="6" fill="#166534"/><text x="32" y="125" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.5">PASS</text>
+    <text x="64" y="117" fill="#ffffff" font-weight="700">2. RFC 8707 aud binding (Keycloak)</text>
+    <text x="64" y="134" fill="#7dd3fc" font-size="9.4">JWT aud === http://localhost:3001/mcp (single target)</text>
+
+    <rect x="0" y="158" width="382" height="54" rx="9" fill="#10223a"/>
+    <rect x="10" y="171" width="44" height="24" rx="6" fill="#166534"/><text x="32" y="187" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.5">PASS</text>
+    <text x="64" y="179" fill="#ffffff" font-weight="700">3. Unregistered resource rejected</text>
+    <text x="64" y="196" fill="#fde68a" font-size="9.4">https://evil.example/mcp → 400 invalid_target</text>
+
+    <rect x="0" y="220" width="382" height="54" rx="9" fill="#10223a"/>
+    <rect x="10" y="233" width="44" height="24" rx="6" fill="#166534"/><text x="32" y="249" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.5">PASS</text>
+    <text x="64" y="241" fill="#ffffff" font-weight="700">4. Cross-server replay blocked (both ways)</text>
+    <text x="64" y="258" fill="#86efac" font-size="9.4">TS JWT → Py (:3002) = 401 · Py JWT → TS (:3001) = 401</text>
+
+    <rect x="0" y="282" width="382" height="54" rx="9" fill="#10223a"/>
+    <rect x="10" y="295" width="44" height="24" rx="6" fill="#166534"/><text x="32" y="311" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.5">PASS</text>
+    <text x="64" y="303" fill="#ffffff" font-weight="700">5. TS per-tool step-up (delete_note)</text>
+    <text x="64" y="320" fill="#86efac" font-size="9.4">403 insufficient_scope (mcp:write) → upgrade → 200 OK</text>
+
+    <!-- Right 5 checks -->
+    <rect x="398" y="34" width="382" height="54" rx="9" fill="#e3f3fc" stroke="#10223a" stroke-width="1.3"/>
+    <rect x="408" y="47" width="44" height="24" rx="6" fill="#166534"/><text x="430" y="63" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.5">PASS</text>
+    <text x="462" y="55" fill="#10223a" font-weight="700">6. Python endpoint scope gate</text>
+    <text x="462" y="72" fill="#4a5d75" font-size="9.4">Token lacking mcp:read → 403 insufficient_scope</text>
+
+    <rect x="398" y="96" width="382" height="54" rx="9" fill="#e3f3fc" stroke="#10223a" stroke-width="1.3"/>
+    <rect x="408" y="109" width="44" height="24" rx="6" fill="#166534"/><text x="430" y="125" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.5">PASS</text>
+    <text x="462" y="117" fill="#10223a" font-weight="700">7. Python in-tool scope check</text>
+    <text x="462" y="134" fill="#4a5d75" font-size="9.4">mcp:read → 200 isError:true · mcp:write → Deleted note 42</text>
+
+    <rect x="398" y="158" width="382" height="54" rx="9" fill="#e3f3fc" stroke="#10223a" stroke-width="1.3"/>
+    <rect x="408" y="171" width="44" height="24" rx="6" fill="#166534"/><text x="430" y="187" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.5">PASS</text>
+    <text x="462" y="179" fill="#10223a" font-weight="700">8. Origin DNS-rebinding guard</text>
+    <text x="462" y="196" fill="#4a5d75" font-size="9.4">Origin: https://evil.example → 403 on both TS &amp; Py</text>
+
+    <rect x="398" y="220" width="382" height="54" rx="9" fill="#e3f3fc" stroke="#10223a" stroke-width="1.3"/>
+    <rect x="408" y="233" width="44" height="24" rx="6" fill="#166534"/><text x="430" y="249" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.5">PASS</text>
+    <text x="462" y="241" fill="#10223a" font-weight="700">9. Host header guard</text>
+    <text x="462" y="258" fill="#4a5d75" font-size="9.4">Host: evil.example → 403 (TS) and 421 (Python)</text>
+
+    <rect x="398" y="282" width="382" height="54" rx="9" fill="#dcfce7" stroke="#166534" stroke-width="1.5"/>
+    <rect x="408" y="295" width="44" height="24" rx="6" fill="#166534"/><text x="430" y="311" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.5">PASS</text>
+    <text x="462" y="303" fill="#14532d" font-weight="700">10. Cross-SDK M2M matrix (4 / 4 pairs)</text>
+    <text x="462" y="320" fill="#14532d" font-size="9.4">TS→TS, TS→Py, Py→TS, Py→Py all called whoami (200 OK)</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Source: live lab run on Apple Silicon macOS 27.2.1 on 6 December 2026 <a class="ref" href="#ref-9">[9]</a>.</figcaption>
+ </figure>
+
+ <h3>Reproduce the curl verification battery in one minute</h3>
+ <div class="sh"><pre><span class="c"># 1. Confirm 401 + WWW-Authenticate and RFC 9728 PRM on both servers</span>
+curl -i -X POST http://localhost:3001/mcp
+curl -sS http://localhost:3001/.well-known/oauth-protected-resource/mcp | jq
+curl -i -X POST http://localhost:3002/mcp
+
+<span class="c"># 2. Mint an RFC 8707 token scoped ONLY to TS (:3001) with mcp:read</span>
+TS_TOK=$(curl -fsS -X POST http://localhost:8080/realms/mcp-demo/protocol/openid-connect/token \
+  -d grant_type=client_credentials \
+  -d client_id=mcp-ci-service -d client_secret=mcp-ci-demo-secret \
+  -d resource=http://localhost:3001/mcp -d scope=mcp:read | jq -r .access_token)
+
+<span class="c"># 3. Confirm Keycloak rejects unregistered targets with 400 invalid_target</span>
+curl -sS -X POST http://localhost:8080/realms/mcp-demo/protocol/openid-connect/token \
+  -d grant_type=client_credentials \
+  -d client_id=mcp-ci-service -d client_secret=mcp-ci-demo-secret \
+  -d resource=https://evil.example/mcp -d scope=mcp:read | jq
+
+<span class="c"># 4. Replay TS_TOK against Python (:3002) -&gt; MUST return HTTP 401</span>
+curl -sS -o /dev/null -w "Cross-replay HTTP %{http_code}\n" -X POST http://localhost:3002/mcp \
+  -H "Authorization: Bearer $TS_TOK" -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "MCP-Protocol-Version: 2026-07-28" -H "Mcp-Method: tools/list" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}'
+
+<span class="c"># 5. Verify Origin DNS-rebinding rejection -&gt; MUST return HTTP 403</span>
+curl -sS -o /dev/null -w "Bad Origin HTTP %{http_code}\n" -X POST http://localhost:3001/mcp \
+  -H "Authorization: Bearer $TS_TOK" -H "Origin: https://evil.example" \
+  -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream"</pre><button>Copy</button></div>
+</div></section>
+
+<section class="band alt" id="production-and-troubleshooting"><div class="wrap">
+ <h2>Moving beyond localhost: TLS, CORS, hosted IdPs, and troubleshooting</h2>
+ <p>Your local lab uses plain HTTP on <code>127.0.0.1</code>—which OAuth 2.1 permits <em>only</em> for local loopback development <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-7">[7]</a>. Before exposing an MCP server to a team or the internet, flip four switches <a class="ref" href="#ref-1">[1]</a>:</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 780 228" role="img" aria-label="Production deployment edge architecture for a protected MCP server. Left shows external clients (CLI, IDE, Browser) connecting strictly over HTTPS to the Reverse Proxy or Load Balancer. The Reverse Proxy terminates TLS, preserves the original Host header, handles CORS OPTIONS preflight before authentication, and sets Access-Control-Expose-Headers: WWW-Authenticate so browser clients can read 401/403 discovery challenges. The MCP Server binds to 127.0.0.1 (or private VPC), sets MCP_SERVER_URL to the exact public https:// URL, configures explicit allowedHosts and allowedOrigins, disables debug stack traces, caches JWKS keys, and returns 5xx on IdP outage. Right shows the Production IdP over HTTPS with Allow http scheme OFF, CIMD domain allowlist, short token TTL, and refresh token rotation.">
+   <defs>
+    <marker id="ah-p" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="currentColor"/></marker>
+   </defs>
+   <g font-family="Inter" font-size="10.2">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16">Production deployment checklist: HTTPS edge, CORS, and locked-down server</text>
+
+    <rect x="0" y="34" width="146" height="184" rx="11" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="73" y="56" fill="#10223a" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="12.5">Clients</text>
+    <text x="73" y="78" fill="#10223a" text-anchor="middle" font-size="9.6">Claude Code</text>
+    <text x="73" y="96" fill="#10223a" text-anchor="middle" font-size="9.6">VS Code / Cursor</text>
+    <text x="73" y="114" fill="#10223a" text-anchor="middle" font-size="9.6">Browser apps</text>
+    <text x="73" y="132" fill="#10223a" text-anchor="middle" font-size="9.6">CI / M2M workers</text>
+    <rect x="14" y="152" width="118" height="52" rx="7" fill="#10223a"/>
+    <text x="73" y="171" fill="#86efac" text-anchor="middle" font-weight="700" font-size="9.5">HTTPS ONLY</text>
+    <text x="73" y="187" fill="#e6eef7" text-anchor="middle" font-size="8.9">Exact public URL</text>
+    <text x="73" y="199" fill="#e6eef7" text-anchor="middle" font-size="8.9">in resource=</text>
+
+    <path d="M146 126 H172" stroke="currentColor" stroke-width="1.8" marker-end="url(#ah-p)"/>
+
+    <rect x="176" y="34" width="194" height="184" rx="11" fill="#10223a"/>
+    <text x="190" y="56" fill="#ff7a1a" font-family="Outfit" font-weight="700" font-size="12.5">TLS Reverse Proxy</text>
+    <text x="190" y="76" fill="#e6eef7" font-size="9.5">• Terminate TLS (HTTPS)</text>
+    <text x="190" y="94" fill="#e6eef7" font-size="9.5">• Preserve original Host</text>
+    <text x="190" y="112" fill="#e6eef7" font-size="9.5">• Disable SSE buffering</text>
+    <text x="190" y="126" fill="#9fb3c8" font-size="9">(X-Accel-Buffering: no)</text>
+    <rect x="188" y="140" width="170" height="66" rx="7" fill="#12304a" stroke="#4fb3e8" stroke-width="1.2"/>
+    <text x="198" y="157" fill="#fde68a" font-weight="700" font-size="9.4">Browser clients need CORS:</text>
+    <text x="198" y="172" fill="#e6eef7" font-size="8.9">• Allow OPTIONS before auth</text>
+    <text x="198" y="186" fill="#7dd3fc" font-size="8.8">• Expose WWW-Authenticate</text>
+    <text x="198" y="199" fill="#9fb3c8" font-size="8.6">(Origin check != CORS)</text>
+
+    <path d="M370 126 H396" stroke="currentColor" stroke-width="1.8" marker-end="url(#ah-p)"/>
+
+    <rect x="400" y="34" width="186" height="184" rx="11" fill="#ffffff" stroke="#10223a" stroke-width="1.8"/>
+    <text x="414" y="56" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12.5">MCP Server</text>
+    <text x="414" y="76" fill="#10223a" font-size="9.5">• Bind 127.0.0.1 / VPC</text>
+    <text x="414" y="94" fill="#10223a" font-size="9.5">• Set MCP_SERVER_URL to</text>
+    <text x="422" y="108" fill="#14532d" font-family="JetBrains Mono,monospace" font-size="8.8">https://api.example/mcp</text>
+    <text x="414" y="126" fill="#10223a" font-size="9.5">• Explicit allowedHosts</text>
+    <text x="414" y="142" fill="#10223a" font-size="9.5">• Explicit allowedOrigins</text>
+    <text x="414" y="158" fill="#10223a" font-size="9.5">• NODE_ENV=production</text>
+    <text x="414" y="174" fill="#10223a" font-size="9.5">• Never log Bearer tokens</text>
+    <text x="414" y="190" fill="#7f1d1d" font-size="9.3" font-weight="600">• JWKS outage → 5xx</text>
+
+    <path d="M586 126 H612" stroke="currentColor" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#ah-p)"/>
+
+    <rect x="616" y="34" width="164" height="184" rx="11" fill="#10223a"/>
+    <text x="630" y="56" fill="#7dd3fc" font-family="Outfit" font-weight="700" font-size="12.5">Production IdP</text>
+    <text x="630" y="78" fill="#e6eef7" font-size="9.4">• HTTPS metadata &amp; JWKS</text>
+    <text x="630" y="96" fill="#e6eef7" font-size="9.4">• Allow http scheme: OFF</text>
+    <text x="630" y="114" fill="#e6eef7" font-size="9.4">• CIMD domain allowlist</text>
+    <text x="630" y="132" fill="#e6eef7" font-size="9.4">• Disable or limit DCR</text>
+    <text x="630" y="150" fill="#e6eef7" font-size="9.4">• Short access token TTL</text>
+    <text x="630" y="168" fill="#86efac" font-size="9.4">• Public refresh rotation</text>
+    <text x="630" y="186" fill="#fde68a" font-size="9.3">• Emit RFC 9207 iss</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-7">[7]</a>. Note the subtle SDK trap when changing bind address off localhost: in TypeScript pass <code>allowedHosts</code> and <code>allowedOrigins</code> (even <code>[]</code> if non-browser) to <code>createMcpExpressApp()</code>; in Python pass <code>transport_security=TransportSecuritySettings(allowed_hosts=..., allowed_origins=...)</code> to <code>mcp.run()</code>—otherwise changing <code>host</code> disables both checks <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+ </figure>
+
+ <h3>Swapping Podman Keycloak for a hosted IdP later</h3>
+ <p>Your MCP server code stays almost identical when you move from local Keycloak to a managed identity provider—only four configuration points typically differ <a class="ref" href="#ref-1">[1]</a>:</p>
+
+ <table class="cmp">
+  <thead><tr><th>Setting</th><th>Local Podman Keycloak 26.8.2</th><th>Hosted IdPs (Auth0 / Okta / Entra / others)</th></tr></thead>
+  <tbody>
+   <tr><td><b>Audience (<code>aud</code>)</b></td><td data-h="Keycloak">Exact MCP server URL via <code>resource_url</code> + <code>--features=resource-indicators</code> (or custom Audience mapper per scope) <a class="ref" href="#ref-2">[2]</a></td><td data-h="Hosted IdPs">Some IdPs bind <code>resource</code> directly into <code>aud</code>; others use a fixed API Identifier / App ID. If fixed, validate against that unique per-server ID (never share one ID like <code>api</code> across servers!) while keeping your server URL as PRM <code>resource</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-4">[4]</a>.</td></tr>
+   <tr><td><b>Scope claim name</b></td><td data-h="Keycloak">Space-delimited string in <code>scope</code> <a class="ref" href="#ref-9">[9]</a></td><td data-h="Hosted IdPs">Some IdPs put scopes in <code>scp</code>, use a JSON array instead of a string, or prefix scope names—normalize inside <code>verifyAccessToken</code> / <code>verify_token</code> <a class="ref" href="#ref-1">[1]</a>.</td></tr>
+   <tr><td><b>PKCE metadata</b></td><td data-h="Keycloak">Emits <code>code_challenge_methods_supported: ["plain","S256"]</code> <a class="ref" href="#ref-9">[9]</a></td><td data-h="Hosted IdPs">Inspect the live metadata URL—some OIDC providers support PKCE but omit <code>code_challenge_methods_supported</code>, causing spec-compliant MCP clients to abort <a class="ref" href="#ref-1">[1]</a>.</td></tr>
+   <tr><td><b>Opaque vs. JWT tokens</b></td><td data-h="Keycloak">RS256 JWTs verified locally via <code>jwks_uri</code> <a class="ref" href="#ref-9">[9]</a></td><td data-h="Hosted IdPs">If your IdP issues opaque tokens, call its RFC 7662 <code>introspection_endpoint</code> with dedicated server credentials and require <code>active === true</code>, matching <code>aud</code>, and future <code>exp</code> <a class="ref" href="#ref-1">[1]</a>.</td></tr>
+  </tbody>
+ </table>
+
+ <h3>Troubleshooting decision tree</h3>
+ <figure class="diag">
+  <div class="bar"><b>Fast diagnosis for the six most common MCP OAuth failures</b><button class="btn" data-copy="m4">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m4">flowchart TD
+  S(["MCP OAuth failed"]) --> Q{"What symptom
+do you see?"}
+
+  Q -- "(1) Client refuses
+to start login" --> F1["Check AS metadata URL:
+must contain code_challenge_methods_supported
+and issuer must match PRM exactly"]
+
+  Q -- "(2) 400 invalid_target
+from Keycloak" --> F2["Register exact MCP server URL
+(path and trailing slash) in resource_url
+or CIMD resource indicator allow list"]
+
+  Q -- "(3) Every valid token
+gets 401" --> F3["Decode JWT payload:
+check iss === ISSUER (set KC_HOSTNAME!),
+aud === server URL, clock skew, or opaque token"]
+
+  Q -- "(4) Token gets 403
+with insufficient_scope" --> F4["Check scope vs scp claim name,
+array vs string parsing, or prefixed scopes
+(remember to update pinned oauth.scopes)"]
+
+  Q -- "(5) 403, 421, or 400
+with no WWW-Authenticate" --> F5["Host or Origin rejected!
+Update allowedHosts / allowedOrigins
+and preserve Host on reverse proxy"]
+
+  Q -- "(6) Inspector still fails
+after fixing config" --> F6["Stale cached token or client!
+Re-run Inspector with --relogin
+(or claude mcp logout + login)"]</pre></div>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-9">[9]</a>. Note that Inspector CLI prints <code>auth_required</code> for both <code>401</code> and <code>403</code>—use <code>curl -i</code> with your Bearer token to see the real status code <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+ </figure>
+</div></section>
+
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="../securing-mcp/">Securing MCP: OAuth 2.1 authentication, discovery, and server hardening</a><span>Companion architecture deep dive covering all 10 RFCs, discovery waterfalls, Confused Deputy, Token Passthrough, SSRF, and live production captures.</span></li>
+  <li><a href="https://www.keycloak.org/securing-apps/mcp-authz-server">Keycloak: Integrating with Model Context Protocol (MCP)</a><span>Official Keycloak 26.8.2 guide for <code>--features=cimd,resource-indicators</code>, CIMD policies, and VS Code / Claude Code / Claude Desktop integration.</span></li>
+  <li><a href="https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/authorization.md">Understanding Authorization in MCP (2026-07-28)</a><span>Official MCP tutorial with TypeScript, Python, and C# server examples, opaque introspection, and reverse-proxy deployment notes.</span></li>
+  <li><a href="https://ts.sdk.modelcontextprotocol.io/v2/serving/authorization">MCP TypeScript SDK v2: Require authorization</a><span>Reference for <code>requireBearerAuth</code>, <code>mcpAuthMetadataRouter</code>, web-standard fetch hosts, and per-operation <code>scopeChallenge</code>.</span></li>
+  <li><a href="https://py.sdk.modelcontextprotocol.io/run/authorization/">MCP Python SDK: Authorization</a><span>Reference for <code>TokenVerifier</code>, <code>AuthSettings</code>, <code>validate_token_resource</code>, and <code>get_access_token()</code>.</span></li>
+  <li><a href="https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/authorization.md">MCP Inspector: Authorization</a><span>Callback ports, credential storage, step-up prompts, <code>--stored-auth-only</code> for CI, and remote VM handoff flags.</span></li>
+  <li><a href="https://code.claude.com/docs/en/mcp.md">Claude Code: MCP documentation</a><span><code>claude mcp add</code>, <code>claude mcp login</code>, fixed callback ports, <code>oauth.scopes</code> pinning, and authenticating proxy setup.</span></li>
+  <li><a href="../get-podman-running/">Get Podman running</a><span>Install rootless Podman on macOS, Windows, or Linux before starting the Keycloak container.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Model Context Protocol Documentation (<code>2026-07-28</code>), "Understanding Authorization in MCP": end-to-end flow, choosing an authorization server, local Keycloak flag hint (<code>--features=cimd,resource-indicators</code>), official TypeScript and Python protected server patterns, SDK caveats (<code>expectedResource</code>, <code>validate_token_resource</code>, <code>AnyHttpUrl</code> trailing slash, Python missing challenge <code>scope</code>), RFC 7662 opaque introspection, deploying beyond localhost (HTTPS reverse proxy, <code>allowedHosts</code>, <code>allowedOrigins</code>, <code>TransportSecuritySettings</code>, CORS exposing <code>WWW-Authenticate</code>), and troubleshooting guide. Read 6 December 2026. https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/authorization.md</li>
+  <li id="ref-2">Keycloak <code>26.8.2</code> Documentation, "Integrating with Model Context Protocol (MCP)": MCP version conformance matrix, <code>--features=cimd,resource-indicators</code>, <code>resource_url</code> client attribute and Audience mapper setup (plus scope-only fallback without resource indicators), <code>client-id-metadata-document</code> executor and <code>client-id-uri</code> policy configuration, SPI cache/size limits (<code>min-cache-time</code> 300s, <code>max-cache-time</code> 259200s, <code>upper-limit-metadata-bytes</code> 5000), hard rejection of query strings in <code>client_id</code> URLs, MCP Inspector DCR CORS/trusted-hosts setup, per-client CIMD guides for VS Code desktop (<code>code.visualstudio.com</code> for <code>logo_uri</code>), Claude Code, Claude Desktop (<code>Accept Public Client with Confidential-only Grant Types: ON</code>, combined single-policy rule for both Claude clients), and ChatGPT <code>token_endpoint_auth_methods_supported</code> incompatibility. Read 6 December 2026. https://www.keycloak.org/securing-apps/mcp-authz-server</li>
+  <li id="ref-3">MCP TypeScript SDK v2 Documentation, "Require authorization": <code>createMcpExpressApp</code>, <code>mcpAuthMetadataRouter</code>, <code>requireBearerAuth</code> (Express and web-standard <code>fetch</code> adapters), frozen v1 AS helpers in <code>@modelcontextprotocol/server-legacy/auth</code>, mandatory <code>expiresAt</code>, <code>expectedResource</code> (<code>@modelcontextprotocol/express &gt;= 2.0.2</code>), <code>ctx.http.authInfo</code>, and per-operation <code>scopeChallenge</code> / <code>requireScopes</code> triggering HTTP <code>403 insufficient_scope</code>. Read 6 December 2026. https://ts.sdk.modelcontextprotocol.io/v2/serving/authorization</li>
+  <li id="ref-4">MCP Python SDK Documentation, "Authorization": paired <code>token_verifier=</code> and <code>auth=AuthSettings(...)</code> requirement, <code>TokenVerifier.verify_token</code>, <code>validate_token_resource</code> (deprecated omission warning; default <code>True</code> in 3.0), automatic RFC 9728 PRM route, <code>get_access_token()</code> contextvar, deprecation of embedded <code>auth_server_provider=</code>, and <code>stdio</code> / in-memory client exemption. Read 6 December 2026. https://py.sdk.modelcontextprotocol.io/run/authorization/</li>
+  <li id="ref-5">Model Context Protocol Documentation (<code>2026-07-28</code>), "MCP Inspector: Authorization": Web (<code>http://127.0.0.1:6274/oauth/callback</code>) vs. CLI/TUI (<code>http://127.0.0.1:6276/oauth/callback</code>) loopback-only callbacks, exact <code>localhost</code> vs. <code>127.0.0.1</code> matching, credential storage (<code>~/.mcp-inspector/storage/oauth.json</code> + OS keychain), mid-session 403 step-up prompt (<code>Proceed with step-up authorization? [y/N]</code>), CI <code>--stored-auth-only</code>, and <code>--relogin</code> / <code>--print-handoff</code> / <code>--wait-for-auth</code> flags. Read 6 December 2026. https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/authorization.md</li>
+  <li id="ref-6">Claude Code Documentation, "Connect Claude Code to tools via MCP": <code>claude mcp add --transport http</code>, <code>--client-id</code> / <code>--client-secret</code> / <code>--callback-port</code>, <code>claude mcp login</code> / <code>logout</code> / <code>remove</code>, v2.1.229 <code>127.0.0.1</code> callback regression fixed in v2.1.231, <code>oauth.scopes</code> pinning and 403 re-auth behavior, <code>authServerMetadataUrl</code> override, and non-fallback when a static <code>Authorization</code> header is configured. Read 6 December 2026. https://code.claude.com/docs/en/mcp.md</li>
+  <li id="ref-7">Model Context Protocol Specification (<code>2026-07-28</code>), "Authorization" (https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/index.md) and "Authorization Security Considerations" (https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations.md): OAuth 2.1 roles, RFC 8707 audience binding, RFC 9207 <code>iss</code> verification, HTTPS/localhost communication security, and public-client refresh token rotation (OAuth 2.1 §4.3.1). Read 6 December 2026.</li>
+  <li id="ref-8">Model Context Protocol Documentation, "OAuth Client Credentials" (<code>io.modelcontextprotocol/oauth-client-credentials</code>): TypeScript <code>ClientCredentialsProvider</code> / <code>PrivateKeyJwtProvider</code>, Python <code>ClientCredentialsOAuthProvider</code> / <code>PrivateKeyJWTOAuthProvider</code>, mandatory issuer pinning (<code>expectedIssuer</code> / <code>issuer</code>), and RFC 7523 / RFC 10070 <code>aud = AS issuer</code> requirement. Read 6 December 2026. https://modelcontextprotocol.io/extensions/auth/oauth-client-credentials.md</li>
+  <li id="ref-9">What we checked live. Run on 6 December 2026 on an Apple Silicon Mac (macOS 27.2.1, <code>arm64</code>) with Podman <code>6.2.0</code> (<code>applehv</code> VM), <code>quay.io/keycloak/keycloak:26.8.2</code> (<code>start-dev --import-realm --features=cimd,resource-indicators</code> with <code>KC_HOSTNAME=http://localhost:8080</code> and our <code>realm-mcp.json</code>), Node <code>24.15.0</code> (<code>@modelcontextprotocol/server 2.4.0</code>, <code>@modelcontextprotocol/express 2.0.2</code>, <code>@modelcontextprotocol/node 2.1.2</code>, <code>@modelcontextprotocol/client 2.4.0</code>, <code>jose 6.3.0</code>, <code>zod 4.6.7</code>), and Python <code>3.14</code> via <code>uv</code> (<code>mcp 2.3.0</code>, <code>httpx2 2.18.0</code>, <code>pyjwt 2.15.1</code>): (1) Observed Keycloak dynamically echoing <code>127.0.0.1</code> in <code>issuer</code> before setting <code>KC_HOSTNAME</code>, and confirmed <code>200</code> on <code>/.well-known/oauth-authorization-server/realms/mcp-demo</code> and <code>/realms/mcp-demo/.well-known/openid-configuration</code> vs. <code>404</code> on <code>/.well-known/openid-configuration/realms/mcp-demo</code>. (2) Confirmed TS <code>:3001</code> emitted <code>401</code> with <code>scope="mcp:read"</code> while Python <code>:3002</code> emitted <code>401</code> without <code>scope=</code>. (3) Confirmed Keycloak minted RS256 JWTs with single <code>aud: "http://localhost:3001/mcp"</code> or <code>"http://localhost:3002/mcp"</code> and rejected <code>https://evil.example/mcp</code> with <code>400 invalid_target</code>. (4) Confirmed cross-server token replay returned <code>401</code> in both directions (TS JWT → Python and Python JWT → TS). (5) Confirmed TS <code>delete_note</code> returned HTTP <code>403</code> with <code>error="insufficient_scope", scope="mcp:write"</code> and succeeded (<code>200 OK</code>, <code>Deleted note 42</code>) after upgrading to <code>mcp:read mcp:write</code>; Python returned HTTP <code>403</code> at the endpoint when missing <code>mcp:read</code> (without a <code>scope=</code> attribute) and HTTP <code>200</code> with <code>isError: true</code> inside <code>delete_note</code> when missing <code>mcp:write</code>. (6) Confirmed <code>Origin: https://evil.example</code> returned <code>403</code> on both servers, while <code>Host: evil.example</code> returned <code>403</code> on TS and <code>421</code> on Python. (7) Confirmed both TypeScript <code>ClientCredentialsProvider</code> and Python <code>ClientCredentialsOAuthProvider</code> connected and called <code>whoami</code> across all four client-to-server combinations (TS→TS, TS→Py, Py→TS, Py→Py). Not checked live: interactive browser PKCE logins via MCP Inspector GUI/CLI, Claude Code, or VS Code desktop, Keycloak Admin Console CIMD policy UI clicks, RFC 7523 <code>private_key_jwt</code>, production TLS reverse proxies, and hosted third-party IdPs (all cited from official documentation).</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/authorization.md">Understanding Authorization in MCP</a> · <a href="https://www.keycloak.org/securing-apps/mcp-authz-server">Keycloak MCP Guide</a> · <a href="https://ts.sdk.modelcontextprotocol.io/v2/serving/authorization">MCP TypeScript SDK v2</a> · <a href="https://py.sdk.modelcontextprotocol.io/run/authorization/">MCP Python SDK</a> · <a href="https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/authorization.md">MCP Inspector Auth</a> · <a href="https://code.claude.com/docs/en/mcp.md">Claude Code MCP</a> · our live Podman Keycloak 26.8.2 + TS/Python lab run · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../securing-mcp/"><small>AI › Generative AI › Agents</small><b>Securing MCP: OAuth 2.1 authentication, discovery, and server hardening</b><span>A visual deep dive into securing remote and local MCP servers under revision 2026-07-28: OAuth 2.1 roles, RFC 9728 Protected Resource Metadata and RFC 8414/OIDC discovery, Client ID Metadata Documents (CIMD) vs. deprecated DCR, PKCE S256 and RFC 9207 mix-up defense, RFC 8707 audience binding, step-up scopes, JWT/introspection validation, attacks (confused deputy, token passthrough, SSRF, state handle hijacking, URL injection), and live probes of GitHub, Linear, Sentry, and Perplexity MCP servers.</span></a><a class="xp-card" href="../mcp-explained/"><small>AI › Generative AI › Agents</small><b>MCP explained: how agents connect to tools and data</b><span>MCP is how a coding agent plugs into tools and data beyond its built-ins. What goes over the wire, captured from a real server and Claude Code, what the stateless 2026-07-28 revision changed, and how Claude Code and Kiro handle MCP.</span></a><a class="xp-card" href="../get-podman-running/"><small>Infrastructure › Containers › Podman</small><b>Get Podman running: install, first container, fixes</b><span>Copy-paste steps to install Podman on a Mac, Windows or Linux, run your first container, and fix the errors people hit first.</span></a><a class="xp-card" href="../securing-claude-code-with-hooks/"><small>AI › Agent harnesses › Claude Code</small><b>Securing Claude Code: guardrails with hooks</b><span>PreToolUse hooks inspect shell commands, file writes, and MCP tool calls before Claude Code executes them—but hooks fail open by default, so permissions and OS sandboxing come first. How rules, sandboxes, and hooks layer together, how onFailure: &quot;block&quot; closes the gap, and how to roll guardrails out across a team.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/ai/generative-ai/agents/">AI › Generative AI › Agents</a><a href="../topics/ai/agent-harnesses/">AI › Agent harnesses</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/mcp/">mcp</a><a href="../tags/security/">security</a><a href="../tags/containers/">containers</a><a href="../tags/self-hosted/">self-hosted</a><a href="../tags/cli/">cli</a><a href="../tags/deep-dive/">deep-dive</a></p></div>
+<div><h2>About</h2><p>Writer: Gemini 4 Neon · Editor: Shayne Meyer · Updated December 6, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>

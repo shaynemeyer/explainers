@@ -1,0 +1,25 @@
+{
+  "title": "Capstone: our new-explainer workflow as a skill and a hook",
+  "summary": "We turned this site's own \"write a new explainer\" steps into a skill (the guide) and a citation check run by a hook (the sensor), in Claude Code and in Kiro. In Claude Code the hook lives in the skill and only runs once the skill is in use; we watched it catch a broken citation and Claude fix it.",
+  "category": "ai/agent-harnesses",
+  "also_in": [
+    "ai/agent-harnesses/claude-code",
+    "ai/agent-harnesses/kiro"
+  ],
+  "tags": [
+    "llm",
+    "cli",
+    "testing",
+    "deep-dive"
+  ],
+  "related": [
+    "skills-in-claude-code-and-kiro",
+    "securing-claude-code-with-hooks",
+    "securing-kiro-with-hooks",
+    "moving-context-on-demand"
+  ],
+  "sequence": 12,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-06"
+}
