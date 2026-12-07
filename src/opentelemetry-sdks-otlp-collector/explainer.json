@@ -1,0 +1,21 @@
+{
+  "title": "OpenTelemetry explained: SDKs, OTLP and the Collector",
+  "summary": "How telemetry gets from your code to a backend: the OpenTelemetry API and SDK, the OTEL_* environment variables, OTLP over gRPC and HTTP, and Collector pipelines and deployment patterns. Ends with a real Collector v0.166.0 run in Podman, fed a span by curl.",
+  "category": "infrastructure/observability",
+  "also_in": [],
+  "tags": [
+    "observability",
+    "metrics",
+    "logging",
+    "tracing",
+    "self-hosted",
+    "deep-dive"
+  ],
+  "related": [
+    "metrics-logs-and-traces"
+  ],
+  "sequence": 2,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-07"
+}

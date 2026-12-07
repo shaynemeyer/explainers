@@ -216,6 +216,14 @@
         "moving-context-on-demand",
         "the-new-explainer-workflow-as-a-skill-and-a-hook"
       ]
+    },
+    "self-hosted-observability": {
+      "title": "Self-hosted observability",
+      "blurb": "Open-source telemetry you run yourself: what metrics, logs and traces are, then how OpenTelemetry's SDKs, OTLP and the Collector move them to the tools that store them.",
+      "items": [
+        "metrics-logs-and-traces",
+        "opentelemetry-sdks-otlp-collector"
+      ]
     }
   },
   "tags": {
