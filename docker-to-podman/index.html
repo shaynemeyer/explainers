@@ -512,7 +512,7 @@ footer{font-size:14px;color:var(--mute)}footer a{color:inherit}
   const rootT=document.documentElement.dataset.theme;
   const dark=rootT?rootT==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
   if(window.mermaid){
-    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
       themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',secondaryColor:'#12304a',tertiaryColor:'#0b1726',noteBkgColor:'#ff7a1a',noteTextColor:'#10223a',actorBkg:'#1d3a5c',actorTextColor:'#e6eef7',actorBorder:'#4fb3e8',signalColor:'#e6eef7',signalTextColor:'#e6eef7',labelBoxBkgColor:'#1d3a5c',labelTextColor:'#e6eef7',loopTextColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',edgeLabelBackground:'#102238',textColor:'#e6eef7'}
       :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',secondaryColor:'#ffe5d0',tertiaryColor:'#ffffff',noteBkgColor:'#ff7a1a',noteTextColor:'#10223a',actorBkg:'#e3f3fc',actorTextColor:'#10223a',loopTextColor:'#10223a',actorBorder:'#10223a',signalColor:'#10223a',signalTextColor:'#10223a',labelBoxBkgColor:'#e3f3fc',labelTextColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',edgeLabelBackground:'#ffffff',textColor:'#10223a'}});
     mermaid.run({querySelector:'pre.mermaid'}).catch(e=>console.log(e));
