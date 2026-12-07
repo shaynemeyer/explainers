@@ -1,0 +1,21 @@
+{
+  "title": "MCP in Claude Desktop: local servers, extensions, connectors and approvals",
+  "summary": "Claude Desktop reaches MCP servers three ways: servers you list in claude_desktop_config.json, one-click desktop extensions (.mcpb bundles), and connectors that Anthropic's cloud calls for you. Where each one runs, how Desktop asks before a tool acts, and what admins can turn off.",
+  "category": "ai/generative-ai/agents",
+  "also_in": [],
+  "tags": [
+    "mcp",
+    "security",
+    "gui",
+    "macos"
+  ],
+  "related": [
+    "mcp-explained",
+    "securing-mcp"
+  ],
+  "sequence": 4,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-06",
+  "draft": true
+}
