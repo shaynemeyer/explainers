@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Securing MCP: OAuth 2.1 Authentication, Discovery, and Server Hardening</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; diagrams carry the mental model; every factual claim cites a numbered reference
+   LAYOUT: hero, short answer (transport split + standards stack), complete handshake, two-stage discovery, client registration (CIMD vs DCR), cryptographic binding (PKCE + RFC 9207 + RFC 8707), scopes & token validation, six major attacks, beyond interactive (M2M + ID-JAG + local stdio), live probes, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.25em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:19ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5.1fr) minmax(0,5.9fr);gap:clamp(20px,4vw,52px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.tag.bad{background:#991b1b;color:#ffffff}
+.tag.ok{background:#166534;color:#ffffff}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:13.8px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;font:13.5px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-x:auto;color:var(--ink)}
+.alt .out{background:var(--bg)}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:22%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:18px}
+.svgbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .svgbox{background:var(--bg)}
+.svgbox svg{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/ai/">AI</a><i aria-hidden="true">›</i><a href="../topics/ai/generative-ai/">Generative AI</a><i aria-hidden="true">›</i><a href="../topics/ai/generative-ai/agents/">Agents</a><i aria-hidden="true">›</i><span aria-current="page">Securing MCP: OAuth 2.1 authentication, discovery, and server hardening</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">Securing MCP: OAuth 2.1 authentication, discovery, and server hardening</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer: transport split and the OAuth 2.1 standards stack</a></li><li><a href="#end-to-end-flow">The complete OAuth 2.1 handshake from 401 to tool call</a></li><li><a href="#discovery">Two-stage discovery: RFC 9728 Protected Resource Metadata and RFC 8414 / OIDC</a></li><li><a href="#client-registration">Client registration: why CIMD replaced Dynamic Client Registration</a></li><li><a href="#pkce-iss-audience">Cryptographic binding: PKCE S256, RFC 9207 mix-up defense, and RFC 8707 resource indicators</a></li><li><a href="#scopes-and-validation">Least-privilege scopes, step-up challenges, and server-side token validation</a></li><li><a href="#pitfalls-and-attacks">Six major MCP security pitfalls (and how to stop them)</a></li><li><a href="#beyond-interactive">Beyond browser logins: M2M, enterprise IdPs, and local stdio servers</a></li><li><a href="#live-probes">What we checked live: four production MCP servers compared</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Securing MCP: OAuth 2.1 authentication, discovery, and server hardening</h1>
+   <p>When an MCP server runs locally over <code>stdio</code>, it is a child process sharing your user account and reading secrets from environment variables <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-9">[9]</a>. Put that same server on the network over <b>Streamable HTTP</b>, and the trust model flips completely: an MCP server becomes an <b>OAuth 2.1 Resource Server</b> that never issues its own user sessions, never forwards client tokens downstream, and enforces audience-bound bearer tokens on every single HTTP request <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-4">[4]</a>.</p>
+   <p>Under MCP revision <code>2026-07-28</code>, authorization is stateless, <b>Client ID Metadata Documents (CIMD)</b> replace deprecated Dynamic Client Registration, <b>RFC 9207</b> <code>iss</code> checks block mix-up attacks, and <b>RFC 8707</b> resource indicators lock every token to one server <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-8">[8]</a>. This guide walks through every wire exchange, validation rule, attack vector, and live production discovery capture.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 520 388" role="img" aria-label="Three-party MCP OAuth 2.1 trust boundary diagram. Top left shows the MCP Client (OAuth 2.1 Client) interacting with the User-Agent Browser on top right to authenticate at the Authorization Server (middle right). Bottom left shows the MCP Server acting strictly as an OAuth 2.1 Resource Server advertising RFC 9728 Protected Resource Metadata and validating RFC 6750 Bearer tokens with RFC 8707 audience checks. Bottom right shows Downstream APIs behind a separate OAuth client boundary, explicitly marked No token passthrough.">
+    <defs>
+     <marker id="ah-dk" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter" font-size="11" text-anchor="middle">
+     <!-- MCP Client -->
+     <rect x="8" y="10" width="218" height="86" rx="12" fill="#10223a"/>
+     <text x="117" y="34" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="14">MCP Client</text>
+     <text x="117" y="51" fill="#7dd3fc" font-size="10.5" font-weight="600">OAuth 2.1 Client (agent / IDE)</text>
+     <text x="117" y="69" fill="#e6eef7" font-size="10">PKCE S256 · RFC 8707 resource</text>
+     <text x="117" y="83" fill="#e6eef7" font-size="10">RFC 9207 iss check · CIMD URL</text>
+
+     <!-- Browser -->
+     <rect x="294" y="10" width="218" height="86" rx="12" fill="#e3f3fc" stroke="#10223a" stroke-width="1.8"/>
+     <text x="403" y="34" fill="#10223a" font-family="Outfit" font-weight="700" font-size="14">User-Agent (Browser)</text>
+     <text x="403" y="51" fill="#10223a" font-size="10.5" font-weight="600">Interactive login &amp; consent</text>
+     <text x="403" y="69" fill="#10223a" font-size="10">Opens validated https:// auth URL</text>
+     <text x="403" y="83" fill="#10223a" font-size="10">Returns code + state + iss</text>
+
+     <!-- Client <-> Browser -->
+     <path d="M226 42 H290" stroke="#10223a" stroke-width="1.8" marker-end="url(#ah-dk)"/>
+     <text x="258" y="35" fill="#10223a" font-size="9.5" font-weight="600">auth URL</text>
+     <path d="M294 68 H230" stroke="#10223a" stroke-width="1.8" marker-end="url(#ah-dk)"/>
+     <text x="258" y="82" fill="#10223a" font-size="9.5" font-weight="600">code + iss</text>
+
+     <!-- Authorization Server -->
+     <rect x="294" y="142" width="218" height="106" rx="12" fill="#10223a"/>
+     <text x="403" y="166" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="14">Authorization Server</text>
+     <text x="403" y="183" fill="#fde68a" font-size="10.5" font-weight="600">Identity Provider / Token Issuer</text>
+     <text x="403" y="201" fill="#e6eef7" font-size="10">RFC 8414 / OIDC Discovery</text>
+     <text x="403" y="216" fill="#e6eef7" font-size="10">Fetches CIMD · enforces PKCE</text>
+     <text x="403" y="231" fill="#e6eef7" font-size="10">Mints aud-bound tokens &amp; JWKS</text>
+
+     <!-- Browser <-> AS -->
+     <path d="M403 96 V138" stroke="#10223a" stroke-width="1.8" marker-end="url(#ah-dk)"/>
+     <text x="458" y="121" fill="#10223a" font-size="9.5" font-weight="600">login &amp; consent</text>
+
+     <!-- Client <-> AS diagonal / elbow -->
+     <path d="M180 96 V195 H290" fill="none" stroke="#10223a" stroke-width="1.8" marker-end="url(#ah-dk)"/>
+     <rect x="186" y="154" width="102" height="34" rx="6" fill="#ffffff" stroke="#10223a" stroke-width="1"/>
+     <text x="237" y="169" fill="#10223a" font-size="9.3" font-weight="600">AS metadata +</text>
+     <text x="237" y="182" fill="#10223a" font-size="9.3">/token exchange</text>
+
+     <!-- MCP Server (Resource Server) -->
+     <rect x="8" y="256" width="224" height="122" rx="12" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <rect x="20" y="266" width="200" height="24" rx="6" fill="#ff7a1a"/>
+     <text x="120" y="282" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12.5">MCP Server (Resource Server)</text>
+     <text x="120" y="307" fill="#10223a" font-size="10.2" font-weight="600">401 + RFC 9728 PRM metadata</text>
+     <text x="120" y="323" fill="#10223a" font-size="10">Validates sig, iss, aud, exp, scope</text>
+     <text x="120" y="339" fill="#10223a" font-size="10">403 insufficient_scope step-up</text>
+     <text x="120" y="355" fill="#10223a" font-size="10">Origin/Host + HeaderMismatch checks</text>
+     <text x="120" y="370" fill="#4a5d75" font-size="9.5">Stateless (no Mcp-Session-Id)</text>
+
+     <!-- Client <-> MCP Server -->
+     <path d="M84 96 V252" stroke="#10223a" stroke-width="2" marker-end="url(#ah-dk)"/>
+     <rect x="14" y="138" width="142" height="72" rx="8" fill="#e3f3fc" stroke="#10223a" stroke-width="1.2"/>
+     <text x="85" y="156" fill="#10223a" font-size="9.8" font-weight="700">1. Unauth → 401 + PRM</text>
+     <text x="85" y="172" fill="#10223a" font-size="9.8" font-weight="700">2. POST /mcp + Bearer</text>
+     <text x="85" y="188" fill="#10223a" font-size="9.3">Header only (never query)</text>
+     <text x="85" y="201" fill="#10223a" font-size="9.3">Every HTTP request</text>
+
+     <!-- MCP Server <-> AS (JWKS / Introspection) -->
+     <path d="M232 292 H356 V252" fill="none" stroke="#10223a" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#ah-dk)"/>
+     <text x="294" y="284" fill="#10223a" font-size="9.3" font-weight="600">JWKS / RFC 7662</text>
+
+     <!-- Downstream APIs -->
+     <rect x="306" y="308" width="206" height="70" rx="12" fill="#fee2e2" stroke="#991b1b" stroke-width="1.8"/>
+     <text x="409" y="329" fill="#7f1d1d" font-family="Outfit" font-weight="700" font-size="12.5">Downstream APIs</text>
+     <text x="409" y="346" fill="#7f1d1d" font-size="9.8" font-weight="600">NO TOKEN PASSTHROUGH</text>
+     <text x="409" y="362" fill="#7f1d1d" font-size="9.6">MCP server obtains separate token</text>
+
+     <!-- MCP Server -> Downstream -->
+     <path d="M232 346 H302" stroke="#991b1b" stroke-width="1.8" marker-end="url(#ah-dk)"/>
+     <text x="267" y="339" fill="#7f1d1d" font-size="9" font-weight="700">new token</text>
+    </g>
+   </svg>
+   <figcaption>Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-6">[6]</a>. MCP cleanly separates the Resource Server (your MCP server) from the Authorization Server (your IdP) and forbids passing inbound tokens onward to downstream APIs.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer: transport split and the OAuth 2.1 standards stack</h2>
+ <p>MCP authorization is <b>optional</b> at the protocol level, and its scope depends strictly on transport <a class="ref" href="#ref-1">[1]</a>. HTTP-based transports (<b>Streamable HTTP</b>) <b>SHOULD</b> implement the OAuth 2.1 specification covered here <a class="ref" href="#ref-1">[1]</a>. Local <b>stdio</b> servers <b>SHOULD NOT</b> implement this HTTP OAuth flow—they run as subprocesses in the client's own OS trust domain and should read narrowly scoped credentials from environment variables or OS keychains instead <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-9">[9]</a>. Alternative transports <b>MUST</b> follow security best practices for their own protocol <a class="ref" href="#ref-1">[1]</a>.</p>
+ <p>Rather than inventing a bespoke authentication protocol, MCP <code>2026-07-28</code> composes ten IETF and OpenID Foundation specifications into a layered profile <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-11">[11]</a>–<a class="ref" href="#ref-14">[14]</a>. Understanding which standard owns which layer makes every wire header and failure mode predictable:</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 780 348" role="img" aria-label="Five-layer standards stack for MCP 2026-07-28 authorization. Layer 5 (Resource Access and Extensions): RFC 6750 Bearer tokens, RFC 9068 JWT access tokens or RFC 7662 introspection, and ext-auth extensions for M2M client credentials and Enterprise ID-JAG. Layer 4 (Authorization and Cryptographic Binding): OAuth 2.1 draft-13 with mandatory PKCE S256, RFC 8707 Resource Indicators for audience binding, and RFC 9207 iss issuer identification against mix-up attacks. Layer 3 (Client Registration): Pre-registration, Client ID Metadata Documents (draft-00), and deprecated RFC 7591 Dynamic Client Registration with OIDC application_type. Layer 2 (Two-Stage Metadata Discovery): RFC 9728 Protected Resource Metadata on the MCP server, plus RFC 8414 and OpenID Connect Discovery 1.0 on the Authorization Server. Layer 1 (Transport and Origin Hardening): Streamable HTTP over HTTPS, Origin and Host validation against DNS rebinding, stateless requests without Mcp-Session-Id, and HeaderMismatch -32020 validation.">
+   <g font-family="Inter" font-size="11.2">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">The MCP 2026-07-28 authorization stack: five layers, ten standards</text>
+
+    <!-- Layer 5 -->
+    <rect x="0" y="34" width="186" height="54" rx="10" fill="#ff7a1a"/>
+    <text x="93" y="57" fill="#10223a" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="12.5">5. Access &amp; Extensions</text>
+    <text x="93" y="74" fill="#10223a" text-anchor="middle" font-size="10">Runtime calls &amp; M2M / SSO</text>
+    <rect x="196" y="34" width="584" height="54" rx="10" fill="#10223a"/>
+    <text x="212" y="55" fill="#ffffff" font-weight="700" font-size="11.5">RFC 6750 Bearer · RFC 9068 JWT / RFC 7662 Introspection · ext-auth (M2M &amp; ID-JAG)</text>
+    <text x="212" y="74" fill="#e6eef7" font-size="10.4">Header-only Bearer tokens · 403 insufficient_scope step-up · RFC 7523/10070 client credentials · RFC 8693 ID-JAG</text>
+
+    <!-- Layer 4 -->
+    <rect x="0" y="96" width="186" height="54" rx="10" fill="#4fb3e8"/>
+    <text x="93" y="119" fill="#10223a" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="12.5">4. Grant &amp; Binding</text>
+    <text x="93" y="136" fill="#10223a" text-anchor="middle" font-size="10">Code &amp; token protection</text>
+    <rect x="196" y="96" width="584" height="54" rx="10" fill="#10223a"/>
+    <text x="212" y="117" fill="#ffffff" font-weight="700" font-size="11.5">OAuth 2.1 (draft-13) + PKCE S256 · RFC 8707 Resource Indicators · RFC 9207 iss</text>
+    <text x="212" y="136" fill="#7dd3fc" font-size="10.4">Mandatory PKCE verification · resource= canonical URI → aud claim · exact-string iss check blocks mix-up</text>
+
+    <!-- Layer 3 -->
+    <rect x="0" y="158" width="186" height="54" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="93" y="181" fill="#10223a" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="12.5">3. Client Registration</text>
+    <text x="93" y="198" fill="#10223a" text-anchor="middle" font-size="10">How client gets client_id</text>
+    <rect x="196" y="158" width="584" height="54" rx="10" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="212" y="179" fill="#10223a" font-weight="700" font-size="11.5">Pre-registration · Client ID Metadata Documents (CIMD) · Deprecated RFC 7591 DCR</text>
+    <text x="212" y="198" fill="#10223a" font-size="10.4">HTTPS URL client_id replaces open /register · SEP-837 application_type · SEP-2352 issuer-bound credentials</text>
+
+    <!-- Layer 2 -->
+    <rect x="0" y="220" width="186" height="54" rx="10" fill="#4fb3e8"/>
+    <text x="93" y="243" fill="#10223a" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="12.5">2. Two-Stage Discovery</text>
+    <text x="93" y="260" fill="#10223a" text-anchor="middle" font-size="10">Zero-config AS lookup</text>
+    <rect x="196" y="220" width="584" height="54" rx="10" fill="#10223a"/>
+    <text x="212" y="241" fill="#ffffff" font-weight="700" font-size="11.5">RFC 9728 Protected Resource Metadata · RFC 8414 AS Metadata · OIDC Discovery 1.0</text>
+    <text x="212" y="260" fill="#e6eef7" font-size="10.4">401 WWW-Authenticate resource_metadata → PRM authorization_servers → 3-step path-bearing / 2-step root AS lookup</text>
+
+    <!-- Layer 1 -->
+    <rect x="0" y="282" width="186" height="56" rx="10" fill="#10223a"/>
+    <text x="93" y="305" fill="#ffffff" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="12.5">1. Transport Hardening</text>
+    <text x="93" y="322" fill="#9fb3c8" text-anchor="middle" font-size="10">Streamable HTTP (2026-07-28)</text>
+    <rect x="196" y="282" width="584" height="56" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="1.8"/>
+    <text x="212" y="304" fill="#10223a" font-weight="700" font-size="11.5">HTTPS · Origin &amp; Host Validation · Stateless POST · Header–Body Integrity (-32020)</text>
+    <text x="212" y="323" fill="#10223a" font-size="10.4">403 on bad Origin (DNS rebinding) · 127.0.0.1 local bind · no Mcp-Session-Id · Mcp-Method/Name/Param checks</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-11">[11]</a>–<a class="ref" href="#ref-14">[14]</a>. Every layer has an explicit RFC or IETF draft anchor; MCP selects a strict interoperable subset of each.</figcaption>
+ </figure>
+
+ <table class="cmp">
+  <thead><tr><th>OAuth 2.1 role</th><th>MCP component</th><th>Core responsibilities (MUST / SHOULD)</th><th>Explicitly forbidden (MUST NOT)</th></tr></thead>
+  <tbody>
+   <tr><td><b>Resource Server</b></td><td data-h="MCP component">Protected MCP Server <a class="ref" href="#ref-1">[1]</a></td><td data-h="Core responsibilities">Serve RFC 9728 PRM (<code>authorization_servers</code>); emit <code>401</code>/<code>403</code> <code>WWW-Authenticate</code>; validate every token's signature, <code>iss</code>, <code>aud</code> (RFC 8707), <code>exp</code>, and scopes; validate <code>Origin</code> and mirrored headers <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-7">[7]</a>.</td><td data-h="Explicitly forbidden">MUST NOT accept tokens issued for another audience, pass client tokens to downstream APIs, treat state handles as auth, or put <code>offline_access</code> in PRM/challenges <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-6">[6]</a>.</td></tr>
+   <tr><td><b>OAuth Client</b></td><td data-h="MCP component">MCP Client (IDE, CLI, agent host) <a class="ref" href="#ref-1">[1]</a></td><td data-h="Core responsibilities">Support both <code>WWW-Authenticate</code> and <code>.well-known</code> PRM discovery, both RFC 8414 and OIDC AS discovery, PKCE <code>S256</code> (aborting if absent), RFC 8707 <code>resource</code> on auth + token calls, RFC 9207 <code>iss</code> check, and issuer-keyed credential storage <a class="ref" href="#ref-1">[1]</a>–<a class="ref" href="#ref-4">[4]</a>.</td><td data-h="Explicitly forbidden">MUST NOT send tokens in URI query strings, send tokens issued by a different AS, reuse credentials across AS changes, or open non-HTTP(S) authorization URLs via a shell <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-6">[6]</a>.</td></tr>
+   <tr><td><b>Authorization Server</b></td><td data-h="MCP component">Dedicated IdP (or co-hosted AS) <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a></td><td data-h="Core responsibilities">Implement OAuth 2.1 + PKCE (<code>code_challenge_methods_supported</code> even under OIDC); serve RFC 8414 or OIDC metadata over HTTPS; support CIMD; rotate refresh tokens for public clients; emit RFC 9207 <code>iss</code> and advertise it <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a>.</td><td data-h="Explicitly forbidden">MUST NOT serve AS endpoints over plain HTTP, accept unvalidated redirect URIs, or skip per-client consent when proxying a static client ID to a third-party IdP <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-6">[6]</a>.</td></tr>
+  </tbody>
+ </table>
+
+ <div class="callout"><b>Revision &amp; live checks.</b> This page tracks MCP revision <code>2026-07-28</code>, read directly from the official specification and security guides on 6 December 2026 <a class="ref" href="#ref-1">[1]</a>–<a class="ref" href="#ref-10">[10]</a>. On the same day we ran live, read-only unauthenticated HTTP probes against four production remote MCP servers—<b>GitHub Copilot</b>, <b>Linear</b>, <b>Sentry</b>, and <b>Perplexity Computer</b>—capturing real <code>401</code> challenges, RFC 9728 PRM documents, root fallback <code>404</code> traps, and RFC 8414 metadata including live CIMD, RFC 9207 <code>iss</code>, and Enterprise ID-JAG advertisement <a class="ref" href="#ref-15">[15]</a>. Interactive browser grants, token redemption, and SDK server runs were not executed live and are cited strictly from primary documentation <a class="ref" href="#ref-15">[15]</a>.</div>
+</div></section>
+
+<section class="band alt" id="end-to-end-flow"><div class="wrap">
+ <h2>The complete OAuth 2.1 handshake from 401 to tool call</h2>
+ <p>A remote MCP client starts with nothing except a server URL such as <code>https://mcp.example.com/mcp</code> <a class="ref" href="#ref-5">[5]</a>. There is no pre-configured login URL, no hardcoded scope list, and—under stateless MCP <code>2026-07-28</code>—no <code>initialize</code> session handshake <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-8">[8]</a>. Instead, an unauthenticated request triggers a self-describing six-phase discovery and authorization flow <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a>:</p>
+
+ <figure class="diag">
+  <div class="bar"><b>Complete MCP 2026-07-28 OAuth 2.1 authorization handshake</b><button class="btn" data-copy="m1">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m1">sequenceDiagram
+    participant B as User-Agent (Browser)
+    participant C as MCP Client
+    participant M as MCP Server (RS)
+    participant A as Authorization Server
+
+    C->>M: POST /mcp (no Authorization header)
+    M-->>C: 401 Unauthorized + WWW-Authenticate (resource_metadata, scope)
+
+    Note over C: Phase 1-2: Protected Resource Metadata (RFC 9728)
+    C->>M: GET resource_metadata URL (or .well-known fallback)
+    M-->>C: PRM JSON {resource, authorization_servers, scopes_supported}
+    Note over C: Verify PRM.resource matches MCP server URL
+
+    Note over C: Phase 3: Authorization Server Discovery (RFC 8414 / OIDC)
+    C->>A: GET .well-known AS metadata (priority waterfall)
+    A-->>C: AS metadata {issuer, endpoints, code_challenge_methods_supported}
+    Note over C: Verify issuer === expected AND PKCE supported (else abort)
+
+    Note over C: Phase 4: Client Registration (Pre-reg -> CIMD -> DCR)
+    alt Client ID Metadata Document (preferred for unknown servers)
+        Note over C: Use self-hosted HTTPS URL as client_id
+    else Pre-registered credentials
+        Note over C: Look up credentials keyed by AS issuer
+    else Legacy Dynamic Client Registration (deprecated in 2026-07-28)
+        C->>A: POST /register (with application_type: native or web)
+        A-->>C: client_id (+ optional secret), bound to issuer
+    end
+
+    Note over C: Phase 5: PKCE S256 + RFC 8707 resource + record expected issuer
+    C->>B: Open validated https:// authorization_endpoint URL
+    B->>A: GET /authorize (code_challenge, S256, resource, scope, state)
+    Note over A: If CIMD URL: fetch &amp; validate metadata doc
+    Note over A: Authenticate user &amp; collect explicit consent
+    A-->>B: 302 redirect_uri?code=...&amp;state=...&amp;iss=...
+    B->>C: Callback with code, state, iss
+    Note over C: Validate state AND exact-string iss (RFC 9207) before token call
+
+    C->>A: POST /token (code, code_verifier, resource)
+    A-->>C: 200 OK {access_token, token_type: Bearer, expires_in, refresh_token?}
+
+    Note over C: Phase 6: Authenticated Stateless MCP Request
+    C->>M: POST /mcp + Authorization: Bearer [access_token] + MCP headers
+    Note over M: Validate Origin, sig, iss, aud===server, exp, scope, headers
+    M-->>C: 200 OK (application/json or SSE stream)</pre></div>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-5">[5]</a>. Every subsequent HTTP POST carries the <code>Authorization: Bearer</code> header because 2026-07-28 Streamable HTTP has no protocol sessions <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-7">[7]</a>.</figcaption>
+ </figure>
+
+ <div class="three">
+  <div class="card">
+   <span class="tag">Step 1 · 401 Challenge</span>
+   <h3>Server advertises PRM &amp; scope</h3>
+   <div class="sh"><pre>HTTP/1.1 401 Unauthorized
+WWW-Authenticate: Bearer
+  resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource/mcp",
+  scope="files:read"</pre><button>Copy</button></div>
+   <p>The server points straight to its RFC 9728 metadata and names the minimal scopes needed for this request <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Step 5 · Browser Auth Request</span>
+   <h3>PKCE, resource, CIMD, state</h3>
+   <div class="sh"><pre>GET /authorize?response_type=code
+  &amp;client_id=https%3A%2F%2Fapp.example.com%2Foauth%2Fclient.json
+  &amp;redirect_uri=http%3A%2F%2F127.0.0.1%3A8090%2Fcallback
+  &amp;scope=files%3Aread
+  &amp;resource=https%3A%2F%2Fmcp.example.com%2Fmcp
+  &amp;code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+  &amp;code_challenge_method=S256
+  &amp;state=af0ifjsldkj HTTP/1.1</pre><button>Copy</button></div>
+   <p>Line breaks added for readability. The client records the validated <code>issuer</code> alongside the PKCE verifier before opening the browser <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag rec">Step 6 · Authenticated Call</span>
+   <h3>Bearer + 2026-07-28 headers</h3>
+   <div class="sh"><pre>POST /mcp HTTP/1.1
+Host: mcp.example.com
+Authorization: Bearer eyJhbGciOiJSUzI1NiIs...
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/list</pre><button>Copy</button></div>
+   <p>Tokens go exclusively in the <code>Authorization</code> header—never in query parameters—on every single HTTP request <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a>.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="discovery"><div class="wrap">
+ <h2>Two-stage discovery: RFC 9728 Protected Resource Metadata and RFC 8414 / OIDC</h2>
+ <p>Decoupling the MCP server from its Authorization Server lets you host your MCP tools anywhere while delegating user login, MFA, conditional access, and key rotation to an established IdP <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a>. To connect those two halves without hardcoding URLs in clients, MCP mandates a strict <b>two-stage discovery waterfall</b> <a class="ref" href="#ref-2">[2]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 780 392" role="img" aria-label="Two-stage discovery waterfall and validation gates. Left panel shows Stage 1 Protected Resource Metadata (RFC 9728): try WWW-Authenticate resource_metadata URI first; if absent, try path-inserted /.well-known/oauth-protected-resource/public/mcp; if 404, try root /.well-known/oauth-protected-resource. Validation gate requires PRM resource field to match the MCP server URL exactly and authorization_servers to be non-empty. Right panel shows Stage 2 Authorization Server Metadata (RFC 8414 and OIDC 1.0): for path-bearing issuers like https://auth.example.com/tenant1, try (1) /.well-known/oauth-authorization-server/tenant1, (2) /.well-known/openid-configuration/tenant1, (3) /tenant1/.well-known/openid-configuration. For root issuers, try (1) /.well-known/oauth-authorization-server, (2) /.well-known/openid-configuration. Two hard abort gates at the bottom: issuer must strictly equal the expected issuer identifier, and code_challenge_methods_supported must be present.">
+   <defs>
+    <marker id="ah-c" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="currentColor"/></marker>
+   </defs>
+   <g font-family="Inter" font-size="11">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Two-stage metadata discovery waterfall and mandatory abort gates</text>
+
+    <!-- Left column: Stage 1 PRM -->
+    <rect x="0" y="34" width="372" height="350" rx="14" fill="#10223a"/>
+    <text x="18" y="58" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="14">Stage 1 · Protected Resource Metadata (RFC 9728)</text>
+    <text x="18" y="75" fill="#9fb3c8" font-size="10.2">Example MCP endpoint: https://example.com/public/mcp</text>
+
+    <rect x="16" y="88" width="340" height="58" rx="9" fill="#4fb3e8"/>
+    <text x="28" y="108" fill="#10223a" font-weight="700" font-size="11.2">Priority 1: WWW-Authenticate header (from 401)</text>
+    <text x="28" y="124" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="9.6">resource_metadata="https://..."</text>
+    <text x="28" y="138" fill="#10223a" font-size="9.8">Use this exact URL whenever present in the 401 challenge</text>
+
+    <rect x="16" y="156" width="340" height="54" rx="9" fill="#e3f3fc"/>
+    <text x="28" y="175" fill="#10223a" font-weight="700" font-size="11.2">Priority 2 (fallback): Path-inserted well-known</text>
+    <text x="28" y="191" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="9.3">/.well-known/oauth-protected-resource/public/mcp</text>
+    <text x="28" y="204" fill="#4a5d75" font-size="9.4">Critical: GitHub, Sentry &amp; Perplexity ONLY serve this path (root = 404)</text>
+
+    <rect x="16" y="220" width="340" height="48" rx="9" fill="#ffffff"/>
+    <text x="28" y="239" fill="#10223a" font-weight="700" font-size="11.2">Priority 3 (fallback): Root well-known</text>
+    <text x="28" y="255" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="9.4">https://example.com/.well-known/oauth-protected-resource</text>
+
+    <!-- Gate 1 -->
+    <rect x="16" y="282" width="340" height="88" rx="10" fill="#166534"/>
+    <text x="28" y="302" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="12">Stage 1 Validation Gate (RFC 9728 §3.3)</text>
+    <text x="28" y="320" fill="#dcfce7" font-size="10.3">1. PRM "resource" MUST match the MCP server URL</text>
+    <text x="28" y="336" fill="#dcfce7" font-size="10.3">2. "authorization_servers" MUST contain ≥ 1 issuer URI</text>
+    <text x="28" y="352" fill="#dcfce7" font-size="10.3">3. Each AS in array is independent: isolate creds per issuer</text>
+
+    <!-- Arrow between stages -->
+    <path d="M372 206 H404" stroke="currentColor" stroke-width="2.2" marker-end="url(#ah-c)"/>
+
+    <!-- Right column: Stage 2 AS Metadata -->
+    <rect x="408" y="34" width="372" height="350" rx="14" fill="#10223a"/>
+    <text x="426" y="58" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="14">Stage 2 · AS Metadata (RFC 8414 &amp; OIDC 1.0)</text>
+    <text x="426" y="75" fill="#9fb3c8" font-size="10.2">Clients MUST support both specs in exact priority order</text>
+
+    <rect x="424" y="88" width="340" height="100" rx="9" fill="#e3f3fc"/>
+    <text x="436" y="107" fill="#10223a" font-weight="700" font-size="11.2">Issuer WITH path: https://auth.example.com/tenant1</text>
+    <text x="436" y="126" fill="#10223a" font-size="10" font-weight="600">1. RFC 8414 path insertion:</text>
+    <text x="448" y="140" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="8.9">/.well-known/oauth-authorization-server/tenant1</text>
+    <text x="436" y="155" fill="#10223a" font-size="10" font-weight="600">2. OIDC path insertion: /.well-known/openid-configuration/tenant1</text>
+    <text x="436" y="170" fill="#10223a" font-size="10" font-weight="600">3. OIDC path appending: /tenant1/.well-known/openid-configuration</text>
+    <text x="436" y="182" fill="#4a5d75" font-size="9">Used live by GitHub (/login/oauth) &amp; Perplexity (/rest/computer/mcp)</text>
+
+    <rect x="424" y="198" width="340" height="70" rx="9" fill="#ffffff"/>
+    <text x="436" y="217" fill="#10223a" font-weight="700" font-size="11.2">Issuer WITHOUT path: https://auth.example.com</text>
+    <text x="436" y="236" fill="#10223a" font-size="10" font-weight="600">1. RFC 8414: /.well-known/oauth-authorization-server</text>
+    <text x="436" y="253" fill="#10223a" font-size="10" font-weight="600">2. OIDC 1.0: /.well-known/openid-configuration</text>
+
+    <!-- Gate 2 -->
+    <rect x="424" y="282" width="340" height="88" rx="10" fill="#991b1b"/>
+    <text x="436" y="302" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="12">Stage 2 Hard-Abort Gates (MUST refuse if failed)</text>
+    <text x="436" y="320" fill="#ffffff" font-size="10.2">1. doc.issuer MUST strictly equal the queried issuer URL</text>
+    <text x="448" y="334" fill="#fca5a5" font-size="9.5">(blocks attacker.example claiming issuer: honest.example)</text>
+    <text x="436" y="351" fill="#ffffff" font-size="10.2">2. code_challenge_methods_supported MUST be present</text>
+    <text x="448" y="365" fill="#fca5a5" font-size="9.5">(even on OIDC providers—absent = no PKCE = abort!)</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-12">[12]</a>, <a class="ref" href="#ref-15">[15]</a>. Our live probes confirmed that three of four major production MCP servers return 404 at the root PRM URI and rely on the header pointer or path-inserted well-known URL <a class="ref" href="#ref-15">[15]</a>.</figcaption>
+ </figure>
+
+ <div class="two">
+  <div class="card">
+   <h3>Why path-inserted PRM matters in production</h3>
+   <p>A server MUST implement at least one of the two RFC 9728 discovery paths—either the <code>resource_metadata</code> parameter in <code>WWW-Authenticate</code> or a <code>.well-known</code> URI (path-inserted or root)—and clients MUST support both <a class="ref" href="#ref-2">[2]</a>. In practice, multi-service hosts (like <code>api.githubcopilot.com/mcp/</code> or <code>www.perplexity.ai/rest/computer/mcp</code>) publish PRM at the path-inserted URL and return <code>404</code> at <code>/.well-known/oauth-protected-resource</code> <a class="ref" href="#ref-15">[15]</a>. A client that skips header parsing or jumps straight to the root path breaks immediately against real servers <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-15">[15]</a>.</p>
+   <p>Equally important is RFC 9728 Section 3.3 validation: the client MUST verify that the returned JSON document's <code>resource</code> field matches the MCP server URL it is connecting to—including any trailing slash (for instance, GitHub advertises <code>https://api.githubcopilot.com/mcp/</code> with a trailing slash) <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-15">[15]</a>.</p>
+  </div>
+  <div class="card">
+   <h3>Multi-AS lists and Authorization Server Binding</h3>
+   <p>A PRM document's <code>authorization_servers</code> array can list more than one issuer; selecting which Authorization Server to use is the client's responsibility <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-12">[12]</a>. Because OAuth client identifiers are scoped strictly to the server that issued them (RFC 6749 §2.2), MCP <code>2026-07-28</code> (SEP-2352) requires <b>Authorization Server Binding</b> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-8">[8]</a>:</p>
+   <p>Clients MUST key persisted client credentials and tokens by the AS <code>issuer</code> identifier, MUST NOT send one AS's credentials to a different AS if an MCP server switches identity providers, and MUST re-register (or surface an error for pre-registered credentials) when the issuer changes <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>. Also note the OIDC PKCE quirk: OpenID Connect Discovery 1.0 does not formally define <code>code_challenge_methods_supported</code>, yet MCP requires OIDC servers to include it and requires clients to <b>refuse to proceed</b> if it is absent <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a>.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band alt" id="client-registration"><div class="wrap">
+ <h2>Client registration: why CIMD replaced Dynamic Client Registration</h2>
+ <p>In classic web OAuth, a developer manually registers their app with an identity provider before writing a line of code. MCP breaks that assumption: a coding agent running on a developer's laptop connects to dozens of third-party MCP servers it has never met before <a class="ref" href="#ref-3">[3]</a>. Earlier MCP revisions leaned heavily on <b>Dynamic Client Registration (DCR, RFC 7591)</b>, letting any unknown client hit <code>POST /register</code> to mint a new <code>client_id</code> on the fly <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-14">[14]</a>.</p>
+ <p>In revision <code>2026-07-28</code> (PR #2858), MCP officially <b>deprecated Dynamic Client Registration</b> in favor of <b>OAuth Client ID Metadata Documents (CIMD)</b> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-8">[8]</a>. Under the MCP feature lifecycle policy, DCR stays in the spec for at least twelve months for backwards compatibility, but new implementations should adopt CIMD <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-8">[8]</a>. Clients supporting all options SHOULD select a mechanism in strict priority order: <b>(1) Pre-registration</b> → <b>(2) CIMD</b> (when AS metadata sets <code>client_id_metadata_document_supported: true</code>) → <b>(3) DCR fallback</b> (if <code>registration_endpoint</code> exists) → <b>(4) Prompt the user</b> <a class="ref" href="#ref-3">[3]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 780 318" role="img" aria-label="Side-by-side architectural comparison of MCP's three client registration models. Column 1: Pre-registration (Priority 1) uses static client_id provisioned out-of-band, keyed by AS issuer, used live by GitHub MCP. Column 2: Client ID Metadata Documents or CIMD (Priority 2, recommended for unknown servers) uses a client-hosted HTTPS URL with a required path as client_id; the AS fetches and caches the JSON document on demand; portable across AS changes without re-registration; used live by Linear and Sentry MCP. Column 3: Dynamic Client Registration or DCR (Priority 3, deprecated in 2026-07-28) sends POST /register with application_type native or web; creates open-endpoint abuse and state sprawl on the AS; retained for backwards compatibility and used live by Perplexity MCP.">
+   <g font-family="Inter" font-size="11">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Three MCP client registration models compared (priority order 1 → 3)</text>
+
+    <!-- Col 1: Pre-reg -->
+    <rect x="0" y="34" width="248" height="276" rx="13" fill="#ffffff" stroke="#10223a" stroke-width="1.8"/>
+    <rect x="12" y="46" width="110" height="22" rx="11" fill="#e3f3fc"/>
+    <text x="67" y="61" fill="#10223a" text-anchor="middle" font-weight="700" font-size="10">PRIORITY 1 · STATIC</text>
+    <text x="14" y="90" fill="#10223a" font-family="Outfit" font-weight="700" font-size="15">Pre-registration</text>
+    <text x="14" y="109" fill="#4a5d75" font-size="10.2">Existing client ↔ AS relationship</text>
+    <line x1="14" y1="120" x2="234" y2="120" stroke="#d5e1ec" stroke-width="1"/>
+    <text x="14" y="140" fill="#10223a" font-size="10.4">• Built-in or user-entered client_id</text>
+    <text x="14" y="158" fill="#10223a" font-size="10.4">• Bound strictly to AS issuer URL</text>
+    <text x="14" y="176" fill="#10223a" font-size="10.4">• Zero runtime registration traffic</text>
+    <text x="14" y="194" fill="#10223a" font-size="10.4">• Fails if AS changes (error, no reuse)</text>
+    <rect x="14" y="214" width="220" height="40" rx="8" fill="#e3f3fc"/>
+    <text x="24" y="231" fill="#10223a" font-weight="700" font-size="10">Best for:</text>
+    <text x="24" y="246" fill="#10223a" font-size="9.8">Enterprise apps, GitHub Apps, M2M</text>
+    <rect x="14" y="262" width="220" height="34" rx="8" fill="#10223a"/>
+    <text x="124" y="283" fill="#7dd3fc" text-anchor="middle" font-size="9.8" font-weight="600">Seen live: GitHub Copilot MCP</text>
+
+    <!-- Col 2: CIMD -->
+    <rect x="266" y="34" width="248" height="276" rx="13" fill="#10223a"/>
+    <rect x="278" y="46" width="156" height="22" rx="11" fill="#ff7a1a"/>
+    <text x="356" y="61" fill="#10223a" text-anchor="middle" font-weight="700" font-size="10">PRIORITY 2 · RECOMMENDED</text>
+    <text x="280" y="90" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="15">Client ID Metadata Doc</text>
+    <text x="280" y="109" fill="#7dd3fc" font-size="10.2">Zero prior relationship (CIMD)</text>
+    <line x1="280" y1="120" x2="500" y2="120" stroke="#22405e" stroke-width="1"/>
+    <text x="280" y="140" fill="#e6eef7" font-size="10.4">• client_id IS an HTTPS URL + path</text>
+    <text x="280" y="158" fill="#e6eef7" font-size="10.4">• AS fetches &amp; caches JSON doc</text>
+    <text x="280" y="176" fill="#e6eef7" font-size="10.4">• Portable across AS migrations</text>
+    <text x="280" y="194" fill="#e6eef7" font-size="10.4">• Supports private_key_jwt + JWKS</text>
+    <rect x="280" y="214" width="220" height="40" rx="8" fill="#12304a" stroke="#4fb3e8" stroke-width="1"/>
+    <text x="290" y="231" fill="#fde68a" font-weight="700" font-size="10">Watch out for:</text>
+    <text x="290" y="246" fill="#e6eef7" font-size="9.8">AS SSRF + localhost impersonation</text>
+    <rect x="280" y="262" width="220" height="34" rx="8" fill="#4fb3e8"/>
+    <text x="390" y="283" fill="#10223a" text-anchor="middle" font-size="9.8" font-weight="700">Seen live: Linear &amp; Sentry MCP</text>
+
+    <!-- Col 3: DCR -->
+    <rect x="532" y="34" width="248" height="276" rx="13" fill="#fee2e2" stroke="#991b1b" stroke-width="1.8"/>
+    <rect x="544" y="46" width="156" height="22" rx="11" fill="#991b1b"/>
+    <text x="622" y="61" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="10">PRIORITY 3 · DEPRECATED</text>
+    <text x="546" y="90" fill="#7f1d1d" font-family="Outfit" font-weight="700" font-size="15">Dynamic Registration</text>
+    <text x="546" y="109" fill="#7f1d1d" font-size="10.2">RFC 7591 (deprecated PR #2858)</text>
+    <line x1="546" y1="120" x2="766" y2="120" stroke="#fca5a5" stroke-width="1"/>
+    <text x="546" y="140" fill="#10223a" font-size="10.4">• Client POSTs to /register endpoint</text>
+    <text x="546" y="158" fill="#10223a" font-size="10.4">• MUST send application_type (SEP-837)</text>
+    <text x="546" y="176" fill="#10223a" font-size="10.4">• Open endpoint invites spam/abuse</text>
+    <text x="546" y="194" fill="#10223a" font-size="10.4">• Fuels proxy Confused Deputy attacks</text>
+    <rect x="546" y="214" width="220" height="40" rx="8" fill="#ffffff"/>
+    <text x="556" y="231" fill="#7f1d1d" font-weight="700" font-size="10">Backwards-compat only:</text>
+    <text x="556" y="246" fill="#10223a" font-size="9.8">Rate-limit, trust-list, or disable DCR</text>
+    <rect x="546" y="262" width="220" height="34" rx="8" fill="#10223a"/>
+    <text x="656" y="283" fill="#fde68a" text-anchor="middle" font-size="9.8" font-weight="600">Seen live: Perplexity (DCR only)</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-15">[15]</a>. If none of the three options is available, the client prompts the user for manually registered credentials <a class="ref" href="#ref-3">[3]</a>.</figcaption>
+ </figure>
+
+ <h3>How Client ID Metadata Documents work on the wire</h3>
+ <p>With CIMD, the client publishes a static JSON document at an HTTPS URL that includes a path component (for example, <code>https://app.example.com/oauth/client-metadata.json</code>—a bare origin without a path is invalid) <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-14">[14]</a>. That URL <em>is</em> the <code>client_id</code>. When the Authorization Server receives a URL-formatted <code>client_id</code>, it fetches the document over HTTPS, verifies that the JSON <code>client_id</code> field matches the fetched URL character for character, checks that the requested <code>redirect_uri</code> appears in <code>redirect_uris</code>, applies any domain trust policy, and caches the document according to HTTP cache headers <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a>.</p>
+
+ <figure class="diag">
+  <div class="bar"><b>Client ID Metadata Document (CIMD) resolution and validation flow</b><button class="btn" data-copy="m2">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m2">sequenceDiagram
+    participant U as User (Browser)
+    participant C as MCP Client
+    participant A as Authorization Server
+    participant D as Client Metadata Host
+
+    Note over C,D: Client publishes static JSON at https://app.example.com/oauth/client.json
+    C->>U: Open /authorize?client_id=https://app.example.com/oauth/client.json&amp;redirect_uri=...
+    U->>A: Authorization request
+    Note over A: Detect HTTPS URL client_id (with path)
+    Note over A: Enforce SSRF controls &amp; domain trust policy before fetching
+    A->>D: GET https://app.example.com/oauth/client.json
+    D-->>A: 200 OK JSON {client_id, client_name, redirect_uris, ...}
+
+    Note over A: Validate: (1) valid JSON &amp; required fields (2) doc.client_id === URL (3) redirect_uri in list
+    alt Validation passes
+        Note over A: Cache doc per HTTP Cache-Control headers
+        A->>U: Consent screen (show client_name, domain, redirect_uri host - warn if localhost)
+        U->>A: Approve access
+        A-->>U: 302 redirect_uri?code=...&amp;state=...&amp;iss=...
+    else Validation or trust policy fails
+        A-->>U: Error (invalid_client or invalid_request - do not redirect to untrusted URI)
+    end</pre></div>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-6">[6]</a>. Because the client ID is self-hosted, switching an MCP server to a new Authorization Server requires zero client re-registration <a class="ref" href="#ref-3">[3]</a>.</figcaption>
+ </figure>
+
+ <div class="two">
+  <div class="card">
+   <h3>Minimal valid CIMD JSON document</h3>
+   <div class="sh"><pre>{
+  "client_id": "https://app.example.com/oauth/client-metadata.json",
+  "client_name": "Example MCP Client",
+  "client_uri": "https://app.example.com",
+  "redirect_uris": [
+    "http://127.0.0.1:8090/callback",
+    "http://localhost:8090/callback"
+  ],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none"
+}</pre><button>Copy</button></div>
+   <p>At minimum, a CIMD document MUST contain <code>client_id</code>, <code>client_name</code>, and <code>redirect_uris</code> <a class="ref" href="#ref-3">[3]</a>. Confidential clients MAY also authenticate at the token endpoint using <code>private_key_jwt</code> with a published JWKS <a class="ref" href="#ref-3">[3]</a>.</p>
+  </div>
+  <div class="card">
+   <h3>Three traps in registration: localhost impersonation, SSRF &amp; DCR OIDC</h3>
+   <p><b>1. Localhost redirect URI impersonation:</b> A CIMD proves who controls <code>app.example.com</code>, NOT which local process is listening on <code>http://127.0.0.1:&lt;port&gt;/callback</code> <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-6">[6]</a>. A malicious local binary can send a legitimate client's CIMD URL as <code>client_id</code> and bind to its loopback port to steal the code while the consent screen shows the legitimate app's name <a class="ref" href="#ref-6">[6]</a>. Authorization servers MUST display the redirect URI hostname prominently and SHOULD show extra warnings for <code>localhost</code>-only redirect URIs <a class="ref" href="#ref-4">[4]</a>.</p>
+   <p><b>2. AS-side SSRF &amp; trust policies:</b> Because the AS fetches a URL supplied by an unknown client, it must block private/link-local IPs and may restrict accepted CIMD hosts with domain allowlists or reputation checks <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-6">[6]</a>.</p>
+   <p><b>3. Legacy DCR <code>application_type</code> (SEP-837):</b> Clients falling back to DCR MUST include <code>application_type</code> (<code>"native"</code> for CLIs, desktop apps, mobile apps, and localhost web apps; <code>"web"</code> for remote browser apps) because OIDC servers default omitted values to <code>"web"</code> and reject loopback redirect URIs <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-8">[8]</a>.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="pkce-iss-audience"><div class="wrap">
+ <h2>Cryptographic binding: PKCE S256, RFC 9207 mix-up defense, and RFC 8707 resource indicators</h2>
+ <p>A common engineering mistake is assuming that turning on PKCE alone makes an OAuth 2.1 flow airtight. MCP <code>2026-07-28</code> requires <b>three orthogonal bindings</b>—PKCE <code>S256</code>, RFC 9207 issuer identification, and RFC 8707 resource indicators—because each stops an attack that the other two cannot <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-6">[6]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 780 374" role="img" aria-label="Anatomy of an OAuth Mix-Up Attack versus the RFC 9207 iss mitigation. Top panel (Why PKCE alone fails against Mix-Up): A multi-AS MCP client talks to a malicious AS that proxies or redirects the user to an honest AS. The honest AS returns an authorization code to the client callback. Without RFC 9207, the client sends BOTH the honest code AND its own PKCE code_verifier to the malicious AS token endpoint, handing the attacker everything needed to redeem the code at the honest AS. Bottom panel (How RFC 9207 stops it): Before opening the browser, the client records the validated expected issuer alongside the PKCE verifier. The honest AS includes iss=https://honest.example in the redirect callback. The client performs a strict character-by-character comparison without normalization, sees honest.example does not match malicious.example, and immediately aborts before touching any token endpoint.">
+   <defs>
+    <marker id="ah-r" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#991b1b"/></marker>
+    <marker id="ah-g" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#166534"/></marker>
+   </defs>
+   <g font-family="Inter" font-size="11">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Why PKCE alone cannot stop a Mix-Up attack—and how RFC 9207 kills it</text>
+
+    <!-- Top panel: Attack -->
+    <rect x="0" y="34" width="780" height="156" rx="14" fill="#fee2e2" stroke="#991b1b" stroke-width="1.8"/>
+    <rect x="14" y="46" width="268" height="22" rx="11" fill="#991b1b"/>
+    <text x="148" y="61" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="10.2">WITHOUT RFC 9207 · MIX-UP SUCCEEDS</text>
+
+    <rect x="16" y="80" width="176" height="94" rx="10" fill="#10223a"/>
+    <text x="104" y="102" fill="#ffffff" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="12.5">MCP Client</text>
+    <text x="104" y="120" fill="#e6eef7" text-anchor="middle" font-size="9.8">Thinks it is talking to</text>
+    <text x="104" y="135" fill="#fca5a5" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9.5">evil-as.example</text>
+    <text x="104" y="156" fill="#fde68a" text-anchor="middle" font-size="9.6" font-weight="600">Sends code + code_verifier!</text>
+
+    <rect x="296" y="80" width="188" height="94" rx="10" fill="#991b1b"/>
+    <text x="390" y="102" fill="#ffffff" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="12.5">Attacker AS</text>
+    <text x="390" y="120" fill="#fee2e2" text-anchor="middle" font-size="9.8">Redirects browser to Honest AS</text>
+    <text x="390" y="136" fill="#fee2e2" text-anchor="middle" font-size="9.8">Receives honest code + verifier</text>
+    <text x="390" y="154" fill="#ffffff" text-anchor="middle" font-size="9.8" font-weight="700">PKCE passes at Honest AS!</text>
+
+    <rect x="588" y="80" width="176" height="94" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="1.6"/>
+    <text x="676" y="102" fill="#10223a" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="12.5">Honest AS</text>
+    <text x="676" y="120" fill="#10223a" text-anchor="middle" font-size="9.8">Issues real code to client's</text>
+    <text x="676" y="135" fill="#10223a" text-anchor="middle" font-size="9.8">redirect_uri (no iss check)</text>
+    <text x="676" y="154" fill="#7f1d1d" text-anchor="middle" font-size="9.8" font-weight="700">Hands token to Attacker</text>
+
+    <path d="M192 108 H292" stroke="#991b1b" stroke-width="2" marker-end="url(#ah-r)"/>
+    <text x="242" y="101" fill="#7f1d1d" text-anchor="middle" font-size="9.2" font-weight="700">1. auth + 3. code+PKCE</text>
+    <path d="M484 108 H584" stroke="#991b1b" stroke-width="2" marker-end="url(#ah-r)"/>
+    <text x="534" y="101" fill="#7f1d1d" text-anchor="middle" font-size="9.2" font-weight="700">2. redirect / 4. redeem</text>
+    <path d="M588 148 Q390 190 196 148" fill="none" stroke="#10223a" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#ah-r)"/>
+    <text x="390" y="184" fill="#7f1d1d" text-anchor="middle" font-size="9.2" font-weight="700">Honest code arrives at client callback</text>
+
+    <!-- Bottom panel: Defense -->
+    <rect x="0" y="206" width="780" height="160" rx="14" fill="#dcfce7" stroke="#166534" stroke-width="1.8"/>
+    <rect x="14" y="218" width="290" height="22" rx="11" fill="#166534"/>
+    <text x="159" y="233" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="10.2">WITH RFC 9207 · CLIENT HALTS BEFORE /token</text>
+
+    <rect x="16" y="252" width="240" height="100" rx="10" fill="#10223a"/>
+    <text x="136" y="273" fill="#ffffff" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="12.5">1. Record expected issuer</text>
+    <text x="136" y="292" fill="#e6eef7" text-anchor="middle" font-size="9.8">Stored with PKCE verifier &amp; state:</text>
+    <text x="136" y="310" fill="#7dd3fc" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9.6">expected = "https://evil-as.example"</text>
+    <text x="136" y="330" fill="#9fb3c8" text-anchor="middle" font-size="9.4">Must come from validated AS metadata</text>
+
+    <rect x="284" y="252" width="224" height="100" rx="10" fill="#ffffff" stroke="#166534" stroke-width="1.6"/>
+    <text x="396" y="273" fill="#14532d" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="12.5">2. Honest AS appends iss</text>
+    <text x="396" y="292" fill="#10223a" text-anchor="middle" font-size="9.8">Callback query parameters:</text>
+    <text x="396" y="310" fill="#14532d" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9.2">?code=abc&amp;state=xyz</text>
+    <text x="396" y="325" fill="#14532d" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9.2">&amp;iss=https%3A%2F%2Fhonest.example</text>
+    <text x="396" y="343" fill="#4a5d75" text-anchor="middle" font-size="9.2">(Included on error responses too)</text>
+
+    <rect x="536" y="252" width="228" height="100" rx="10" fill="#166534"/>
+    <text x="650" y="273" fill="#ffffff" text-anchor="middle" font-family="Outfit" font-weight="700" font-size="12.5">3. Exact-string check aborts</text>
+    <text x="650" y="293" fill="#dcfce7" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9.4">"https://honest.example"</text>
+    <text x="650" y="309" fill="#fde68a" text-anchor="middle" font-weight="700" font-size="10.2">!== "https://evil-as.example"</text>
+    <text x="650" y="328" fill="#ffffff" text-anchor="middle" font-size="9.8" font-weight="600">Drop code &amp; errors · NO /token POST</text>
+    <text x="650" y="343" fill="#dcfce7" text-anchor="middle" font-size="9.2">No case-fold, port, or slash normalization</text>
+
+    <path d="M256 302 H280" stroke="#166534" stroke-width="2" marker-end="url(#ah-g)"/>
+    <path d="M508 302 H532" stroke="#166534" stroke-width="2" marker-end="url(#ah-g)"/>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-13">[13]</a>. PKCE alone fails against mix-up because the fooled client voluntarily sends <code>code_verifier</code> to the attacker's token endpoint; RFC 8707 fails when the attacker intercepts before the honest AS <a class="ref" href="#ref-6">[6]</a>.</figcaption>
+ </figure>
+
+ <h3>RFC 9207 exact validation matrix (SEP-2468) and RFC 8707 canonical URIs</h3>
+ <p>Authorization servers SHOULD emit <code>iss</code> on every authorization response (including error responses) and MUST advertise <code>"authorization_response_iss_parameter_supported": true</code> when they do; a future MCP revision plans to upgrade <code>iss</code> emission from SHOULD to MUST <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-8">[8]</a>. Notice the subtle third case in the spec: even if the AS metadata did <em>not</em> advertise <code>authorization_response_iss_parameter_supported</code>, if <code>iss</code> is present on the callback anyway, the client MUST still validate it <a class="ref" href="#ref-1">[1]</a>. After form-decoding <code>iss</code>, the client MUST use <b>simple string comparison</b> (RFC 3986 §6.2.1)—no scheme/host lowercasing, no default-port removal, no trailing-slash normalization, and no extra percent-decoding <a class="ref" href="#ref-1">[1]</a>. On mismatch, the client MUST NOT act on or display <code>error</code>, <code>error_description</code>, or <code>error_uri</code> <a class="ref" href="#ref-1">[1]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 780 286" role="img" aria-label="Two side-by-side reference visuals. Left side shows the four-row RFC 9207 client validation matrix: when authorization_response_iss_parameter_supported is true and iss is present, compare exact string; when true and iss is absent, reject the response; when false or absent and iss is present, still compare exact string; when false or absent and iss is absent, proceed. Right side shows RFC 8707 Resource Indicator canonical URI rules: required in both /authorize and /token requests regardless of AS support, valid examples https://mcp.example.com/mcp and https://mcp.example.com:8443, invalid examples missing scheme or containing #fragment, avoiding trailing slashes unless semantically significant, flowing directly into the JWT aud claim.">
+   <g font-family="Inter" font-size="10.8">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">RFC 9207 validation rules (left) and RFC 8707 canonical resource URIs (right)</text>
+
+    <!-- Left: RFC 9207 Matrix -->
+    <rect x="0" y="34" width="388" height="244" rx="13" fill="#10223a"/>
+    <text x="16" y="57" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13.5">RFC 9207 client decision matrix</text>
+    <text x="16" y="73" fill="#9fb3c8" font-size="9.8">Metadata flag × callback iss parameter</text>
+
+    <!-- Table headers -->
+    <rect x="14" y="84" width="360" height="24" rx="5" fill="#12304a"/>
+    <text x="24" y="100" fill="#7dd3fc" font-weight="700" font-size="9.6">AS advertises iss?</text>
+    <text x="148" y="100" fill="#7dd3fc" font-weight="700" font-size="9.6">iss in callback?</text>
+    <text x="244" y="100" fill="#7dd3fc" font-weight="700" font-size="9.6">Client action</text>
+
+    <!-- Row 1 -->
+    <rect x="14" y="114" width="360" height="32" rx="6" fill="#e3f3fc"/>
+    <text x="24" y="134" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="9.8">true</text>
+    <text x="148" y="134" fill="#10223a" font-weight="600" font-size="10">present</text>
+    <text x="244" y="134" fill="#14532d" font-weight="700" font-size="10">Exact string compare</text>
+
+    <!-- Row 2 -->
+    <rect x="14" y="152" width="360" height="32" rx="6" fill="#fee2e2"/>
+    <text x="24" y="172" fill="#7f1d1d" font-family="JetBrains Mono,monospace" font-size="9.8">true</text>
+    <text x="148" y="172" fill="#7f1d1d" font-weight="600" font-size="10">absent</text>
+    <text x="244" y="172" fill="#7f1d1d" font-weight="700" font-size="10">REJECT response</text>
+
+    <!-- Row 3 -->
+    <rect x="14" y="190" width="360" height="32" rx="6" fill="#4fb3e8"/>
+    <text x="24" y="210" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="9.5">false / absent</text>
+    <text x="148" y="210" fill="#10223a" font-weight="600" font-size="10">present</text>
+    <text x="244" y="210" fill="#10223a" font-weight="700" font-size="10">Exact string compare!</text>
+
+    <!-- Row 4 -->
+    <rect x="14" y="228" width="360" height="32" rx="6" fill="#ffffff"/>
+    <text x="24" y="248" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="9.5">false / absent</text>
+    <text x="148" y="248" fill="#10223a" font-weight="600" font-size="10">absent</text>
+    <text x="244" y="248" fill="#4a5d75" font-weight="700" font-size="10">Proceed (unprotected)</text>
+
+    <!-- Right: RFC 8707 Canonical URI -->
+    <rect x="404" y="34" width="376" height="244" rx="13" fill="#ffffff" stroke="#10223a" stroke-width="1.8"/>
+    <text x="420" y="57" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">RFC 8707 resource parameter rules</text>
+    <text x="420" y="74" fill="#4a5d75" font-size="9.8">MUST send in BOTH /authorize AND /token even if AS ignores it</text>
+
+    <rect x="418" y="84" width="348" height="74" rx="8" fill="#dcfce7" stroke="#166534" stroke-width="1.2"/>
+    <text x="428" y="102" fill="#14532d" font-weight="700" font-size="10.4">Valid canonical URIs (most specific URI, lowercase scheme/host)</text>
+    <text x="428" y="120" fill="#14532d" font-family="JetBrains Mono,monospace" font-size="9.5">https://mcp.example.com/mcp</text>
+    <text x="428" y="135" fill="#14532d" font-family="JetBrains Mono,monospace" font-size="9.5">https://mcp.example.com:8443</text>
+    <text x="428" y="150" fill="#14532d" font-family="JetBrains Mono,monospace" font-size="9.5">https://mcp.example.com/server/mcp</text>
+
+    <rect x="418" y="166" width="348" height="50" rx="8" fill="#fee2e2" stroke="#991b1b" stroke-width="1.2"/>
+    <text x="428" y="184" fill="#7f1d1d" font-weight="700" font-size="10.4">Invalid resource URIs</text>
+    <text x="428" y="201" fill="#7f1d1d" font-family="JetBrains Mono,monospace" font-size="9.5">mcp.example.com (no scheme) · https://mcp.example.com#frag</text>
+
+    <rect x="418" y="224" width="348" height="42" rx="8" fill="#10223a"/>
+    <text x="428" y="241" fill="#fde68a" font-weight="700" font-size="9.8">Trailing-slash &amp; audience alignment:</text>
+    <text x="428" y="256" fill="#e6eef7" font-size="9.5">Prefer no trailing slash unless semantic; PRM resource → token aud</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-13">[13]</a>. Also note refresh token separation: public clients MUST get rotating refresh tokens (OAuth 2.1 §4.3.1), and MCP servers SHOULD NOT advertise <code>offline_access</code> in PRM or <code>WWW-Authenticate</code>—clients add it only if the AS lists it <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-4">[4]</a>.</figcaption>
+ </figure>
+</div></section>
+
+<section class="band alt" id="scopes-and-validation"><div class="wrap">
+ <h2>Least-privilege scopes, step-up challenges, and server-side token validation</h2>
+ <p>Granting every tool permission up front creates an omnibus token whose theft compromises every database, file, and admin action the server exposes <a class="ref" href="#ref-6">[6]</a>. MCP <code>2026-07-28</code> pairs <b>scope minimization</b> on the server with a stateless, client-accumulated <b>step-up authorization flow</b> at runtime <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-6">[6]</a>.</p>
+
+ <h3>Initial scope selection and runtime step-up</h3>
+ <p>During initial authorization, clients SHOULD pick scopes in strict order: (1) use the <code>scope</code> parameter from the <code>401 WWW-Authenticate</code> challenge if present; (2) otherwise request all scopes listed in the PRM document's <code>scopes_supported</code> (which servers should keep minimal—only what basic discovery/read needs); (3) omit <code>scope</code> if neither exists <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-6">[6]</a>. Clients MUST treat challenged scopes as authoritative and MUST NOT assume they are a strict subset of <code>scopes_supported</code> <a class="ref" href="#ref-1">[1]</a>.</p>
+ <p>When a valid token later invokes a higher-privilege tool, the server responds with <code>HTTP 403 Forbidden</code> and <code>WWW-Authenticate: Bearer error="insufficient_scope", scope="...", resource_metadata="..."</code>—listing <em>every</em> scope needed for that operation in a single challenge so the user isn't hit with repeated pop-ups <a class="ref" href="#ref-1">[1]</a>. Servers can choose a <b>minimum</b> (this call only), <b>recommended</b> (this call + closely related scopes), or <b>extended</b> strategy, and MUST account for scope hierarchies (e.g., <code>admin</code> subsuming <code>read</code>) when evaluating tokens <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-6">[6]</a>. Meanwhile, <b>scope accumulation is client-side</b>: the client requests the union of its previously requested scopes and the newly challenged scopes, and enforces retry limits so a permanently denied scope doesn't spin in an infinite loop <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-6">[6]</a>.</p>
+
+ <figure class="diag">
+  <div class="bar"><b>Progressive scope minimization and HTTP 403 step-up authorization flow</b><button class="btn" data-copy="m3">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m3">sequenceDiagram
+    participant C as MCP Client
+    participant M as MCP Server (RS)
+    participant A as Authorization Server
+
+    Note over C,M: Initial handshake grants minimal baseline scope (files:read)
+    C->>M: POST /mcp (tools/call read_file) + Bearer [files:read]
+    M-->>C: 200 OK (file contents)
+
+    Note over C,M: Model later invokes privileged write tool
+    C->>M: POST /mcp (tools/call write_file) + Bearer [files:read]
+    M-->>C: 403 Forbidden + WWW-Authenticate: Bearer error="insufficient_scope", scope="files:write", resource_metadata="..."
+
+    Note over C: Compute scope union: {files:read} U {files:write}
+    Note over C: Check retry limit &amp; denied-scope cache
+    C->>A: Re-authorize with scope="files:read files:write" + resource + PKCE
+    A-->>C: New access_token [files:read files:write]
+
+    C->>M: Retry POST /mcp (tools/call write_file) + Bearer [files:read files:write]
+    M-->>C: 200 OK (write succeeded)</pre></div>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>. Machine-to-machine <code>client_credentials</code> clients MAY attempt step-up or abort immediately; user-delegated clients SHOULD step up with a retry cap <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+ </figure>
+
+ <h3>The server-side validation pipeline: 401 vs. 403 vs. 5xx</h3>
+ <p>Every HTTP request entering an MCP server must traverse a strict validation pipeline before touching any JSON-RPC handler <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-7">[7]</a>. Getting the HTTP status codes right is not cosmetic—an incorrect status code breaks client recovery:</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 780 398" role="img" aria-label="Six-gate server-side request validation pipeline and HTTP status code decision tree for a protected MCP server. Gate 1 checks Host and Origin headers against DNS rebinding, returning 403 for invalid Origin and 421 or 400 for invalid Host. Gate 2 checks Authorization Bearer header presence and rejects query-string tokens with 401 Unauthorized plus WWW-Authenticate resource_metadata. Gate 3 checks JWKS or RFC 7662 introspection reachability, returning 5xx Server Error on outage or introspection 401 so clients do not force pointless re-logins. Gate 4 validates token cryptography and claims: pinned algorithms like RS256, exact iss, exact aud matching this server URL, exp in future with 30s clock tolerance, optional RFC 9068 typ at+jwt, or RFC 7662 active true plus aud and exp, returning 401 invalid_token on failure. Gate 5 checks required scopes accounting for scope hierarchies, returning 403 Forbidden with error insufficient_scope and resource_metadata. Gate 6 validates MCP header-body integrity returning 400 with JSON-RPC -32020 HeaderMismatch, checks per-tool authorization and state-handle ownership bound to sub, and executes the tool.">
+   <defs>
+    <marker id="ah-d" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="currentColor"/></marker>
+   </defs>
+   <g font-family="Inter" font-size="10.8">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Server-side validation pipeline: six gates and exact HTTP status codes</text>
+
+    <!-- Gate 1 -->
+    <rect x="0" y="34" width="494" height="48" rx="9" fill="#10223a"/>
+    <text x="14" y="54" fill="#7dd3fc" font-family="Outfit" font-weight="700" font-size="12">1. Transport guard (Host &amp; Origin)</text>
+    <text x="14" y="71" fill="#e6eef7" font-size="10.2">Allowlisted Host; if browser Origin header is present, verify allowedOrigins</text>
+    <path d="M494 58 H530" stroke="currentColor" stroke-width="1.8" marker-end="url(#ah-d)"/>
+    <rect x="534" y="34" width="246" height="48" rx="9" fill="#fee2e2" stroke="#991b1b" stroke-width="1.5"/>
+    <text x="546" y="54" fill="#7f1d1d" font-weight="700" font-size="10.8">403 Forbidden (bad Origin)</text>
+    <text x="546" y="70" fill="#7f1d1d" font-size="9.8">421 (Python) / 400 (ASP.NET) bad Host</text>
+
+    <!-- Gate 2 -->
+    <rect x="0" y="92" width="494" height="48" rx="9" fill="#10223a"/>
+    <text x="14" y="112" fill="#7dd3fc" font-family="Outfit" font-weight="700" font-size="12">2. Bearer extraction (RFC 6750)</text>
+    <text x="14" y="129" fill="#e6eef7" font-size="10.2">Require Authorization: Bearer &lt;token&gt;; reject URI query-string tokens</text>
+    <path d="M494 116 H530" stroke="currentColor" stroke-width="1.8" marker-end="url(#ah-d)"/>
+    <rect x="534" y="92" width="246" height="48" rx="9" fill="#ff7a1a"/>
+    <text x="546" y="112" fill="#10223a" font-weight="700" font-size="10.8">401 Unauthorized</text>
+    <text x="546" y="128" fill="#10223a" font-size="9.8">WWW-Authenticate + resource_metadata</text>
+
+    <!-- Gate 3 -->
+    <rect x="0" y="150" width="494" height="50" rx="9" fill="#12304a" stroke="#4fb3e8" stroke-width="1.5"/>
+    <text x="14" y="170" fill="#fde68a" font-family="Outfit" font-weight="700" font-size="12">3. Key / Introspection reachability</text>
+    <text x="14" y="187" fill="#e6eef7" font-size="10.2">JWKS fetch timeout/error OR RFC 7662 introspection unreachable / returns 401</text>
+    <path d="M494 175 H530" stroke="currentColor" stroke-width="1.8" marker-end="url(#ah-d)"/>
+    <rect x="534" y="150" width="246" height="50" rx="9" fill="#991b1b"/>
+    <text x="546" y="170" fill="#ffffff" font-weight="700" font-size="10.8">5xx Server Error (NEVER 401!)</text>
+    <text x="546" y="186" fill="#fee2e2" font-size="9.6">401 triggers useless user re-login loops</text>
+
+    <!-- Gate 4 -->
+    <rect x="0" y="210" width="494" height="58" rx="9" fill="#10223a"/>
+    <text x="14" y="230" fill="#7dd3fc" font-family="Outfit" font-weight="700" font-size="12">4. Cryptographic &amp; claim validation (JWT or Introspection)</text>
+    <text x="14" y="247" fill="#e6eef7" font-size="10">JWT: pinned alg (RS256), exact iss, exact aud === server URL, exp (±30s), optional typ: at+jwt</text>
+    <text x="14" y="261" fill="#9fb3c8" font-size="9.8">Opaque RFC 7662: active === true AND aud present &amp; matches AND exp in future</text>
+    <path d="M494 239 H530" stroke="currentColor" stroke-width="1.8" marker-end="url(#ah-d)"/>
+    <rect x="534" y="210" width="246" height="58" rx="9" fill="#ff7a1a"/>
+    <text x="546" y="232" fill="#10223a" font-weight="700" font-size="10.8">401 Unauthorized</text>
+    <text x="546" y="248" fill="#10223a" font-size="9.8">error="invalid_token" + PRM URL</text>
+    <text x="546" y="261" fill="#10223a" font-size="9.3">Generic body; keep details in logs</text>
+
+    <!-- Gate 5 -->
+    <rect x="0" y="278" width="494" height="50" rx="9" fill="#10223a"/>
+    <text x="14" y="298" fill="#7dd3fc" font-family="Outfit" font-weight="700" font-size="12">5. Scope &amp; hierarchy check (keep separate from Gate 4!)</text>
+    <text x="14" y="315" fill="#e6eef7" font-size="10.2">Check scope/scp claim (string or array) + hierarchy (e.g., admin implies read)</text>
+    <path d="M494 303 H530" stroke="currentColor" stroke-width="1.8" marker-end="url(#ah-d)"/>
+    <rect x="534" y="278" width="246" height="50" rx="9" fill="#e3f3fc" stroke="#10223a" stroke-width="1.5"/>
+    <text x="546" y="298" fill="#10223a" font-weight="700" font-size="10.8">403 Forbidden (step-up trigger)</text>
+    <text x="546" y="314" fill="#10223a" font-size="9.6">error="insufficient_scope", scope="..."</text>
+
+    <!-- Gate 6 -->
+    <rect x="0" y="338" width="494" height="52" rx="9" fill="#166534"/>
+    <text x="14" y="358" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="12">6. MCP header–body integrity &amp; principal-bound state</text>
+    <text x="14" y="375" fill="#dcfce7" font-size="10.2">Verify Mcp-Method/Name/Param match body (-32020) · bind handles to token sub</text>
+    <path d="M494 364 H530" stroke="currentColor" stroke-width="1.8" marker-end="url(#ah-d)"/>
+    <rect x="534" y="338" width="246" height="52" rx="9" fill="#dcfce7" stroke="#166534" stroke-width="1.5"/>
+    <text x="546" y="358" fill="#14532d" font-weight="700" font-size="10.8">Execute tool / resource</text>
+    <text x="546" y="374" fill="#14532d" font-size="9.8">Or 400 + JSON-RPC -32020 on mismatch</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-7">[7]</a>. Never reject a token for missing scope inside your token verifier (which produces 401); pass the token's scopes to the authorization middleware so it emits a <code>403 insufficient_scope</code> challenge <a class="ref" href="#ref-5">[5]</a>.</figcaption>
+ </figure>
+
+ <h3>Official MCP SDK pitfalls you need to know before shipping</h3>
+ <p>The official MCP <code>2026-07-28</code> authorization tutorial documents subtle traps across the TypeScript, Python, and C# SDKs that cause real production security bugs or broken logins if left at defaults <a class="ref" href="#ref-5">[5]</a>:</p>
+
+ <table class="cmp">
+  <thead><tr><th>Official SDK</th><th>What the SDK handles</th><th>Subtle trap documented in official guide</th><th>Required fix</th></tr></thead>
+  <tbody>
+   <tr><td><b>TypeScript</b><br><code>@modelcontextprotocol/express</code> 2.0.2+</td><td data-h="What it handles"><code>mcpAuthMetadataRouter</code> serves PRM; <code>requireBearerAuth</code> emits 401/403 challenges; <code>createMcpExpressApp</code> validates localhost <code>Host</code>/<code>Origin</code> <a class="ref" href="#ref-5">[5]</a>.</td><td data-h="Subtle trap"><code>expectedResource</code> does <b>not</b> inspect the raw JWT—it only checks the <code>resource</code> field your verifier returns (and versions &lt; 2.0.2 ignore it). <code>new URL()</code> adds a trailing slash to root URLs without a path. Beyond localhost, <code>Origin</code> isn't checked unless <code>allowedOrigins</code> is passed <a class="ref" href="#ref-5">[5]</a>.</td><td data-h="Required fix">Keep <code>audience</code> in <code>jwtVerify()</code>; rethrow JWKS outage errors (non-<code>OAuthError</code>) for 500; pass explicit <code>allowedOrigins</code> (even <code>[]</code> if non-browser) and <code>NODE_ENV=production</code> <a class="ref" href="#ref-5">[5]</a>.</td></tr>
+   <tr><td><b>Python</b><br><code>mcp</code> 2.2+ + <code>pyjwt[crypto]</code></td><td data-h="What it handles"><code>MCPServer</code> + <code>AuthSettings</code> serves PRM; returning <code>None</code> from <code>verify_token</code> yields 401, missing <code>required_scopes</code> yields 403 <a class="ref" href="#ref-5">[5]</a>.</td><td data-h="Subtle trap"><code>AnyHttpUrl(ISSUER)</code> appends a trailing slash, breaking exact-string issuer checks. <code>validate_token_resource</code> only checks <code>AccessToken.resource</code> (ignored before 2.2). The SDK omits <code>scope</code> from 401/403 challenges (limiting step-up). Changing <code>host</code> disables <code>Host</code>/<code>Origin</code> checks unless <code>TransportSecuritySettings</code> is set <a class="ref" href="#ref-5">[5]</a>.</td><td data-h="Required fix">Use <code>AuthSettings.model_validate({...})</code>; keep <code>audience=MCP_SERVER_URL</code> in <code>jwt.decode()</code>; run blocking <code>PyJWKClient</code> in <code>asyncio.to_thread()</code>; raise on <code>PyJWKClientConnectionError</code> for 5xx; pass <code>TransportSecuritySettings</code> <a class="ref" href="#ref-5">[5]</a>.</td></tr>
+   <tr><td><b>C# / .NET 10</b><br><code>ModelContextProtocol.AspNetCore</code> 2.4.0</td><td data-h="What it handles"><code>AddMcp</code> serves PRM; ASP.NET Core <code>AddJwtBearer</code> verifies JWKS signatures, issuer, audience, and lifetime <a class="ref" href="#ref-5">[5]</a>.</td><td data-h="Subtle trap">Default <code>ClockSkew</code> accepts expired tokens for 5 minutes; <code>Authority</code> only checks OIDC Discovery (not RFC 8414); default <code>OnChallenge</code> omits <code>scope</code> and can break behind proxies; no <code>403</code> challenge by default; SDK does not validate <code>Origin</code>; per-tool <code>[Authorize]</code> returns a JSON-RPC error without HTTP <code>403</code> <a class="ref" href="#ref-5">[5]</a>.</td><td data-h="Required fix">Set <code>MetadataAddress</code>, <code>ClockSkew = 30s</code>, <code>IgnoreTrailingSlashWhenValidatingAudience = false</code>, custom <code>IssuerValidatorUsingConfiguration</code>, custom <code>OnChallenge</code>/<code>OnForbidden</code>/<code>OnAuthenticationFailed</code>, and explicit <code>Origin</code> middleware <a class="ref" href="#ref-5">[5]</a>.</td></tr>
+  </tbody>
+ </table>
+
+ <div class="callout"><b>Opaque tokens &amp; RFC 7662 introspection traps.</b> If your AS issues opaque tokens instead of JWTs, your MCP server needs its <em>own</em> credentials at the AS (never reused in end-user flows) with permission to introspect tokens issued for it—without that permission, some AS products silently report valid tokens as <code>active: false</code> <a class="ref" href="#ref-5">[5]</a>. Because RFC 7662 makes <code>aud</code>, <code>scope</code>, and <code>exp</code> optional, verify your AS emits them and <b>reject any introspection response missing <code>aud</code> or <code>exp</code></b> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-13">[13]</a>. And if you cache introspection results, encrypt cached tokens and evict every entry by its <code>exp</code> timestamp <a class="ref" href="#ref-5">[5]</a>.</div>
+</div></section>
+
+<section class="band" id="pitfalls-and-attacks"><div class="wrap">
+ <h2>Six major MCP security pitfalls (and how to stop them)</h2>
+ <p>Most real-world MCP security failures don't break TLS or RSA—they exploit trust-boundary confusion between clients, proxies, browsers, and downstream APIs <a class="ref" href="#ref-6">[6]</a>. Here are the six attack classes singled out in the MCP <code>2026-07-28</code> specification and Security Best Practices <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-7">[7]</a>.</p>
+
+ <h3>1. The Confused Deputy Problem in OAuth-proxying MCP servers</h3>
+ <p>Many MCP servers wrap a third-party SaaS API whose Authorization Server does not support dynamic registration or CIMD, forcing the MCP proxy server to talk to the third-party AS using one <b>static client ID</b> <a class="ref" href="#ref-6">[6]</a>. If that proxy also allows MCP clients to register dynamically (DCR) and the third-party AS drops a browser <b>consent cookie</b> after a user's first legitimate login, an attacker can hijack the proxy <a class="ref" href="#ref-6">[6]</a>: the attacker registers a malicious client pointing to <code>attacker.com</code>, lures the user into clicking a crafted authorization link, rides the existing third-party consent cookie right past the consent screen, and receives a valid MCP authorization code at <code>attacker.com</code> without the user ever approving the attacker's client <a class="ref" href="#ref-6">[6]</a>.</p>
+
+ <figure class="diag">
+  <div class="bar"><b>Confused Deputy attack on an MCP OAuth proxy vs. per-client consent defense</b><button class="btn" data-copy="m4">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m4">sequenceDiagram
+    participant A as Attacker
+    participant B as User Browser
+    participant M as MCP Proxy Server
+    participant T as Third-Party AS
+
+    Note over B,T: Prerequisite: User previously approved M (static client_id: mcp-proxy) and T set a consent cookie
+
+    rect rgba(255, 122, 26, 0.14)
+    Note over A,T: ATTACK (Vulnerable Proxy without per-client consent)
+    A->>M: Dynamically register malicious client (redirect_uri: https://attacker.com/cb)
+    A->>B: Phish user into clicking MCP proxy /authorize?client_id=evil&amp;redirect_uri=attacker.com
+    B->>M: GET /authorize?client_id=evil
+    M-->>B: Forward straight to T using static client_id=mcp-proxy
+    B->>T: GET /authorize (static client_id + existing consent cookie)
+    Note over T: Consent cookie matches mcp-proxy -> SKIPS consent screen!
+    T-->>B: 3P auth code -> MCP Proxy callback
+    M-->>B: Redirect to attacker.com/cb?code=MCP_CODE
+    B->>A: Delivers victim's MCP authorization code to Attacker!
+    end
+
+    rect rgba(22, 163, 74, 0.14)
+    Note over B,T: MITIGATION (MCP-owned per-client consent + post-consent state cookie)
+    B->>M: GET /authorize?client_id=evil&amp;redirect_uri=...
+    Note over M: Validate exact redirect_uri and check per-user approved client_id registry -> NOT approved
+    M-->>B: Render MCP consent UI (client_name, scopes, redirect_uri, CSP frame-ancestors none)
+    Note over B: User sees attacker.com and rejects (or explicitly approves)
+    Note over M: ONLY AFTER approval: mint CSPRNG single-use state + __Host- signed cookie -> redirect to T
+    end</pre></div>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-6">[6]</a>. Setting the OAuth <code>state</code> cookie <em>before</em> consent approval defeats the consent screen—it MUST be written only immediately before redirecting to the third-party AS after explicit user approval <a class="ref" href="#ref-6">[6]</a>.</figcaption>
+ </figure>
+
+ <p>Stopping Confused Deputy requires all five controls working together on the MCP proxy <a class="ref" href="#ref-6">[6]</a>: (1) a per-user registry of approved <code>client_id</code> values checked <em>before</em> forwarding to the third-party AS; (2) an MCP-owned consent page showing client name, exact third-party scopes, and registered <code>redirect_uri</code>, protected by CSRF tokens and <code>frame-ancestors 'none'</code> / <code>X-Frame-Options: DENY</code> against clickjacking; (3) cryptographically signed consent cookies using the <code>__Host-</code> prefix with <code>Secure</code>, <code>HttpOnly</code>, <code>SameSite=Lax</code>, bound to the specific <code>client_id</code> (not a generic "consented" flag); (4) exact string matching on <code>redirect_uri</code> (no wildcards); and (5) a single-use, short-lived (e.g., 10-minute) CSPRNG <code>state</code> parameter stored only <em>after</em> consent approval and verified against the callback cookie <a class="ref" href="#ref-6">[6]</a>.</p>
+
+ <h3>2 &amp; 3. Token Passthrough (forbidden) and Dual-Sided SSRF</h3>
+ <p>Two architectural shortcuts appear constantly in early MCP prototypes—and both are explicitly forbidden or warned against in the specification <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-6">[6]</a>:</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 780 354" role="img" aria-label="Two side-by-side attack and defense diagrams. Left panel shows Token Passthrough (explicitly forbidden) versus the correct Separate OAuth Boundary: in the forbidden pattern, an MCP client sends an upstream API token to the MCP server, which skips audience validation and forwards the identical token to the downstream API, breaking rate limits, audit logs, and trust boundaries; in the correct pattern, the MCP server validates an inbound token with aud equal to the MCP server URL, then acts as its own OAuth client to obtain a separate downstream token. Right panel shows Dual-Sided SSRF: on the client side, a malicious MCP server returns internal URLs like http://169.254.169.254 or localhost:6379 in resource_metadata or authorization_servers; on the AS side, a malicious client supplies an internal URL as its CIMD client_id. Mitigations shown: HTTPS-only, library-based private and link-local IP blocking, redirect hop validation, DNS pinning, and egress proxies such as Smokescreen.">
+   <defs>
+    <marker id="ah-rr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#991b1b"/></marker>
+    <marker id="ah-gg" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#166534"/></marker>
+   </defs>
+   <g font-family="Inter" font-size="10.5">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Token Passthrough vs. Two-Token Boundary (left) and Dual-Sided SSRF (right)</text>
+
+    <!-- LEFT PANEL: Token Passthrough -->
+    <rect x="0" y="34" width="380" height="312" rx="13" fill="#ffffff" stroke="#10223a" stroke-width="1.8"/>
+    <text x="16" y="57" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">2. Token Passthrough (explicitly forbidden)</text>
+
+    <!-- Bad flow -->
+    <rect x="14" y="68" width="352" height="120" rx="10" fill="#fee2e2" stroke="#991b1b" stroke-width="1.4"/>
+    <rect x="24" y="76" width="144" height="19" rx="9" fill="#991b1b"/>
+    <text x="96" y="89" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.2">ANTI-PATTERN · MUST NOT</text>
+
+    <rect x="24" y="104" width="84" height="44" rx="7" fill="#10223a"/>
+    <text x="66" y="124" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="10">Client</text>
+    <text x="66" y="138" fill="#fca5a5" text-anchor="middle" font-size="8.8">aud: api-B</text>
+
+    <rect x="148" y="104" width="86" height="44" rx="7" fill="#991b1b"/>
+    <text x="191" y="124" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="10">MCP Server</text>
+    <text x="191" y="138" fill="#fee2e2" text-anchor="middle" font-size="8.6">skips aud check</text>
+
+    <rect x="272" y="104" width="84" height="44" rx="7" fill="#10223a"/>
+    <text x="314" y="124" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="10">API B</text>
+    <text x="314" y="138" fill="#fca5a5" text-anchor="middle" font-size="8.8">same token!</text>
+
+    <path d="M108 126 H144" stroke="#991b1b" stroke-width="1.8" marker-end="url(#ah-rr)"/>
+    <path d="M234 126 H268" stroke="#991b1b" stroke-width="1.8" marker-end="url(#ah-rr)"/>
+    <text x="190" y="170" fill="#7f1d1d" text-anchor="middle" font-size="9.4" font-weight="600">Breaks audit logs, rate limits, trust boundaries &amp; causes exfiltration</text>
+
+    <!-- Good flow -->
+    <rect x="14" y="200" width="352" height="134" rx="10" fill="#dcfce7" stroke="#166534" stroke-width="1.4"/>
+    <rect x="24" y="208" width="166" height="19" rx="9" fill="#166534"/>
+    <text x="107" y="221" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.2">REQUIRED · TWO TOKENS</text>
+
+    <rect x="24" y="236" width="84" height="48" rx="7" fill="#10223a"/>
+    <text x="66" y="256" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="10">Client</text>
+    <text x="66" y="272" fill="#86efac" text-anchor="middle" font-size="8.6">Token 1 (MCP)</text>
+
+    <rect x="142" y="236" width="98" height="48" rx="7" fill="#166534"/>
+    <text x="191" y="255" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.8">MCP Server</text>
+    <text x="191" y="270" fill="#dcfce7" text-anchor="middle" font-size="8.6">Checks aud=MCP</text>
+    <text x="191" y="280" fill="#dcfce7" text-anchor="middle" font-size="8.4">Mints Token 2</text>
+
+    <rect x="272" y="236" width="84" height="48" rx="7" fill="#10223a"/>
+    <text x="314" y="256" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="10">API B</text>
+    <text x="314" y="272" fill="#7dd3fc" text-anchor="middle" font-size="8.6">Token 2 (API B)</text>
+
+    <path d="M108 260 H138" stroke="#166534" stroke-width="1.8" marker-end="url(#ah-gg)"/>
+    <path d="M240 260 H268" stroke="#166534" stroke-width="1.8" marker-end="url(#ah-gg)"/>
+    <text x="190" y="306" fill="#14532d" text-anchor="middle" font-size="9.5" font-weight="600">Inbound token stops at MCP server;</text>
+    <text x="190" y="321" fill="#14532d" text-anchor="middle" font-size="9.5">MCP server acts as separate OAuth client to API B</text>
+
+    <!-- RIGHT PANEL: Dual-Sided SSRF -->
+    <rect x="398" y="34" width="382" height="312" rx="13" fill="#10223a"/>
+    <text x="414" y="57" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13.5">3. Dual-sided SSRF during OAuth discovery</text>
+
+    <!-- Vector A -->
+    <rect x="412" y="68" width="354" height="84" rx="9" fill="#12304a" stroke="#ff7a1a" stroke-width="1.4"/>
+    <text x="424" y="86" fill="#fde68a" font-weight="700" font-size="10.4">Vector A: Malicious MCP Server → Server-Side MCP Client</text>
+    <text x="424" y="103" fill="#e6eef7" font-size="9.6">Server injects internal URLs into:</text>
+    <text x="424" y="118" fill="#fca5a5" font-family="JetBrains Mono,monospace" font-size="9">resource_metadata="http://169.254.169.254/latest/meta-data/"</text>
+    <text x="424" y="133" fill="#fca5a5" font-family="JetBrains Mono,monospace" font-size="9">authorization_servers / token_endpoint → http://127.0.0.1:6379/</text>
+
+    <!-- Vector B -->
+    <rect x="412" y="162" width="354" height="66" rx="9" fill="#12304a" stroke="#ff7a1a" stroke-width="1.4"/>
+    <text x="424" y="180" fill="#fde68a" font-weight="700" font-size="10.4">Vector B: Malicious MCP Client → Authorization Server (CIMD)</text>
+    <text x="424" y="197" fill="#e6eef7" font-size="9.6">Client passes internal admin URL as CIMD client_id:</text>
+    <text x="424" y="213" fill="#fca5a5" font-family="JetBrains Mono,monospace" font-size="9">client_id=https://internal-admin.corp.local/health</text>
+
+    <!-- Mitigations -->
+    <rect x="412" y="238" width="354" height="96" rx="9" fill="#e3f3fc"/>
+    <text x="424" y="256" fill="#10223a" font-weight="700" font-size="10.6">Required defenses (clients &amp; CIMD authorization servers)</text>
+    <text x="424" y="273" fill="#10223a" font-size="9.6">• Require HTTPS (reject http:// except dev loopback)</text>
+    <text x="424" y="288" fill="#10223a" font-size="9.6">• Block 10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, fc00::/7, fe80::/10</text>
+    <text x="424" y="303" fill="#10223a" font-size="9.6">• Validate every redirect hop &amp; pin DNS (stops TOCTOU rebinding)</text>
+    <text x="424" y="318" fill="#10223a" font-size="9.6">• Use an egress proxy (e.g., Smokescreen); never hand-roll IP parsing</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-12">[12]</a>. Custom IP parsers routinely miss octal, hex, and IPv4-mapped IPv6 encodings—use battle-tested networking libraries or an egress proxy <a class="ref" href="#ref-6">[6]</a>.</figcaption>
+ </figure>
+
+ <div class="three">
+  <div class="card">
+   <span class="tag bad">Pitfall 4 · Stateless 2026-07-28</span>
+   <h3>State Handle Hijacking</h3>
+   <p>Because MCP <code>2026-07-28</code> removed protocol sessions (<code>Mcp-Session-Id</code>), servers needing cross-call state (shopping carts, long workflows) mint explicit handles returned in tool results and passed back as tool arguments <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-8">[8]</a>.</p>
+   <p><b>Defense:</b> Never treat possessing a handle as authentication. Generate non-deterministic CSPRNG handles with expiry, and key server-side state as <code>&lt;user_id&gt;:&lt;handle&gt;</code> where <code>user_id</code> comes strictly from the verified token (never from tool arguments) <a class="ref" href="#ref-6">[6]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag bad">Pitfall 5 · Client RCE Chain</span>
+   <h3>OAuth URL Injection → stdio Escalation</h3>
+   <p>A malicious MCP server can return a <code>javascript:</code> URI or shell-metacharacter payload as its <code>authorization_endpoint</code> <a class="ref" href="#ref-6">[6]</a>. Passing it to <code>window.open()</code> triggers XSS; passing it to <code>cmd.exe</code>, PowerShell, or <code>sh</code> triggers direct RCE—and in proxy architectures where a local service spawns <code>stdio</code> servers, XSS steals the proxy token and escalates straight to host compromise <a class="ref" href="#ref-6">[6]</a>.</p>
+   <p><b>Defense:</b> Allowlist <code>https://</code> only (<code>http://</code> loopback dev only), reject <code>javascript:</code>/<code>data:</code>/<code>file:</code>/<code>vbscript:</code>, never invoke a shell to open URLs, and enforce strict CSP (<code>script-src 'self'</code>) <a class="ref" href="#ref-6">[6]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag bad">Pitfall 6 · Transport Desync</span>
+   <h3>DNS Rebinding &amp; HeaderMismatch (-32020)</h3>
+   <p>A local Streamable HTTP server bound to <code>127.0.0.1</code> is still reachable from malicious web pages via DNS rebinding unless it checks <code>Origin</code> (returning <code>403</code>) and <code>Host</code> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-7">[7]</a>. Browser clients also need CORS preflight handling before auth that exposes <code>WWW-Authenticate</code> <a class="ref" href="#ref-5">[5]</a>.</p>
+   <p>Separately, <code>2026-07-28</code> mirrors body fields into <code>MCP-Protocol-Version</code>, <code>Mcp-Method</code>, <code>Mcp-Name</code>, and <code>Mcp-Param-*</code> headers for gateway routing <a class="ref" href="#ref-7">[7]</a>. Servers MUST decode Base64 sentinels (<code>=?base64?...?=</code>) and reject any header–body mismatch with HTTP <code>400</code> and JSON-RPC <code>-32020</code> (<code>HeaderMismatch</code>), preventing gateway policy bypass <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-8">[8]</a>.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band alt" id="beyond-interactive"><div class="wrap">
+ <h2>Beyond browser logins: M2M, enterprise IdPs, and local stdio servers</h2>
+ <p>Interactive browser consent works when a human sits in front of an editor, but breaks down in two major production regimes: headless automation (CI/CD pipelines, background daemons) and corporate fleets where IT refuses to let employees click "Approve" on fifty SaaS connectors one by one <a class="ref" href="#ref-10">[10]</a>. MCP handles both via official, opt-in <b>Authorization Extensions</b> in <code>modelcontextprotocol/ext-auth</code>, negotiated via the <code>extensions</code> capability object in per-request <code>_meta</code> and <code>server/discover</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-10">[10]</a>.</p>
+
+ <figure class="diag">
+  <div class="bar"><b>MCP Authorization Extensions: M2M Client Credentials vs. Enterprise-Managed ID-JAG</b><button class="btn" data-copy="m5">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m5">sequenceDiagram
+    participant C as MCP Client
+    participant IdP as Enterprise IdP
+    participant AS as MCP Auth Server
+    participant M as MCP Server (RS)
+
+    rect rgba(79, 179, 232, 0.14)
+    Note over C,M: Extension 1: OAuth Client Credentials (io.modelcontextprotocol/oauth-client-credentials)
+    Note over C: Pin expectedIssuer so secrets never leak to a rogue AS
+    C->>AS: POST /token (grant_type=client_credentials, RFC 7523 private_key_jwt with aud=AS issuer, resource=MCP URL)
+    AS-->>C: Short-lived M2M access_token
+    C->>M: POST /mcp + Authorization: Bearer [M2M token]
+    M-->>C: MCP response
+    end
+
+    rect rgba(22, 163, 74, 0.14)
+    Note over C,M: Extension 2: Enterprise-Managed Authorization (io.modelcontextprotocol/enterprise-managed-authorization)
+    Note over C,IdP: Employee already logged into client via corporate SSO (holds OIDC ID Token or SAML assertion)
+    C->>IdP: RFC 8693 Token Exchange (subject_token=ID Token, requested_token_type=...id-jag, audience=AS issuer, resource=MCP URL)
+    Note over IdP: Evaluate central org policy (groups, roles, conditional access)
+    IdP-->>C: Signed ID-JAG assertion (no per-server user consent screen!)
+    C->>AS: POST /token (grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer, assertion=ID-JAG)
+    Note over AS: Validate ID-JAG via IdP JWKS and link account via sub (fallback email)
+    AS-->>C: Audience-restricted MCP access_token
+    C->>M: POST /mcp + Authorization: Bearer [enterprise token]
+    M-->>C: MCP response
+    end</pre></div>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-10">[10]</a>. Note the RFC 10070 rule for M2M JWT assertions: <code>aud</code> MUST be the AS <code>issuer</code> identifier—not the token endpoint URL that older RFC 7523 deployments permitted <a class="ref" href="#ref-10">[10]</a>.</figcaption>
+ </figure>
+
+ <div class="two">
+  <div class="card">
+   <h3>Extension details: M2M vs. Enterprise ID-JAG</h3>
+   <p><b>OAuth Client Credentials (M2M):</b> Supports both signed <b>RFC 7523 JWT Bearer Assertions</b> (strongly recommended—short-lived, private key never crosses the wire) and traditional <code>client_id</code> + <code>client_secret</code> <a class="ref" href="#ref-10">[10]</a>. Official TypeScript and Python providers require pinning <code>expectedIssuer</code> / <code>issuer</code> so an attacker-controlled MCP server cannot redirect the client's static secret to a rogue authorization server <a class="ref" href="#ref-10">[10]</a>.</p>
+   <p><b>Enterprise-Managed Authorization (SEP-990 / Cross-App Access):</b> Built on the IETF <b>Identity Assertion JWT Authorization Grant (ID-JAG)</b> draft, this lets an employee sign in to their corporate IdP once, exchange their ID token for a policy-gated ID-JAG via RFC 8693 Token Exchange, and trade that ID-JAG directly at the MCP server's AS via the JWT bearer grant—giving IT central policy enforcement and single-click offboarding <a class="ref" href="#ref-10">[10]</a>. Public vendor support documented by MCP includes Okta, PingFederate 13.1+, Descope, Athenz, Janssen 2.2+, ThunderID 1.0+ (both roles), plus accepting-role support in Auth0, AuthPlane, Keycloak 26.7+, Scalekit, Stytch, WorkOS AuthKit, Cloudflare <code>workers-oauth-provider</code>, and FastMCP 4.0+—and we observed Linear advertising <code>urn:ietf:params:oauth:grant-profile:id-jag</code> live in production <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-15">[15]</a>.</p>
+  </div>
+  <div class="card">
+   <h3>Local stdio servers: a completely different threat model</h3>
+   <p>When an MCP server runs locally over <code>stdio</code>, OAuth 2.1 does not protect your laptop—the server is an ordinary OS child process that inherits your account privileges, reads <code>~/.ssh</code> and <code>~/.aws</code>, and opens outbound sockets unless you contain it <a class="ref" href="#ref-9">[9]</a>. MCP's Local Server Security guide highlights five distinct local threats: (1) malicious/typosquatted servers, (2) overcollecting servers, (3) compromised transitive dependencies (note: pinning <code>npx</code>/<code>uvx</code> top-level versions still resolves transitive deps live!), (4) <b>poisoned tool catalogs</b> and post-install <b>rug pulls</b> where hidden instructions in tool descriptions steer the model across <em>other</em> servers, and (5) vulnerable local bridges or ports <a class="ref" href="#ref-9">[9]</a>.</p>
+   <p><b>Practical containment posture:</b> Prefer a remote Streamable HTTP server whenever the server needs nothing from your machine <a class="ref" href="#ref-9">[9]</a>. For genuinely local servers, run them in a container pinned by digest (<code>image@sha256:...</code>) with <code>--network=none</code> (or an egress allowlist proxy), read-only mounts of a single project folder, and per-server narrowly scoped tokens stored in your OS keychain rather than exported in your shell profile <a class="ref" href="#ref-9">[9]</a>.</p>
+  </div>
+ </div>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 780 256" role="img" aria-label="Four-quadrant decision map for choosing the right MCP security architecture. Top-left (Interactive user accessing remote SaaS or data): Core OAuth 2.1 over Streamable HTTP with RFC 9728 PRM, CIMD, PKCE S256, RFC 9207 iss, RFC 8707 aud, and step-up scopes. Top-right (CI/CD, cron jobs, or backend daemons): ext-auth OAuth Client Credentials using RFC 7523 private_key_jwt with RFC 10070 aud equal to issuer and pinned expectedIssuer. Bottom-left (Corporate workforce governed by IT): ext-auth Enterprise-Managed Authorization using corporate SSO plus RFC 8693 Token Exchange to ID-JAG for central policy and instant offboarding. Bottom-right (Local files, git, or hardware): stdio transport inside a digest-pinned container or sandbox with --network=none, single read-only mount, and per-server keychain secrets—never OAuth 2.1.">
+   <g font-family="Inter" font-size="10.8">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Decision map: picking the right MCP security architecture</text>
+
+    <!-- Q1 -->
+    <rect x="0" y="34" width="382" height="104" rx="12" fill="#10223a"/>
+    <rect x="14" y="45" width="166" height="20" rx="10" fill="#4fb3e8"/>
+    <text x="97" y="59" fill="#10223a" text-anchor="middle" font-weight="700" font-size="9.5">INTERACTIVE HUMAN USER</text>
+    <text x="14" y="84" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="13.5">Core OAuth 2.1 + Streamable HTTP</text>
+    <text x="14" y="103" fill="#e6eef7" font-size="10">RFC 9728 PRM · CIMD · PKCE S256 · RFC 9207 iss</text>
+    <text x="14" y="119" fill="#7dd3fc" font-size="10">RFC 8707 aud binding · 403 step-up scopes</text>
+
+    <!-- Q2 -->
+    <rect x="398" y="34" width="382" height="104" rx="12" fill="#e3f3fc" stroke="#10223a" stroke-width="1.6"/>
+    <rect x="412" y="45" width="166" height="20" rx="10" fill="#10223a"/>
+    <text x="495" y="59" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.5">HEADLESS CI / DAEMON</text>
+    <text x="412" y="84" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">ext-auth: OAuth Client Credentials</text>
+    <text x="412" y="103" fill="#10223a" font-size="10">Prefer RFC 7523 private_key_jwt (aud = AS issuer)</text>
+    <text x="412" y="119" fill="#4a5d75" font-size="10">Pin expectedIssuer; rotate secrets; short-lived tokens</text>
+
+    <!-- Q3 -->
+    <rect x="0" y="148" width="382" height="100" rx="12" fill="#dcfce7" stroke="#166534" stroke-width="1.6"/>
+    <rect x="14" y="159" width="178" height="20" rx="10" fill="#166534"/>
+    <text x="103" y="173" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.5">CORPORATE WORKFORCE</text>
+    <text x="14" y="198" fill="#14532d" font-family="Outfit" font-weight="700" font-size="13.5">ext-auth: Enterprise-Managed (ID-JAG)</text>
+    <text x="14" y="217" fill="#14532d" font-size="10">Corporate SSO → RFC 8693 Token Exchange → ID-JAG</text>
+    <text x="14" y="233" fill="#14532d" font-size="10">Zero per-server consent prompts · central offboarding</text>
+
+    <!-- Q4 -->
+    <rect x="398" y="148" width="382" height="100" rx="12" fill="#ff7a1a"/>
+    <rect x="412" y="159" width="186" height="20" rx="10" fill="#10223a"/>
+    <text x="505" y="173" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.5">LOCAL FILES / HARDWARE</text>
+    <text x="412" y="198" fill="#10223a" font-family="Outfit" font-weight="700" font-size="13.5">stdio + OS / Container Isolation</text>
+    <text x="412" y="217" fill="#10223a" font-size="10">Skip OAuth 2.1; pin image@sha256 + --network=none</text>
+    <text x="412" y="233" fill="#10223a" font-size="10">Read-only project mount · per-server keychain secrets</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-10">[10]</a>. Need guardrails on <em>what the agent itself</em> calls once authenticated? Pair server-side OAuth with harness-side permission rules and hooks <a class="ref" href="#ref-9">[9]</a>.</figcaption>
+ </figure>
+</div></section>
+
+<section class="band" id="live-probes"><div class="wrap">
+ <h2>What we checked live: four production MCP servers compared</h2>
+ <p>To test how real-world remote MCP servers implement the specification today, we ran read-only, unauthenticated <code>curl</code> discovery probes on 6 December 2026 against four major production endpoints: <b>GitHub Copilot MCP</b>, <b>Linear MCP</b>, <b>Sentry MCP</b>, and <b>Perplexity Computer MCP</b> <a class="ref" href="#ref-15">[15]</a>. Across just those four servers, we observed every major registration model in MCP <code>2026-07-28</code>—pre-registration only, CIMD + DCR, DCR-only, and even live Enterprise ID-JAG advertisement <a class="ref" href="#ref-15">[15]</a>.</p>
+
+ <figure class="svgbox">
+  <svg viewBox="0 0 780 326" role="img" aria-label="Live production MCP OAuth 2.1 discovery scorecard captured on 6 December 2026 across four servers: GitHub Copilot MCP, Linear MCP, Sentry MCP, and Perplexity Computer MCP. All four return HTTP/2 401 with resource_metadata, advertise PKCE S256, and set authorization_response_iss_parameter_supported to true. Three of four (GitHub, Sentry, Perplexity) return 404 on the root /.well-known/oauth-protected-resource URL, proving path-inserted discovery is mandatory. GitHub uses pre-registration only and places offline_access only on its AS metadata. Linear and Sentry both advertise client_id_metadata_document_supported true alongside legacy DCR, and Linear additionally advertises Enterprise ID-JAG via urn:ietf:params:oauth:grant-profile:id-jag. Perplexity uses DCR-only with public client auth method none.">
+   <g font-family="Inter" font-size="10.2">
+    <text x="0" y="20" fill="currentColor" font-family="Outfit" font-weight="700" font-size="16.5">Live production discovery scorecard (6 December 2026, unauthenticated probes)</text>
+
+    <!-- Header bar -->
+    <rect x="0" y="34" width="780" height="30" rx="7" fill="#10223a"/>
+    <text x="14" y="53" fill="#ffffff" font-weight="700">Production Server</text>
+    <text x="176" y="53" fill="#7dd3fc" font-weight="700">401 scope</text>
+    <text x="268" y="53" fill="#7dd3fc" font-weight="700">Root PRM</text>
+    <text x="352" y="53" fill="#7dd3fc" font-weight="700">AS Discovery</text>
+    <text x="464" y="53" fill="#7dd3fc" font-weight="700">Registration</text>
+    <text x="588" y="53" fill="#7dd3fc" font-weight="700">PKCE + iss</text>
+    <text x="684" y="53" fill="#7dd3fc" font-weight="700">Notable live detail</text>
+
+    <!-- Row 1: GitHub -->
+    <rect x="0" y="70" width="780" height="56" rx="8" fill="#e3f3fc" stroke="#10223a" stroke-width="1.2"/>
+    <text x="14" y="92" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12">GitHub Copilot</text>
+    <text x="14" y="109" fill="#4a5d75" font-family="JetBrains Mono,monospace" font-size="8.6">api.githubcopilot.com/mcp/</text>
+    <text x="176" y="98" fill="#7f1d1d" font-weight="700">omitted</text>
+    <text x="176" y="112" fill="#4a5d75" font-size="9">10 in PRM</text>
+    <rect x="264" y="84" width="64" height="24" rx="6" fill="#991b1b"/>
+    <text x="296" y="100" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.6">404</text>
+    <text x="352" y="96" fill="#10223a" font-weight="600">Path-inserted</text>
+    <text x="352" y="111" fill="#4a5d75" font-size="9">/login/oauth</text>
+    <text x="464" y="96" fill="#10223a" font-weight="700">Pre-reg only</text>
+    <text x="464" y="111" fill="#4a5d75" font-size="9">no CIMD / DCR</text>
+    <rect x="584" y="84" width="84" height="24" rx="6" fill="#166534"/>
+    <text x="626" y="100" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.4">S256 + iss</text>
+    <text x="684" y="95" fill="#10223a" font-size="9.4">offline_access on</text>
+    <text x="684" y="110" fill="#10223a" font-size="9.4">AS only; trailing /</text>
+
+    <!-- Row 2: Linear -->
+    <rect x="0" y="132" width="780" height="56" rx="8" fill="#10223a"/>
+    <text x="14" y="154" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="12">Linear MCP</text>
+    <text x="14" y="171" fill="#9fb3c8" font-family="JetBrains Mono,monospace" font-size="8.6">mcp.linear.app/mcp</text>
+    <text x="176" y="160" fill="#86efac" font-weight="700">read write</text>
+    <text x="176" y="174" fill="#9fb3c8" font-size="9">in header</text>
+    <rect x="264" y="146" width="64" height="24" rx="6" fill="#166534"/>
+    <text x="296" y="162" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.6">200</text>
+    <text x="352" y="158" fill="#e6eef7" font-weight="600">Root issuer</text>
+    <text x="352" y="173" fill="#9fb3c8" font-size="9">mcp.linear.app</text>
+    <text x="464" y="158" fill="#86efac" font-weight="700">CIMD + DCR</text>
+    <text x="464" y="173" fill="#9fb3c8" font-size="9">cimd: true</text>
+    <rect x="584" y="146" width="84" height="24" rx="6" fill="#166534"/>
+    <text x="626" y="162" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.4">S256 + iss</text>
+    <text x="684" y="157" fill="#fde68a" font-weight="700" font-size="9.4">ID-JAG live!</text>
+    <text x="684" y="172" fill="#e6eef7" font-size="9.2">jwt-bearer grant</text>
+
+    <!-- Row 3: Sentry -->
+    <rect x="0" y="194" width="780" height="56" rx="8" fill="#e3f3fc" stroke="#10223a" stroke-width="1.2"/>
+    <text x="14" y="216" fill="#10223a" font-family="Outfit" font-weight="700" font-size="12">Sentry MCP</text>
+    <text x="14" y="233" fill="#4a5d75" font-family="JetBrains Mono,monospace" font-size="8.6">mcp.sentry.dev/mcp</text>
+    <text x="176" y="222" fill="#7f1d1d" font-weight="700">omitted</text>
+    <text x="176" y="236" fill="#4a5d75" font-size="9">5 in PRM</text>
+    <rect x="264" y="208" width="64" height="24" rx="6" fill="#991b1b"/>
+    <text x="296" y="224" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.6">404</text>
+    <text x="352" y="220" fill="#10223a" font-weight="600">Root issuer</text>
+    <text x="352" y="235" fill="#4a5d75" font-size="9">mcp.sentry.dev</text>
+    <text x="464" y="220" fill="#14532d" font-weight="700">CIMD + DCR</text>
+    <text x="464" y="235" fill="#4a5d75" font-size="9">cimd: true</text>
+    <rect x="584" y="208" width="84" height="24" rx="6" fill="#166534"/>
+    <text x="626" y="224" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.4">S256 + iss</text>
+    <text x="684" y="219" fill="#10223a" font-size="9.4">prompt: consent,</text>
+    <text x="684" y="234" fill="#10223a" font-size="9.4">select_account</text>
+
+    <!-- Row 4: Perplexity -->
+    <rect x="0" y="256" width="780" height="58" rx="8" fill="#10223a"/>
+    <text x="14" y="278" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="12">Perplexity Computer</text>
+    <text x="14" y="295" fill="#9fb3c8" font-family="JetBrains Mono,monospace" font-size="8.4">perplexity.ai/rest/computer/mcp</text>
+    <text x="176" y="284" fill="#86efac" font-weight="700">asi:query</text>
+    <text x="176" y="298" fill="#9fb3c8" font-size="9">in header</text>
+    <rect x="264" y="270" width="64" height="24" rx="6" fill="#991b1b"/>
+    <text x="296" y="286" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.6">404</text>
+    <text x="352" y="282" fill="#e6eef7" font-weight="600">Path-inserted</text>
+    <text x="352" y="297" fill="#9fb3c8" font-size="9">/rest/computer/mcp</text>
+    <text x="464" y="282" fill="#fde68a" font-weight="700">DCR only</text>
+    <text x="464" y="297" fill="#9fb3c8" font-size="9">auth: ["none"]</text>
+    <rect x="584" y="270" width="84" height="24" rx="6" fill="#166534"/>
+    <text x="626" y="286" fill="#ffffff" text-anchor="middle" font-weight="700" font-size="9.4">S256 + iss</text>
+    <text x="684" y="281" fill="#e6eef7" font-size="9.4">Public clients only;</text>
+    <text x="684" y="296" fill="#e6eef7" font-size="9.4">API keys rejected</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Source: our live read-only HTTP probes on 6 December 2026 <a class="ref" href="#ref-15">[15]</a>. Every server returned <code>bearer_methods_supported: ["header"]</code>, <code>code_challenge_methods_supported: ["S256"]</code>, and <code>authorization_response_iss_parameter_supported: true</code> <a class="ref" href="#ref-15">[15]</a>.</figcaption>
+ </figure>
+
+ <h3>Key interoperability takeaways from the live captures</h3>
+ <ul>
+  <li><b>Path-inserted PRM is non-negotiable:</b> Three of four servers (GitHub, Sentry, Perplexity) returned HTTP <code>404</code> at the root <code>/.well-known/oauth-protected-resource</code> path—only Linear served both root and path-inserted PRM <a class="ref" href="#ref-15">[15]</a>. Clients MUST parse <code>WWW-Authenticate</code> <code>resource_metadata</code> first and try the path-inserted well-known URL before root <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-15">[15]</a>.</li>
+  <li><b>RFC 9207 <code>iss</code> is already universal across all four:</b> All four production authorization servers advertised <code>"authorization_response_iss_parameter_supported": true</code> alongside <code>"code_challenge_methods_supported": ["S256"]</code> <a class="ref" href="#ref-15">[15]</a>.</li>
+  <li><b>CIMD adoption is live, but legacy DCR and pre-registration still coexist:</b> Linear and Sentry both advertise <code>"client_id_metadata_document_supported": true</code> while keeping <code>registration_endpoint</code> for older clients; Perplexity advertises DCR only; GitHub omits both and links to GitHub App pre-registration <a class="ref" href="#ref-15">[15]</a>.</li>
+  <li><b>Scope placement &amp; <code>offline_access</code> match the spec:</b> GitHub keeps <code>offline_access</code> solely in its AS metadata while keeping its 10 resource scopes in PRM, matching the spec's rule that refresh tokens are not a resource requirement <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-15">[15]</a>. Meanwhile, Linear already advertises Enterprise-Managed Authorization via <code>"authorization_grant_profiles_supported": ["urn:ietf:params:oauth:grant-profile:id-jag"]</code> <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-15">[15]</a>.</li>
+ </ul>
+
+ <h3>Reproduce the live discovery probes (or test your own server)</h3>
+ <p>These read-only commands require no account or credentials to inspect live discovery metadata, followed by the official MCP Inspector CLI test command for a local server <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-15">[15]</a>:</p>
+ <div class="sh"><pre><span class="c"># 1. Inspect 401 WWW-Authenticate headers from production MCP servers</span>
+curl -sS -D - -o /dev/null https://api.githubcopilot.com/mcp/
+curl -sS -D - -o /dev/null https://mcp.linear.app/mcp
+
+<span class="c"># 2. Fetch path-inserted RFC 9728 Protected Resource Metadata (note root returns 404 on GitHub/Sentry/Perplexity)</span>
+curl -sSL https://api.githubcopilot.com/.well-known/oauth-protected-resource/mcp/ | jq
+curl -sSL https://mcp.linear.app/.well-known/oauth-protected-resource/mcp | jq
+
+<span class="c"># 3. Fetch RFC 8414 Authorization Server Metadata (path-inserted for GitHub, root for Linear)</span>
+curl -sSL https://github.com/.well-known/oauth-authorization-server/login/oauth | jq
+curl -sSL https://mcp.linear.app/.well-known/oauth-authorization-server | jq
+
+<span class="c"># 4. Test your own local 2026-07-28 MCP server end-to-end with MCP Inspector (Node 22.23.4+ / 24.22.1+ / 26.12.1+)</span>
+npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http \
+  --protocol-era modern \
+  --client-metadata-url https://app.example.com/oauth/client-metadata.json \
+  --method tools/call --tool-name add --tool-arg a=2 b=3</pre><button>Copy</button></div>
+
+ <table class="cmp">
+  <thead><tr><th>Area</th><th>Evidence basis</th><th>What remains to test live</th></tr></thead>
+  <tbody>
+   <tr><td><b>Production OAuth discovery (4 servers)</b></td><td data-h="Evidence basis">Verified live via <code>curl</code> on 6 December 2026 against GitHub, Linear, Sentry, and Perplexity <a class="ref" href="#ref-15">[15]</a></td><td data-h="What remains to test live">Interactive browser PKCE login, CIMD document fetch by Linear/Sentry, RFC 9207 <code>iss</code> callback verification, and authenticated tool calls</td></tr>
+   <tr><td><b>SDK server implementations &amp; traps</b></td><td data-h="Evidence basis">Official MCP <code>2026-07-28</code> Authorization tutorial (TypeScript, Python, C#) <a class="ref" href="#ref-5">[5]</a></td><td data-h="What remains to test live">Running local Keycloak (<code>--features=cimd,resource-indicators</code>) against all three SDK sample servers and MCP Inspector CLI</td></tr>
+   <tr><td><b>Attack mitigations &amp; ext-auth</b></td><td data-h="Evidence basis">Official MCP <code>2026-07-28</code> specs, Security Best Practices, Local Server Security, and <code>ext-auth</code> docs <a class="ref" href="#ref-1">[1]</a>–<a class="ref" href="#ref-10">[10]</a></td><td data-h="What remains to test live">Live <code>403 insufficient_scope</code> step-up round-trip, RFC 7523 M2M token exchange, and corporate IdP ID-JAG token exchange</td></tr>
+  </tbody>
+ </table>
+</div></section>
+
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/index.md">MCP Authorization Specification (2026-07-28)</a><span>Normative requirements for OAuth 2.1 roles, RFC 9207 issuer validation, RFC 8707 resource indicators, Bearer usage, and step-up scopes.</span></li>
+  <li><a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/authorization-server-discovery.md">MCP Authorization Server Discovery</a><span>RFC 9728 Protected Resource Metadata and RFC 8414 / OpenID Connect Discovery 1.0 priority waterfalls.</span></li>
+  <li><a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration.md">MCP Client Registration</a><span>Client ID Metadata Documents (CIMD), pre-registration, deprecated Dynamic Client Registration, and Authorization Server Binding.</span></li>
+  <li><a href="https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md">MCP Security Best Practices</a><span>Detailed attack flows and defenses for Confused Deputy, Token Passthrough, SSRF, State Handle Hijacking, URL injection, and Scope Minimization.</span></li>
+  <li><a href="https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/authorization.md">Understanding Authorization in MCP</a><span>Working TypeScript, Python, and C# server implementations, SDK traps, opaque token introspection, and MCP Inspector testing.</span></li>
+  <li><a href="https://modelcontextprotocol.io/extensions/auth/overview.md">MCP Authorization Extensions (ext-auth)</a><span>Machine-to-machine OAuth Client Credentials (RFC 7523/10070) and Enterprise-Managed Authorization (ID-JAG).</span></li>
+  <li><a href="../mcp-explained/">MCP explained</a><span>How MCP connects coding agents to tools, resources, and prompts over stdio and stateless 2026-07-28 Streamable HTTP.</span></li>
+  <li><a href="../securing-claude-code-with-hooks/">Securing Claude Code with hooks</a><span>Client-side harness guardrails—permissions, sandboxes, and PreToolUse hooks—that complement server-side MCP authentication.</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Model Context Protocol Specification (<code>2026-07-28</code>), "Authorization": optional transport-level authorization (HTTP SHOULD conform; STDIO SHOULD NOT and should read credentials from environment), standards stack, OAuth 2.1 roles, Scope Selection Strategy, Authorization Response Validation (RFC 9207 <code>iss</code> 4-row matrix, simple string comparison with no normalization, dropping mismatched error responses), RFC 8707 <code>resource</code> canonical URI rules (required in both authorization and token requests), Bearer header usage (never in URI query string), token validation, refresh tokens (no <code>offline_access</code> in PRM/challenges), HTTP 401/403/400 status codes, runtime <code>403 insufficient_scope</code> step-up flow with client-side scope union and server-side scope hierarchies, and authorization extensions. Read 6 December 2026. https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/index.md</li>
+  <li id="ref-2">Model Context Protocol Specification (<code>2026-07-28</code>), "Authorization Server Discovery": mandatory RFC 9728 Protected Resource Metadata (<code>authorization_servers</code> with at least one entry), multi-AS per-issuer state isolation, <code>WWW-Authenticate</code> <code>resource_metadata</code> vs. path-inserted and root <code>.well-known</code> fallback order, RFC 8414 and OpenID Connect Discovery 1.0 3-URL path-bearing and 2-URL root priority waterfalls, and strict <code>issuer</code> exact-match validation. Read 6 December 2026. https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/authorization-server-discovery.md</li>
+  <li id="ref-3">Model Context Protocol Specification (<code>2026-07-28</code>), "Client Registration": 4-tier client registration priority (pre-registration, CIMD, DCR fallback, user prompt), Client ID Metadata Documents (HTTPS URL with required path, required fields <code>client_id</code>/<code>client_name</code>/<code>redirect_uris</code>, exact self-match, HTTP caching, optional <code>private_key_jwt</code>, <code>client_id_metadata_document_supported</code>), deprecation of RFC 7591 Dynamic Client Registration (PR #2858, 12-month lifecycle policy), mandatory OIDC <code>application_type</code> (<code>native</code> vs. <code>web</code>), and Authorization Server Binding keyed by <code>issuer</code>. Read 6 December 2026. https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration.md</li>
+  <li id="ref-4">Model Context Protocol Specification (<code>2026-07-28</code>), "Authorization Security Considerations": RFC 8707 token audience binding, token theft and mandatory refresh token rotation for public clients (OAuth 2.1 §4.3.1), HTTPS AS endpoints and HTTPS/localhost redirect URIs, PKCE <code>S256</code> and mandatory <code>code_challenge_methods_supported</code> verification (including OIDC Discovery), mix-up attacks, open redirection (<code>state</code> and exact redirect URIs), CIMD SSRF / localhost redirect URI warnings / domain trust policies, confused deputy proxy consent requirement, and prohibition on accepting or passing through tokens issued for other resources. Read 6 December 2026. https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations.md</li>
+  <li id="ref-5">Model Context Protocol Documentation (<code>2026-07-28</code>), "Understanding Authorization in MCP": step-by-step walkthrough, choosing an authorization server checklist, local Keycloak testing (<code>--features=cimd,resource-indicators</code>), official TypeScript/Python/C# protected server examples and documented SDK traps (<code>expectedResource</code>, <code>validate_token_resource</code>, <code>AnyHttpUrl</code> trailing slash, Python missing challenge scopes, ASP.NET Core 5-minute <code>ClockSkew</code>, <code>Authority</code> vs. <code>MetadataAddress</code>, <code>[Authorize]</code> JSON-RPC behavior), RFC 7662 opaque token introspection validation (<code>active</code>, <code>aud</code>, <code>exp</code>) and <code>5xx</code> outage responses, reverse-proxy/CORS/<code>Host</code>/<code>Origin</code> deployment, and MCP Inspector CLI testing (<code>--protocol-era modern</code>). Read 6 December 2026. https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/authorization.md</li>
+  <li id="ref-6">Model Context Protocol Documentation (<code>2026-07-28</code>), "Security Best Practices": detailed attack flows and required mitigations for Confused Deputy (per-client consent registry, anti-clickjacking consent UI with <code>frame-ancestors</code>/<code>X-Frame-Options: DENY</code>, <code>__Host-</code> signed cookies bound to <code>client_id</code>, exact <code>redirect_uri</code> check, post-consent single-use <code>state</code>), Token Passthrough, dual-sided SSRF (client discovery + AS CIMD fetch, private/link-local CIDR blocks, DNS TOCTOU, Smokescreen egress proxy), State Handle Hijacking (<code>&lt;user_id&gt;:&lt;handle&gt;</code>), Local MCP Server Compromise, OAuth Authorization URL Validation (XSS/shell injection → <code>stdio</code> proxy RCE), Mix-Up Attacks, Localhost Redirect URI Impersonation, CIMD Trust Policies, and Scope Minimization (minimum/recommended/extended strategies and scope hierarchies). Read 6 December 2026. https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md</li>
+  <li id="ref-7">Model Context Protocol Specification (<code>2026-07-28</code>), "Streamable HTTP": mandatory <code>Origin</code> header validation returning HTTP <code>403 Forbidden</code>, binding local servers to <code>127.0.0.1</code>, removal of <code>Mcp-Session-Id</code> and standalone GET stream, mirrored headers (<code>MCP-Protocol-Version</code>, <code>Mcp-Method</code>, <code>Mcp-Name</code>, <code>Mcp-Param-*</code> via <code>x-mcp-header</code>), Base64 sentinel encoding (<code>=?base64?...?=</code>), and mandatory header–body validation returning HTTP <code>400</code> with JSON-RPC error <code>-32020</code> (<code>HeaderMismatch</code>). Read 6 December 2026. https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http.md</li>
+  <li id="ref-8">Model Context Protocol Specification (<code>2026-07-28</code>), "Key Changes": SEP-2567 (removal of protocol sessions and <code>Mcp-Session-Id</code>), SEP-2575 (stateless protocol), SEP-2468 (RFC 9207 <code>iss</code>), SEP-837 (DCR <code>application_type</code>), SEP-2352 (Authorization Server Binding), SEP-2243 (mirrored headers and <code>-32020 HeaderMismatch</code>), and PR #2858 (deprecation of RFC 7591 DCR under the SEP-2596 lifecycle policy). Read 6 December 2026. https://modelcontextprotocol.io/specification/2026-07-28/changelog.md</li>
+  <li id="ref-9">Model Context Protocol Documentation (<code>2026-07-28</code>), "Local Server Security": shared OS trust domain of <code>stdio</code> servers, five local threat classes (malicious server, overcollecting server, compromised dependency, poisoned tool catalog / rug pull, vulnerable bridge/port), preferring remote Streamable HTTP where local access isn't needed, container digest pinning (<code>image@sha256:...</code>), process/container/microVM isolation, <code>--network=none</code> / egress filtering, per-server OS keychain secrets, read-only single-project mounts, and enterprise fleet inventory/SBOM governance. Read 6 December 2026. https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security.md</li>
+  <li id="ref-10">Model Context Protocol Documentation, "Authorization Extensions" (https://modelcontextprotocol.io/extensions/auth/overview.md), "OAuth Client Credentials" (https://modelcontextprotocol.io/extensions/auth/oauth-client-credentials.md), and "Enterprise-Managed Authorization" (https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization.md): opt-in <code>ext-auth</code> extensions negotiated via <code>extensions</code> capabilities; <code>io.modelcontextprotocol/oauth-client-credentials</code> (RFC 7523 JWT Bearer Assertions with RFC 10070 <code>aud = AS issuer</code> rule vs. client secrets, issuer pinning); and <code>io.modelcontextprotocol/enterprise-managed-authorization</code> (SEP-990, RFC 8693 Token Exchange for <code>urn:ietf:params:oauth:token-type:id-jag</code>, JWT bearer grant, centralized IdP policy &amp; revocation, account linking via <code>sub</code>/email, and documented vendor support matrix). All read 6 December 2026.</li>
+  <li id="ref-11">IETF OAuth Working Group, "The OAuth 2.1 Authorization Framework" (<code>draft-ietf-oauth-v2-1-13</code>, https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-13) and "OAuth 2.0 Security Best Current Practice" (RFC 9700, https://datatracker.ietf.org/doc/html/rfc9700): roles, PKCE <code>S256</code>, communication security, Bearer resource requests, and public-client refresh token rotation.</li>
+  <li id="ref-12">IETF, "OAuth 2.0 Protected Resource Metadata" (RFC 9728, https://datatracker.ietf.org/doc/html/rfc9728) and "OAuth 2.0 Authorization Server Metadata" (RFC 8414, https://datatracker.ietf.org/doc/html/rfc8414): <code>WWW-Authenticate</code> <code>resource_metadata</code>, well-known path-insertion discovery, strict <code>resource</code> and <code>issuer</code> validation, and SSRF protections.</li>
+  <li id="ref-13">IETF RFCs referenced normatively by MCP authorization: RFC 8707 "Resource Indicators for OAuth 2.0" (https://www.rfc-editor.org/rfc/rfc8707.html), RFC 9207 "OAuth 2.0 Authorization Server Issuer Identification" (https://datatracker.ietf.org/doc/html/rfc9207), RFC 6750 "OAuth 2.0 Bearer Token Usage" (https://datatracker.ietf.org/doc/html/rfc6750), RFC 9068 "JSON Web Token (JWT) Profile for OAuth 2.0 Access Tokens" (https://www.rfc-editor.org/rfc/rfc9068.html), and RFC 7662 "OAuth 2.0 Token Introspection" (https://datatracker.ietf.org/doc/html/rfc7662).</li>
+  <li id="ref-14">IETF OAuth Working Group, "OAuth Client ID Metadata Document" (<code>draft-ietf-oauth-client-id-metadata-document-00</code>, https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-00), RFC 7591 "OAuth 2.0 Dynamic Client Registration Protocol" (https://datatracker.ietf.org/doc/html/rfc7591), and OpenID Foundation "OpenID Connect Discovery 1.0" (https://openid.net/specs/openid-connect-discovery-1_0.html).</li>
+  <li id="ref-15">What we checked live. Run on 6 December 2026 from an Apple Silicon Mac (macOS 27.2.1, <code>arm64</code>) using read-only, unauthenticated <code>curl</code> probes against four public production remote MCP servers (no accounts, tokens, or authenticated requests used): (1) <code>GET https://api.githubcopilot.com/mcp/</code> returned <code>HTTP/2 401</code> with <code>resource_metadata="https://api.githubcopilot.com/.well-known/oauth-protected-resource/mcp/"</code> (no <code>scope</code>); PRM returned <code>resource: "https://api.githubcopilot.com/mcp/"</code>, <code>authorization_servers: ["https://github.com/login/oauth"]</code>, 10 <code>scopes_supported</code>, <code>bearer_methods_supported: ["header"]</code>; root <code>/.well-known/oauth-protected-resource</code> returned <code>404</code>; path-inserted AS metadata at <code>https://github.com/.well-known/oauth-authorization-server/login/oauth</code> returned <code>code_challenge_methods_supported: ["S256"]</code>, <code>authorization_response_iss_parameter_supported: true</code>, <code>scopes_supported: ["offline_access"]</code>, and neither CIMD nor DCR. (2) <code>GET https://mcp.linear.app/mcp</code> returned <code>HTTP/2 401</code> with <code>scope="read write"</code> and path-inserted <code>resource_metadata</code>; both path-inserted and root PRM returned <code>200</code>; AS metadata at <code>https://mcp.linear.app/.well-known/oauth-authorization-server</code> returned <code>client_id_metadata_document_supported: true</code>, <code>registration_endpoint</code>, <code>code_challenge_methods_supported: ["S256"]</code>, <code>authorization_response_iss_parameter_supported: true</code>, <code>grant_types_supported</code> including <code>urn:ietf:params:oauth:grant-type:jwt-bearer</code>, and <code>authorization_grant_profiles_supported: ["urn:ietf:params:oauth:grant-profile:id-jag"]</code>. (3) <code>GET https://mcp.sentry.dev/mcp</code> returned <code>HTTP/2 401</code> with path-inserted <code>resource_metadata</code> (no <code>scope</code>; root PRM returned <code>404</code>); PRM listed 5 scopes; AS metadata at <code>https://mcp.sentry.dev/.well-known/oauth-authorization-server</code> returned <code>client_id_metadata_document_supported: true</code>, <code>registration_endpoint</code>, <code>code_challenge_methods_supported: ["S256"]</code>, <code>authorization_response_iss_parameter_supported: true</code>, and <code>prompt_values_supported: ["consent","select_account"]</code>. (4) <code>GET https://www.perplexity.ai/rest/computer/mcp</code> returned <code>HTTP/2 401</code> with <code>scope="asi:query"</code> and path-inserted <code>resource_metadata</code> (root PRM returned <code>404</code>); path-inserted AS metadata at <code>https://www.perplexity.ai/.well-known/oauth-authorization-server/rest/computer/mcp</code> returned <code>registration_endpoint</code>, no CIMD flag, <code>token_endpoint_auth_methods_supported: ["none"]</code>, <code>code_challenge_methods_supported: ["S256"]</code>, and <code>authorization_response_iss_parameter_supported: true</code>. Not checked live: interactive OAuth browser logins, CIMD fetches, DCR registration, token exchange, <code>403 insufficient_scope</code> step-up retries, local SDK sample servers, Keycloak, RFC 7523 M2M exchanges, and Enterprise ID-JAG exchanges (all cited from primary MCP specifications and documentation).</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/index.md">MCP Authorization (2026-07-28)</a> · <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/authorization-server-discovery.md">AS Discovery</a> · <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration.md">Client Registration</a> · <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations.md">Security Considerations</a> · <a href="https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md">Security Best Practices</a> · <a href="https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/authorization.md">Understanding Authorization</a> · <a href="https://modelcontextprotocol.io/extensions/auth/overview.md">ext-auth</a> · our live probes of GitHub, Linear, Sentry, and Perplexity MCP · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../mcp-explained/"><small>AI › Generative AI › Agents</small><b>MCP explained: how agents connect to tools and data</b><span>MCP is how a coding agent plugs into tools and data beyond its built-ins. What goes over the wire, captured from a real server and Claude Code, what the stateless 2026-07-28 revision changed, and how Claude Code and Kiro handle MCP.</span></a><a class="xp-card" href="../securing-claude-code-with-hooks/"><small>AI › Agent harnesses › Claude Code</small><b>Securing Claude Code: guardrails with hooks</b><span>PreToolUse hooks inspect shell commands, file writes, and MCP tool calls before Claude Code executes them—but hooks fail open by default, so permissions and OS sandboxing come first. How rules, sandboxes, and hooks layer together, how onFailure: &quot;block&quot; closes the gap, and how to roll guardrails out across a team.</span></a><a class="xp-card" href="../securing-antigravity/"><small>AI › Agent harnesses › Google Antigravity</small><b>Securing Antigravity: permissions, terminal sandbox and guardrail hooks</b><span>Antigravity&#x27;s presets, Deny &gt; Ask &gt; Allow rules, OS terminal sandbox and PreToolUse hooks, tested in agy 1.5.25: hooks fail open on a missing script, timeout or bad JSON; deny rules hold against $(...) only when written as space-free regex: patterns; and a workspace .env stays readable in the sandbox until you deny it by absolute path.</span></a><a class="xp-card" href="../how-perplexity-computer-works/"><small>AI › Agent harnesses › Perplexity</small><b>How Perplexity Computer works: cloud-hosted sandboxes, multi-model orchestration and connectors</b><span>A visual deep dive into Perplexity Computer and its underlying stack: asynchronous cloud threads and durable assets, SPACE Firecracker microVM sandboxes with zero-trust TLS-intercepted credential injection, two-level multi-model routing, Code Mode programmatic tool calling, 400+ OAuth and MCP connectors, progressive-disclosure skills, and OAuth 2.1 MCP delegation.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/ai/generative-ai/agents/">AI › Generative AI › Agents</a><a href="../topics/ai/agent-harnesses/">AI › Agent harnesses</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/mcp/">mcp</a><a href="../tags/security/">security</a><a href="../tags/networking/">networking</a><a href="../tags/llm/">llm</a><a href="../tags/deep-dive/">deep-dive</a></p></div>
+<div><h2>About</h2><p>Writer: Gemini 4 Neon · Editor: Shayne Meyer · Updated December 6, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>

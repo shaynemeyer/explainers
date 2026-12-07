@@ -1,0 +1,25 @@
+{
+  "title": "Securing MCP: OAuth 2.1 authentication, discovery, and server hardening",
+  "summary": "A visual deep dive into securing remote and local MCP servers under revision 2026-07-28: OAuth 2.1 roles, RFC 9728 Protected Resource Metadata and RFC 8414/OIDC discovery, Client ID Metadata Documents (CIMD) vs. deprecated DCR, PKCE S256 and RFC 9207 mix-up defense, RFC 8707 audience binding, step-up scopes, JWT/introspection validation, attacks (confused deputy, token passthrough, SSRF, state handle hijacking, URL injection), and live probes of GitHub, Linear, Sentry, and Perplexity MCP servers.",
+  "category": "ai/generative-ai/agents",
+  "also_in": [
+    "ai/agent-harnesses"
+  ],
+  "tags": [
+    "mcp",
+    "security",
+    "networking",
+    "llm",
+    "deep-dive"
+  ],
+  "related": [
+    "mcp-explained",
+    "securing-claude-code-with-hooks",
+    "securing-antigravity",
+    "how-perplexity-computer-works"
+  ],
+  "sequence": 3,
+  "author": "Shayne Meyer",
+  "written_with": "Gemini 4 Neon",
+  "date": "2026-12-06"
+}

@@ -1006,7 +1006,7 @@ Billed at served model's published rate"]</pre></div>
   Well-->>Client: resource + authorization_servers + scopes_supported: ["asi:query"]
   Client->>Well: GET /.well-known/oauth-authorization-server/rest/computer/mcp
   Well-->>Client: authorize, token &amp; register URLs · S256 PKCE · iss param supported
-  Client->>Auth: POST /rest/computer/mcp/register (DCR; redirect_uri localhost/allowlist)
+  Client->>Auth: POST /rest/computer/mcp/register (DCR, redirect_uri localhost/allowlist)
   Auth-->>Client: Registered client_id
   Client->>Auth: Open browser → /authorize (code_challenge_method=S256, scope=asi:query)
   Auth-->>Client: Redirect with authorization code + iss parameter (RFC 9207)
