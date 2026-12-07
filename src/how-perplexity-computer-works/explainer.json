@@ -1,0 +1,26 @@
+{
+  "title": "How Perplexity Computer works: cloud-hosted sandboxes, multi-model orchestration and connectors",
+  "summary": "A visual deep dive into Perplexity Computer and its underlying stack: asynchronous cloud threads and durable assets, SPACE Firecracker microVM sandboxes with zero-trust TLS-intercepted credential injection, two-level multi-model routing, Code Mode programmatic tool calling, 400+ OAuth and MCP connectors, progressive-disclosure skills, and OAuth 2.1 MCP delegation.",
+  "category": "ai/agent-harnesses/perplexity",
+  "also_in": [
+    "ai/agent-harnesses"
+  ],
+  "tags": [
+    "llm",
+    "mcp",
+    "security",
+    "virtualization",
+    "networking",
+    "deep-dive"
+  ],
+  "related": [
+    "what-an-agent-harness-does",
+    "mcp-explained",
+    "how-google-antigravity-works",
+    "the-layers-of-an-agent-harness"
+  ],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Gemini 4 Neon",
+  "date": "2026-12-06"
+}
