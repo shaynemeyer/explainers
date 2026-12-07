@@ -212,7 +212,8 @@
         "securing-claude-code-with-hooks",
         "securing-kiro-with-hooks",
         "packaging-plugins-and-powers",
-        "specs-and-plan-mode"
+        "specs-and-plan-mode",
+        "moving-context-on-demand"
       ]
     }
   },

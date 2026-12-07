@@ -1,0 +1,24 @@
+{
+  "title": "Moving always-on context to on-demand",
+  "summary": "We split a 152-line CLAUDE.md into a short core, a path-scoped rule and a skill, then measured three tasks. Sessions that didn't need the moved text used 8 to 15% fewer input tokens; the one that needed the skill used 25% more. Where each kind of instruction belongs in Claude Code and Kiro, and the traps.",
+  "category": "ai/agent-harnesses",
+  "also_in": [
+    "ai/agent-harnesses/claude-code",
+    "ai/agent-harnesses/kiro"
+  ],
+  "tags": [
+    "llm",
+    "cli",
+    "deep-dive"
+  ],
+  "related": [
+    "the-layers-of-an-agent-harness",
+    "one-set-of-instructions-for-both-tools",
+    "skills-in-claude-code-and-kiro",
+    "context-windows-and-prompt-caching"
+  ],
+  "sequence": 11,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-06"
+}
