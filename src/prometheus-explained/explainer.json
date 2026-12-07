@@ -1,0 +1,21 @@
+{
+  "title": "Prometheus: the pull model, scraping, PromQL and alerting rules",
+  "summary": "How Prometheus collects, stores, queries and alerts on metrics: HTTP scraping and service discovery, the local TSDB (WAL, head block and 2-hour blocks), PromQL instant vs. range vectors, rate() vs. irate(), histogram_quantile(), recording and alerting rules, and what changed in Prometheus 3.",
+  "category": "infrastructure/observability",
+  "also_in": [],
+  "tags": [
+    "observability",
+    "metrics",
+    "self-hosted",
+    "cli",
+    "beginner"
+  ],
+  "related": [
+    "metrics-logs-and-traces",
+    "opentelemetry-sdks-otlp-collector"
+  ],
+  "sequence": 3,
+  "author": "Shayne Meyer",
+  "written_with": "Gemini 4 Neon",
+  "date": "2026-12-07"
+}
