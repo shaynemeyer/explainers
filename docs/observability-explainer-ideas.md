@@ -20,7 +20,7 @@ Backlog for open source, self-hostable observability tools. Ideas marked **Done*
 
 ### Candidates not on the original list
 
-Same check, same date. Not yet chosen. Tempo and Alertmanager moved to the table above.
+Same check, same date. Tempo and Alertmanager moved to the table above; Pyroscope, Mimir, Thanos, VictoriaMetrics, Alloy, Fluent Bit and Vector now have ideas 19 to 21 below. The rest are not yet chosen.
 
 | Gap it fills | Project | Repo | License |
 | --- | --- | --- | --- |
@@ -41,17 +41,19 @@ Same check, same date. Not yet chosen. Tempo and Alertmanager moved to the table
 
 Excluded: Arize Phoenix (Arize-ai/phoenix) is Elastic License 2.0, which is source-available, not open source.
 
-## Proposed taxonomy changes
+## Topics
+
+Both topics and all five tags below are in `src/taxonomy.json`; `infrastructure/observability` went live with idea 1 (`metrics-logs-and-traces`).
 
 ```text
 Infrastructure
-└─ Observability            infrastructure/observability   (new)
+└─ Observability            infrastructure/observability   (live)
 AI
 └─ Generative AI
-   └─ LLM observability     ai/generative-ai/llm-observability   (new)
+   └─ LLM observability     ai/generative-ai/llm-observability   (in taxonomy, empty)
 ```
 
-New tags: `observability`, `metrics`, `logging`, `tracing`, `self-hosted`. Existing tags that apply: `compose`, `systemd`, `licensing`, `beginner`, `deep-dive`.
+Tags in `src/taxonomy.json`: `observability`, `metrics`, `logging`, `tracing`, `self-hosted` (all live), alongside `compose`, `systemd`, `licensing`, `beginner`, `deep-dive`.
 
 ## Ideas
 
@@ -63,8 +65,8 @@ New tags: `observability`, `metrics`, `logging`, `tracing`, `self-hosted`. Exist
 | 4 | Loki: logs indexed by labels, not by content | `infrastructure/observability` | [Loki docs](https://grafana.com/docs/loki/latest/) |
 | 5 | Grafana: one UI over many data sources | `infrastructure/observability` | [Grafana docs](https://grafana.com/docs/grafana/latest/) |
 | 6 | Build it: Collector, Prometheus, Alertmanager, Loki, Tempo and Grafana with Podman Compose | `infrastructure/observability`, also_in `.../podman` | Docs for 2 to 5, 16 and 17, plus a local run |
-| 7 | OpenSearch: search engine, log store, and why it forked from Elasticsearch | `infrastructure/observability` | [OpenSearch docs](https://docs.opensearch.org/), project announcement (not yet checked) |
-| 8 | OpenObserve: logs, metrics and traces in one binary | `infrastructure/observability` | [OpenObserve docs](https://openobserve.ai/docs/) (not yet checked) |
+| 7 | OpenSearch: search engine, log store, and why it forked from Elasticsearch | `infrastructure/observability` | [OpenSearch docs](https://docs.opensearch.org/latest/about/) (overview read 2026-12-07), project announcement (not yet checked) |
+| 8 | OpenObserve: logs, metrics and traces in one binary | `infrastructure/observability` | [OpenObserve docs](https://openobserve.ai/docs/) and [Architecture](https://openobserve.ai/docs/architecture/) (read 2026-12-07; OSS vs. enterprise split not yet checked) |
 | 9 | Choosing a log backend: Loki, OpenSearch or OpenObserve | `infrastructure/observability` | 4, 7, 8 |
 | 10 | Uptime Kuma: checking your services from the outside, with status pages | `infrastructure/observability`, also_in `.../podman` | [Uptime Kuma wiki](https://github.com/louislam/uptime-kuma/wiki) |
 | 11 | What's different about observing LLM apps: prompts, tokens, cost, evals | `ai/generative-ai/llm-observability` | [OTel GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/) |
@@ -75,10 +77,13 @@ New tags: `observability`, `metrics`, `logging`, `tracing`, `self-hosted`. Exist
 | 16 | Alertmanager: from a firing Prometheus rule to a page, with grouping, silences and routing | `infrastructure/observability` | [Alertmanager docs](https://prometheus.io/docs/alerting/latest/alertmanager/) |
 | 17 | Tempo: storing traces and jumping from a log line or metric to the trace | `infrastructure/observability` | [Tempo docs](https://grafana.com/docs/tempo/latest/) |
 | 18 | Measuring how your team uses Claude Code and Kiro, to lower token spend | `ai/agent-harnesses`, also_in `.../llm-observability`, `infrastructure/observability` | See below |
+| 19 | Continuous profiling: finding which function burned CPU or memory with OTel Profiles and Grafana Pyroscope | `infrastructure/observability` | [OTel Profiles](https://opentelemetry.io/docs/concepts/signals/profiles/) (read 2026-12-07), [Pyroscope docs](https://grafana.com/docs/pyroscope/latest/) (not yet checked) |
+| 20 | Long-term Prometheus metrics: Grafana Mimir, Thanos or VictoriaMetrics | `infrastructure/observability` | [Mimir](https://grafana.com/docs/mimir/latest/), [Thanos](https://thanos.io/tip/thanos/getting-started.md/), [VictoriaMetrics](https://docs.victoriametrics.com/) (not yet checked) |
+| 21 | Telemetry collection and log shipping: OTel Collector, Grafana Alloy, Fluent Bit and Vector | `infrastructure/observability` | [OTel Collector](https://opentelemetry.io/docs/collector/) (read 2026-12-07), [Alloy](https://grafana.com/docs/alloy/latest/), [Fluent Bit](https://docs.fluentbit.io/), [Vector](https://vector.dev/docs/) (not yet checked) |
 
 ## Suggested series
 
-- **Self-hosted observability:** 1 -> 2 -> 3 -> 16 -> 4 -> 17 -> 5 -> 6, then 10. Each signal gets its store (Prometheus, Loki, Tempo) before Grafana ties them together. 7, 8 and 9 sit beside it as "other log backends."
+- **Self-hosted observability:** 1 (**Done**: `metrics-logs-and-traces`) -> 2 -> 3 -> 16 -> 4 -> 17 -> 5 -> 6, then 10. Each signal gets its store (Prometheus, Loki, Tempo) before Grafana ties them together. Add the series entry to `src/taxonomy.json` once idea 2 is ready. Ideas 7, 8 and 9 sit beside it as "other log backends," and 19, 20 and 21 extend it (profiling, long-term metrics, collection agents).
 - **Observing LLM apps:** 11 -> 12 -> 13 -> 14 -> 15 -> 18. 18 is where the series pays off: it uses 15's telemetry, the stack from 6, and Opik from 13.
 
 Ideas 6 and 10 can reuse the Podman series (Compose, Quadlet) so readers deploy with tools the site already covers.
