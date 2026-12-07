@@ -1,0 +1,22 @@
+{
+  "title": "Kiro specs and the Claude Code way to plan",
+  "summary": "Claude Code has no Kiro-style spec. Its nearest workflow is plan mode, plus a SPEC.md interview, /batch, the task list and /goal. A phase-by-phase map, the two plan modes compared, and a tested run of Claude Code working through a Kiro spec folder with /goal.",
+  "category": "ai/agent-harnesses/kiro",
+  "also_in": [
+    "ai/agent-harnesses/claude-code"
+  ],
+  "tags": [
+    "llm",
+    "deep-dive"
+  ],
+  "related": [
+    "spec-driven-development-in-kiro",
+    "subagents-in-claude-code-and-kiro",
+    "securing-claude-code-with-hooks",
+    "claude-code-and-kiro-side-by-side"
+  ],
+  "sequence": 10,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-06"
+}

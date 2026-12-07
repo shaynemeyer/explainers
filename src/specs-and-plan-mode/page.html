@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kiro Specs and the Claude Code Way to Plan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites a numbered reference; our own recommendations and test results say so
+   LAYOUT: short answer, two plan modes, what each keeps, phase map, tasks, running, checking done, tested: Kiro spec in Claude Code, choosing, try it */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:20ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:19%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.feat{margin:18px 0 6px}.feat svg{width:100%;height:auto;display:block}
+.svgo{fill:light-dark(#b13a08,#ffb27a)}.svgt{fill:var(--ink)}.svgm{fill:var(--mute)}.svgl{stroke:var(--line)}.svgc{fill:var(--card)}.svgb{fill:var(--bg)}
+</style>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Kiro specs and the Claude Code way to plan</h1>
+   <p>A Kiro spec turns an idea into three files: <code>requirements.md</code> (or <code>bugfix.md</code>), <code>design.md</code> and <code>tasks.md</code>. You approve each phase before the next one starts, and then Kiro runs the tasks <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>. Claude Code has no single feature like that. The nearest built-in workflow we found is plan mode, where Claude researches and writes a plan file but doesn't edit your source until you approve <a class="ref" href="#ref-9">[9]</a>. The rest of a spec comes from smaller pieces the docs describe: a <code>SPEC.md</code> written from an interview, <code>/batch</code>, the task list and <code>/goal</code> <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-14">[14]</a>.</p>
+   <p>We tested the Claude Code side in Claude Code 2.1.337, including Claude Code working from a Kiro spec folder <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-18">[18]</a>. Kiro claims come from its docs only. This is part 9 of "Engineering the harness for your team." Part 4 of the agent harnesses series covers Kiro specs in depth.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 340" role="img" aria-label="Two columns. Left, a Kiro spec: requirements.md, design.md and tasks.md in .kiro/specs, with an approval gate between each, then Run all tasks. Right, the nearest Claude Code pieces: SPEC.md from an interview, a plan mode plan file, the plan's steps or the task list or /batch, then /goal or a review subagent.">
+    <g font-family="Inter, sans-serif" font-size="12.5">
+     <rect x="8" y="10" width="216" height="320" rx="14" fill="#e3f3fc" stroke="#10223a" stroke-width="2"/>
+     <text x="24" y="38" fill="#10223a" font-family="Outfit" font-weight="700" font-size="16">Kiro spec</text>
+     <text x="24" y="58" fill="#10223a" font-family="JetBrains Mono, monospace" font-size="11">.kiro/specs/&lt;name&gt;/</text>
+     <rect x="24" y="72" width="184" height="34" rx="8" fill="#ffffff" stroke="#10223a"/>
+     <text x="34" y="94" fill="#10223a" font-family="JetBrains Mono, monospace">requirements.md</text>
+     <text x="34" y="124" fill="#10223a" font-size="11.5">approval gate</text>
+     <rect x="24" y="134" width="184" height="34" rx="8" fill="#ffffff" stroke="#10223a"/>
+     <text x="34" y="156" fill="#10223a" font-family="JetBrains Mono, monospace">design.md</text>
+     <text x="34" y="186" fill="#10223a" font-size="11.5">approval gate</text>
+     <rect x="24" y="196" width="184" height="34" rx="8" fill="#ffffff" stroke="#10223a"/>
+     <text x="34" y="218" fill="#10223a" font-family="JetBrains Mono, monospace">tasks.md</text>
+     <rect x="24" y="252" width="184" height="34" rx="8" fill="#ff7a1a"/>
+     <text x="34" y="274" fill="#10223a" font-weight="600">Run all tasks (in waves)</text>
+     <text x="24" y="314" fill="#10223a" font-size="11.5">One feature, three files, gated</text>
+
+     <rect x="236" y="10" width="216" height="320" rx="14" fill="#10223a" stroke="#4fb3e8"/>
+     <text x="252" y="38" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="16">Claude Code pieces</text>
+     <text x="252" y="58" fill="#e6eef7" font-size="11">assembled by you</text>
+     <rect x="252" y="72" width="184" height="34" rx="8" fill="#ffffff"/>
+     <text x="262" y="94" fill="#10223a"><tspan font-family="JetBrains Mono, monospace">SPEC.md</tspan> from an interview</text>
+     <rect x="252" y="134" width="184" height="34" rx="8" fill="#ffffff"/>
+     <text x="262" y="156" fill="#10223a">Plan mode plan file</text>
+     <text x="262" y="186" fill="#e6eef7" font-size="11.5">one approval prompt</text>
+     <rect x="252" y="196" width="184" height="34" rx="8" fill="#ffffff"/>
+     <text x="262" y="218" fill="#10223a">Plan steps, task list</text>
+     <rect x="252" y="252" width="184" height="34" rx="8" fill="#ff7a1a"/>
+     <text x="262" y="274" fill="#10223a" font-weight="600"><tspan font-family="JetBrains Mono, monospace">/batch</tspan> or <tspan font-family="JetBrains Mono, monospace">/goal</tspan></text>
+     <text x="252" y="314" fill="#e6eef7" font-size="11.5">Separate features, no fixed files</text>
+    </g>
+   </svg>
+   <figcaption>Kiro files and gates from its Specs docs <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>. Claude Code pieces from plan mode <a class="ref" href="#ref-9">[9]</a>, best practices <a class="ref" href="#ref-12">[12]</a>, <code>/goal</code> <a class="ref" href="#ref-13">[13]</a> and <code>/batch</code> <a class="ref" href="#ref-14">[14]</a>. The pairing is ours.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Kiro describes specs as "structured artifacts that formalize the development process for features and bug fixes." Every spec makes three files in <code>.kiro/specs/&lt;name&gt;/</code>, and every spec follows the same three phases: requirements (or bug analysis), design, then tasks <a class="ref" href="#ref-1">[1]</a>. In a standard Feature Spec you approve each document before the next one is written. Quick Spec makes all three in one pass with no gates <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>.</p>
+ <p>The Claude Code docs we read don't describe a spec feature, and the planning feature they had beyond plan mode is gone: "Ultraplan is no longer available," and the page sends you to plan mode for local planning <a class="ref" href="#ref-11">[11]</a>. Plan mode "tells Claude to research and propose changes without making them" <a class="ref" href="#ref-9">[9]</a>. That covers Kiro's design phase and a rough task list. For requirements, the Claude Code best practices suggest asking Claude to "Interview me until you could write the spec, then write it to SPEC.md," then building from it in a fresh session <a class="ref" href="#ref-12">[12]</a>.</p>
+ <p>Kiro also has a plan mode, and it is closer to Claude Code's plan mode than to Kiro's own specs. Kiro's table puts the difference plainly: plan mode's plan "lives in conversation context," while Feature Specs are "persisted in <code>.kiro/specs/</code>" <a class="ref" href="#ref-4">[4]</a>.</p>
+ <div class="diag"><div class="bar"><b>Which feature matches which</b><button class="btn" data-copy="d0">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d0">flowchart LR
+  subgraph K["Kiro"]
+    KP["Plan mode
+(plan in the conversation)"]
+    KS["Feature or Bugfix Spec
+(three files, gated)"]
+    KQ["Quick Spec
+(three files, no gates)"]
+  end
+  subgraph C["Claude Code"]
+    CP["Plan mode
+(plan file, one approval)"]
+    CS["SPEC.md from an interview,
+then plan mode"]
+    CB["/batch
+(plan, then parallel units)"]
+  end
+  KP --- CP
+  KS --- CS
+  KQ --- CB</pre></div>
+ </div>
+ <p class="cap">Our pairing, from Kiro's Specs, Quick Spec and Plan mode pages <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a> and Claude Code's plan mode, best practices and commands pages <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-14">[14]</a>. Quick Spec and <code>/batch</code> are the loosest match: both write a plan and then move to the work without a gate per phase.</p>
+</div></section>
+
+<section class="band alt" id="two-plan-modes"><div class="wrap">
+ <h2>Two plan modes</h2>
+ <p>Both tools enter plan mode with <code>Shift+Tab</code> or <code>/plan</code> <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-9">[9]</a>. In Kiro, plan mode is a built-in agent: "Plan" sits next to "Default," "Spec," "Quick Spec" and "Bug Fix" in the agent list <a class="ref" href="#ref-8">[8]</a>. It asks structured multiple-choice questions, explores the code read-only and writes a plan with a task breakdown. Once you approve, "execution begins automatically" <a class="ref" href="#ref-4">[4]</a>. In the Kiro CLI, that automatic handoff "requires the V3 harness". In classic mode you confirm it first <a class="ref" href="#ref-4">[4]</a>.</p>
+ <p>In Claude Code, plan mode is a permission mode. Claude "reads files, runs shell commands to explore, and writes a plan, but does not edit your source." When auto mode is available, its classifier reviews planning shell commands, which is what <code>useAutoModeDuringPlan</code> controls, on by default <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-10">[10]</a>. Kiro's plan mode table lists "Command execution" and "MCP tools" as not available <a class="ref" href="#ref-4">[4]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 330" role="img" aria-label="Capability grid. Read files and search: Kiro yes, Claude Code yes. Run shell commands while planning: Kiro no, Claude Code yes, reviewed by the classifier or a prompt. Edit source: no in both. Where the plan lives: Kiro in the conversation, Claude Code in a markdown file. Edit the plan by hand: Kiro iterate in chat, Claude Code Ctrl+G opens it in your editor. After approval: Kiro hands off to the execution agent, Claude Code switches to the permission mode you pick.">
+   <g font-family="Inter" font-size="13.5">
+    <rect class="svgc svgl" x="1" y="1" width="758" height="328" rx="14" stroke-width="1.5"/>
+    <text class="svgm" x="24" y="34" font-weight="600">While planning</text>
+    <text class="svgt" x="300" y="34" font-family="Outfit" font-weight="700" font-size="15">Kiro plan mode</text>
+    <text class="svgt" x="540" y="34" font-family="Outfit" font-weight="700" font-size="15">Claude Code plan mode</text>
+    <line class="svgl" x1="20" y1="48" x2="740" y2="48" stroke-width="1.5"/>
+    <text class="svgt" x="24" y="78">Read files, search</text>
+    <circle cx="306" cy="73" r="6" fill="#4fb3e8"/><text class="svgt" x="320" y="78">Yes, plus web search</text>
+    <circle cx="546" cy="73" r="6" fill="#4fb3e8"/><text class="svgt" x="560" y="78">Yes</text>
+    <text class="svgt" x="24" y="118">Run shell commands</text>
+    <circle cx="306" cy="113" r="6" fill="none" stroke="#ff7a1a" stroke-width="2.5"/><text class="svgt" x="320" y="118">No</text>
+    <circle cx="546" cy="113" r="6" fill="#4fb3e8"/><text class="svgt" x="560" y="118">Yes, reviewed or prompted</text>
+    <text class="svgt" x="24" y="158">Edit your source</text>
+    <circle cx="306" cy="153" r="6" fill="none" stroke="#ff7a1a" stroke-width="2.5"/><text class="svgt" x="320" y="158">No</text>
+    <circle cx="546" cy="153" r="6" fill="none" stroke="#ff7a1a" stroke-width="2.5"/><text class="svgt" x="560" y="158">No, until you approve</text>
+    <text class="svgt" x="24" y="198">Where the plan lives</text>
+    <text class="svgt" x="300" y="198">The conversation</text>
+    <text class="svgt" x="540" y="198">A markdown file</text>
+    <text class="svgm" x="540" y="216" font-size="12">~/.claude/plans or plansDirectory</text>
+    <text class="svgt" x="24" y="252">Change the plan</text>
+    <text class="svgt" x="300" y="252">Iterate in chat</text>
+    <text class="svgt" x="540" y="252">Chat, or Ctrl+G to edit</text>
+    <text class="svgt" x="24" y="292">After you approve</text>
+    <text class="svgt" x="300" y="292">Hands off to execution</text>
+    <text class="svgt" x="540" y="292">Switches permission mode</text>
+    <text class="svgm" x="24" y="316" font-size="12">Filled dot: yes. Open ring: no.</text>
+   </g>
+  </svg>
+  <figcaption class="cap">From Kiro's Plan mode page <a class="ref" href="#ref-4">[4]</a> and Claude Code's plan mode section and settings reference <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-10">[10]</a>. Kiro's page does not mention a plan file or an editor shortcut, so "Iterate in chat" reflects its tip to "iterate until it matches your expectations."</figcaption>
+ </figure>
+ <h3>Approving a plan in Claude Code</h3>
+ <p>When the plan is ready, Claude Code offers three choices: <b>Yes, and use auto mode</b>, <b>Yes, manually approve edits</b>, and <b>No, keep planning</b>. Approving "exits plan mode and switches the session to the permission mode each approve option describes." With <code>showClearContextOnPlanAccept</code> on, a first option approves the plan and clears the planning context <a class="ref" href="#ref-9">[9]</a>. That option matches the best-practices advice to build from a spec in a fresh session <a class="ref" href="#ref-12">[12]</a>.</p>
+ <div class="diag"><div class="bar"><b>Claude Code plan mode, start to edit</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">flowchart LR
+  S["Shift+Tab, /plan or
+--permission-mode plan"] --> R["Read files, run
+exploring commands"]
+  R --> W["Write the plan file"]
+  W --> A{"Approval prompt"}
+  A -- "Ctrl+G" --> E["Edit the plan
+in your editor"] --> A
+  A -- "No, keep planning" --> R
+  A -- "Yes, and use auto mode" --> M1["Edit in auto mode"]
+  A -- "Yes, manually approve edits" --> M2["Edit with a prompt
+for each change"]</pre></div>
+ </div>
+ <p class="cap">From Claude Code's "Analyze before you edit with plan mode" and "Review and approve a plan" <a class="ref" href="#ref-9">[9]</a>.</p>
+</div></section>
+
+<section class="band" id="what-each-keeps"><div class="wrap">
+ <h2>What each one keeps on disk</h2>
+ <p>A Kiro spec is a folder in your repo. Kiro says specs "are designed to be version-controlled" and recommends one spec per feature rather than one for the whole codebase <a class="ref" href="#ref-7">[7]</a>. You can pull a spec into chat with <code>#spec</code>, which "automatically includes all spec files" <a class="ref" href="#ref-7">[7]</a>.</p>
+ <p>A Claude Code plan is one markdown file. By default it goes to <code>~/.claude/plans</code>, outside the repo. Set <code>plansDirectory</code>, such as <code>"./plans"</code>, to keep plans in the project. Claude Code falls back to <code>~/.claude/plans</code> if the path resolves outside the project root <a class="ref" href="#ref-10">[10]</a>. In our test, with <code>plansDirectory</code> set to <code>./plans</code>, each plan mode run wrote a new file with a generated name, <code>git status</code> showed <code>?? plans/</code>, and <code>app.py</code> was unchanged <a class="ref" href="#ref-17">[17]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 300" role="img" aria-label="Two file trees. Left, a Kiro repo: .kiro/specs with user-authentication and shopping-cart folders, each holding requirements.md, design.md and tasks.md. Right, a Claude Code repo with plansDirectory set: plans folder holding two generated plan file names, plus SPEC.md at the root if you asked for one.">
+   <g font-family="JetBrains Mono, monospace" font-size="13">
+    <rect class="svgc svgl" x="1" y="1" width="370" height="298" rx="14" stroke-width="1.5"/>
+    <text class="svgt" x="22" y="32" font-family="Outfit" font-weight="700" font-size="16">Kiro: one folder per feature</text>
+    <text class="svgt" x="22" y="66">.kiro/specs/</text>
+    <text class="svgt" x="40" y="92">user-authentication/</text>
+    <text class="svgm" x="62" y="114">requirements.md</text>
+    <text class="svgm" x="62" y="134">design.md</text>
+    <text class="svgm" x="62" y="154">tasks.md</text>
+    <text class="svgt" x="40" y="182">shopping-cart/</text>
+    <text class="svgm" x="62" y="204">requirements.md</text>
+    <text class="svgm" x="62" y="224">design.md</text>
+    <text class="svgm" x="62" y="244">tasks.md</text>
+    <text class="svgm" x="22" y="280" font-family="Inter" font-size="12.5">Fixed names, in the repo, made by Kiro</text>
+
+    <rect class="svgc svgl" x="389" y="1" width="370" height="298" rx="14" stroke-width="1.5"/>
+    <text class="svgt" x="410" y="32" font-family="Outfit" font-weight="700" font-size="16">Claude Code: one file per plan</text>
+    <text class="svgt" x="410" y="66">SPEC.md</text><text class="svgo" x="482" y="66" font-family="Inter" font-size="12">if you asked for one</text>
+    <text class="svgt" x="410" y="96">plans/</text><text class="svgo" x="470" y="96" font-family="Inter" font-size="12">only with plansDirectory</text>
+    <text class="svgm" x="428" y="120" font-size="11.5">plan-how-to-add-moonlit-</text>
+    <text class="svgm" x="440" y="138" font-size="11.5">wilkes-of-cd6fd8db-....md</text>
+    <text class="svgm" x="428" y="164" font-size="11.5">plan-how-to-add-cuddly-</text>
+    <text class="svgm" x="440" y="182" font-size="11.5">thunder-of-7e34339b-....md</text>
+    <text class="svgt" x="410" y="216">~/.claude/plans/</text><text class="svgo" x="540" y="216" font-family="Inter" font-size="12">the default</text>
+    <text class="svgm" x="410" y="280" font-family="Inter" font-size="12.5">Generated names, sections chosen by Claude</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Left: Kiro's example layout from its best practices <a class="ref" href="#ref-7">[7]</a>, trimmed to two features. Right: file names from our run, shortened <a class="ref" href="#ref-17">[17]</a>, and locations from the <code>plansDirectory</code> reference <a class="ref" href="#ref-10">[10]</a>.</figcaption>
+ </figure>
+ <p>The plan Claude Code wrote in our test had four parts: a title, <b>Context</b>, <b>Change</b> (with the code it would add) and <b>Verification</b> (the command it would run) <a class="ref" href="#ref-17">[17]</a>. That is one model run on a tiny task, not a fixed format. The docs we read don't define plan file sections.</p>
+</div></section>
+
+<section class="band alt" id="phase-map"><div class="wrap">
+ <h2>Phase by phase</h2>
+ <p>Here is each part of a Kiro spec next to the closest thing in Claude Code. Where we found nothing built in, the right side says so. Pairing them is our reading of the two sets of docs, not something either vendor claims.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 420" role="img" aria-label="Map of Kiro spec parts to Claude Code. requirements.md in EARS maps to SPEC.md from an interview prompt. Analyze Requirements has no built-in match. design.md maps to the plan mode plan. tasks.md maps to plan steps and the task list. Run all tasks in waves maps to /batch. bugfix.md maps to a prompt to write a failing test first. Property-based correctness checks have no built-in match. #spec in chat maps to @ file references.">
+   <g font-family="Inter" font-size="13.5">
+    <rect class="svgc svgl" x="1" y="1" width="758" height="418" rx="14" stroke-width="1.5"/>
+    <text class="svgt" x="24" y="34" font-family="Outfit" font-weight="700" font-size="15">Kiro spec part</text>
+    <text class="svgt" x="420" y="34" font-family="Outfit" font-weight="700" font-size="15">Nearest in Claude Code</text>
+    <g>
+     <rect x="20" y="50" width="300" height="34" rx="8" fill="#4fb3e8"/><text x="32" y="72" fill="#10223a">requirements.md (EARS)</text>
+     <line x1="324" y1="67" x2="412" y2="67" stroke="#4fb3e8" stroke-width="2.5"/>
+     <text class="svgt" x="420" y="72">SPEC.md from an interview prompt</text>
+    </g>
+    <g>
+     <rect x="20" y="94" width="300" height="34" rx="8" fill="#4fb3e8"/><text x="32" y="116" fill="#10223a">Analyze Requirements</text>
+     <line x1="324" y1="111" x2="412" y2="111" stroke="#ff7a1a" stroke-width="2.5" stroke-dasharray="5 5"/>
+     <text class="svgo" x="420" y="116">Nothing built in</text>
+    </g>
+    <g>
+     <rect x="20" y="138" width="300" height="34" rx="8" fill="#4fb3e8"/><text x="32" y="160" fill="#10223a">design.md</text>
+     <line x1="324" y1="155" x2="412" y2="155" stroke="#4fb3e8" stroke-width="2.5"/>
+     <text class="svgt" x="420" y="160">Plan mode plan file</text>
+    </g>
+    <g>
+     <rect x="20" y="182" width="300" height="34" rx="8" fill="#4fb3e8"/><text x="32" y="204" fill="#10223a">tasks.md with live status</text>
+     <line x1="324" y1="199" x2="412" y2="199" stroke="#4fb3e8" stroke-width="2.5"/>
+     <text class="svgt" x="420" y="204">Plan steps; task list (opt-in on</text>
+     <text class="svgt" x="420" y="222">newer models)</text>
+    </g>
+    <g>
+     <rect x="20" y="236" width="300" height="34" rx="8" fill="#4fb3e8"/><text x="32" y="258" fill="#10223a">Run all tasks, in waves</text>
+     <line x1="324" y1="253" x2="412" y2="253" stroke="#4fb3e8" stroke-width="2.5"/>
+     <text class="svgt" x="420" y="258">/batch: 5 to 30 units in worktrees</text>
+    </g>
+    <g>
+     <rect x="20" y="280" width="300" height="34" rx="8" fill="#4fb3e8"/><text x="32" y="302" fill="#10223a">bugfix.md (current, expected, unchanged)</text>
+     <line x1="324" y1="297" x2="412" y2="297" stroke="#4fb3e8" stroke-width="2.5"/>
+     <text class="svgt" x="420" y="302">"write a failing test" prompt</text>
+    </g>
+    <g>
+     <rect x="20" y="324" width="300" height="34" rx="8" fill="#4fb3e8"/><text x="32" y="346" fill="#10223a">Property-based correctness</text>
+     <line x1="324" y1="341" x2="412" y2="341" stroke="#ff7a1a" stroke-width="2.5" stroke-dasharray="5 5"/>
+     <text class="svgo" x="420" y="346">Nothing built in</text>
+    </g>
+    <g>
+     <rect x="20" y="368" width="300" height="34" rx="8" fill="#4fb3e8"/><text x="32" y="390" fill="#10223a">#spec in chat</text>
+     <line x1="324" y1="385" x2="412" y2="385" stroke="#4fb3e8" stroke-width="2.5"/>
+     <text class="svgt" x="420" y="390">@SPEC.md file reference</text>
+    </g>
+   </g>
+  </svg>
+  <figcaption class="cap">Solid line: a documented feature or documented prompt pattern. Dashed line: nothing in the Claude Code docs we read. Sources are in the table below.</figcaption>
+ </figure>
+ <table class="cmp">
+  <thead><tr><th>Kiro</th><th>What Kiro does</th><th>Claude Code</th></tr></thead>
+  <tbody>
+   <tr><td>Requirements</td><td data-h="Kiro">User stories and acceptance criteria in EARS notation in <code>requirements.md</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a>.</td><td data-h="Claude Code">Ask Claude to "Interview me until you could write the spec, then write it to SPEC.md." Claude asks multiple-choice questions "until the answers add up to a spec" <a class="ref" href="#ref-12">[12]</a>. No set notation.</td></tr>
+   <tr><td>Analyze Requirements</td><td data-h="Kiro">Looks across all requirements for "logical inconsistencies, ambiguities, and gaps." It takes "minutes, not seconds." Feature specs only, in the IDE and CLI <a class="ref" href="#ref-5">[5]</a>.</td><td data-h="Claude Code">We found no built-in equivalent. You can ask a subagent to review <code>SPEC.md</code> for gaps. That is our suggestion, not a documented feature.</td></tr>
+   <tr><td>Design</td><td data-h="Kiro"><code>design.md</code>: architecture, sequence diagrams, error handling and testing strategy <a class="ref" href="#ref-1">[1]</a>.</td><td data-h="Claude Code">The plan mode plan <a class="ref" href="#ref-9">[9]</a>. Its contents are up to Claude and your prompt.</td></tr>
+   <tr><td>Tasks</td><td data-h="Kiro"><code>tasks.md</code> with "Real-time status updates as you implement" <a class="ref" href="#ref-1">[1]</a>.</td><td data-h="Claude Code">Steps inside the plan file, and the session task list where the model has the task tools <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-16">[16]</a>.</td></tr>
+   <tr><td>Run all tasks</td><td data-h="Kiro">Builds a dependency graph and runs independent tasks "in waves" <a class="ref" href="#ref-1">[1]</a>.</td><td data-h="Claude Code"><code>/batch</code> splits a change into "5 to 30 independent units" and runs each in its own worktree <a class="ref" href="#ref-14">[14]</a>.</td></tr>
+   <tr><td>Bugfix</td><td data-h="Kiro"><code>bugfix.md</code> records current, expected and unchanged behavior <a class="ref" href="#ref-1">[1]</a>.</td><td data-h="Claude Code">The best-practices prompt names the symptom and asks Claude to "write a failing test that reproduces it, then fix it" <a class="ref" href="#ref-12">[12]</a>.</td></tr>
+   <tr><td>Correctness</td><td data-h="Kiro">Extracts properties from EARS requirements and generates property-based tests. IDE only <a class="ref" href="#ref-6">[6]</a>.</td><td data-h="Claude Code">We found no built-in equivalent.</td></tr>
+   <tr><td>Reference in chat</td><td data-h="Kiro"><code>#spec</code> adds all three files <a class="ref" href="#ref-7">[7]</a>.</td><td data-h="Claude Code">Type <code>@</code> and a path to include a file <a class="ref" href="#ref-12">[12]</a>.</td></tr>
+  </tbody>
+ </table>
+</div></section>
+
+<section class="band" id="tracking-tasks"><div class="wrap">
+ <h2>Tracking tasks</h2>
+ <p>Kiro's <code>tasks.md</code> lives in the repo, and Kiro marks each task in progress or completed as it runs <a class="ref" href="#ref-1">[1]</a>. If someone finished a task elsewhere, <b>Sync Files</b> or asking "Check which tasks are already complete" marks it done <a class="ref" href="#ref-7">[7]</a>.</p>
+ <p>Claude Code's task list is "Claude's to-do checklist." <code>Ctrl+T</code> shows up to five tasks, the list survives compaction, and <code>CLAUDE_CODE_TASK_LIST_ID</code> shares one list across sessions through a named folder in <code>~/.claude/tasks/</code> <a class="ref" href="#ref-15">[15]</a>. The task tools are on by default "only on Opus 4.7, Sonnet 4.6, Haiku 4.5, and earlier models." On newer models, "Claude keeps track of multi-step work without a written checklist," unless you opt in, for example with <code>CLAUDE_CODE_ENABLE_TODO_TOOLS=1</code> <a class="ref" href="#ref-16">[16]</a>. We saw both cases: a <code>claude-haiku-5-5</code> session listed no <code>TaskCreate</code> tool until we set that variable <a class="ref" href="#ref-18">[18]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 270" role="img" aria-label="Two panels. Left, Kiro tasks.md in the repo: task 1 done, task 2 in progress, task 3 not started, each with a Requirements link. Right, the Claude Code task list: the session task checklist, shown with Ctrl+T up to five at a time, survives compaction, shared through CLAUDE_CODE_TASK_LIST_ID, and off by default on newer models.">
+   <g font-family="Inter" font-size="13.5">
+    <rect class="svgc svgl" x="1" y="1" width="370" height="268" rx="14" stroke-width="1.5"/>
+    <text class="svgt" x="22" y="32" font-family="Outfit" font-weight="700" font-size="16">Kiro: tasks.md in the repo</text>
+    <g font-family="JetBrains Mono, monospace" font-size="12.5">
+     <text class="svgt" x="22" y="70">- [x] 1. Add greet to app.py</text>
+     <text class="svgm" x="56" y="90">_Requirements: 1.1_</text>
+     <text class="svgt" x="22" y="122">- [ ] 2. Reject empty names</text>
+     <text class="svgo" x="56" y="142" font-family="Inter" font-size="12">shown in progress while it runs</text>
+     <text class="svgt" x="22" y="174">- [ ] 3. Add unit tests</text>
+     <text class="svgm" x="56" y="194">_Requirements: 1.1, 1.2_</text>
+    </g>
+    <text class="svgm" x="22" y="244" font-size="12.5">Committed with the code. Sync Files fixes drift.</text>
+
+    <rect class="svgc svgl" x="389" y="1" width="370" height="268" rx="14" stroke-width="1.5"/>
+    <text class="svgt" x="410" y="32" font-family="Outfit" font-weight="700" font-size="16">Claude Code: the task list</text>
+    <text class="svgt" x="410" y="70">"the session task checklist"</text>
+    <text class="svgt" x="410" y="100">Ctrl+T shows up to five tasks</text>
+    <text class="svgt" x="410" y="130">Survives compaction</text>
+    <text class="svgt" x="410" y="160">Shared via CLAUDE_CODE_TASK_LIST_ID</text>
+    <text class="svgo" x="410" y="196" font-weight="600">Off by default on newer models</text>
+    <text class="svgm" x="410" y="216" font-size="12.5">Opt in: CLAUDE_CODE_ENABLE_TODO_TOOLS=1</text>
+    <text class="svgm" x="410" y="244" font-size="12.5">Or keep a checklist in a file you commit.</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Left: the <code>tasks.md</code> from our test, with task lines in the format we wrote by hand <a class="ref" href="#ref-18">[18]</a>, and Kiro's status and Sync Files behavior <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-7">[7]</a>. Right: Claude Code's task list, the <code>TodoWrite</code> entry's wording and task tool availability <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-16">[16]</a>. The last line on the right is our suggestion.</figcaption>
+ </figure>
+</div></section>
+
+<section class="band alt" id="running-the-work"><div class="wrap">
+ <h2>Running the work</h2>
+ <p>Kiro runs a whole spec with <b>Run all Tasks</b> in the IDE or <code>/spec run &lt;name&gt;</code> in the CLI. It finds which tasks depend on which and groups the rest into waves: "Waves execute sequentially; tasks within a wave execute concurrently" <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-7">[7]</a>.</p>
+ <p>Claude Code's nearest built-in is <code>/batch</code>. It "Researches the codebase, decomposes the work into 5 to 30 independent units, and presents a plan." Once you approve, it starts one background subagent per unit, each in its own worktree. Each one "implements its unit, runs tests, and opens a PR or reports what happened." It needs a git repository or a <code>WorktreeCreate</code> hook <a class="ref" href="#ref-14">[14]</a>. The units are independent, so <code>/batch</code> has no waves. It suits one wide mechanical change, like the docs' example <code>/batch migrate src/ from JavaScript to TypeScript</code>, more than a feature whose tasks build on each other <a class="ref" href="#ref-14">[14]</a>.</p>
+ <div class="diag"><div class="bar"><b>Kiro waves and /batch units</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d2">flowchart LR
+  subgraph K["Kiro: Run all Tasks"]
+    direction LR
+    T1["Task 1"] --> T3["Task 3"]
+    T2["Task 2"] --> T3
+    T3 --> T4["Task 4"]
+  end
+  subgraph B["Claude Code: /batch"]
+    direction LR
+    P["Research and plan
+5 to 30 units"] --> OK{"You approve"}
+    OK --> U1["Unit 1 in a worktree"]
+    OK --> U2["Unit 2 in a worktree"]
+    OK --> U3["Unit N in a worktree"]
+    U1 --> R1["Tests, then PR"]
+    U2 --> R2["Tests, then PR"]
+    U3 --> R3["Tests, then PR"]
+  end</pre></div>
+ </div>
+ <p class="cap">Kiro box: tasks 1 and 2 form wave 1, task 3 wave 2 and task 4 wave 3, following Kiro's wave rule <a class="ref" href="#ref-1">[1]</a>. <code>/batch</code> box: <code>/batch</code> as described in Claude Code's commands reference <a class="ref" href="#ref-14">[14]</a>. We did not run <code>/batch</code>.</p>
+ <p>For dependent tasks in Claude Code, the simplest route is the one we tested: one session working through the checklist in order, with a check to tell it when it's done.</p>
+</div></section>
+
+<section class="band" id="checking-done"><div class="wrap">
+ <h2>Checking that it's done</h2>
+ <p>Kiro checks the code against the spec with property-based tests. It takes properties from EARS requirements and generates "hundreds or thousands of random test cases" <a class="ref" href="#ref-6">[6]</a>. Kiro calls this "evidence of correctness, not a proof" <a class="ref" href="#ref-6">[6]</a>.</p>
+ <p>Claude Code's docs give three ways to set a finish line. <code>/goal</code> sets a condition, and "After each turn, a model checks whether the condition holds." If it isn't met, Claude takes another turn <a class="ref" href="#ref-13">[13]</a>. A <code>Stop</code> hook does the same with your own script, and is "enforced by Claude Code (the harness)" <a class="ref" href="#ref-12">[12]</a>. A review subagent can check a diff "against SPEC.md, check every requirement is implemented and the listed edge cases have tests" <a class="ref" href="#ref-12">[12]</a>.</p>
+ <div class="callout"><b>The <code>/goal</code> evaluator only reads.</b> "It doesn't run commands or read files independently, so write the condition as something Claude's own output can demonstrate" <a class="ref" href="#ref-13">[13]</a>. Name the test command in the condition so its result ends up in the transcript.</div>
+ <div class="diag"><div class="bar"><b>How /goal decides</b><button class="btn" data-copy="d3">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d3">flowchart LR
+  G["/goal condition"] --> T["Claude takes a turn"]
+  T --> E{"Small fast model
+reads the transcript"}
+  E -- "Not yet met" --> T
+  E -- "Met" --> D["Goal cleared,
+achieved entry"]
+  E -- "Impossible" --> F["Goal cleared,
+failed entry"]</pre></div>
+ </div>
+ <p class="cap">From "How evaluation works" in the <code>/goal</code> docs <a class="ref" href="#ref-13">[13]</a>. The docs add that <code>/goal</code> is "a wrapper around a session-scoped prompt-based Stop hook" and that "Evaluation tokens are billed in addition to main-turn spend."</p>
+</div></section>
+
+<section class="band alt" id="tested"><div class="wrap">
+ <h2>Tested: a Kiro spec in Claude Code</h2>
+ <p>Because a spec is plain markdown in the repo, Claude Code can work from one. We wrote a small <code>.kiro/specs/greet/</code> folder by hand: two EARS acceptance criteria, a one-line design and three tasks. Then we ran Claude Code 2.1.337 with <code>claude-haiku-5-5</code> on it <a class="ref" href="#ref-18">[18]</a>. We did not use Kiro to create or read it.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 300" role="img" aria-label="Timeline of three runs. Run 1, plan mode with plansDirectory: wrote a plan file, edited no source, could not exit plan mode in print mode. Run 2, implement task 1 only: added greet and ticked task 1 in tasks.md, 7 turns. Run 3, /goal for tasks 2 and 3 with the unittest command: added the empty-name check and test_app.py, ticked tasks 2 and 3, evaluator verdict met, tests ran 2 OK, 14 turns.">
+   <g font-family="Inter" font-size="13.5">
+    <rect class="svgc svgl" x="1" y="1" width="758" height="298" rx="14" stroke-width="1.5"/>
+    <line x1="40" y1="60" x2="720" y2="60" stroke="#4fb3e8" stroke-width="3"/>
+    <circle cx="120" cy="60" r="11" fill="#4fb3e8"/><text x="115" y="65" fill="#10223a" font-weight="700">1</text>
+    <circle cx="380" cy="60" r="11" fill="#4fb3e8"/><text x="375" y="65" fill="#10223a" font-weight="700">2</text>
+    <circle cx="640" cy="60" r="11" fill="#ff7a1a"/><text x="635" y="65" fill="#10223a" font-weight="700">3</text>
+    <text class="svgt" x="30" y="102" font-family="Outfit" font-weight="700" font-size="15">Plan mode</text>
+    <text class="svgt" x="30" y="128">Wrote plans/&lt;name&gt;.md</text>
+    <text class="svgt" x="30" y="150">No source edits</text>
+    <text class="svgm" x="30" y="172" font-size="12.5">With -p, Claude said</text>
+    <text class="svgm" x="30" y="190" font-size="12.5">ExitPlanMode wasn't</text>
+    <text class="svgm" x="30" y="208" font-size="12.5">available, so it stopped</text>
+    <text class="svgt" x="290" y="102" font-family="Outfit" font-weight="700" font-size="15">"Implement only task 1"</text>
+    <text class="svgt" x="290" y="128">Added greet() to app.py</text>
+    <text class="svgt" x="290" y="150">Ticked [x] 1. in tasks.md</text>
+    <text class="svgt" x="290" y="172">Left tasks 2 and 3 alone</text>
+    <text class="svgm" x="290" y="194" font-size="12.5">7 turns</text>
+    <text class="svgt" x="550" y="102" font-family="Outfit" font-weight="700" font-size="15">/goal tasks 2 and 3</text>
+    <text class="svgt" x="550" y="128">Empty name raises</text>
+    <text class="svgt" x="550" y="150">Wrote test_app.py</text>
+    <text class="svgt" x="550" y="172">Ticked [x] 2. and 3.</text>
+    <text class="svgt" x="550" y="194">Verdict: met</text>
+    <text class="svgm" x="550" y="216" font-size="12.5">Ran 2 tests, OK; 14 turns</text>
+    <text class="svgm" x="30" y="270" font-size="12.5">Our runs, 6 December 2026, Claude Code 2.1.337, claude-haiku-5-5, in throwaway git repositories.</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Details, prompts and what we didn't check are in reference <a class="ref" href="#ref-17">[17]</a> (run 1) and <a class="ref" href="#ref-18">[18]</a> (runs 2 and 3).</figcaption>
+ </figure>
+ <p>Three things stood out.</p>
+ <ul>
+  <li><b>Plan mode doesn't finish in print mode.</b> With <code>claude -p</code>, Claude wrote the plan and then said the plan-approval tool, <code>ExitPlanMode</code>, "isn't available in this session," so it couldn't leave plan mode. The init message's tool list didn't include it either <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-18">[18]</a>. The approval prompt is an interactive step.</li>
+  <li><b>Claude Code kept the spec's task format.</b> Asked to mark task 1 done, it changed <code>- [ ] 1.</code> to <code>- [x] 1.</code> and touched nothing else in <code>tasks.md</code>. In the <code>/goal</code> run, it labeled each test with the requirement it covers, such as <code># Requirement 1.2</code> <a class="ref" href="#ref-18">[18]</a>. That was one small run, not a promise that it always will.</li>
+  <li><b>The evaluator's reason is in the transcript.</b> The session file had a <code>goal_status</code> entry with <code>"met": true</code> and a reason that quoted the test run: "Ran 2 tests in 0.0..." <a class="ref" href="#ref-18">[18]</a>. The <code>stream-json</code> output we captured did not include it.</li>
+ </ul>
+ <p>What this doesn't show: whether Kiro would accept the hand-written spec, sync its tasks or display their status. That needs a Kiro run. <b>Unverified.</b></p>
+</div></section>
+
+<section class="band" id="choosing"><div class="wrap">
+ <h2>Which to reach for</h2>
+ <p>Kiro's own advice for sizing the work: plan mode for "tasks that need 15–60 minutes of implementation," Feature Specs for "High complexity, team collaboration, audit trail," and skipping planning for "quick, well-understood changes" <a class="ref" href="#ref-4">[4]</a>. We think the same split works in Claude Code. The flowchart below is our mapping of that advice, not something either vendor publishes.</p>
+ <div class="diag"><div class="bar"><b>Choosing a planning workflow</b><button class="btn" data-copy="d4">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d4">flowchart TD
+  Q1{"Quick, well
+understood change?"} -- Yes --> A0["Just ask, in either tool"]
+  Q1 -- No --> Q2{"Needs a record others
+review or audit?"}
+  Q2 -- No --> A1["Plan mode
+(Kiro or Claude Code)"]
+  Q2 -- Yes --> Q3{"Which tool?"}
+  Q3 -- Kiro --> A2["Feature or Bugfix Spec,
+Quick Spec if well understood"]
+  Q3 -- "Claude Code" --> A3["SPEC.md from an interview,
+plan mode with plansDirectory,
+then /goal or a review subagent"]</pre></div>
+ </div>
+ <p class="cap">Sizing from Kiro's Plan mode page <a class="ref" href="#ref-4">[4]</a> and Quick Spec guidance <a class="ref" href="#ref-3">[3]</a>; the Claude Code branch combines best practices <a class="ref" href="#ref-12">[12]</a>, plan mode <a class="ref" href="#ref-9">[9]</a>, <code>plansDirectory</code> <a class="ref" href="#ref-10">[10]</a> and <code>/goal</code> <a class="ref" href="#ref-13">[13]</a>. The flow is our recommendation.</p>
+ <div class="two">
+  <div class="card"><span class="tag">Kiro does more for you</span><h3>Fixed files and gates</h3><p>Same three files every time, approval between phases, a requirements analysis pass, dependency waves and property-based tests <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-6">[6]</a>.</p></div>
+  <div class="card"><span class="tag">Claude Code leaves it to you</span><h3>Pieces you assemble</h3><p>You choose the files, the format and the check. Plan mode, <code>/goal</code>, <code>Stop</code> hooks and <code>/batch</code> are separate features you combine <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-14">[14]</a>.</p></div>
+ </div>
+</div></section>
+
+<section class="band alt" id="try-it"><div class="wrap">
+ <h2>Try it yourself</h2>
+ <p>Keep plans in the repo, then plan a change in Claude Code:</p>
+ <div class="sh"><pre>mkdir -p .claude
+cat &gt; .claude/settings.json &lt;&lt;'EOF'
+{ "plansDirectory": "./plans" }
+EOF
+claude --permission-mode plan</pre><button>Copy</button></div>
+ <p>Ask for a change, press <code>Ctrl+G</code> at the approval prompt to edit the plan, then choose an approve option <a class="ref" href="#ref-9">[9]</a>. The plan file is in <code>plans/</code>. To work through a Kiro spec's tasks with a finish line, name the tasks and the test command in the goal:</p>
+ <div class="sh"><pre>claude -p '/goal tasks 2 and 3 in .kiro/specs/greet/tasks.md are implemented and marked [x], and `uv run --no-project python -m unittest test_app -v` passes' \
+  --permission-mode acceptEdits --allowedTools 'Bash(uv run *)'</pre><button>Copy</button></div>
+ <p>In Kiro, run <code>/plan</code> for plan mode or <code>/spec new &lt;name&gt;</code> for a spec in the CLI, or click <b>+</b> under Specs in the IDE <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-4">[4]</a>.</p>
+</div></section>
+
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://kiro.dev/docs/specs/">Kiro specs</a><span>The three files, the three phases, waves and the spec types.</span></li>
+  <li><a href="https://kiro.dev/docs/specs/plan/">Kiro plan mode</a><span>Read-only planning, the handoff and how it differs from specs.</span></li>
+  <li><a href="https://code.claude.com/docs/en/permission-modes">Claude Code plan mode</a><span>What plan mode blocks, the approval options and Ctrl+G.</span></li>
+  <li><a href="https://code.claude.com/docs/en/best-practices">Claude Code best practices</a><span>Interview into SPEC.md, review against your spec and give Claude a check.</span></li>
+  <li><a href="https://code.claude.com/docs/en/goal">Keep Claude working toward a goal</a><span>How <code>/goal</code> evaluates, retries and clears.</span></li>
+  <li><a href="../spec-driven-development-in-kiro/">Spec-driven development in Kiro</a><span>Part 4 of the agent harnesses series: EARS, workflows and running tasks in depth.</span></li>
+  <li><a href="../subagents-in-claude-code-and-kiro/">Subagents in Claude Code and Kiro</a><span>Part 5: the subagents a review step or <code>/batch</code> uses.</span></li>
+  <li><a href="../securing-claude-code-with-hooks/">Securing Claude Code with hooks</a><span>Part 6: Stop hooks and the rest of the hook events.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Kiro, "Specs": What are specs?; Core Structure; Three-Phase Workflow; Task Execution (IDE and CLI tabs); Running tasks in parallel; Types of Specs; Getting Started (IDE and CLI tabs). Read 6 December 2026. https://kiro.dev/docs/specs/</li>
+  <li id="ref-2">Kiro, "Feature Specs": Workflow Variants (Requirements-First, Design-First, with approval loops). Read 6 December 2026. https://kiro.dev/docs/specs/feature-specs/</li>
+  <li id="ref-3">Kiro, "Quick Spec": When to use Quick Spec; How it works; Artifacts; FAQ. Read 6 December 2026. https://kiro.dev/docs/specs/quick-spec/</li>
+  <li id="ref-4">Kiro, "Plan mode": When to use Plan mode; How to invoke (IDE and CLI); Workflow (Handoff to execution, V3 harness note); Read-only access; Plan mode vs Specs; Tips. Read 6 December 2026. https://kiro.dev/docs/specs/plan/</li>
+  <li id="ref-5">Kiro, "Analyze Requirements": What it catches; How to invoke it; What to expect; When to use it. Read 6 December 2026. https://kiro.dev/docs/specs/analyze-requirements/</li>
+  <li id="ref-6">Kiro, "Correctness with Property-based tests": capability table; Concepts; Strengths and limitations; Property-based testing w. Specs. Read 6 December 2026. https://kiro.dev/docs/specs/correctness/</li>
+  <li id="ref-7">Kiro, "Best practices" (Specs): How do I share specs with my team?; Can I execute all the tasks in my spec in a single shot?; What if some tasks are already implemented?; How do I reference a spec in chat?; How many specs can I have in a single repo?. Read 6 December 2026. https://kiro.dev/docs/specs/best-practices/</li>
+  <li id="ref-8">Kiro, "Built-in agents": agent table; Spec agents; Plan agent. Read 6 December 2026. https://kiro.dev/docs/custom-agents/built-in/</li>
+  <li id="ref-9">Anthropic, Claude Code "Permission modes": Analyze before you edit with plan mode; Review and approve a plan; Set plan mode as the default. Read 6 December 2026. https://code.claude.com/docs/en/permission-modes</li>
+  <li id="ref-10">Anthropic, Claude Code "Settings reference": <code>plansDirectory</code>; <code>showClearContextOnPlanAccept</code>; <code>useAutoModeDuringPlan</code>. Read 6 December 2026. https://code.claude.com/docs/en/settings-reference</li>
+  <li id="ref-11">Anthropic, Claude Code "Ultraplan is no longer available". Read 6 December 2026. https://code.claude.com/docs/en/ultraplan</li>
+  <li id="ref-12">Anthropic, "Best practices for Claude Code": Write a specific prompt; Brainstorm with Claude first; Give Claude a check to run; Review against your spec; Enforce the check with a Stop hook. Read 6 December 2026. https://code.claude.com/docs/en/best-practices</li>
+  <li id="ref-13">Anthropic, Claude Code "Keep Claude working toward a goal": Compare ways to keep a session running; Set a goal; Write an effective condition; Run non-interactively; How evaluation works; Evaluation model and cost. Read 6 December 2026. https://code.claude.com/docs/en/goal</li>
+  <li id="ref-14">Anthropic, Claude Code "Commands": <code>/batch</code> entry and the "Run work in parallel" overview. Read 6 December 2026. https://code.claude.com/docs/en/commands</li>
+  <li id="ref-15">Anthropic, Claude Code "Interactive mode": Task list. Read 6 December 2026. https://code.claude.com/docs/en/interactive-mode</li>
+  <li id="ref-16">Anthropic, Claude Code "Tools reference": tool table (<code>TaskCreate</code>, <code>TodoWrite</code>); Task tool availability. Read 6 December 2026. https://code.claude.com/docs/en/tools-reference</li>
+  <li id="ref-17">What we checked: plan mode. Run on 6 December 2026 on an Apple Silicon Mac (macOS) with Claude Code 2.1.337, model <code>claude-haiku-5-5</code> (<code>--model haiku</code>), in a fresh git repository holding a two-line <code>app.py</code> and <code>.claude/settings.json</code> with <code>{"plansDirectory": "./plans"}</code>. Command: <code>claude -p "Plan how to add a greet(name) function ... Then implement it." --permission-mode plan --setting-sources project --strict-mcp-config --output-format json</code> with <code>CLAUDE_CODE_DISABLE_AUTO_MEMORY=1</code>, run twice with different functions. Each run wrote one new file in <code>plans/</code> (for example <code>plan-how-to-add-moonlit-wilkes-of-cd6fd8db-....md</code>, 15 lines with Context, Change and Verification headings); <code>git status --short</code> showed only <code>?? plans/</code>; <code>~/.claude/plans</code> held no files before or after. Both results said <code>ExitPlanMode</code> was not available and nothing was implemented; <code>permission_denials</code> was empty. Not checked: the interactive approval prompt, <code>Ctrl+G</code>, <code>showClearContextOnPlanAccept</code>, the auto mode classifier during planning, other models, Windows and Linux.</li>
+  <li id="ref-18">What we checked: Claude Code on a Kiro spec folder, <code>/goal</code> and task tools. Same machine, version and model as [17]. A fresh git repository held <code>app.py</code> and a hand-written <code>.kiro/specs/greet/</code> with <code>requirements.md</code> (two EARS criteria: return "Hello, &lt;name&gt;!"; raise <code>ValueError</code> for an empty string), <code>design.md</code> and <code>tasks.md</code> (three <code>- [ ]</code> tasks with <code>_Requirements:</code> lines). (a) <code>claude -p "Implement only task 1 from .kiro/specs/greet/tasks.md ... Then mark task 1 as done in tasks.md. Do not start other tasks." --permission-mode acceptEdits</code>: <code>git diff</code> showed <code>greet</code> added and only <code>- [ ] 1.</code> changed to <code>- [x] 1.</code>; 7 turns. (b) <code>claude -p '/goal tasks 2 and 3 ... are implemented and marked [x], and `uv run --no-project python -m unittest test_app -v` passes' --permission-mode acceptEdits --allowedTools 'Bash(uv run *)' --output-format stream-json --verbose</code>: <code>app.py</code> gained the empty-name check, <code>test_app.py</code> had two tests commented <code># Requirement 1.1</code> and <code># Requirement 1.2</code>, all three tasks were <code>[x]</code>, and our own rerun of the test command printed <code>Ran 2 tests</code> and <code>OK</code>; 14 turns. The session transcript in <code>~/.claude/projects/</code> held a <code>goal_status</code> attachment with <code>"met": true</code> and a reason beginning "The transcript shows task 2 and task 3 in tasks.md changed"; the stream-json output had no goal verdict line. (c) The <code>system</code> init message listed <code>Task</code> and <code>TaskStop</code> but no <code>TaskCreate</code>, <code>TaskUpdate</code>, <code>TodoWrite</code> or <code>ExitPlanMode</code>; with <code>CLAUDE_CODE_ENABLE_TODO_TOOLS=1</code> it also listed <code>TaskCreate</code>, <code>TaskGet</code>, <code>TaskList</code> and <code>TaskUpdate</code>. Not checked: <code>/batch</code>, Stop hooks, the interactive task list, other models, and anything in Kiro, which is not installed on this machine.</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://kiro.dev/docs/specs/">Kiro specs</a> · <a href="https://kiro.dev/docs/specs/plan/">Kiro plan mode</a> · <a href="https://code.claude.com/docs/en/permission-modes">Claude Code plan mode</a> · <a href="https://code.claude.com/docs/en/goal">Claude Code /goal</a> · our own tests in Claude Code 2.1.337 · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>

@@ -211,7 +211,8 @@
         "subagents-in-claude-code-and-kiro",
         "securing-claude-code-with-hooks",
         "securing-kiro-with-hooks",
-        "packaging-plugins-and-powers"
+        "packaging-plugins-and-powers",
+        "specs-and-plan-mode"
       ]
     }
   },
