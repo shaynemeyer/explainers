@@ -1,6 +1,6 @@
 # Observability explainer ideas
 
-Backlog for open source, self-hostable observability tools. Nothing here is written yet. Licenses were read from each repo with `gh api repos/<repo>` on 2026-12-06.
+Backlog for open source, self-hostable observability tools. Ideas marked **Done** are published; the rest are not written yet. Licenses were read from each repo with `gh api repos/<repo>` on 2026-12-06.
 
 ## Projects and licenses
 
@@ -57,7 +57,7 @@ New tags: `observability`, `metrics`, `logging`, `tracing`, `self-hosted`. Exist
 
 | # | Explainer | Home | Main sources |
 | --- | --- | --- | --- |
-| 1 | Metrics, logs and traces: what each signal is and which tool stores which | `infrastructure/observability` | [OTel: Signals](https://opentelemetry.io/docs/concepts/signals/) |
+| 1 | **Done** (`metrics-logs-and-traces`, unlocks `infrastructure/observability`). Metrics, logs and traces: what each signal is and which tool stores which (9 visuals: 5 SVGs + 4 Mermaid). Docs and GitHub API license check only | `infrastructure/observability` | [OTel: Signals](https://opentelemetry.io/docs/concepts/signals/), [W3C Trace Context](https://www.w3.org/TR/trace-context/), [Prometheus](https://prometheus.io/docs/concepts/data_model/), [Loki](https://grafana.com/docs/loki/latest/get-started/overview/), [Tempo](https://grafana.com/docs/tempo/latest/), [OpenSearch](https://docs.opensearch.org/latest/about/), [OpenObserve](https://openobserve.ai/docs/architecture/), [Uptime Kuma](https://github.com/louislam/uptime-kuma) (all read 2026-12-07) |
 | 2 | OpenTelemetry explained: SDKs, OTLP and the Collector | `infrastructure/observability` | [OTel docs](https://opentelemetry.io/docs/), [Collector](https://opentelemetry.io/docs/collector/) |
 | 3 | Prometheus: the pull model, scraping, PromQL and alerting rules | `infrastructure/observability` | [Prometheus docs](https://prometheus.io/docs/) |
 | 4 | Loki: logs indexed by labels, not by content | `infrastructure/observability` | [Loki docs](https://grafana.com/docs/loki/latest/) |

@@ -1,0 +1,19 @@
+{
+  "title": "Metrics, logs and traces: what each signal is and which tool stores which",
+  "summary": "Observability starts with three signals—metrics, logs and traces—each shaped for a different debugging question and storage pattern. How one failing request produces all three, how trace IDs and exemplars tie them together, and which open-source self-hosted tool stores each one.",
+  "category": "infrastructure/observability",
+  "also_in": [],
+  "tags": [
+    "observability",
+    "metrics",
+    "logging",
+    "tracing",
+    "self-hosted",
+    "beginner"
+  ],
+  "related": [],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Gemini 4 Neon",
+  "date": "2026-12-07"
+}
