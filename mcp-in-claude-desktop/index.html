@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCP in Claude Desktop: Local Servers, Extensions, Connectors and Approvals</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites a numbered reference, our own log lines shown
+   LAYOUT: short answer, config file, extensions, connectors, approvals, admin controls, troubleshooting, try it */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(34px,4.6vw,52px);max-width:20ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:10px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:14px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;font:13.5px/1.5 "JetBrains Mono",monospace;white-space:pre;overflow-x:auto;color:var(--ink)}
+.alt .out{background:var(--bg)}
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:20%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:18px}
+.feat{margin:18px 0 6px}.feat svg{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/ai/">AI</a><i aria-hidden="true">›</i><a href="../topics/ai/generative-ai/">Generative AI</a><i aria-hidden="true">›</i><a href="../topics/ai/generative-ai/agents/">Agents</a><i aria-hidden="true">›</i><span aria-current="page">MCP in Claude Desktop: local servers, extensions, connectors and approvals</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">MCP in Claude Desktop: local servers, extensions, connectors and approvals</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#config-file">Local servers in claude_desktop_config.json</a></li><li><a href="#extensions">Desktop extensions: .mcpb bundles</a></li><li><a href="#connectors">Connectors: remote servers, called from the cloud</a></li><li><a href="#approvals">Approvals: who says yes before a tool runs</a></li><li><a href="#admin">What admins can turn off</a></li><li><a href="#troubleshooting">When a server doesn&#x27;t show up</a></li><li><a href="#try-it">Try it yourself</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>MCP in Claude Desktop: local servers, extensions, connectors and approvals</h1>
+   <p>Claude Desktop can reach MCP servers in three ways. You can list a server in <code>claude_desktop_config.json</code> <a class="ref" href="#ref-1">[1]</a>, install a one-click <b>desktop extension</b> <a class="ref" href="#ref-3">[3]</a>, or add a <b>connector</b> to a remote server <a class="ref" href="#ref-7">[7]</a>.</p>
+   <p>They look alike in the chat menu, but they run in different places. Config-file servers and extensions run on your computer. A connector is called from "Anthropic's cloud infrastructure, rather than from your local device" <a class="ref" href="#ref-6">[6]</a>. This page covers where each one runs, how Desktop asks before a tool acts, and what an admin can turn off.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 440 330" role="img" aria-label="Claude Desktop on your computer has three ways to reach MCP servers. A config-file server and a desktop extension both run as local processes on your computer. A connector goes from Anthropic's cloud over the public internet to a remote MCP server.">
+    <g font-family="Inter" font-size="13" text-anchor="middle">
+     <rect x="6" y="6" width="428" height="214" rx="16" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="22" y="30" fill="#10223a" text-anchor="start" font-family="Outfit" font-weight="700" font-size="15">Your computer</text>
+     <rect x="22" y="44" width="396" height="44" rx="10" fill="#10223a"/>
+     <text x="220" y="72" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="17">Claude Desktop</text>
+     <path d="M86 88 V128 M220 88 V128 M354 88 V230" stroke="#10223a" stroke-width="2"/>
+     <rect x="22" y="128" width="128" height="58" rx="8" fill="#e3f3fc" stroke="#10223a"/><text x="86" y="152" fill="#10223a" font-weight="600">Config-file</text><text x="86" y="170" fill="#10223a" font-size="12">local process</text>
+     <rect x="156" y="128" width="128" height="58" rx="8" fill="#e3f3fc" stroke="#10223a"/><text x="220" y="152" fill="#10223a" font-weight="600">Extension</text><text x="220" y="170" fill="#10223a" font-size="12">.mcpb, local process</text>
+     <text x="362" y="120" fill="#10223a" text-anchor="start" font-size="12">connector</text>
+     <rect x="282" y="230" width="152" height="40" rx="8" fill="#10223a"/><text x="358" y="255" fill="#ffffff" font-weight="600">Anthropic's cloud</text>
+     <path d="M358 270 V284" stroke="#10223a" stroke-width="2"/>
+     <rect x="282" y="284" width="152" height="40" rx="8" fill="#ff7a1a"/><text x="358" y="309" fill="#10223a" font-weight="600">Remote MCP server</text>
+     <text x="153" y="210" fill="#10223a" font-size="12.5">your network, your user's access</text>
+     <text x="270" y="309" fill="#10223a" font-size="12.5" text-anchor="end">public internet, port 443</text>
+    </g>
+   </svg>
+   <figcaption>Local servers <a class="ref" href="#ref-1">[1]</a>; extensions <a class="ref" href="#ref-3">[3]</a>; where connectors connect from <a class="ref" href="#ref-6">[6]</a>.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Pick by where the server has to run and who manages it. This page assumes you know what an MCP server is; <a href="../mcp-explained/">MCP explained</a> covers the protocol, including the same <code>word_count</code> server running in Claude Desktop.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 324" role="img" aria-label="Three cards. Config-file server: you edit a JSON file, it runs on your computer with your access, secrets sit in the file's env block, updates are manual, and admins block it with isLocalDevMcpEnabled. Desktop extension: one-click install of a .mcpb bundle, runs on your computer, sensitive settings go to the OS keychain, directory extensions update automatically, and admins use an allowlist or isDesktopExtensionEnabled. Connector: you add a URL, Anthropic's cloud connects to a public server, you sign in with OAuth or an API key, the server owner updates it, and admins restrict tools per connector.">
+   <g font-family="Inter" text-anchor="start">
+    <rect x="6" y="6" width="240" height="312" rx="14" fill="#10223a" stroke="#4fb3e8" stroke-width="2"/>
+    <rect x="260" y="6" width="240" height="312" rx="14" fill="#10223a" stroke="#4fb3e8" stroke-width="2"/>
+    <rect x="514" y="6" width="240" height="312" rx="14" fill="#10223a" stroke="#ff7a1a" stroke-width="2"/>
+    <g font-family="Outfit" font-weight="700" font-size="20" fill="#ffffff"><text x="24" y="42">Config-file server</text><text x="278" y="42">Desktop extension</text><text x="532" y="42">Connector</text></g>
+    <g font-size="12" fill="#9fb3c8" font-weight="600"><text x="24" y="74">SET UP</text><text x="278" y="74">SET UP</text><text x="532" y="74">SET UP</text><text x="24" y="138">RUNS</text><text x="278" y="138">RUNS</text><text x="532" y="138">RUNS</text><text x="24" y="202">SECRETS</text><text x="278" y="202">SECRETS</text><text x="532" y="202">SECRETS</text><text x="24" y="266">ADMIN OFF SWITCH</text><text x="278" y="266">ADMIN OFF SWITCH</text><text x="532" y="266">ADMIN OFF SWITCH</text></g>
+    <g font-size="13.5" fill="#e6eef7">
+     <text x="24" y="94">Edit JSON, quit and restart</text>
+     <text x="24" y="158">On your computer, with</text><text x="24" y="176">your user's access</text>
+     <text x="24" y="222">In the file's "env" block,</text><text x="24" y="240">plain text</text>
+     <text x="24" y="286">isLocalDevMcpEnabled</text>
+     <text x="278" y="94">Click Install, fill a form</text>
+     <text x="278" y="158">On your computer; Node.js</text><text x="278" y="176">ships with Desktop</text>
+     <text x="278" y="222">"sensitive" fields go to</text><text x="278" y="240">the OS keychain</text>
+     <text x="278" y="286">Allowlist, or</text><text x="278" y="304">isDesktopExtensionEnabled</text>
+     <text x="532" y="94">Paste a URL, sign in</text>
+     <text x="532" y="158">Called from Anthropic's</text><text x="532" y="176">cloud, public HTTPS only</text>
+     <text x="532" y="222">OAuth, or an API key</text><text x="532" y="240">stored encrypted</text>
+     <text x="532" y="286">Per-tool Always allow,</text><text x="532" y="304">Needs approval, Blocked</text>
+    </g>
+   </g>
+  </svg>
+  <figcaption class="cap">Config file <a class="ref" href="#ref-1">[1]</a>; extensions <a class="ref" href="#ref-3">[3]</a>; connectors <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-8">[8]</a>; admin keys <a class="ref" href="#ref-11">[11]</a>.</figcaption>
+ </figure>
+ <table class="cmp">
+  <thead><tr><th>Path</th><th>Where it runs</th><th>Where it works</th><th>Best for</th></tr></thead>
+  <tbody>
+   <tr><td>Config file</td><td data-h="Where it runs">A process Desktop starts on your computer. It "runs with your user account permissions" <a class="ref" href="#ref-1">[1]</a>.</td><td data-h="Where it works">Desktop only. Config-file servers "aren't available in claude.ai," though a Cowork session running locally can use them <a class="ref" href="#ref-6">[6]</a>.</td><td data-h="Best for">Developing and testing your own server.</td></tr>
+   <tr><td>Desktop extension</td><td data-h="Where it runs">Also a local server, packed as a <code>.mcpb</code> bundle: "a local MCP server and a <code>manifest.json</code>" in a zip <a class="ref" href="#ref-4">[4]</a>.</td><td data-h="Where it works">"Desktop extensions are available to all users on Claude Desktop" <a class="ref" href="#ref-8">[8]</a>.</td><td data-h="Best for">Sharing a local server with people who won't edit JSON.</td></tr>
+   <tr><td>Connector</td><td data-h="Where it runs">A remote server you reach at a URL. Claude connects "from Anthropic's cloud infrastructure" <a class="ref" href="#ref-6">[6]</a>.</td><td data-h="Where it works">Claude, Desktop, Cowork and mobile, because it's tied to your Claude account <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-8">[8]</a>.</td><td data-h="Best for">Hosted services, such as an issue tracker.</td></tr>
+  </tbody>
+ </table>
+</div></section>
+
+<section class="band alt" id="config-file"><div class="wrap">
+ <h2>Local servers in <code>claude_desktop_config.json</code></h2>
+ <p>The oldest path is a JSON file. In Desktop, open <b>Settings</b>, then the <b>Developer</b> tab, and click <b>Edit Config</b>. That "creates a new configuration file if one doesn't exist, or opens your existing configuration" <a class="ref" href="#ref-1">[1]</a>. The MCP guide's example adds the Filesystem server with a pinned version <a class="ref" href="#ref-1">[1]</a>:</p>
+ <div class="sh"><pre>{
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem@2.4.1",
+        "/Users/username/Desktop",
+        "/Users/username/Downloads"
+      ]
+    }
+  }
+}</pre><button type="button">Copy</button></div>
+ <p>The guide says to "Always specify an exact version," and warns that "The pin doesn't cover the package's dependencies" <a class="ref" href="#ref-1">[1]</a>. Paths in the file must be "absolute and not relative" <a class="ref" href="#ref-1">[1]</a>.</p>
+ <table class="cmp">
+  <thead><tr><th>OS</th><th>Config file</th><th>MCP logs</th></tr></thead>
+  <tbody>
+   <tr><td>macOS</td><td data-h="Config"><code>~/Library/Application Support/Claude/claude_desktop_config.json</code></td><td data-h="Logs"><code>~/Library/Logs/Claude</code></td></tr>
+   <tr><td>Windows</td><td data-h="Config"><code>%APPDATA%\Claude\claude_desktop_config.json</code></td><td data-h="Logs"><code>%APPDATA%\Claude\logs</code> <a class="ref" href="#ref-1">[1]</a> or <code>%LOCALAPPDATA%\Claude\logs</code> <a class="ref" href="#ref-3">[3]</a> (see below)</td></tr>
+   <tr><td>Linux</td><td data-h="Config"><code>~/.config/Claude/claude_desktop_config.json</code></td><td data-h="Logs"><code>~/.config/Claude/logs</code></td></tr>
+  </tbody>
+ </table>
+ <p class="cap">From the MCP guide <a class="ref" href="#ref-1">[1]</a>, except where marked. We checked the macOS paths on our Mac <a class="ref" href="#ref-2">[2]</a>.</p>
+ <div class="callout"><b>Two Windows log paths.</b> The MCP guide puts Desktop's logs in <code>%APPDATA%\Claude\logs</code> <a class="ref" href="#ref-1">[1]</a>; Anthropic's help article says <code>%LOCALAPPDATA%\Claude\logs</code> <a class="ref" href="#ref-3">[3]</a>. We didn't test Windows, so we can't say which is right. Check both.</div>
+ <div class="diag"><div class="bar"><b>What happens after you save the file</b><button class="btn" data-copy="d1">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d1">flowchart LR
+  E["Save claude_desktop_config.json"] --> Q["Quit Desktop completely
+and open it again"]
+  Q --> L["Desktop starts each server
+as a child process"]
+  L --> H["Handshake over stdio"]
+  H --> T["Tools listed under
++ then Connectors"]
+  H -. "fails" .-> G["Read mcp.log and
+mcp-server-NAME.log"]</pre></div></div>
+ <p class="cap">Restart, the "+" menu and logs: the MCP guide <a class="ref" href="#ref-1">[1]</a> and Anthropic's help article <a class="ref" href="#ref-3">[3]</a>. Child process: Local Server Security <a class="ref" href="#ref-13">[13]</a>.</p>
+ <p>Changes don't load until you "completely quit Claude Desktop and restart it" <a class="ref" href="#ref-1">[1]</a>. Then click the "+" button under the chat box and choose <b>Connectors</b> to see connected servers and their tools <a class="ref" href="#ref-3">[3]</a>. <code>mcp.log</code> "will contain general logging about MCP connections and connection failures," and each <code>mcp-server-SERVERNAME.log</code> holds that server's stderr <a class="ref" href="#ref-1">[1]</a>.</p>
+ <p>Here is what <code>mcp.log</code> showed when we added the <code>word_count</code> server from <a href="../mcp-explained/">MCP explained</a> to Desktop 18.35363.2 (timestamps cut) <a class="ref" href="#ref-2">[2]</a>:</p>
+ <div class="out">[word-tools] Initializing server...
+[word-tools] Era probe verdict: legacy (exec lane pinned — no sibling probe)
+[word-tools] Server started and connected successfully
+[word-tools] Message from client: method="initialize" id=0 params
+[word-tools] Message from server: id=0 result
+[word-tools] Message from client: method="notifications/initialized"
+[word-tools] Message from client: method="tools/list" id=1 params
+[word-tools] Message from client: method="prompts/list" id=2 params
+[word-tools] Message from client: method="resources/list" id=3</div>
+ <p>Desktop used the legacy <code>initialize</code> handshake, not the newer <code>server/discover</code> probe that Claude Code sent to the same server. <a href="../mcp-explained/#claude-desktop">MCP explained</a> compares the two.</p>
+ <div class="callout"><b>A config-file server is your user account.</b> "The server runs with your user account permissions, so it can perform any file operations you can perform manually" <a class="ref" href="#ref-1">[1]</a>. MCP's security guide adds that it is "an ordinary operating system process" with your files, environment variables and "Unrestricted outbound network access," and that "The stdio transport is not a sandbox" <a class="ref" href="#ref-13">[13]</a>.</div>
+</div></section>
+
+<section class="band" id="extensions"><div class="wrap">
+ <h2>Desktop extensions: <code>.mcpb</code> bundles</h2>
+ <p>A desktop extension is the same kind of local server, packaged so you don't touch JSON. You "install local MCP servers on your computer as easily as browser extensions" <a class="ref" href="#ref-3">[3]</a>. The package format is the <b>MCP Bundle</b> (<code>.mcpb</code>), which was renamed from DXT (Desktop Extensions) <a class="ref" href="#ref-4">[4]</a>. It's a zip "containing a local MCP server and a <code>manifest.json</code>," "spiritually similar to Chrome extensions (<code>.crx</code>) or VS Code extensions (<code>.vsix</code>)" <a class="ref" href="#ref-4">[4]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 270" role="img" aria-label="A file tree of a Python extension using the uv runtime. word-tools.mcpb is a zip file holding manifest.json (required: name, version, server, user_config), pyproject.toml (dependencies, installed by the host with uv), .mcpbignore (keeps .venv out), and src/server.py (the MCP server). Arrows show that Desktop reads the manifest to build the install form and to start the server.">
+   <g font-family="JetBrains Mono, monospace" font-size="14" fill="#10223a">
+    <rect x="6" y="6" width="748" height="258" rx="14" fill="#f4f8fb" stroke="#4fb3e8" stroke-width="2"/>
+    <text x="28" y="44" font-weight="700">word-tools.mcpb</text><text x="200" y="44" font-family="Inter" font-size="13" fill="#4a5d75">a zip file</text>
+    <text x="28" y="84">├── manifest.json</text>
+    <text x="28" y="124">├── pyproject.toml</text>
+    <text x="28" y="164">├── .mcpbignore</text>
+    <text x="28" y="204">└── src/</text>
+    <text x="68" y="240">└── server.py</text>
+   </g>
+   <g font-family="Inter" font-size="13.5" fill="#10223a">
+    <rect x="250" y="64" width="480" height="30" rx="6" fill="#ff7a1a"/><text x="262" y="84" font-weight="600">Required. name, version, author, server; optional user_config</text>
+    <rect x="250" y="104" width="480" height="30" rx="6" fill="#e3f3fc" stroke="#10223a"/><text x="262" y="124">Dependencies; with "type": "uv" the host installs them</text>
+    <rect x="250" y="144" width="480" height="30" rx="6" fill="#e3f3fc" stroke="#10223a"/><text x="262" y="164">Keeps .venv and caches out of the bundle</text>
+    <rect x="250" y="220" width="480" height="30" rx="6" fill="#e3f3fc" stroke="#10223a"/><text x="262" y="240">The MCP server itself, the manifest's entry_point</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Layout from the spec's <code>uv</code> example: manifest fields and the <code>uv</code> server type <a class="ref" href="#ref-5">[5]</a>. "A <code>manifest.json</code> is the only required file" <a class="ref" href="#ref-4">[4]</a>.</figcaption>
+ </figure>
+ <p>The manifest tells Desktop how to start the server and what to ask the user. Here it is for the <code>word_count</code> server, following the spec's <code>uv</code> example <a class="ref" href="#ref-5">[5]</a>:</p>
+ <div class="sh"><pre>{
+  "manifest_version": "0.4",
+  "name": "word-tools",
+  "version": "0.1.0",
+  "description": "Count the words in a piece of text.",
+  "author": {"name": "Your name"},
+  "server": {
+    "type": "uv",
+    "entry_point": "src/server.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--directory", "${__dirname}", "src/server.py"]
+    }
+  }
+}</pre><button type="button">Copy</button></div>
+ <p class="cap">The <code>uv</code> type is new in manifest 0.4: dependencies "are declared in <code>pyproject.toml</code> and installed by the host application using UV" <a class="ref" href="#ref-5">[5]</a>. <code>${__dirname}</code> "is replaced with the absolute path to the extension's directory" <a class="ref" href="#ref-5">[5]</a>.</p>
+ <div class="callout"><b>Not tested.</b> We wrote this manifest from the spec but didn't run <code>mcpb validate</code> or <code>mcpb pack</code> on it, and didn't install it in Desktop <a class="ref" href="#ref-2">[2]</a>. The spec's own header still says "Current version: <code>0.3</code>" while documenting <code>uv</code> as "v0.4+" <a class="ref" href="#ref-5">[5]</a>.</div>
+ <h3>Settings and secrets</h3>
+ <p>A manifest can declare <code>user_config</code> fields, such as an API key or a folder picker, and Desktop shows them as a form <a class="ref" href="#ref-5">[5]</a>. Values reach the server through <code>${user_config.KEY}</code> in <code>args</code> or <code>env</code> <a class="ref" href="#ref-5">[5]</a>:</p>
+ <div class="sh"><pre>"user_config": {
+  "api_key": {
+    "type": "string",
+    "title": "API Key",
+    "sensitive": true,
+    "required": true
+  }
+}</pre><button type="button">Copy</button></div>
+ <p>Mark a field <code>"sensitive": true</code> and "Claude Desktop will automatically encrypt these values using the operating system's secure storage (Keychain on macOS, Credential Manager on Windows, and your distro's keychain manager on Linux)" <a class="ref" href="#ref-3">[3]</a>. That's a real difference from the config file, whose <code>env</code> values sit in plain JSON. MCP's security guide says to "Keep long-lived secrets out of plaintext config" <a class="ref" href="#ref-13">[13]</a>.</p>
+ <div class="diag"><div class="bar"><b>Two ways to install an extension</b><button class="btn" data-copy="d2">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d2">flowchart TB
+  S["Settings, Desktop app,
+Manage next to Extensions"] --> B["Browse extensions"]
+  S --> A["Advanced settings,
+Extension Developer"]
+  B --> D["Anthropic-reviewed directory:
+click Install"]
+  A --> F["Install Extension...
+pick a .mcpb file"]
+  D --> C["Fill in any settings,
+such as API keys"]
+  F --> C
+  C --> R["Available in conversations"]
+  D -. "updates" .-> U1["Automatic by default"]
+  F -. "updates" .-> U2["Install the new .mcpb yourself"]</pre></div></div>
+ <p class="cap">Install steps and updates: Anthropic's help article <a class="ref" href="#ref-3">[3]</a>. In the older Settings layout, the page is <b>Settings, Extensions</b> <a class="ref" href="#ref-3">[3]</a>.</p>
+ <p>Two more facts from the help article: Desktop "includes a built-in Node.js environment, so Node.js installation isn't required," and you can share <code>.mcpb</code> files "directly with specific users or teams" <a class="ref" href="#ref-3">[3]</a>. The MCPB repo also holds "the code used by Claude for macOS and Windows to load and verify MCPB bundles" <a class="ref" href="#ref-4">[4]</a>.</p>
+ <p>The old name lingers inside the app: on our Mac, Desktop's own <code>config.json</code> stores the allowlist state under keys starting <code>dxt:</code>, such as <code>dxt:allowlistEnabled</code> <a class="ref" href="#ref-2">[2]</a>.</p>
+</div></section>
+
+<section class="band alt" id="connectors"><div class="wrap">
+ <h2>Connectors: remote servers, called from the cloud</h2>
+ <p>A <b>custom connector</b> is a remote MCP server you add by URL. In Desktop or on the web, go to <b>Customize, Connectors</b>, click "+ Add," then "Add custom connector," and paste the server's URL <a class="ref" href="#ref-6">[6]</a>. Free plans get one custom connector <a class="ref" href="#ref-6">[6]</a>.</p>
+ <p>The surprise is where the connection comes from. "Even though Cowork and Claude Desktop run on your computer, remote connectors are configured and brokered through your Claude account. The connection to your MCP server originates from Anthropic's servers, not from your machine's network interface" <a class="ref" href="#ref-6">[6]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 300" role="img" aria-label="Two networks. On your computer and your network, which can include a VPN and private servers, Claude Desktop talks directly to local servers from the config file and extensions. For a connector, Claude Desktop goes through your Claude account to Anthropic's cloud, which connects over the public internet on port 443 to a public MCP server. A server on your private network or VPN, or on another port such as 8443, can't be reached unless you allowlist Anthropic's IP ranges.">
+   <g font-family="Inter" font-size="13.5" text-anchor="middle">
+    <rect x="6" y="6" width="360" height="288" rx="14" fill="#f4f8fb" stroke="#10223a" stroke-width="2"/>
+    <text x="22" y="32" fill="#10223a" text-anchor="start" font-family="Outfit" font-weight="700" font-size="16">Your computer and network</text>
+    <rect x="30" y="50" width="160" height="44" rx="8" fill="#10223a"/><text x="110" y="77" fill="#ffffff" font-weight="600">Claude Desktop</text>
+    <path d="M110 94 V132" stroke="#10223a" stroke-width="2"/>
+    <rect x="30" y="132" width="160" height="54" rx="8" fill="#e3f3fc" stroke="#10223a"/><text x="110" y="155" fill="#10223a" font-weight="600">Local servers</text><text x="110" y="174" fill="#10223a" font-size="12">config file, extensions</text>
+    <rect x="30" y="216" width="320" height="58" rx="8" fill="#ffffff" stroke="#10223a" stroke-dasharray="6 4"/><text x="190" y="240" fill="#10223a" font-weight="600">Server on a VPN or private network</text><text x="190" y="259" fill="#10223a" font-size="12">local servers can use it; a connector can't</text>
+    <path d="M190 72 H366" stroke="#10223a" stroke-width="2"/><path d="M394 72 H420" stroke="#e6eef7" stroke-width="2"/><text x="300" y="64" fill="#10223a" font-size="12">your Claude account</text>
+    <rect x="394" y="6" width="360" height="288" rx="14" fill="#10223a"/>
+    <text x="410" y="32" fill="#ffffff" text-anchor="start" font-family="Outfit" font-weight="700" font-size="16">Anthropic's cloud and the internet</text>
+    <rect x="420" y="50" width="200" height="44" rx="8" fill="#4fb3e8"/><text x="520" y="77" fill="#10223a" font-weight="600">Anthropic's cloud</text>
+    <path d="M520 94 V132" stroke="#e6eef7" stroke-width="2"/><text x="528" y="118" fill="#e6eef7" text-anchor="start" font-size="12">HTTPS, port 443 only</text>
+    <rect x="420" y="132" width="200" height="54" rx="8" fill="#ff7a1a"/><text x="520" y="155" fill="#10223a" font-weight="600">Public MCP server</text><text x="520" y="174" fill="#10223a" font-size="12">e.g. https://example.com/mcp</text>
+    <text x="574" y="226" fill="#e6eef7" font-size="12.5">Not reachable: a private host,</text>
+    <text x="574" y="245" fill="#e6eef7" font-size="12.5">a VPN-only host, or :8443,</text>
+    <text x="574" y="264" fill="#e6eef7" font-size="12.5">unless you allowlist Anthropic's IPs</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Network requirements, port 443 and private networks: Anthropic's custom connectors article <a class="ref" href="#ref-6">[6]</a>.</figcaption>
+ </figure>
+ <p>So your server "must be reachable over the public internet from Anthropic's IP ranges," on port 443: "Claude can't connect to a URL that specifies another port (for example, <code>https://example.com:8443/mcp</code>)" <a class="ref" href="#ref-6">[6]</a>. A server on a private network needs Anthropic's IP addresses allowed through your firewall <a class="ref" href="#ref-6">[6]</a>. Config-file servers "are a separate mechanism and do use your local network" <a class="ref" href="#ref-6">[6]</a>.</p>
+ <div class="diag"><div class="bar"><b>Adding a custom connector</b><button class="btn" data-copy="d3">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d3">flowchart TB
+  U["Paste the server URL,
+including any path"] --> N["Check the name Claude filled in"]
+  N --> M{"Sign-in method"}
+  M -- "OAuth" --> O{"How Claude identifies itself"}
+  O --> O1["Claude's OAuth client (CIMD)"]
+  O --> O2["Automatic registration (DCR)"]
+  O --> O3["Your own OAuth client"]
+  M -- "API key" --> K["Paste key, choose header"]
+  M -- "No sign-in" --> Z["Nothing to enter"]
+  O1 --> A["Add"]
+  O2 --> A
+  O3 --> A
+  K --> A
+  Z --> A</pre></div></div>
+ <p class="cap">The flow for Pro and Max plans, from Anthropic's custom connectors article <a class="ref" href="#ref-6">[6]</a>. Team and Enterprise owners add the connector first; members then click Connect <a class="ref" href="#ref-6">[6]</a>.</p>
+ <p>If you bring your own OAuth client, register <code>https://claude.ai/api/mcp/auth_callback</code> as its redirect URL <a class="ref" href="#ref-6">[6]</a>. To keep people signed in, the authorization server must issue refresh tokens, and "Claude requests <code>offline_access</code> when your authorization server's metadata lists it in <code>scopes_supported</code>" <a class="ref" href="#ref-6">[6]</a>. <a href="../securing-mcp/">Securing MCP</a> walks through the OAuth side.</p>
+ <p>Connectors use your own access: "If someone can't access a specific file, channel, or record in the source system, the connector can't reach it from Claude either" <a class="ref" href="#ref-8">[8]</a>. The exception is a shared credential such as an API key, which "gives everyone who uses it that credential's access" <a class="ref" href="#ref-6">[6]</a>.</p>
+</div></section>
+
+<section class="band" id="approvals"><div class="wrap">
+ <h2>Approvals: who says yes before a tool runs</h2>
+ <p>Desktop layers several controls. Before a tool call happens, the server's connector has to be switched on for the conversation, the tool has to be loaded, and its permission has to allow it.</p>
+ <div class="diag"><div class="bar"><b>The checks before one connector tool runs</b><button class="btn" data-copy="d4">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d4">flowchart TB
+  C{"Connector toggled on
+for this conversation?"} -- "no" --> X["Not available"]
+  C -- "yes" --> L{"Tool access mode"}
+  L -- "Always available" --> P
+  L -- "Auto or On demand" --> F["Claude may search
+for the tool first"] --> P
+  P{"Tool permission"}
+  P -- "Blocked" --> D["Denied"]
+  P -- "Always allow" --> RUN["Runs"]
+  P -- "Needs approval or Always ask" --> MODE["Depends on the mode:
+see the matrix below"]</pre></div></div>
+ <p class="cap">Per-conversation toggles <a class="ref" href="#ref-8">[8]</a>; tool access modes <a class="ref" href="#ref-10">[10]</a>; tool permissions <a class="ref" href="#ref-9">[9]</a>. Documented for connectors; see the callout for local servers.</p>
+ <p>You switch connectors on "per conversation" from the "+" button, under <b>Connectors</b> <a class="ref" href="#ref-6">[6]</a>. <b>Tool access</b> sets when they load: <b>Auto</b> (the default), <b>Always available</b>, or <b>On demand</b>, where "Connectors aren't loaded until Claude searches for the right one" <a class="ref" href="#ref-10">[10]</a>. The help article suggests On demand with "10 or more" connectors <a class="ref" href="#ref-8">[8]</a>.</p>
+ <h3>Permission times mode</h3>
+ <p>Each connector tool has a permission, and each session has an approval mode: <b>Manual</b> ("Claude pauses and asks for approval"), <b>Auto</b> (an automated check reviews actions) or <b>Skip</b> ("nothing checks its actions automatically") <a class="ref" href="#ref-9">[9]</a>. Anthropic documents how they combine:</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 278" role="img" aria-label="A matrix of approval mode against tool permission. Manual mode: Always allow is approved, Needs approval asks, Always ask asks, Blocked is denied. Auto mode: Always allow runs without asking or the automated check, except tools marked destructive; Needs approval runs unless the automated check flags it; Always ask asks; Blocked is denied. Skip mode: Always allow is approved, Needs approval is approved, Always ask asks, Blocked is denied.">
+   <rect x="1" y="1" width="758" height="276" rx="14" fill="#f4f8fb" stroke="#4fb3e8" stroke-width="2"/>
+   <g font-family="Inter" font-size="13.5" text-anchor="middle">
+    <g font-family="Outfit" font-weight="700" font-size="15" fill="#10223a">
+     <text x="227" y="30">Always allow</text><text x="387" y="30">Needs approval</text><text x="547" y="30">Always ask</text><text x="689" y="30">Blocked</text>
+     <text x="60" y="88">Manual</text><text x="60" y="164">Auto</text><text x="60" y="240">Skip</text>
+    </g>
+    <rect x="152" y="50" width="150" height="64" rx="8" fill="#4fb3e8"/><text x="227" y="87" fill="#10223a" font-weight="600">Runs</text>
+    <rect x="312" y="50" width="150" height="64" rx="8" fill="#ff7a1a"/><text x="387" y="87" fill="#10223a" font-weight="600">Asks you</text>
+    <rect x="472" y="50" width="150" height="64" rx="8" fill="#ff7a1a"/><text x="547" y="87" fill="#10223a" font-weight="600">Asks you</text>
+    <rect x="632" y="50" width="114" height="64" rx="8" fill="#10223a"/><text x="689" y="87" fill="#ffffff" font-weight="600">Denied</text>
+    <rect x="152" y="126" width="150" height="64" rx="8" fill="#4fb3e8"/><text x="227" y="153" fill="#10223a" font-weight="600">Runs, no check</text><text x="227" y="172" fill="#10223a" font-size="12">destructive tools checked</text>
+    <rect x="312" y="126" width="150" height="64" rx="8" fill="#e3f3fc" stroke="#10223a"/><text x="387" y="153" fill="#10223a" font-weight="600">Runs unless</text><text x="387" y="172" fill="#10223a" font-size="12">the check flags it</text>
+    <rect x="472" y="126" width="150" height="64" rx="8" fill="#ff7a1a"/><text x="547" y="163" fill="#10223a" font-weight="600">Asks you</text>
+    <rect x="632" y="126" width="114" height="64" rx="8" fill="#10223a"/><text x="689" y="163" fill="#ffffff" font-weight="600">Denied</text>
+    <rect x="152" y="202" width="150" height="64" rx="8" fill="#4fb3e8"/><text x="227" y="239" fill="#10223a" font-weight="600">Runs</text>
+    <rect x="312" y="202" width="150" height="64" rx="8" fill="#4fb3e8"/><text x="387" y="239" fill="#10223a" font-weight="600">Runs</text>
+    <rect x="472" y="202" width="150" height="64" rx="8" fill="#ff7a1a"/><text x="547" y="239" fill="#10223a" font-weight="600">Asks you</text>
+    <rect x="632" y="202" width="114" height="64" rx="8" fill="#10223a"/><text x="689" y="239" fill="#ffffff" font-weight="600">Denied</text>
+   </g>
+  </svg>
+  <figcaption class="cap">From the table in Anthropic's Cowork article <a class="ref" href="#ref-9">[9]</a>. "Always ask" applies "in chat and Cowork, in every mode," and is "rolling out gradually" <a class="ref" href="#ref-9">[9]</a>.</figcaption>
+ </figure>
+ <p>Three details matter. "Always ask" is the only setting that still asks in Skip, but "If you choose 'Always allow' for the tool or its group, including in a chat or on your phone, it overrides this setting" <a class="ref" href="#ref-9">[9]</a>. It also covers one tool only: "Claude may be able to get the same information with a different tool" <a class="ref" href="#ref-9">[9]</a>. And Anthropic's advice is to "only click 'Allow always' when using a server and tool that you trust to run unsupervised" <a class="ref" href="#ref-6">[6]</a>.</p>
+ <p>Research is different: "During the research process, Claude can invoke tools from your connectors automatically without further approval," and Advanced Research "is not currently able to invoke tools from local MCP servers" <a class="ref" href="#ref-6">[6]</a>. The help article suggests turning off write tools before you use it <a class="ref" href="#ref-6">[6]</a>.</p>
+ <div class="callout"><b>Unverified for local servers.</b> The MCP guide says that with a config-file server, "All actions require your explicit approval before execution" <a class="ref" href="#ref-1">[1]</a>. Anthropic's mode table above is written for connector tools, and its list of what Auto mode covers names "connectors, plugins, the built-in browser, Claude in Chrome," not local MCP servers <a class="ref" href="#ref-9">[9]</a>. We didn't call a local tool from a Desktop chat <a class="ref" href="#ref-2">[2]</a>, so we can't say which prompt you'll see or whether Auto or Skip mode changes it.</div>
+</div></section>
+
+<section class="band alt" id="admin"><div class="wrap">
+ <h2>What admins can turn off</h2>
+ <p>On Team and Enterprise plans, the three paths have separate switches. They sit at two levels, and the machine wins: "If a policy on the computer sets the matching key, the policy wins on that computer, even if it's less strict" <a class="ref" href="#ref-11">[11]</a>.</p>
+ <figure class="feat">
+  <svg viewBox="0 0 760 290" role="img" aria-label="Three stacked layers, strongest on top. Machine policy, set through MDM on macOS or Group Policy on Windows: isLocalDevMcpEnabled, isDesktopExtensionEnabled, isDesktopExtensionDirectoryEnabled. Organization settings: Allow local MCP servers, Block all desktop extensions, the extension allowlist, and per-tool connector restrictions. You: per-conversation connector toggles, Always ask, and Allow always.">
+   <g font-family="Inter" font-size="13.5" text-anchor="start">
+    <rect x="6" y="6" width="748" height="84" rx="12" fill="#10223a" stroke="#4fb3e8" stroke-width="2"/>
+    <text x="24" y="36" fill="#ffffff" font-family="Outfit" font-weight="700" font-size="17">Machine policy (wins)</text>
+    <text x="24" y="60" fill="#e6eef7">MDM profile on macOS, Group Policy or Intune on Windows</text>
+    <text x="24" y="80" fill="#e6eef7" font-family="JetBrains Mono, monospace" font-size="12.5">isLocalDevMcpEnabled · isDesktopExtensionEnabled · isDesktopExtensionDirectoryEnabled</text>
+    <rect x="6" y="102" width="748" height="84" rx="12" fill="#4fb3e8"/>
+    <text x="24" y="132" fill="#10223a" font-family="Outfit" font-weight="700" font-size="17">Organization settings</text>
+    <text x="24" y="156" fill="#10223a">Allow local MCP servers · Block all desktop extensions · extension allowlist</text>
+    <text x="24" y="176" fill="#10223a">Per-tool connector permissions: Always allow, Needs approval, Blocked</text>
+    <rect x="6" y="198" width="748" height="84" rx="12" fill="#e3f3fc" stroke="#10223a"/>
+    <text x="24" y="228" fill="#10223a" font-family="Outfit" font-weight="700" font-size="17">You</text>
+    <text x="24" y="252" fill="#10223a">Toggle connectors per conversation · set a tool to Always ask</text>
+    <text x="24" y="272" fill="#10223a">Answer prompts with Allow once or Allow always</text>
+   </g>
+  </svg>
+  <figcaption class="cap">Policy keys and precedence <a class="ref" href="#ref-11">[11]</a>; allowlist <a class="ref" href="#ref-12">[12]</a>; connector tool restrictions <a class="ref" href="#ref-8">[8]</a>; user settings <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-9">[9]</a>.</figcaption>
+ </figure>
+ <table class="cmp">
+  <thead><tr><th>Policy key</th><th>Default</th><th>What it does</th></tr></thead>
+  <tbody>
+   <tr><td><code>isLocalDevMcpEnabled</code></td><td data-h="Default"><code>true</code></td><td data-h="What it does">"Enable local MCP servers" <a class="ref" href="#ref-11">[11]</a></td></tr>
+   <tr><td><code>isDesktopExtensionEnabled</code></td><td data-h="Default"><code>true</code></td><td data-h="What it does">"Enable/disable extensions" <a class="ref" href="#ref-11">[11]</a></td></tr>
+   <tr><td><code>isDesktopExtensionDirectoryEnabled</code></td><td data-h="Default"><code>true</code></td><td data-h="What it does">"Enable extension directory access" <a class="ref" href="#ref-11">[11]</a></td></tr>
+  </tbody>
+ </table>
+ <p class="cap">On macOS, Desktop reads these from the preference domain <code>com.anthropic.claudefordesktop</code>; on Windows, from <code>HKLM</code> or <code>HKCU</code> under <code>SOFTWARE\Policies\Claude</code> <a class="ref" href="#ref-11">[11]</a>.</p>
+ <div class="two">
+  <div class="card"><h3>Local servers and extensions are separate</h3><p>Turning off "Allow local MCP servers" stops servers users add, but "Desktop extensions can still run local servers, so also choose 'Block all desktop extensions' to stop those" <a class="ref" href="#ref-11">[11]</a>.</p></div>
+  <div class="card"><h3>The allowlist removes what's installed</h3><p>When an owner turns on the allowlist, "Any existing desktop extension installations will be force-deleted," and users "can no longer drag or click to install MCPBs" <a class="ref" href="#ref-12">[12]</a>. Until it's on, "users will be able to access all desktop extensions in the registry" <a class="ref" href="#ref-12">[12]</a>.</p></div>
+  <div class="card"><h3>Tool limits apply to everyone</h3><p>Owners can set each connector tool to Always allow, Needs approval or Blocked, and this "applies org-wide to everyone using the connector—individual users can't override it" <a class="ref" href="#ref-8">[8]</a>.</p></div>
+  <div class="card"><h3>What the allowlist doesn't cover</h3><p>"the allowlist does not guard against individuals tampering with local MCP file contents after installation" <a class="ref" href="#ref-12">[12]</a>.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="troubleshooting"><div class="wrap">
+ <h2>When a server doesn't show up</h2>
+ <div class="diag"><div class="bar"><b>Server not showing up in Claude Desktop</b><button class="btn" data-copy="d5">Copy Mermaid</button></div>
+<div class="mm"><pre class="mermaid" id="d5">flowchart TB
+  A["Server missing from + then Connectors"] --> B["Quit Desktop completely
+and reopen it"]
+  B --> C{"Still missing?"}
+  C -- "yes" --> D["Check the JSON syntax"]
+  D --> E["Make every path absolute"]
+  E --> F["Read mcp.log and
+mcp-server-NAME.log"]
+  F --> G["Run the same command
+in a terminal"]
+  C -- "no" --> OK["Done"]</pre></div></div>
+ <p class="cap">The MCP guide's troubleshooting steps, in its order <a class="ref" href="#ref-1">[1]</a>.</p>
+ <p>For extensions, the help article adds: restart Desktop "to refresh the extension registry," check for missing required settings, and on macOS look in System Settings for security warnings <a class="ref" href="#ref-3">[3]</a>. On Windows, if a log mentions <code>${APPDATA}</code> in a path, the MCP guide's fix is to add the expanded <code>APPDATA</code> value to the server's <code>env</code> <a class="ref" href="#ref-1">[1]</a>.</p>
+ <p>For a connector, remember it connects from Anthropic's cloud. If it works from your browser but not in Claude, check that the server is public and on port 443 <a class="ref" href="#ref-6">[6]</a>.</p>
+</div></section>
+
+<section class="band alt" id="try-it"><div class="wrap">
+ <h2>Try it yourself</h2>
+ <p>Save the <code>server.py</code> from <a href="../mcp-explained/#try-it">MCP explained</a>, back up your config, and add this to <code>claude_desktop_config.json</code>. Use the full path to <code>uv</code> (from <code>which uv</code>) and to <code>server.py</code>:</p>
+ <div class="sh"><pre>{
+  "mcpServers": {
+    "word-tools": {
+      "command": "/full/path/to/uv",
+      "args": ["run", "--quiet", "--with", "mcp==2.3.0", "python", "/full/path/to/server.py"]
+    }
+  }
+}</pre><button type="button">Copy</button></div>
+ <p>Quit Desktop completely, reopen it, and watch the log on macOS <a class="ref" href="#ref-1">[1]</a>:</p>
+ <div class="sh"><pre>tail -n 20 -f ~/Library/Logs/Claude/mcp*.log</pre><button type="button">Copy</button></div>
+ <p class="cap">This is the setup we used on Desktop 18.35363.2, macOS 27.2.1 <a class="ref" href="#ref-2">[2]</a>. Restore your backup afterward and restart Desktop again.</p>
+</div></section>
+
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers">Connect to local MCP servers</a><span>The MCP guide to the config file, logs and troubleshooting.</span></li>
+  <li><a href="https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-remote-servers">Connect to remote MCP servers</a><span>The MCP guide to custom connectors.</span></li>
+  <li><a href="https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop">Local MCP servers on Claude Desktop</a><span>Anthropic's guide to desktop extensions.</span></li>
+  <li><a href="https://github.com/modelcontextprotocol/mcpb">MCP Bundles (MCPB)</a><span>The <code>.mcpb</code> format, manifest spec and CLI.</span></li>
+  <li><a href="https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp">Custom connectors using remote MCP</a><span>Network rules, sign-in options and security advice.</span></li>
+  <li><a href="https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security">Local Server Security</a><span>What a local server can touch and how to contain it.</span></li>
+  <li><a href="../mcp-explained/">MCP explained</a><span>The protocol, and this server in Claude Code and Desktop.</span></li>
+  <li><a href="../securing-mcp/">Securing MCP</a><span>OAuth and hardening for remote servers.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Model Context Protocol docs, "Connect to local MCP servers" (2026-07-28): configuration file, version pinning, security consideration, restart, how approval works, troubleshooting, logs, Windows <code>APPDATA</code>. https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers</li>
+  <li id="ref-2">Checked on an Apple Silicon Mac (macOS 27.2.1), 6 December 2026, with Claude Desktop 18.35363.2 (from the app's <code>Info.plist</code>). Read <code>~/Library/Logs/Claude/mcp.log</code> lines for the <code>word-tools</code> server added earlier that day for <a href="../mcp-explained/">MCP explained</a> (same config as "Try it yourself"); listed <code>~/Library/Application Support/Claude/</code> and read the top-level key names in its <code>config.json</code> (values not read). Not checked: calling a tool from a Desktop chat or the approval prompt it shows, installing or packing a <code>.mcpb</code> (the <code>mcpb</code> CLI was not run), adding a custom connector, admin and policy settings, Windows and Linux.</li>
+  <li id="ref-3">Anthropic Help Center, "Getting started with local MCP servers on Claude Desktop": desktop extensions, installing, troubleshooting, Developer FAQ. https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop</li>
+  <li id="ref-4">MCP Bundles (MCPB), README: rename from DXT, bundle format, directory structures. https://github.com/modelcontextprotocol/mcpb</li>
+  <li id="ref-5">MCP Bundles, <code>MANIFEST.md</code>: schema, required fields, server types including UV runtime, <code>${__dirname}</code>, user configuration. https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md</li>
+  <li id="ref-6">Anthropic Help Center, "Get started with custom connectors using remote MCP": network requirements, adding connectors, per-conversation toggles, security and permissions, taking actions with tools, research. https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp</li>
+  <li id="ref-7">Model Context Protocol docs, "Connect to remote MCP servers" (2026-07-28). https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-remote-servers</li>
+  <li id="ref-8">Anthropic Help Center, "Use connectors to extend Claude's capabilities": availability, inherited permissions, restricting actions, tool access. https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities</li>
+  <li id="ref-9">Anthropic Help Center, "Get started with Claude Cowork": Choose how Claude checks with you (mode and permission table); Have Claude always ask before using a connector tool. https://support.claude.com/en/articles/13345190-get-started-with-claude-cowork</li>
+  <li id="ref-10">Anthropic Help Center, "Manage Claude's tool access": tool access modes. https://support.claude.com/en/articles/13730515-manage-claude-s-tool-access</li>
+  <li id="ref-11">Anthropic Help Center, "Enterprise configuration" (Claude Desktop): policy keys and defaults, macOS and Windows deployment, Organization settings. https://support.claude.com/en/articles/12622667-enterprise-configuration</li>
+  <li id="ref-12">Anthropic Help Center, "Enabling and using the desktop extension allowlist." https://support.claude.com/en/articles/12592343-enabling-and-using-the-desktop-extension-allowlist</li>
+  <li id="ref-13">Model Context Protocol docs, "Local Server Security" (2026-07-28): What a Local Server Can Touch; The stdio Trust Model; Isolate Credentials. https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers">MCP local servers guide</a> · <a href="https://github.com/modelcontextprotocol/mcpb">MCPB</a> · <a href="https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp">Claude custom connectors</a> · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'Inter, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../mcp-explained/"><small>AI › Generative AI › Agents</small><b>MCP explained: how agents connect to tools and data</b><span>MCP is how a coding agent plugs into tools and data beyond its built-ins. What goes over the wire, captured from a real server and Claude Code, what the stateless 2026-07-28 revision changed, and how Claude Code and Kiro handle MCP.</span></a><a class="xp-card" href="../securing-mcp/"><small>AI › Generative AI › Agents</small><b>Securing MCP: OAuth 2.1 authentication, discovery, and server hardening</b><span>A visual deep dive into securing remote and local MCP servers under revision 2026-07-28: OAuth 2.1 roles, RFC 9728 Protected Resource Metadata and RFC 8414/OIDC discovery, Client ID Metadata Documents (CIMD) vs. deprecated DCR, PKCE S256 and RFC 9207 mix-up defense, RFC 8707 audience binding, step-up scopes, JWT/introspection validation, attacks (confused deputy, token passthrough, SSRF, state handle hijacking, URL injection), and live probes of GitHub, Linear, Sentry, and Perplexity MCP servers.</span></a><a class="xp-card" href="../packaging-plugins-and-powers/"><small>AI › Agent harnesses</small><b>Packaging a setup: Claude Code plugins and Kiro powers</b><span>Claude Code plugins and Kiro powers both bundle skills and MCP servers into one installable folder, but manifests, file names, path variables, loading and updates differ. Inside the Agent Plugins format, install stages, migration, versions and name clashes, plus measured context cost and what happened when one folder served both tools in Claude Code.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/ai/generative-ai/agents/">AI › Generative AI › Agents</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/mcp/">mcp</a><a href="../tags/security/">security</a><a href="../tags/gui/">gui</a><a href="../tags/macos/">macos</a></p></div>
+<div><h2>About</h2><p>Writer: Claude Opus 5.5 · Editor: Shayne Meyer · Updated December 6, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>
