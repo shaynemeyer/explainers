@@ -1017,6 +1017,18 @@ Billed at served model's published rate"]</pre></div>
   <figcaption class="cap">Sources: Perplexity Computer MCP Server documentation <a class="ref" href="#ref-1">[1]</a> and our live probes of <code>/rest/computer/mcp</code> and both <code>.well-known</code> discovery documents on 6 December 2026 <a class="ref" href="#ref-25">[25]</a>.</figcaption>
  </figure>
 
+ <h3>Connecting Claude Code, Codex, Gemini CLI, and IDEs</h3>
+ <p>Because the Computer MCP Server uses Streamable HTTP and standard OAuth 2.1 discovery, wiring it into a local coding harness takes one command and a browser sign-in—no API key configuration required <a class="ref" href="#ref-1">[1]</a>:</p>
+ <div class="sh"><pre><span class="c"># Claude Code (then run /mcp inside Claude Code to sign in)</span>
+claude mcp add --transport http perplexity-computer https://www.perplexity.ai/rest/computer/mcp
+
+<span class="c"># Codex (run `codex mcp login perplexity-computer` if sign-in does not open automatically)</span>
+codex mcp add perplexity-computer --url https://www.perplexity.ai/rest/computer/mcp
+
+<span class="c"># Gemini CLI (omit --scope user to write project-local .gemini/settings.json)</span>
+gemini mcp add --transport http --scope user perplexity-computer https://www.perplexity.ai/rest/computer/mcp</pre><button>Copy</button></div>
+ <p>In <b>VS Code</b>, add an HTTP MCP server at <code>https://www.perplexity.ai/rest/computer/mcp</code> (<code>~/.copilot/mcp-config.json</code> with <code>"type": "http"</code>); in <b>Windsurf</b>, point <code>serverUrl</code> at the same URL; and in <b>Claude Desktop</b>, add it under <b>Customize → Connectors → Add custom connector</b> <a class="ref" href="#ref-1">[1]</a>. Once authenticated, follow-up prompts stay in the same cloud workspace by reusing the returned <code>thread_id</code> <a class="ref" href="#ref-1">[1]</a>.</p>
+
  <h3>Privacy, Zero Data Retention (ZDR), and Enterprise Analytics</h3>
  <div class="three">
   <div class="card">
