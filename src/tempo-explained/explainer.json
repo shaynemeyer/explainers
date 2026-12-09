@@ -1,0 +1,24 @@
+{
+  "title": "Tempo: storing traces and jumping from a log line or metric to the trace",
+  "summary": "How Grafana Tempo stores high-volume distributed traces in object storage without an external index database: OTLP ingestion and sampling, columnar vParquet5 blocks and dedicated columns, Tempo 3's decoupled live-store and block-builder paths, TraceQL structural search and runtime metrics, cross-signal jumps from Prometheus exemplars and Loki logs, and monolithic vs. microservices modes.",
+  "category": "infrastructure/observability",
+  "also_in": [],
+  "tags": [
+    "observability",
+    "tracing",
+    "self-hosted",
+    "storage",
+    "cli",
+    "beginner"
+  ],
+  "related": [
+    "metrics-logs-and-traces",
+    "opentelemetry-sdks-otlp-collector",
+    "prometheus-explained",
+    "loki-explained"
+  ],
+  "sequence": 6,
+  "author": "Shayne Meyer",
+  "written_with": "Gemini 4 Neon",
+  "date": "2026-12-09"
+}

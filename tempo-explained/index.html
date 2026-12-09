@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tempo: Storing Traces and Jumping From a Log Line or Metric to the Trace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites primary Grafana Tempo / Grafana docs or a live Podman check on Tempo v3.1.1
+   LAYOUT: hero, short answer, ingestion & sampling, storage & vParquet5, write & read paths (Tempo 3), TraceQL & TraceQL metrics, jumping from logs & metrics + metrics-generator, deployment modes, local lab, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(32px,4.4vw,48px);max-width:22ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:12px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh .hl{color:#ffd08a;font-weight:500}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.alt .out{background:var(--bg)}
+
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:22%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+
+.vis svg{width:100%;height:auto;display:block}
+.vis{--box-bg:light-dark(#ffffff,#102238);--box-alt:light-dark(#e3f3fc,#163554);--accent-bg:light-dark(#1c6eb8,#4fb3e8);--accent-ink:light-dark(#ffffff,#0b1726);--warn-bg:light-dark(#c94a00,#ff7a1a);--warn-ink:light-dark(#ffffff,#0b1726);--good-bg:light-dark(#0f766e,#2dd4bf);--good-ink:light-dark(#ffffff,#0b1726);--root-bg:light-dark(#2c5282,#6cb2ff);--root-ink:light-dark(#ffffff,#0b1726);--soft-warn:light-dark(#fff1e6,#3b1f0e);--soft-good:light-dark(#e6f7f5,#0d2e2c);--soft-acc:light-dark(#e8f2fc,#132c47)}
+.vis .t{font-family:Inter,sans-serif;fill:var(--ink)}
+.vis .m{font-family:Inter,sans-serif;fill:var(--mute)}
+.vis .mono{font-family:"JetBrains Mono",monospace;fill:var(--ink)}
+.vis .mono-m{font-family:"JetBrains Mono",monospace;fill:var(--mute)}
+.vis .b{fill:var(--box-bg);stroke:var(--line);stroke-width:1.2}
+.vis .ba{fill:var(--box-alt);stroke:var(--line);stroke-width:1.2}
+.vis .ln{stroke:var(--mute);stroke-width:1.6;fill:none}
+.vis .dash{stroke:var(--line);stroke-width:1.1;stroke-dasharray:4 4;fill:none}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/infrastructure/">Infrastructure</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/observability/">Observability</a><i aria-hidden="true">›</i><span aria-current="page">Tempo: storing traces and jumping from a log line or metric to the trace</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">Tempo: storing traces and jumping from a log line or metric to the trace</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#ingestion">Getting traces into Tempo: OTLP, receivers and sampling</a></li><li><a href="#storage-and-vparquet">Inside Tempo&#x27;s storage: vParquet5, bloom filters and dedicated columns</a></li><li><a href="#architecture-paths">The write and read paths (and Tempo 3&#x27;s architectural shift)</a></li><li><a href="#traceql">TraceQL: searching traces by attributes, structure and runtime metrics</a></li><li><a href="#cross-signal-jumps">Jumping from logs and metrics to a trace (and back)</a></li><li><a href="#deployment-modes">Deployment modes: monolithic vs. microservices</a></li><li><a href="#when-to-use-tempo">When to add tracing—and when to pick Tempo</a></li><li><a href="#local-lab">Running and verifying Tempo locally</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Tempo: storing traces and jumping from a log line or metric to the trace</h1>
+   <p><b>Grafana Tempo</b> is an AGPL-3.0 distributed tracing backend designed to store traces cheaply in object storage without running an external index database such as Elasticsearch or Cassandra <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-11">[11]</a> <a class="ref" href="#ref-22">[22]</a>. Instead of inverting every span tag up front, Tempo packs traces into columnar <b>Apache Parquet</b> blocks (<code>vParquet5</code> by default in Tempo 3.1) with bloom filters for fast trace-ID lookups <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-21">[21]</a>.</p>
+   <p>This page follows a trace end to end: OTLP ingestion and sampling, columnar <code>vParquet5</code> storage and dedicated attribute columns, Tempo 3's decoupled <code>live-store</code> and <code>block-builder</code> paths, TraceQL structural search and runtime metrics, jumping from Prometheus exemplars and Loki logs straight into a trace, monolithic vs. microservices deployment, and a live local run on Tempo <code>v3.1.1</code>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 416" role="img" aria-label="Architecture of Grafana Tempo 3.1. Instrumented services send spans over OTLP gRPC or HTTP (plus Jaeger and Zipkin) via OpenTelemetry Collector or Grafana Alloy into Tempo's Distributor. In monolithic mode the Distributor pushes directly to the live-store; in microservices mode it writes to Kafka for block-builders and live-stores to consume independently. Completed vParquet5 blocks and bloom filters land in Object Storage, maintained by the Backend Scheduler and Workers. On reads, the Query Frontend shards TraceQL queries across Queriers reading both live-store and object storage. Grafana queries Tempo and correlates traces with Loki logs and Prometheus exemplars, while the optional metrics-generator remote-writes RED and service-graph metrics back to Prometheus.">
+    <defs>
+     <marker id="hero-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter,sans-serif" font-size="12.5" text-anchor="middle">
+     <!-- Top producers -->
+     <rect x="16" y="8" width="196" height="48" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="114" y="29" fill="#10223a" font-weight="700" font-size="13">OTel Collector / Alloy</text>
+     <text x="114" y="45" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">OTLP gRPC :4317 · HTTP :4318</text>
+
+     <rect x="248" y="8" width="196" height="48" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="346" y="29" fill="#10223a" font-weight="700" font-size="13">Jaeger / Zipkin Clients</text>
+     <text x="346" y="45" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">Thrift · gRPC · Zipkin HTTP</text>
+
+     <path d="M114 58 V84" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M346 58 V84" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+
+     <!-- Main Tempo box -->
+     <rect x="10" y="90" width="440" height="236" rx="16" fill="#10223a"/>
+     <text x="26" y="116" fill="#ffffff" text-anchor="start" font-family="Outfit,sans-serif" font-weight="700" font-size="16.5">Grafana Tempo 3.1</text>
+     <text x="434" y="116" fill="#e6eef7" text-anchor="end" font-size="11.5">HTTP :3200 · gRPC :9095 · RF1</text>
+
+     <rect x="24" y="130" width="198" height="68" rx="10" fill="#e3f3fc"/>
+     <text x="123" y="151" fill="#10223a" font-weight="700" font-size="13">1. Write &amp; hot window</text>
+     <text x="123" y="168" fill="#10223a" font-size="11">Distributor validates &amp; shards</text>
+     <text x="123" y="184" fill="#10223a" font-size="11">Live-store (+ Kafka &amp; block-builder)</text>
+
+     <rect x="238" y="130" width="198" height="68" rx="10" fill="#ff7a1a"/>
+     <text x="337" y="151" fill="#10223a" font-weight="700" font-size="13">2. Object storage</text>
+     <text x="337" y="168" fill="#10223a" font-size="11">vParquet5 columnar blocks</text>
+     <text x="337" y="184" fill="#10223a" font-size="11">bloom filters + Scheduler/Workers</text>
+
+     <rect x="24" y="212" width="198" height="68" rx="10" fill="#e3f3fc"/>
+     <text x="123" y="233" fill="#10223a" font-weight="700" font-size="13">3. Read path</text>
+     <text x="123" y="250" fill="#10223a" font-size="11">Query Frontend shards jobs</text>
+     <text x="123" y="266" fill="#10223a" font-size="11">Queriers scan live + Parquet</text>
+
+     <rect x="238" y="212" width="198" height="68" rx="10" fill="#e3f3fc"/>
+     <text x="337" y="233" fill="#10223a" font-weight="700" font-size="13">4. Metrics-generator</text>
+     <text x="337" y="250" fill="#10223a" font-size="11">span-metrics &amp; service-graphs</text>
+     <text x="337" y="266" fill="#10223a" font-size="11">remote-writes RED series</text>
+
+     <text x="230" y="308" fill="#e6eef7" font-size="11.5">No external index DB — Parquet columns + bloom filters on S3 / GCS / Azure</text>
+
+     <!-- Bottom consumers -->
+     <path d="M84 328 V354" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M230 328 V354" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M376 328 V354" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+
+     <rect x="16" y="358" width="136" height="48" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="84" y="379" fill="#10223a" font-weight="700" font-size="13">Grafana UI</text>
+     <text x="84" y="395" fill="#10223a" font-size="11">TraceQL &amp; Drilldown</text>
+
+     <rect x="162" y="358" width="136" height="48" rx="10" fill="#ff7a1a"/>
+     <text x="230" y="379" fill="#10223a" font-weight="700" font-size="13">Loki &harr; Tempo</text>
+     <text x="230" y="395" fill="#10223a" font-size="11">trace_id jumps</text>
+
+     <rect x="308" y="358" width="136" height="48" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="376" y="379" fill="#10223a" font-weight="700" font-size="13">Prometheus</text>
+     <text x="376" y="395" fill="#10223a" font-size="11">exemplars &amp; RED</text>
+    </g>
+   </svg>
+   <figcaption>Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-16">[16]</a>, <a class="ref" href="#ref-19">[19]</a>. Tempo pairs object-store Apache Parquet blocks with a decoupled read/write path and native links to Prometheus and Loki.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Traditional tracing backends write every span into a search cluster (such as Elasticsearch or Cassandra) so arbitrary tag lookups stay fast, which makes storing high-volume traces expensive. Tempo makes the same core trade-off Loki made for logs: it requires only object storage (Amazon S3, Google Cloud Storage, Azure Blob Storage, or a local directory for dev/test) and skips maintaining a separate index database <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-11">[11]</a>. Traces are written into columnar <b>Apache Parquet</b> blocks with bloom filters, so trace-ID lookups skip irrelevant blocks fast and attribute searches read only the columns a query touches <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-11">[11]</a>.</p>
+ <div class="grid">
+  <div class="card">
+   <span class="tag">Ingestion</span>
+   <h3>OTLP-first (plus Jaeger &amp; Zipkin)</h3>
+   <p>Tempo's Distributor embeds OpenTelemetry Collector receivers, accepting OTLP over gRPC (recommended) and HTTP alongside Jaeger and Zipkin protocols <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-19">[19]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Storage</span>
+   <h3>Columnar vParquet5 + bloom filters</h3>
+   <p>As of Tempo 3.1, new blocks default to <code>vParquet5</code> with bloom filters, a trace-ID index, and optional dedicated columns (up to 20 string and 5 integer attributes per scope) <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-21">[21]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Architecture</span>
+   <h3>Decoupled write &amp; read paths (Tempo 3)</h3>
+   <p>Tempo 3.0 replaced legacy ingesters and compactors with <code>live-store</code> (recent hot data), <code>block-builder</code> + Kafka (microservices durability at RF1), and a job-based <code>backend-scheduler</code> / <code>backend-worker</code> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-20">[20]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Querying</span>
+   <h3>TraceQL structure &amp; runtime metrics</h3>
+   <p><b>TraceQL</b> queries spans by attributes, tree relationships (<code>&gt;</code>, <code>&gt;&gt;</code>, <code>&lt;</code>, <code>~</code>), and runtime RED aggregations (<code>rate()</code>, <code>quantile_over_time()</code>, plus Tempo 3.1 arithmetic ratios) <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-21">[21]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Correlation</span>
+   <h3>Jump from logs &amp; metrics by trace_id</h3>
+   <p>Prometheus <b>exemplars</b> and Loki <b>Derived fields</b> jump straight to <code>GET /api/v2/traces/&lt;id&gt;</code>, while Grafana's <b>Trace to logs</b> jumps back from any span to matching Loki logs <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-18">[18]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag rec">Packaging</span>
+   <h3>One binary, two modes</h3>
+   <p>Run <b>monolithic</b> (<code>-target=all</code>, no Kafka) for dev and low-to-moderate volume, or split into <b>microservices</b> backed by Kafka for independent scaling. Scalable Single Binary (SSB) mode was removed in v3.0 <a class="ref" href="#ref-12">[12]</a>.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band alt" id="ingestion"><div class="wrap">
+ <h2>Getting traces into Tempo: OTLP, receivers and sampling</h2>
+ <p>Every span enters Tempo through the <b>Distributor</b>, which reuses the receiver layer from the OpenTelemetry Collector <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-19">[19]</a>. That lets one Tempo deployment accept spans over <b>OTLP/gRPC</b> (recommended, default port <code>4317</code>), <b>OTLP/HTTP</b> (port <code>4318</code>), Jaeger (Thrift Compact, Thrift Binary, Thrift HTTP, gRPC), Zipkin HTTP, and Kafka <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-19">[19]</a>. (Grafana Enterprise Traces narrows ingestion to OTLP only <a class="ref" href="#ref-19">[19]</a>.)</p>
+ <p>Before forwarding spans downstream, the Distributor enforces per-tenant synchronous ingestion rate limits (bytes per second plus burst size) and returns a <code>RATE_LIMITED</code> error when exceeded, incrementing <code>tempo_discarded_spans_total</code> with a <code>reason</code> label <a class="ref" href="#ref-3">[3]</a>. Larger structural limits—such as <code>max_live_traces_bytes</code> and <code>max_bytes_per_trace</code>—are enforced asynchronously downstream by live-stores and block-builders <a class="ref" href="#ref-3">[3]</a>.</p>
+
+ <div class="diag">
+  <div class="bar"><b>From instrumented services to Tempo's Distributor (with optional sampling)</b><button class="btn" data-copy="m1">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m1">flowchart LR
+  App["Instrumented apps
+OTel SDKs emit spans +
+trace_id in logs &amp; exemplars"] -->|"OTLP gRPC / HTTP"| Col["OTel Collector or
+Grafana Alloy"]
+  Col -->|"Option A: 100% ingest
+(cheap object storage)"| Dist["Tempo Distributor
+OTel receivers +
+rate-limit check"]
+  Col -->|"Option B: Head or Tail
+Sampling (errors, slow traces)"| Dist
+  Legacy["Legacy Jaeger /
+Zipkin emitters"] -->|"Thrift / Zipkin HTTP"| Dist
+  Dist -->|"Monolithic: in-process"| LS["Live-store +
+Metrics-generator"]
+  Dist -->|"Microservices: hash by
+trace_id to Kafka"| Kafka["Kafka-compatible queue
+(durable RF1 WAL)"]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-13">[13]</a>, <a class="ref" href="#ref-19">[19]</a>. Sampling happens in Grafana Alloy or the OpenTelemetry Collector before Tempo; Tempo's Distributor only validates rate limits and forwards spans.</p>
+ </div>
+
+ <h3>Head sampling vs. tail sampling—and the broken-link trap</h3>
+ <p>Because Tempo stores compressed Parquet in object storage, many teams ingest 100% of traces at moderate volume <a class="ref" href="#ref-13">[13]</a>. When egress or compute budgets require dropping traces before Tempo, the OpenTelemetry Collector or Grafana Alloy applies either <b>head sampling</b> (deciding at the root span before the request finishes) or <b>tail sampling</b> (buffering all spans for a <code>trace_id</code> during a decision period so policies can keep 100% of errors and slow traces while dropping routine 200 OKs) <a class="ref" href="#ref-13">[13]</a>.</p>
+ <div class="callout">
+  <b>Watch how sampling interacts with log and metric links:</b> Application logs and Prometheus exemplars embed a <code>trace_id</code> while the request runs. If a sampler later drops that trace, clicking the link from a Loki log line or a Prometheus exemplar hits a missing trace in Tempo <a class="ref" href="#ref-13">[13]</a>. With tail sampling, set the decision period long enough to cover slow requests (and configure sampled/non-sampled caches thoughtfully) so a long-running trace isn't split into partial fragments <a class="ref" href="#ref-13">[13]</a>. Under head sampling, Tempo 3.1's experimental <code>with(extrapolate=true)</code> hint lets TraceQL metrics scale counts back up using each span's recorded sampling probability <a class="ref" href="#ref-21">[21]</a>.
+ </div>
+</div></section>
+
+<section class="band" id="storage-and-vparquet"><div class="wrap">
+ <h2>Inside Tempo's storage: vParquet5, bloom filters and dedicated columns</h2>
+ <p>Long-term trace data lives in object storage (S3 or S3-compatible stores like MinIO, GCS, Azure Blob Storage, or a local directory for development) under <code>&lt;bucket&gt;/&lt;tenant-id&gt;/&lt;block-id&gt;/</code> <a class="ref" href="#ref-11">[11]</a>. Every tenant stays isolated under its own prefix with no cross-tenant block merging <a class="ref" href="#ref-11">[11]</a>. A block becomes visible to the read path only once its <code>meta.json</code> file is written <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-9">[9]</a>.</p>
+ <p>Inside each block, <code>data.parquet</code> stores traces in a heavily nested <b>Apache Parquet</b> columnar schema: each row is one trace sorted by <code>trace_id</code>, and spans live inside nested repeated groups mirroring OpenTelemetry's <code>resourceSpans &rarr; scopeSpans &rarr; spans</code> hierarchy <a class="ref" href="#ref-9">[9]</a>. A query like <code>{ span.http.status_code = 500 }</code> reads only the relevant column pages instead of deserializing entire traces, and similar values in one column compress tightly together <a class="ref" href="#ref-9">[9]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Anatomy of a Tempo vParquet5 block in object storage</b></div>
+  <svg viewBox="0 0 820 356" role="img" aria-label="Diagram showing a Tempo block directory at bucket/tenant-id/block-id containing five file types: meta.json (makes block visible atomically with time range, format vParquet5, dedicatedColumns and replaces field), bloom-0..N (100 KiB sharded bloom filters at 1% false-positive rate for fast trace ID skips), index (maps trace IDs to Parquet row groups), nocompact.flg (temporary lock during block-builder flush), and data.parquet. data.parquet is expanded into three column tiers: Intrinsic columns (trace ID, span ID, duration, status, service.name), Dedicated Attribute columns (up to 20 string and 5 integer columns per scope in vParquet5, with array and zstd blob options), and Generic Attrs key-value map for all remaining attributes.">
+   <defs>
+    <marker id="v1-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="var(--mute)"/></marker>
+   </defs>
+   <!-- Directory header -->
+   <rect x="16" y="12" width="788" height="44" rx="10" class="ba"/>
+   <text x="30" y="39" class="mono" font-size="13" font-weight="700">&lt;bucket&gt;/&lt;tenant-id&gt;/&lt;block-id&gt;/</text>
+   <text x="790" y="39" text-anchor="end" class="m" font-size="12">Default format in Tempo 3.1: vParquet5 · Replication factor: 1</text>
+
+   <!-- Left column: Block control files -->
+   <rect x="16" y="72" width="290" height="270" rx="12" class="b"/>
+   <text x="30" y="96" class="t" font-size="14" font-weight="700">Block metadata &amp; lookup files</text>
+
+   <rect x="28" y="108" width="266" height="54" rx="8" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.3"/>
+   <text x="40" y="128" class="mono" font-size="12" font-weight="700">meta.json</text>
+   <text x="122" y="128" class="m" font-size="11">(written last — atomic commit)</text>
+   <text x="40" y="148" class="m" font-size="11">format, time range, dedicatedColumns, replaces</text>
+
+   <rect x="28" y="170" width="266" height="50" rx="8" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.2"/>
+   <text x="40" y="190" class="mono" font-size="12" font-weight="700">bloom-0, bloom-1, ...</text>
+   <text x="40" y="208" class="m" font-size="11">100 KiB shards (1% FP) — skip blocks without trace_id</text>
+
+   <rect x="28" y="228" width="266" height="44" rx="8" class="ba"/>
+   <text x="40" y="248" class="mono" font-size="12" font-weight="700">index</text>
+   <text x="90" y="248" class="m" font-size="11">Maps trace IDs &rarr; Parquet row groups</text>
+   <text x="40" y="264" class="m" font-size="11">Sorted by trace ID for fast range seeks</text>
+
+   <rect x="28" y="280" width="266" height="48" rx="8" class="b"/>
+   <text x="40" y="300" class="mono" font-size="12" font-weight="700">nocompact.flg</text>
+   <text x="148" y="300" class="m" font-size="11">(temporary during flush)</text>
+   <text x="40" y="318" class="m" font-size="11">Blocks compaction until block-builder cycle finishes</text>
+
+   <!-- Connector -->
+   <path d="M306 208 H332" class="ln" marker-end="url(#v1-ah)"/>
+
+   <!-- Right column: data.parquet -->
+   <rect x="338" y="72" width="466" height="270" rx="12" class="b"/>
+   <rect x="338" y="72" width="466" height="32" rx="12" fill="var(--accent-bg)"/>
+   <rect x="338" y="92" width="466" height="12" fill="var(--accent-bg)"/>
+   <text x="352" y="93" fill="var(--accent-ink)" font-family="Outfit,sans-serif" font-size="13.5" font-weight="700">data.parquet — nested OTel schema (1 row = 1 trace, sorted by trace_id)</text>
+
+   <!-- Tier 1: Intrinsics -->
+   <rect x="352" y="116" width="438" height="62" rx="8" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.2"/>
+   <text x="364" y="136" class="t" font-size="12.5" font-weight="700">1. Intrinsic top-level columns (always fast)</text>
+   <text x="364" y="154" class="mono" font-size="11">trace_id · span_id · parent_id · name · kind · status · duration · childCount</text>
+   <text x="364" y="170" class="m" font-size="11">Plus built-in high-use fields like resource service.name and span status.code</text>
+
+   <!-- Tier 2: Dedicated columns -->
+   <rect x="352" y="188" width="438" height="76" rx="8" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.3"/>
+   <text x="364" y="208" class="t" font-size="12.5" font-weight="700">2. Dedicated attribute columns (configurable per block)</text>
+   <text x="364" y="226" class="mono" font-size="11">vParquet5: up to 20 string + 5 int per scope (span, resource, event)</text>
+   <text x="364" y="242" class="m" font-size="11">Supports options: ["array"] (headers/tags) and ["blob"] (zstd for UUIDs/stacktraces)</text>
+   <text x="364" y="257" class="m" font-size="11">Promote big or hot attributes (find them with tempo-cli analyse blocks)</text>
+
+   <!-- Tier 3: Generic Attrs -->
+   <rect x="352" y="274" width="438" height="56" rx="8" class="ba"/>
+   <text x="364" y="294" class="t" font-size="12.5" font-weight="700">3. Generic Attrs key-value list (catch-all fallback)</text>
+   <text x="364" y="311" class="m" font-size="11">All other span, resource, and event attributes live here; querying scans the map.</text>
+   <text x="364" y="324" class="m" font-size="11">Shrinking this column via dedicated columns speeds up every other scan.</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-11">[11]</a>, <a class="ref" href="#ref-21">[21]</a>, <a class="ref" href="#ref-28">[28]</a>. Bloom filter defaults (100 KiB shard size, 0.01 false-positive rate) were confirmed from Tempo <code>v3.1.1</code> flags <a class="ref" href="#ref-28">[28]</a>.</p>
+ </div>
+
+ <table class="cmp">
+  <thead><tr><th>Block version</th><th>Write status in Tempo 3.1</th><th>Dedicated column limits</th><th>Key additions</th></tr></thead>
+  <tbody>
+   <tr><td><code>vParquet3</code></td><td data-h="Write status">Deprecated in 2.10; <b>writes rejected in 3.1</b> (old blocks remain readable) <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-28">[28]</a></td><td data-h="Dedicated columns">Legacy static set</td><td data-h="Key additions">No migration needed to read older blocks <a class="ref" href="#ref-9">[9]</a>.</td></tr>
+   <tr><td><code>vParquet4</code></td><td data-h="Write status">Supported (opt in via <code>version: vParquet4</code>) <a class="ref" href="#ref-9">[9]</a></td><td data-h="Dedicated columns">Up to 10 string columns per scope (<code>span</code>, <code>resource</code>) <a class="ref" href="#ref-10">[10]</a></td><td data-h="Key additions">Dynamic dedicated columns, array querying, extrapolation support <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-21">[21]</a>.</td></tr>
+   <tr><td><code>vParquet5</code></td><td data-h="Write status"><b>Default and latest</b> in Tempo 3.1 <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-21">[21]</a></td><td data-h="Dedicated columns">Up to 20 string + 5 integer columns per scope (<code>span</code>, <code>resource</code>, <code>event</code>) <a class="ref" href="#ref-10">[10]</a></td><td data-h="Key additions"><code>array</code> and zstd <code>blob</code> options, <code>span:childCount</code> intrinsic, span-only fast path for TraceQL metrics <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-15">[15]</a>.</td></tr>
+  </tbody>
+ </table>
+</div></section>
+
+<section class="band alt" id="architecture-paths"><div class="wrap">
+ <h2>The write and read paths (and Tempo 3's architectural shift)</h2>
+ <p>Prior to Tempo 3.0, distributors sent spans over gRPC to stateful <b>ingesters</b> replicated three ways (RF3), which produced 2&times; to 2.5&times; object-store duplication until a legacy <b>compactor</b> merged blocks <a class="ref" href="#ref-20">[20]</a>. <b>Tempo 3.0</b> removed both ingesters and the legacy compactor, cleanly splitting writes from reads <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-20">[20]</a>:</p>
+ <ul>
+  <li><b>Write path (microservices):</b> The Distributor hashes each trace by <code>trace_id</code> and writes to a <b>Kafka-compatible queue</b> (Apache Kafka, Redpanda, WarpStream, or Amazon MSK with Tempo 3.1's SASL/TLS and rack-aware fetching) <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-21">[21]</a>. Once Kafka acknowledges the write, the data is durable at <b>replication factor 1 (RF1)</b> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-20">[20]</a>. <b>Block-builders</b> consume Kafka on a fixed time cycle (default 5 minutes), deduplicate re-consumed spans by span ID + span kind, write deterministic blocks, and perform a "hard cut" at cycle end—leaving cross-block trace assembly to query time <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-28">[28]</a>.</li>
+  <li><b>Hot window (<code>live-store</code>):</b> Because block-builders flush periodically, the <b>live-store</b> serves the recent window (typically 30 minutes to 1 hour) <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-4">[4]</a>. Active traces stay in memory until <code>max_trace_idle</code> (for example <code>10s</code>), then flush to a local Parquet WAL so TraceQL search works within seconds of ingest <a class="ref" href="#ref-4">[4]</a>. In <b>monolithic mode</b>, no Kafka or block-builder exists: the Distributor pushes straight to the in-process live-store, which both serves recent queries and flushes completed blocks to storage <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-4">[4]</a>.</li>
+  <li><b>Read path:</b> The <b>Query Frontend</b> shards each TraceQL query into parallel jobs (sized by <code>target_bytes_per_job</code>, e.g. ~100 MB), queues them per tenant, cancels remaining jobs once a search limit is hit, and merges partial results <a class="ref" href="#ref-7">[7]</a>. <b>Queriers</b> execute jobs against both <b>live-stores</b> (read quorum of 1 per partition across availability zones) and <b>object storage</b> (using the blocklist, bloom filters, and Parquet page/bloom caches) <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-8">[8]</a>.</li>
+  <li><b>Maintenance (<code>backend-scheduler</code> + <code>backend-worker</code>):</b> A singleton <b>backend scheduler</b> generates three job types—<b>compaction</b> (merging small blocks), <b>retention</b> (deleting blocks past <code>block_retention</code>, default <code>336h</code> / 14 days), and <b>redaction</b> (rewriting blocks to scrub sensitive traces by ID or, in Tempo 3.1, by TraceQL query)—and dispatches them over gRPC to stateless horizontal <b>backend workers</b> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-21">[21]</a> <a class="ref" href="#ref-28">[28]</a>.</li>
+ </ul>
+
+ <div class="diag">
+  <div class="bar"><b>End-to-end trace lifecycle in Tempo 3 (microservices write + parallel read)</b><button class="btn" data-copy="m2">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m2">sequenceDiagram
+  autonumber
+  participant App as Collector / SDK
+  participant Dist as Distributor
+  participant K as Kafka (WAL)
+  participant LS as Live-store (Hot)
+  participant BB as Block-builder
+  participant S3 as Object Storage
+  participant QF as Query Frontend
+  participant Q as Queriers
+
+  App->>Dist: Push OTLP spans
+  Dist->>K: Shard by trace_id (RF1 write)
+  K-->>Dist: Ack (durable)
+  Dist-->>App: 200 OK
+  par Independent consumers
+    K->>LS: Replay spans into RAM -> local Parquet WAL
+  and Cycle flush (hard cut)
+    K->>BB: Consume batch, dedupe spans
+    BB->>S3: Upload bloom + index + data.parquet + nocompact.flg
+    BB->>S3: Write meta.json (block now live)
+  end
+  Note over QF,Q: Later: TraceQL query or trace_id lookup arrives
+  QF->>Q: Shard into parallel jobs (gRPC batches)
+  par Merge hot and historical data
+    Q->>LS: Fetch recent traces (last 30m-1h)
+    LS-->>Q: Matching recent spans
+  and
+    Q->>S3: Check blocklist + bloom filters -> read Parquet columns
+    S3-->>Q: Matching historical spans
+  end
+  Q-->>QF: Partial results
+  QF-->>QF: Merge, deduplicate and assemble traces</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-8">[8]</a>. In monolithic mode (<code>-target=all</code>), Kafka and Block-builder are omitted: the Distributor pushes directly to the Live-store, which flushes completed blocks to storage itself <a class="ref" href="#ref-2">[2]</a>.</p>
+ </div>
+
+ <div class="callout">
+  <b>Crash-safe atomic flushes:</b> The Block-builder generates deterministic block IDs from partition, tenant, and Kafka offset range and uploads files in strict order: bloom filters &amp; index &rarr; <code>data.parquet</code> &rarr; <code>nocompact.flg</code> &rarr; <code>meta.json</code> <a class="ref" href="#ref-5">[5]</a>. If it crashes before <code>meta.json</code>, readers never saw the block and the retry overwrites the same ID; if it crashes after <code>meta.json</code>, the retry writes a new block whose <code>meta.json</code> carries a <code>replaces</code> field telling readers to ignore the superseded block <a class="ref" href="#ref-5">[5]</a>.
+ </div>
+</div></section>
+
+<section class="band" id="traceql"><div class="wrap">
+ <h2>TraceQL: searching traces by attributes, structure and runtime metrics</h2>
+ <p>Inspired by PromQL and LogQL, <b>TraceQL</b> evaluates a query one trace at a time <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-14">[14]</a>. Curly braces <code>{ ... }</code> select a <b>spanset</b> (set of matching spans within a trace) using two kinds of fields separated by different punctuation <a class="ref" href="#ref-14">[14]</a>:</p>
+ <ul>
+  <li><b>Intrinsics (colon <code>:</code>):</b> Built-in fields inherent to every trace or span, such as <code>span:duration</code>, <code>span:status</code>, <code>span:kind</code>, <code>span:name</code>, <code>span:childCount</code> (vParquet5+), <code>trace:duration</code>, <code>trace:id</code>, <code>trace:rootService</code>, and <code>event:name</code> <a class="ref" href="#ref-14">[14]</a>. Common shorthands like <code>status</code>, <code>duration</code>, and <code>name</code> map to their span intrinsics <a class="ref" href="#ref-14">[14]</a>.</li>
+  <li><b>Attributes (dot <code>.</code>):</b> Custom OpenTelemetry key-value pairs scoped by <code>resource.</code> (for example <code>resource.service.name</code>, <code>resource.deployment.environment</code>), <code>span.</code> (<code>span.http.status_code</code>, <code>span.db.system.name</code>), <code>event.</code>, or <code>link.</code> <a class="ref" href="#ref-14">[14]</a>.</li>
+ </ul>
+ <p>What separates TraceQL from LogQL is <b>tree structure</b>: structural operators connect two spanset selectors by parent-child (<code>&gt;</code>), descendant (<code>&gt;&gt;</code>), parent (<code>&lt;</code>), ancestor (<code>&lt;&lt;</code>), or sibling (<code>~</code>) relationships—plus negated forms (<code>!&gt;</code>, <code>!&gt;&gt;</code>, <code>!&lt;</code>, <code>!&lt;&lt;</code>, <code>!~</code>) <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-15">[15]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>How TraceQL matches attributes, tree structure, and runtime metrics on two traces</b></div>
+  <svg viewBox="0 0 820 344" role="img" aria-label="Visual comparison of two traces showing how TraceQL queries match spans. Left: Trace 4bf92f35 (3050ms, error) has root span gateway POST /checkout, child span checkout POST /charge, and grandchild leaf span payments stripe.charge with status=error and retry.attempt=3. Right: Trace 7a8b9c0d (42ms, ok) has root span gateway GET /items and leaf span catalog SELECT items with db.system.name=postgresql. Below are four TraceQL queries mapped to their matches: structural descendant query {resource.service.name=gateway} >> {status=error && duration>1s} matches only Trace 1; {span:childCount=0} matches both leaf spans; {} | count_over_time() by (resource.service.name) counts spans per service; and 100 * ({status=error} | rate()) / ({} | rate()) computes 60% error span ratio across both traces.">
+   <defs>
+    <marker id="tq-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="var(--mute)"/></marker>
+   </defs>
+   <!-- Trace 1 -->
+   <rect x="16" y="12" width="440" height="196" rx="12" class="b"/>
+   <text x="30" y="34" class="t" font-size="13.5" font-weight="700">Trace A: slow failure (3,050 ms)</text>
+   <text x="442" y="34" text-anchor="end" class="mono-m" font-size="11">trace:id = 4bf92f35...4736</text>
+
+   <rect x="30" y="48" width="412" height="38" rx="8" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.2"/>
+   <text x="42" y="65" class="mono" font-size="11.5" font-weight="700">gateway</text>
+   <text x="108" y="65" class="mono-m" font-size="11">POST /checkout · SERVER · 3050ms · childCount=1</text>
+   <text x="42" y="80" class="m" font-size="10.5">status=error · http.response.status_code=504</text>
+
+   <path d="M62 86 V96 H78" class="ln" marker-end="url(#tq-ah)"/>
+   <rect x="82" y="96" width="360" height="38" rx="8" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.2"/>
+   <text x="94" y="113" class="mono" font-size="11.5" font-weight="700">checkout</text>
+   <text x="164" y="113" class="mono-m" font-size="11">POST /charge · SERVER · 3012ms · childCount=1</text>
+   <text x="94" y="128" class="m" font-size="10.5">status=error · parent = gateway (direct child &gt;)</text>
+
+   <path d="M114 134 V144 H130" class="ln" marker-end="url(#tq-ah)"/>
+   <rect x="134" y="144" width="308" height="48" rx="8" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.6"/>
+   <text x="146" y="162" class="mono" font-size="11.5" font-weight="700">payments</text>
+   <text x="218" y="162" class="mono-m" font-size="11">stripe.charge · CLIENT · 2980ms</text>
+   <text x="146" y="180" class="m" font-size="10.5">status=error · retry.attempt=3 · childCount=0 (leaf)</text>
+
+   <!-- Trace 2 -->
+   <rect x="472" y="12" width="332" height="196" rx="12" class="b"/>
+   <text x="486" y="34" class="t" font-size="13.5" font-weight="700">Trace B: healthy read (42 ms)</text>
+   <text x="790" y="34" text-anchor="end" class="mono-m" font-size="11">7a8b9c0d...1c2d</text>
+
+   <rect x="486" y="48" width="304" height="42" rx="8" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.2"/>
+   <text x="498" y="66" class="mono" font-size="11.5" font-weight="700">gateway</text>
+   <text x="564" y="66" class="mono-m" font-size="11">GET /items · SERVER · 42ms</text>
+   <text x="498" y="82" class="m" font-size="10.5">status=ok · http.response.status_code=200</text>
+
+   <path d="M518 90 V106 H534" class="ln" marker-end="url(#tq-ah)"/>
+   <rect x="538" y="106" width="252" height="48" rx="8" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.5"/>
+   <text x="550" y="124" class="mono" font-size="11.5" font-weight="700">catalog</text>
+   <text x="612" y="124" class="mono-m" font-size="11">SELECT items · 18ms</text>
+   <text x="550" y="142" class="m" font-size="10.5">db.system.name=postgresql · childCount=0</text>
+
+   <text x="486" y="184" class="m" font-size="11">3 of 5 spans across both traces have status=error</text>
+   <text x="486" y="198" class="m" font-size="11">&rarr; TraceQL error ratio = 60% (verified live)</text>
+
+   <!-- Bottom query examples strip -->
+   <rect x="16" y="222" width="788" height="110" rx="12" class="ba"/>
+   <text x="30" y="244" class="t" font-size="13" font-weight="700">TraceQL queries against these two traces</text>
+   <text x="30" y="266" class="mono" font-size="11.5">{ resource.service.name="gateway" } &gt;&gt; { status=error &amp;&amp; duration&gt;1s }</text>
+   <text x="562" y="266" class="m" font-size="11.5">&rarr; Trace A only (descendant match)</text>
+   <text x="30" y="286" class="mono" font-size="11.5">{ span:childCount = 0 }</text>
+   <text x="562" y="286" class="m" font-size="11.5">&rarr; payments + catalog leaf spans</text>
+   <text x="30" y="306" class="mono" font-size="11.5">{} | quantile_over_time(duration, 0.99) by (resource.service.name) with (exemplars=true)</text>
+   <text x="660" y="306" class="m" font-size="11.5">&rarr; p99 + trace_id stars</text>
+   <text x="30" y="324" class="mono" font-size="11.5">100 * ({status=error} | rate()) / ({} | rate())</text>
+   <text x="562" y="324" class="m" font-size="11.5">&rarr; 60% (Tempo 3.1 arithmetic)</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-14">[14]</a>, <a class="ref" href="#ref-15">[15]</a>, <a class="ref" href="#ref-21">[21]</a>, <a class="ref" href="#ref-28">[28]</a>. Every query shown above was executed live against Tempo <code>v3.1.1</code> in the local lab below <a class="ref" href="#ref-28">[28]</a>.</p>
+ </div>
+
+ <h3>TraceQL metrics (GA in Tempo 3.0, arithmetic in 3.1)</h3>
+ <p>Just as LogQL turns filtered log lines into PromQL-style time series, <b>TraceQL metrics</b> (generally available since Tempo 3.0) append a metric pipeline function—<code>rate()</code>, <code>count_over_time()</code>, <code>sum_over_time()</code>, <code>avg_over_time()</code>, <code>min_over_time()</code>, <code>max_over_time()</code>, <code>quantile_over_time()</code>, <code>histogram_over_time()</code>, or <code>compare()</code>—directly to any TraceQL selector <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-20">[20]</a>. Tempo 3.0 added comparison thresholds (<code>&gt; 10</code>) and a 24-hour default max range; Tempo 3.1 added arithmetic between sub-queries (<code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>) and made <code>vParquet5</code>'s <b>span-only fetch layer</b> the default for non-structural metrics queries so Tempo scans individual spans without reconstructing full trace trees <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-20">[20]</a> <a class="ref" href="#ref-21">[21]</a>. Passing <code>with (exemplars=true)</code> (or configuring <code>query_frontend.metrics.max_exemplars</code>) attaches representative <code>trace:id</code> exemplars directly to range query series <a class="ref" href="#ref-15">[15]</a>.</p>
+ <p>One operational nuance: Tempo's search API runs massively parallel scans and stops as soon as it collects <code>Limit</code> traces on a <b>first-match basis</b>, so identical broad searches can return different recent traces depending on load <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-19">[19]</a>. Alerting directly on TraceQL metrics remains experimental in Tempo 3.x <a class="ref" href="#ref-20">[20]</a>.</p>
+</div></section>
+
+<section class="band alt" id="cross-signal-jumps"><div class="wrap">
+ <h2>Jumping from logs and metrics to a trace (and back)</h2>
+ <p>You rarely start an outage investigation by guessing a TraceQL filter from scratch. More often, an alert fires on a Prometheus latency panel or an error bursts in Loki logs—and you want to jump straight from that data point into the exact trace in Tempo <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-18">[18]</a>. Tempo connects all three signals around one shared key: the 32-character hex <code>trace_id</code>.</p>
+
+ <div class="diag">
+  <div class="bar"><b>The three-signal correlation loop around trace_id</b><button class="btn" data-copy="m3">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m3">flowchart LR
+  Prom["Prometheus
+Histogram + Exemplars
+(star carries traceID)"] -->|"(1) Click exemplar star
+Query with Tempo"| Tempo["Grafana Tempo
+GET /api/v2/traces/&lt;id&gt;
+(bloom filter lookup)"]
+  Loki["Grafana Loki
+Log lines + structured metadata
+(Derived field extracts trace_id)"] -->|"(2) Click Derived field
+url: $${__value.raw}"| Tempo
+  Tempo -->|"(3) Click Logs for this span
+Trace to logs (tags + time shift)"| Loki
+  Tempo -.->|"(4) Optional metrics-generator
+remote_write RED + Service Graphs"| Prom</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-16">[16]</a>, <a class="ref" href="#ref-17">[17]</a>, <a class="ref" href="#ref-18">[18]</a>, <a class="ref" href="#ref-19">[19]</a>. Every jump in Grafana resolves to a direct Tempo trace-ID lookup or a scoped LogQL query.</p>
+ </div>
+
+ <div class="diag vis">
+  <div class="bar"><b>What must be configured on each side in Grafana so jumps actually work</b></div>
+  <svg viewBox="0 0 820 302" role="img" aria-label="Three-column configuration wiring diagram showing the exact Grafana data source settings needed for cross-signal jumps. Column 1 (Prometheus data source): Enable exemplars in Prometheus scrape/storage and link the traceID exemplar label to the Tempo data source UID so Grafana draws clickable stars on latency panels. Column 2 (Loki data source -> Tempo): Configure Derived fields with a regex like trace_id=(\w+) or Label match trace[_]?id, enable Internal link to Tempo, and set Query to ${__value.raw} (escaped as $${__value.raw} in provisioning YAML). Column 3 (Tempo data source -> Loki): Configure Trace to logs (tracesToLogsV2) pointing to Loki, set span start/end time shifts such as -2s and +2s, map low-cardinality tags (service.name to service_name), and enable Filter by trace ID; note that both sides must be configured for two-way navigation.">
+   <!-- Column 1: Prometheus -> Tempo -->
+   <rect x="16" y="14" width="250" height="274" rx="12" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.4"/>
+   <rect x="16" y="14" width="250" height="34" rx="12" fill="var(--accent-bg)"/>
+   <rect x="16" y="36" width="250" height="12" fill="var(--accent-bg)"/>
+   <text x="141" y="36" text-anchor="middle" fill="var(--accent-ink)" font-family="Outfit,sans-serif" font-size="13.5" font-weight="700">1. Metric &rarr; Trace (Exemplars)</text>
+   <text x="28" y="70" class="t" font-size="12" font-weight="700">Where configured:</text>
+   <text x="28" y="87" class="m" font-size="11.5">Prometheus data source in Grafana</text>
+   <text x="28" y="112" class="t" font-size="12" font-weight="700">How it works:</text>
+   <text x="28" y="129" class="m" font-size="11.5">App attaches traceID exemplar to</text>
+   <text x="28" y="145" class="m" font-size="11.5">OpenMetrics histogram buckets (or</text>
+   <text x="28" y="161" class="m" font-size="11.5">Tempo metrics-generator injects it).</text>
+   <text x="28" y="186" class="t" font-size="12" font-weight="700">In Grafana UI:</text>
+   <text x="28" y="203" class="m" font-size="11.5">Stars appear over latency graphs;</text>
+   <text x="28" y="219" class="m" font-size="11.5">hover &rarr; click Query with Tempo.</text>
+   <rect x="28" y="236" width="226" height="38" rx="8" class="b"/>
+   <text x="38" y="253" class="mono" font-size="10.5">label: traceID &rarr; Tempo UID</text>
+   <text x="38" y="267" class="m" font-size="10.5">Prometheus data source only</text>
+
+   <!-- Column 2: Loki -> Tempo -->
+   <rect x="285" y="14" width="250" height="274" rx="12" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.4"/>
+   <rect x="285" y="14" width="250" height="34" rx="12" fill="var(--good-bg)"/>
+   <rect x="285" y="36" width="250" height="12" fill="var(--good-bg)"/>
+   <text x="410" y="36" text-anchor="middle" fill="var(--good-ink)" font-family="Outfit,sans-serif" font-size="13.5" font-weight="700">2. Log &rarr; Trace (Derived fields)</text>
+   <text x="297" y="70" class="t" font-size="12" font-weight="700">Where configured:</text>
+   <text x="297" y="87" class="m" font-size="11.5">Loki data source (Derived fields)</text>
+   <text x="297" y="112" class="t" font-size="12" font-weight="700">Match pattern (2 options):</text>
+   <text x="297" y="129" class="mono" font-size="10.5">Regex: trace_id=(\w+)</text>
+   <text x="297" y="146" class="mono" font-size="10.5">Label: trace[_]?id</text>
+   <text x="297" y="164" class="m" font-size="11">(works on structured metadata too)</text>
+   <text x="297" y="188" class="t" font-size="12" font-weight="700">Internal link target:</text>
+   <text x="297" y="205" class="m" font-size="11.5">Select Tempo data source &amp; type</text>
+   <text x="297" y="221" class="mono" font-size="11">Query: ${__value.raw}</text>
+   <rect x="297" y="236" width="226" height="38" rx="8" class="b"/>
+   <text x="307" y="253" class="m" font-size="10.5">Gotcha: placeholder looks filled in</text>
+   <text x="307" y="267" class="m" font-size="10.5">UI; YAML needs $${__value.raw}</text>
+
+   <!-- Column 3: Tempo -> Loki -->
+   <rect x="554" y="14" width="250" height="274" rx="12" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.4"/>
+   <rect x="554" y="14" width="250" height="34" rx="12" fill="var(--warn-bg)"/>
+   <rect x="554" y="36" width="250" height="12" fill="var(--warn-bg)"/>
+   <text x="679" y="36" text-anchor="middle" fill="var(--warn-ink)" font-family="Outfit,sans-serif" font-size="13.5" font-weight="700">3. Trace &rarr; Logs (Trace to logs)</text>
+   <text x="566" y="70" class="t" font-size="12" font-weight="700">Where configured:</text>
+   <text x="566" y="87" class="m" font-size="11.5">Tempo data source (Trace to logs)</text>
+   <text x="566" y="112" class="t" font-size="12" font-weight="700">Key settings:</text>
+   <text x="566" y="129" class="m" font-size="11.5">&bull; Time shift: e.g. -2s / +2s</text>
+   <text x="566" y="145" class="m" font-size="11.5">&bull; Tag map: service.name &rarr; service_name</text>
+   <text x="566" y="161" class="m" font-size="11.5">&bull; Filter by trace ID (or custom LogQL)</text>
+   <text x="566" y="186" class="t" font-size="12" font-weight="700">Silent failure traps:</text>
+   <text x="566" y="203" class="m" font-size="11.5">&bull; 0s shift misses boundary log lines</text>
+   <text x="566" y="219" class="m" font-size="11.5">&bull; No matching tag hides the button</text>
+   <rect x="566" y="236" width="226" height="38" rx="8" class="b"/>
+   <text x="576" y="253" class="m" font-size="10.5">Both Loki &amp; Tempo sides must be</text>
+   <text x="576" y="267" class="m" font-size="10.5">configured for 2-way navigation</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-17">[17]</a>, <a class="ref" href="#ref-18">[18]</a>. Notice how Loki's structured metadata from Part 5 plugs directly into Tempo's custom Trace-to-logs LogQL (keeping <code>trace_id</code> out of Loki's label index while keeping jumps one click away) <a class="ref" href="#ref-17">[17]</a>.</p>
+ </div>
+
+ <h3>Deriving Prometheus metrics from traces: the <code>metrics-generator</code></h3>
+ <p>Tempo also ships an optional <b>metrics-generator</b> component that consumes spans (in-process in monolithic mode, or from Kafka in microservices mode), runs processors over them, and remote-writes derived time series to Prometheus or Mimir via an embedded Prometheus Agent <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-16">[16]</a>. Tempo 3.0 removed the old <code>local-blocks</code> processor (live-store now handles TraceQL metrics on recent data), leaving three processors <a class="ref" href="#ref-16">[16]</a>:</p>
+ <ul>
+  <li><b><code>service-graphs</code>:</b> Matches parent-child client/server, messaging, and database spans (including OpenTelemetry v1.30's renamed <code>db.system.name</code> in Tempo 3.1) into service-to-service edge metrics—plus Tempo 3.1's opt-in <code>traces_service_graph_connection_info</code> presence gauge for heavily sampled stacks <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-21">[21]</a>.</li>
+  <li><b><code>span-metrics</code>:</b> Computes RED counters and latency histograms (classic or Prometheus native histograms) per service, operation, span kind, status, and chosen dimensions—attaching exemplars so those derived metrics link straight back to Tempo traces <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-21">[21]</a>. Tempo 3.0 adds per-label cardinality limits (<code>max_cardinality_per_label</code>) and experimental DRAIN-based <code>span_name_sanitization</code> to tame dynamic URLs like <code>GET /users/123</code> <a class="ref" href="#ref-20">[20]</a>.</li>
+  <li><b><code>host-info</code>:</b> Emits a <code>traces_host_info</code> gauge from resource attributes (defaulting to <code>k8s.node.name</code> and <code>host.id</code>) to tie traces back to host infrastructure metrics <a class="ref" href="#ref-16">[16]</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="deployment-modes"><div class="wrap">
+ <h2>Deployment modes: monolithic vs. microservices</h2>
+ <p>Like Loki, every Tempo component compiles into a single Go binary selected by <code>-target</code> (default <code>all</code>) <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-28">[28]</a>. Tempo 3.0 removed the older Scalable Single Binary (SSB) mode, leaving two clear deployment shapes <a class="ref" href="#ref-12">[12]</a>:</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Monolithic (-target=all) vs. Microservices (Kafka-backed) in Tempo 3</b></div>
+  <svg viewBox="0 0 820 278" role="img" aria-label="Side-by-side comparison of Tempo 3 deployment modes. Left: Monolithic mode (-target=all) runs Distributor, Live-store, Query Frontend, Querier, Backend Scheduler, Backend Worker, and optional Metrics-generator in one process with no Kafka and no Block-builder; writes flow in-process from Distributor to Live-store and flush to local disk or object storage. Right: Microservices mode separates each component into its own target process, with Distributors writing to a Kafka-compatible cluster and Block-builders, zone-aware Live-stores, and Metrics-generators consuming independently while Query Frontend, Queriers, and Backend Scheduler/Workers scale independently.">
+   <!-- Monolithic -->
+   <rect x="16" y="14" width="374" height="250" rx="14" class="b"/>
+   <rect x="16" y="14" width="374" height="36" rx="14" fill="var(--good-bg)"/>
+   <rect x="16" y="38" width="374" height="12" fill="var(--good-bg)"/>
+   <text x="203" y="37" text-anchor="middle" fill="var(--good-ink)" font-family="Outfit,sans-serif" font-size="14" font-weight="700">Monolithic mode (-target=all)</text>
+
+   <rect x="30" y="64" width="346" height="134" rx="10" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.2"/>
+   <text x="44" y="84" class="t" font-size="12.5" font-weight="700">Single Tempo process (no Kafka, no Block-builder)</text>
+   <text x="44" y="104" class="mono" font-size="11">Distributor &rarr; Live-store (in-process)</text>
+   <text x="44" y="122" class="mono" font-size="11">Query Frontend &harr; Querier (127.0.0.1:9095)</text>
+   <text x="44" y="140" class="mono" font-size="11">Backend Scheduler &harr; Backend Worker</text>
+   <text x="44" y="158" class="mono-m" font-size="11">Optional: Metrics-generator (in-process)</text>
+   <text x="44" y="182" class="m" font-size="11">Live-store cuts &amp; flushes blocks straight to storage</text>
+
+   <text x="30" y="218" class="t" font-size="12" font-weight="700">Best for:</text>
+   <text x="90" y="218" class="m" font-size="11.5">Dev, self-hosting, low-to-moderate volume.</text>
+   <text x="30" y="238" class="t" font-size="12" font-weight="700">Trade-off:</text>
+   <text x="96" y="238" class="m" font-size="11.5">Shared RAM/CPU pool; no horizontal scaling.</text>
+   <text x="30" y="254" class="m" font-size="11">Storage: S3/GCS/Azure recommended (local for dev/test).</text>
+
+   <!-- Microservices -->
+   <rect x="410" y="14" width="394" height="250" rx="14" class="b"/>
+   <rect x="410" y="14" width="394" height="36" rx="14" fill="var(--accent-bg)"/>
+   <rect x="410" y="38" width="394" height="12" fill="var(--accent-bg)"/>
+   <text x="607" y="37" text-anchor="middle" fill="var(--accent-ink)" font-family="Outfit,sans-serif" font-size="14" font-weight="700">Microservices mode (one -target per service)</text>
+
+   <rect x="424" y="64" width="114" height="44" rx="8" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.2"/>
+   <text x="481" y="83" text-anchor="middle" class="t" font-size="11.5" font-weight="700">Distributor</text>
+   <text x="481" y="99" text-anchor="middle" class="m" font-size="10">stateless · H-scale</text>
+
+   <rect x="550" y="64" width="114" height="44" rx="8" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.3"/>
+   <text x="607" y="83" text-anchor="middle" class="t" font-size="11.5" font-weight="700">Kafka queue</text>
+   <text x="607" y="99" text-anchor="middle" class="m" font-size="10">durable WAL (RF1)</text>
+
+   <rect x="676" y="64" width="114" height="44" rx="8" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.2"/>
+   <text x="733" y="83" text-anchor="middle" class="t" font-size="11.5" font-weight="700">Block-builder</text>
+   <text x="733" y="99" text-anchor="middle" class="m" font-size="10">&le; Kafka partitions</text>
+
+   <rect x="424" y="118" width="114" height="44" rx="8" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.2"/>
+   <text x="481" y="137" text-anchor="middle" class="t" font-size="11.5" font-weight="700">Live-store</text>
+   <text x="481" y="153" text-anchor="middle" class="m" font-size="10">multi-AZ · quorum 1</text>
+
+   <rect x="550" y="118" width="114" height="44" rx="8" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.2"/>
+   <text x="607" y="137" text-anchor="middle" class="t" font-size="11.5" font-weight="700">Query FE + Querier</text>
+   <text x="607" y="153" text-anchor="middle" class="m" font-size="10">2 FE (V) · N Q (H)</text>
+
+   <rect x="676" y="118" width="114" height="44" rx="8" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.2"/>
+   <text x="733" y="137" text-anchor="middle" class="t" font-size="11.5" font-weight="700">Sched + Workers</text>
+   <text x="733" y="153" text-anchor="middle" class="m" font-size="10">1 sched · N workers</text>
+
+   <rect x="424" y="172" width="366" height="26" rx="7" class="ba"/>
+   <text x="607" y="189" text-anchor="middle" class="m" font-size="11">Optional Metrics-generator (H-scale) + Object Storage (S3 / GCS / Azure)</text>
+
+   <text x="424" y="218" class="t" font-size="12" font-weight="700">Best for:</text>
+   <text x="484" y="218" class="m" font-size="11.5">Production HA, high volume, isolated failure domains.</text>
+   <text x="424" y="238" class="t" font-size="12" font-weight="700">Requirement:</text>
+   <text x="512" y="238" class="m" font-size="11.5">Kafka-compatible cluster + object storage.</text>
+   <text x="424" y="254" class="m" font-size="11">Querier OOM never affects ingest; live-store replays from Kafka.</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-12">[12]</a>. Scaling rules (2 vertically-scaled Query Frontends, horizontal Queriers/Workers, partition-bounded Block-builders/Live-stores) follow Grafana's deployment modes table <a class="ref" href="#ref-12">[12]</a>.</p>
+ </div>
+
+ <div class="diag">
+  <div class="bar"><b>Choosing deployment mode and trace-to-metrics strategy</b><button class="btn" data-copy="m4">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m4">flowchart TD
+  Start["Deploying Grafana Tempo 3.x"] --> Q1{"Need multi-AZ HA or
+independent write/read scaling?"}
+  Q1 -->|"No (single host, dev,
+low-to-moderate volume)"| Mono["Monolithic mode (-target=all)
+No Kafka required; point at S3/GCS/Azure
+(or local disk for dev)"]
+  Q1 -->|"Yes (production scale,
+isolated failure domains)"| Micro["Microservices mode
+Kafka-compatible WAL + object storage
+Separate -target per component"]
+  Mono --> Q2{"Need pre-computed RED alerts
+or Service Graph panels in Prometheus?"}
+  Micro --> Q2
+  Q2 -->|"Ad-hoc dashboards &amp; RCA
+over recent 24h traces"| TQL["Use TraceQL metrics directly
+(zero extra Prometheus series)"]
+  Q2 -->|"Always-on Service Graph,
+long-term RED &amp; Prom alerting"| MG["Enable metrics-generator
+(span-metrics + service-graphs
+remote_write to Prometheus)"]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-12">[12]</a>, <a class="ref" href="#ref-15">[15]</a>, <a class="ref" href="#ref-16">[16]</a>, <a class="ref" href="#ref-20">[20]</a>. TraceQL metrics avoid extra Prometheus active series for exploratory questions, while <code>metrics-generator</code> feeds always-on Prometheus alerting and Grafana's Service Graph view <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-20">[20]</a>.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="when-to-use-tempo"><div class="wrap">
+ <h2>When to add tracing—and when to pick Tempo</h2>
+ <p>You do not need distributed tracing on day one. For a small application, adding span instrumentation and running another backend can cost more effort than it saves. The decision splits cleanly into two questions: first, whether your system actually benefits from traces yet; second, whether Tempo is the right store once you do.</p>
+
+ <h3>Do you need distributed tracing yet?</h3>
+ <p>The split below is practical engineering guidance (editorial judgment, not a specification rule) built on how each signal behaves <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-18">[18]</a>:</p>
+ <div class="grid">
+  <div class="card">
+   <span class="tag">Skip for now</span>
+   <h3>When metrics and logs are enough</h3>
+   <p>A small single-service app backed by one database rarely needs a trace store. Structured JSON logs carrying a <code>request_id</code>, Prometheus error and latency histograms, and your database's slow-query log answer nearly every production issue without extra SDK overhead or storage infrastructure.</p>
+  </div>
+  <div class="card">
+   <span class="tag rec">Add traces</span>
+   <h3>Four signs it is time to add tracing</h3>
+   <ul>
+    <li><b>Multi-hop requests:</b> One user call crosses several services, queues, or external APIs and you spend incidents stitching timestamps across separate log streams.</li>
+    <li><b>Silent tail latency:</b> p95 or p99 latency spikes with no error in the logs, and you need a waterfall to spot retries, locks, serialization, or an N+1 query.</li>
+    <li><b>Parallel fan-out:</b> One request triggers concurrent downstream calls where a flat <code>request_id</code> hides parent-child causality and which branch blocked the rest.</li>
+    <li><b>Dependency drift:</b> You want service maps derived from real traffic (via Tempo's <code>service-graphs</code>) instead of hand-maintained diagrams <a class="ref" href="#ref-16">[16]</a>.</li>
+   </ul>
+  </div>
+ </div>
+
+ <h3>Once you need tracing: when Tempo fits vs. alternatives</h3>
+ <p>Tempo shines when you already use Grafana, Prometheus, and Loki and want cheap, object-storage-only trace retention without managing a search cluster <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-11">[11]</a>. It is <em>not</em> the right default if you want a standalone tracing UI without Grafana, want horizontally scaled HA without running a Kafka-compatible queue, need strictly newest-first indexed tag search, or require an Apache-2.0 license <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-22">[22]</a>.</p>
+
+ <table class="cmp">
+  <thead><tr><th>Backend</th><th>Primary storage</th><th>Built-in UI</th><th>Production HA shape</th><th>License</th></tr></thead>
+  <tbody>
+   <tr><td><b>Grafana Tempo</b></td><td data-h="Primary storage">Object storage only (S3, GCS, Azure; <code>vParquet5</code>) <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-11">[11]</a></td><td data-h="Built-in UI">No — uses Grafana <a class="ref" href="#ref-1">[1]</a></td><td data-h="Production HA">Microservices mode requires a Kafka-compatible queue + object storage <a class="ref" href="#ref-12">[12]</a></td><td data-h="License"><code>AGPL-3.0</code> <a class="ref" href="#ref-22">[22]</a></td></tr>
+   <tr><td><b>Jaeger (v2)</b></td><td data-h="Primary storage">Elasticsearch, OpenSearch, Cassandra, or ClickHouse (Badger/memory for dev) <a class="ref" href="#ref-23">[23]</a> <a class="ref" href="#ref-24">[24]</a></td><td data-h="Built-in UI">Yes (<code>query</code> role serves web UI) <a class="ref" href="#ref-23">[23]</a></td><td data-h="Production HA">Horizontally scalable collector + query over external DB (Kafka optional) <a class="ref" href="#ref-23">[23]</a></td><td data-h="License"><code>Apache-2.0</code> <a class="ref" href="#ref-25">[25]</a></td></tr>
+   <tr><td><b>OpenSearch</b></td><td data-h="Primary storage">Indexed search cluster (inverted + columnar indexes on node disks) <a class="ref" href="#ref-26">[26]</a></td><td data-h="Built-in UI">Yes (OpenSearch Dashboards) <a class="ref" href="#ref-26">[26]</a></td><td data-h="Production HA">Multi-node OpenSearch cluster (also holds full-text logs) <a class="ref" href="#ref-26">[26]</a></td><td data-h="License"><code>Apache-2.0</code> <a class="ref" href="#ref-26">[26]</a></td></tr>
+   <tr><td><b>OpenObserve</b></td><td data-h="Primary storage">Object storage (or local disk + SQLite in single-node mode) <a class="ref" href="#ref-27">[27]</a></td><td data-h="Built-in UI">Yes (logs, metrics &amp; traces in one UI) <a class="ref" href="#ref-27">[27]</a></td><td data-h="Production HA">Distributed nodes with NATS, PostgreSQL, and object storage <a class="ref" href="#ref-27">[27]</a></td><td data-h="License"><code>AGPL-3.0</code> <a class="ref" href="#ref-27">[27]</a></td></tr>
+  </tbody>
+ </table>
+</div></section>
+
+<section class="band" id="local-lab"><div class="wrap">
+ <h2>Running and verifying Tempo locally</h2>
+ <p>Everything below was run live on December 9, 2026 on Apple Silicon macOS (<code>arm64</code>) using Podman <code>6.2.0</code> and <code>docker.io/grafana/tempo:3.1.1</code> (<code>linux/arm64</code>, revision <code>9db7df79d</code>, Go <code>1.27.3</code>) <a class="ref" href="#ref-28">[28]</a>. First we confirmed that Tempo 3.1 rejects creating <code>vParquet3</code> blocks, then started monolithic Tempo (<code>-target=all</code>) with dedicated columns for <code>http.request.method</code> and <code>deployment.environment</code>, pushed two multi-span traces over OTLP/HTTP JSON—reusing the exact <code>trace_id</code> <code>4bf92f3577b34da6a3ce929d0e0e4736</code> from the Loki explainer—and exercised trace-by-ID v2, structural TraceQL, TraceQL metrics with arithmetic and exemplars, and on-disk <code>vParquet5</code> block inspection <a class="ref" href="#ref-28">[28]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Observed local run: two OTLP traces flushed into one vParquet5 block on disk</b></div>
+  <svg viewBox="0 0 820 264" role="img" aria-label="Observed results from the local Tempo 3.1.1 Podman lab. Left panel shows the two traces ingested over OTLP/HTTP JSON on port 4318: Trace 4bf92f3577b34da6a3ce929d0e0e4736 spanning 3050ms across gateway, checkout, and payments (all error), and Trace 7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d spanning 42ms across gateway and catalog (ok). Right panel shows the exact flushed block directory on disk under blocks/single-tenant/78500b0a-a2e5-4ce0-8dca-c0f2a4625ae5: bloom-0 (102,424 bytes), data.parquet (22,492 bytes), index (42 bytes), and meta.json (403 bytes) reporting format vParquet5, totalObjects 2, replicationFactor 1, and both configured dedicated columns.">
+   <!-- Left: waterfall summary -->
+   <rect x="16" y="14" width="388" height="236" rx="12" class="b"/>
+   <text x="30" y="38" class="t" font-size="14" font-weight="700">Ingested OTLP/HTTP JSON traces (POST :4318/v1/traces)</text>
+
+   <text x="30" y="64" class="mono" font-size="11" font-weight="700">Trace 1: 4bf92f3577b34da6a3ce929d0e0e4736 (3050ms)</text>
+   <rect x="30" y="72" width="356" height="20" rx="5" fill="var(--warn-bg)"/>
+   <text x="38" y="86" fill="var(--warn-ink)" font-family="JetBrains Mono,monospace" font-size="10.5">gateway  POST /checkout  3050ms  504 ERROR</text>
+   <rect x="44" y="96" width="334" height="20" rx="5" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1"/>
+   <text x="52" y="110" class="mono" font-size="10.5">checkout  POST /charge  3012ms  504 ERROR</text>
+   <rect x="58" y="120" width="314" height="20" rx="5" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1"/>
+   <text x="66" y="134" class="mono" font-size="10.5">payments  stripe.charge  2980ms  retry.attempt=3</text>
+
+   <text x="30" y="168" class="mono" font-size="11" font-weight="700">Trace 2: 7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d (42ms)</text>
+   <rect x="30" y="176" width="210" height="20" rx="5" fill="var(--good-bg)"/>
+   <text x="38" y="190" fill="var(--good-ink)" font-family="JetBrains Mono,monospace" font-size="10.5">gateway  GET /items  42ms  OK</text>
+   <rect x="64" y="200" width="166" height="20" rx="5" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1"/>
+   <text x="72" y="214" class="mono" font-size="10.5">catalog  SELECT items  18ms</text>
+
+   <text x="30" y="238" class="m" font-size="11">All 5 spans ingested &rarr; HTTP 200 {"partialSuccess":{}}</text>
+
+   <!-- Right: on-disk flushed block -->
+   <rect x="420" y="14" width="384" height="236" rx="12" class="b"/>
+   <text x="434" y="38" class="t" font-size="14" font-weight="700">Flushed vParquet5 block inspected on disk</text>
+   <text x="434" y="56" class="mono-m" font-size="10.5">blocks/single-tenant/78500b0a-...-c0f2a4625ae5/</text>
+
+   <rect x="434" y="68" width="356" height="26" rx="6" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1"/>
+   <text x="444" y="85" class="mono" font-size="11">bloom-0</text>
+   <text x="780" y="85" text-anchor="end" class="mono-m" font-size="11">102,424 bytes (1 shard)</text>
+
+   <rect x="434" y="100" width="356" height="26" rx="6" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1"/>
+   <text x="444" y="117" class="mono" font-size="11">data.parquet</text>
+   <text x="780" y="117" text-anchor="end" class="mono-m" font-size="11">22,492 bytes (2 traces)</text>
+
+   <rect x="434" y="132" width="356" height="26" rx="6" class="ba"/>
+   <text x="444" y="149" class="mono" font-size="11">index</text>
+   <text x="780" y="149" text-anchor="end" class="mono-m" font-size="11">42 bytes</text>
+
+   <rect x="434" y="164" width="356" height="72" rx="6" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.2"/>
+   <text x="444" y="182" class="mono" font-size="11" font-weight="700">meta.json (403 bytes)</text>
+   <text x="444" y="199" class="mono" font-size="10.5">"format":"vParquet5", "totalObjects":2,</text>
+   <text x="444" y="214" class="mono" font-size="10.5">"replicationFactor":1, "bloomShards":1,</text>
+   <text x="444" y="229" class="mono" font-size="10.5">"dedicatedColumns":[http.request.method, deployment.env]</text>
+  </svg>
+  <p class="cap">Captured live from <code>docker.io/grafana/tempo:3.1.1</code> in Podman <code>6.2.0</code> on macOS arm64 <a class="ref" href="#ref-28">[28]</a>.</p>
+ </div>
+
+ <div class="sh"><button type="button">Copy</button><pre><span class="c"># 1. Verify Tempo 3.1.1 binary version and confirm vParquet3 block creation is rejected</span>
+podman run --rm docker.io/grafana/tempo:3.1.1 -version
+podman run --rm -v ./tempo-bad-v3.yaml:/etc/tempo/tempo.yaml:ro docker.io/grafana/tempo:3.1.1 \
+  -config.file=/etc/tempo/tempo.yaml
+
+<span class="c"># 2. Run monolithic Tempo 3.1.1 (-target=all) with OTLP HTTP/gRPC and dedicated columns</span>
+podman run -d --name tempo-lab -p 127.0.0.1:3200:3200 -p 127.0.0.1:4317:4317 -p 127.0.0.1:4318:4318 \
+  -v ./tempo.yaml:/etc/tempo/tempo.yaml:ro -v ./data:/var/tempo \
+  docker.io/grafana/tempo:3.1.1 -config.file=/etc/tempo/tempo.yaml
+
+<span class="c"># 3. Check readiness, buildinfo, and trace-by-ID v2 (full, filtered, and hierarchy-preserving)</span>
+curl -sS http://127.0.0.1:3200/ready
+curl -sS http://127.0.0.1:3200/api/status/buildinfo
+curl -sS "http://127.0.0.1:3200/api/v2/traces/4bf92f3577b34da6a3ce929d0e0e4736"
+curl -sS -G "http://127.0.0.1:3200/api/v2/traces/4bf92f3577b34da6a3ce929d0e0e4736" \
+  --data-urlencode 'q={ span.retry.attempt = 3 }' --data-urlencode 'keep_hierarchy=true'
+
+<span class="c"># 4. Run structural TraceQL search, vParquet5 childCount, and TraceQL metrics + exemplars</span>
+curl -sS -G "http://127.0.0.1:3200/api/search" \
+  --data-urlencode 'q={ resource.service.name = "gateway" } &gt;&gt; { status = error &amp;&amp; duration &gt; 1s }'
+curl -sS -G "http://127.0.0.1:3200/api/search" --data-urlencode 'q={ span:childCount = 0 }'
+curl -sS -G "http://127.0.0.1:3200/api/metrics/query" \
+  --data-urlencode 'q={} | count_over_time() by (resource.service.name)'
+curl -sS -G "http://127.0.0.1:3200/api/metrics/query_range" --data-urlencode 'step=10s' \
+  --data-urlencode 'q=100 * ({status=error} | rate()) / ({} | rate())'
+curl -sS -G "http://127.0.0.1:3200/api/metrics/query_range" --data-urlencode 'step=10s' \
+  --data-urlencode 'q={} | quantile_over_time(duration, 0.99) by (resource.service.name) with (exemplars=true)'</pre></div>
+
+ <div class="out"># 1. Negative config check (storage.trace.block.version: vParquet3) exited 1:
+#    "failed to validate block version vParquet3: vParquet3 is not a valid block version for creating blocks"
+
+# 2. Trace-by-ID v2 on 4bf92f3577b34da6a3ce929d0e0e4736:
+#    Full trace:                       HTTP 200 -> 3 resourceSpans (gateway, checkout, payments)
+#    ?q={ span.retry.attempt = 3 }:    HTTP 200 -> status: "PARTIAL", 1 resourceSpan (payments only)
+#    + &amp;keep_hierarchy=true:           HTTP 200 -> 3 resourceSpans (restored ancestor path to root)
+#    ?q={ ... } &gt;&gt; { status=error }:   HTTP 400 -> "invalid TraceQL filter: only a single TraceQL filter is supported: got a structural or aggregate query"
+
+# 3. Structural TraceQL &amp; vParquet5 intrinsics (/api/search):
+#    { resource.service.name="gateway" } &gt;&gt; { status=error &amp;&amp; duration&gt;1s }  -> 1 trace (4bf92f35..., 3050ms)
+#    { resource.service.name="catalog" } &gt;&gt; { status=error }                 -> 0 traces (inspectedBytes: 12121)
+#    { span:childCount = 0 }                                                 -> 2 leaf spans (payments + catalog)
+#    GET /api/v2/search/tag/resource.service.name/values                     -> ["checkout","payments","catalog","gateway"]
+
+# 4. TraceQL metrics (/api/metrics/query and /api/metrics/query_range):
+#    count_over_time() by (resource.service.name)                            -> gateway: 2, checkout: 1, payments: 1, catalog: 1
+#    100 * ({status=error} | rate()) / ({} | rate())                         -> 60.0 (3 error spans / 5 total spans)
+#    quantile_over_time(duration, 0.99) ... with (exemplars=true)            -> exemplars carrying trace:id 4bf92f35... (3.05s) and 7a8b9c0d... (42ms)</div>
+
+ <div class="callout">
+  <b>What was not checked live:</b> Microservices mode with a Kafka-compatible broker, S3/GCS/Azure object storage, multi-tenant <code>X-Scope-OrgID</code> routing, zone-aware live-store failover, <code>backend-scheduler</code> compaction/retention/redaction runs, <code>metrics-generator</code> remote-write into Prometheus, <code>tempo-cli analyse blocks</code>, and clicking exemplars or Derived fields inside the Grafana UI. Those parts are cited directly from official Grafana Tempo and Grafana documentation <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-18">[18]</a> <a class="ref" href="#ref-28">[28]</a>.
+ </div>
+ <p class="cap">Next up in this series: Grafana puts Prometheus, Loki, and Tempo behind one UI so the exemplars, Derived fields, and Trace-to-logs links shown above become single-click jumps.</p>
+</div></section>
+
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://grafana.com/docs/tempo/latest/">Grafana Tempo overview</a><span>High-scale distributed tracing backed only by object storage.</span></li>
+  <li><a href="https://grafana.com/docs/tempo/latest/reference-tempo-architecture/about-tempo-architecture/">About the Tempo architecture</a><span>Tempo 3's decoupled write and read paths across monolithic and microservices modes.</span></li>
+  <li><a href="https://grafana.com/docs/tempo/latest/reference-tempo-architecture/block-format/">Block format (vParquet5)</a> &amp; <a href="https://grafana.com/docs/tempo/latest/operations/dedicated_columns/">Dedicated columns</a><span>Nested Parquet schema, bloom filters, and promoting hot or large attributes.</span></li>
+  <li><a href="https://grafana.com/docs/tempo/latest/reference-tempo-architecture/deployment-modes/">Deployment modes</a><span>Monolithic (<code>-target=all</code>) vs. Kafka-backed microservices and component scaling rules.</span></li>
+  <li><a href="https://grafana.com/docs/tempo/latest/traceql/construct-traceql-queries/">Construct a TraceQL query</a><span>Intrinsics, scoped attributes, structural operators, and <code>span:childCount</code>.</span></li>
+  <li><a href="https://grafana.com/docs/tempo/latest/metrics-from-traces/metrics-queries/">TraceQL metrics</a> &amp; <a href="https://grafana.com/docs/tempo/latest/metrics-from-traces/metrics-generator/">Metrics-generator</a><span>Ad-hoc runtime RED aggregations vs. pre-computed Prometheus remote-write series.</span></li>
+  <li><a href="https://grafana.com/docs/grafana/latest/datasources/tempo/configure-tempo-data-source/configure-trace-to-logs/">Configure trace to logs</a> &amp; <a href="https://grafana.com/docs/grafana/latest/fundamentals/exemplars/">Exemplars</a><span>Two-way Tempo &harr; Loki wiring and Prometheus exemplar trace jumps in Grafana.</span></li>
+  <li><a href="https://grafana.com/docs/tempo/latest/set-up-for-tracing/instrument-send/set-up-collector/tail-sampling/">Head and tail sampling</a><span>Sampling in Alloy or OTel Collector and its effect on cross-signal correlation.</span></li>
+  <li><a href="https://grafana.com/docs/tempo/latest/api_docs/">Tempo HTTP API reference</a><span>Trace-by-ID v2 filtering, TraceQL search, tag autocomplete, and metrics endpoints.</span></li>
+  <li><a href="https://grafana.com/docs/tempo/latest/release-notes/v3-0/">Tempo 3.0</a> &amp; <a href="https://grafana.com/docs/tempo/latest/release-notes/v3-1/">3.1 release notes</a><span>RF1 Kafka architecture, TraceQL metrics GA, <code>vParquet5</code> default, and redaction by query.</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Grafana Labs, "Grafana Tempo overview." https://grafana.com/docs/tempo/latest/</li>
+  <li id="ref-2">Grafana Labs, "About the Tempo architecture." https://grafana.com/docs/tempo/latest/reference-tempo-architecture/about-tempo-architecture/</li>
+  <li id="ref-3">Grafana Labs, "Distributor." https://grafana.com/docs/tempo/latest/reference-tempo-architecture/components/distributor/</li>
+  <li id="ref-4">Grafana Labs, "Live-store." https://grafana.com/docs/tempo/latest/reference-tempo-architecture/components/live-store/</li>
+  <li id="ref-5">Grafana Labs, "Block-builder." https://grafana.com/docs/tempo/latest/reference-tempo-architecture/components/block-builder/</li>
+  <li id="ref-6">Grafana Labs, "Compaction" (Backend scheduler and backend worker). https://grafana.com/docs/tempo/latest/reference-tempo-architecture/components/compaction/</li>
+  <li id="ref-7">Grafana Labs, "Query frontend." https://grafana.com/docs/tempo/latest/reference-tempo-architecture/components/query-frontend/</li>
+  <li id="ref-8">Grafana Labs, "Querier." https://grafana.com/docs/tempo/latest/reference-tempo-architecture/components/querier/</li>
+  <li id="ref-9">Grafana Labs, "Block format" (Apache Parquet and vParquet5). https://grafana.com/docs/tempo/latest/reference-tempo-architecture/block-format/</li>
+  <li id="ref-10">Grafana Labs, "Dedicated attribute columns." https://grafana.com/docs/tempo/latest/operations/dedicated_columns/</li>
+  <li id="ref-11">Grafana Labs, "Object storage." https://grafana.com/docs/tempo/latest/reference-tempo-architecture/object-storage/</li>
+  <li id="ref-12">Grafana Labs, "Deployment modes" (Monolithic and microservices). https://grafana.com/docs/tempo/latest/reference-tempo-architecture/deployment-modes/</li>
+  <li id="ref-13">Grafana Labs, "Sampling" (Head and tail sampling). https://grafana.com/docs/tempo/latest/set-up-for-tracing/instrument-send/set-up-collector/tail-sampling/</li>
+  <li id="ref-14">Grafana Labs, "Construct a TraceQL query." https://grafana.com/docs/tempo/latest/traceql/construct-traceql-queries/</li>
+  <li id="ref-15">Grafana Labs, "TraceQL metrics." https://grafana.com/docs/tempo/latest/metrics-from-traces/metrics-queries/</li>
+  <li id="ref-16">Grafana Labs, "Metrics-generator" (Service graphs, span metrics, host info). https://grafana.com/docs/tempo/latest/metrics-from-traces/metrics-generator/</li>
+  <li id="ref-17">Grafana Labs, "Configure trace to logs correlation." https://grafana.com/docs/grafana/latest/datasources/tempo/configure-tempo-data-source/configure-trace-to-logs/</li>
+  <li id="ref-18">Grafana Labs, "Introduction to exemplars." https://grafana.com/docs/grafana/latest/fundamentals/exemplars/</li>
+  <li id="ref-19">Grafana Labs, "Tempo HTTP API." https://grafana.com/docs/tempo/latest/api_docs/</li>
+  <li id="ref-20">Grafana Labs, "Version 3.0 release notes." https://grafana.com/docs/tempo/latest/release-notes/v3-0/</li>
+  <li id="ref-21">Grafana Labs, "Version 3.1 release notes." https://grafana.com/docs/tempo/latest/release-notes/v3-1/</li>
+  <li id="ref-22">Grafana Labs, <code>grafana/tempo</code> LICENSE (GNU Affero General Public License v3.0). https://github.com/grafana/tempo/blob/main/LICENSE</li>
+  <li id="ref-23">Jaeger, "Architecture" (Jaeger v2 roles, built-in query UI, and collector/query scaling). https://www.jaegertracing.io/docs/latest/architecture/</li>
+  <li id="ref-24">Jaeger, "Storage" (Elasticsearch, OpenSearch, Cassandra, ClickHouse, Badger, and memory backends). https://www.jaegertracing.io/docs/latest/storage/</li>
+  <li id="ref-25">Jaeger, <code>jaegertracing/jaeger</code> LICENSE (Apache License 2.0). https://github.com/jaegertracing/jaeger/blob/main/LICENSE</li>
+  <li id="ref-26">OpenSearch Project, "About OpenSearch" (OpenSearch and OpenSearch Dashboards, Apache-2.0). https://docs.opensearch.org/latest/about/</li>
+  <li id="ref-27">OpenObserve, "Architecture and Deployment Modes" (single-node and HA modes; AGPL-3.0 in <code>openobserve/openobserve</code>). https://openobserve.ai/docs/architecture/</li>
+  <li id="ref-28">Checked on Apple Silicon macOS 27.2.1 (arm64), December 9, 2026, using Podman 6.2.0 and <code>docker.io/grafana/tempo:3.1.1</code> (<code>linux/arm64</code>, revision <code>9db7df79d</code>, Go <code>1.27.3</code>). Confirmed default flags via <code>/tempo</code> help output (HTTP port <code>3200</code>, gRPC port <code>9095</code>, <code>-target=all</code>, <code>block-retention=336h0m0s</code>, <code>consume-cycle-duration=5m0s</code>, bloom shard size <code>102400</code> bytes, bloom false-positive <code>0.01</code>). Confirmed negative config test: setting <code>storage.trace.block.version: vParquet3</code> exited 1 with <code>failed to validate block version vParquet3: vParquet3 is not a valid block version for creating blocks</code>. Started monolithic Tempo with <code>max_trace_idle: 2s</code>, <code>max_block_duration: 5s</code>, and dedicated columns for <code>http.request.method</code> (span) and <code>deployment.environment</code> (resource). Verified <code>GET /ready</code> (<code>ready</code>) and <code>GET /api/status/buildinfo</code> (HTTP 200). Pushed two multi-span traces over OTLP/HTTP JSON to <code>POST :4318/v1/traces</code> (HTTP 200 <code>{"partialSuccess":{}}</code>): trace <code>4bf92f3577b34da6a3ce929d0e0e4736</code> (3 error spans across <code>gateway</code>, <code>checkout</code>, <code>payments</code>; 3050ms) and trace <code>7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d</code> (2 ok spans across <code>gateway</code>, <code>catalog</code>; 42ms). Verified <code>GET /api/v2/traces/4bf92f3577b34da6a3ce929d0e0e4736</code> returned 3 <code>resourceSpans</code>; filtering with <code>q={ span.retry.attempt = 3 }</code> returned <code>status: "PARTIAL"</code> (1 <code>resourceSpan</code>); adding <code>keep_hierarchy=true</code> restored all 3; passing a structural <code>&gt;&gt;</code> filter returned HTTP 400 (<code>invalid TraceQL filter: only a single TraceQL filter is supported: got a structural or aggregate query</code>). Verified <code>GET /api/search</code> structural descendant match (1 trace), non-matching structural query (0 traces), <code>{ span:childCount = 0 }</code> (2 leaf spans), and <code>GET /api/v2/search/tag/resource.service.name/values</code> (all 4 services). Verified <code>GET /api/metrics/query</code> (<code>gateway: 2</code>, <code>checkout: 1</code>, <code>payments: 1</code>, <code>catalog: 1</code>), <code>GET /api/metrics/query_range</code> arithmetic ratio <code>100 * ({status=error} | rate()) / ({} | rate())</code> (<code>60.0</code>), and <code>quantile_over_time(duration, 0.99) ... with (exemplars=true)</code> returning both trace IDs as exemplars. Inspected flushed block <code>blocks/single-tenant/78500b0a-a2e5-4ce0-8dca-c0f2a4625ae5/</code>: <code>bloom-0</code> (102,424 B), <code>data.parquet</code> (22,492 B), <code>index</code> (42 B), and <code>meta.json</code> (403 B) confirming <code>"format":"vParquet5"</code>, <code>"totalObjects":2</code>, <code>"replicationFactor":1</code>, and both dedicated columns. All 27 documentation and repository URLs above returned HTTP 200. Not checked live: Kafka-backed microservices mode, S3/GCS/Azure object stores, multi-tenant <code>X-Scope-OrgID</code>, zone-aware live-stores, compaction/retention/redaction execution, <code>metrics-generator</code> remote-write, <code>tempo-cli analyse blocks</code>, and Grafana UI clicks.</li>
+ </ol>
+</div></section>
+
+<footer class="band alt"><div class="wrap">
+ <p>Sources: <a href="https://grafana.com/docs/tempo/latest/">Tempo overview</a> · <a href="https://grafana.com/docs/tempo/latest/reference-tempo-architecture/about-tempo-architecture/">Architecture</a> · <a href="https://grafana.com/docs/tempo/latest/reference-tempo-architecture/block-format/">vParquet5</a> · <a href="https://grafana.com/docs/tempo/latest/reference-tempo-architecture/deployment-modes/">Deployment modes</a> · <a href="https://grafana.com/docs/tempo/latest/traceql/construct-traceql-queries/">TraceQL</a> · <a href="https://grafana.com/docs/tempo/latest/metrics-from-traces/metrics-queries/">TraceQL metrics</a> · <a href="https://grafana.com/docs/tempo/latest/metrics-from-traces/metrics-generator/">Metrics-generator</a> · <a href="https://grafana.com/docs/grafana/latest/datasources/tempo/configure-tempo-data-source/configure-trace-to-logs/">Trace to logs</a> · <a href="https://grafana.com/docs/grafana/latest/fundamentals/exemplars/">Exemplars</a> · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').filter(l => !l.trimStart().startsWith('#')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section class="xp-series"><h2>Part 6 of 6 in <a href="../series/self-hosted-observability/">Self-hosted observability</a></h2><ol><li><a href="../metrics-logs-and-traces/"><b>1</b>Metrics, logs and traces: what each signal is and which tool stores which</a></li><li><a href="../opentelemetry-sdks-otlp-collector/"><b>2</b>OpenTelemetry explained: SDKs, OTLP and the Collector</a></li><li><a href="../prometheus-explained/"><b>3</b>Prometheus: the pull model, scraping, PromQL and alerting rules</a></li><li><a href="../alertmanager-explained/"><b>4</b>Alertmanager: grouping, routing, silences and inhibition</a></li><li><a href="../loki-explained/"><b>5</b>Loki: logs indexed by labels, not by content</a></li><li aria-current=step><a href="../tempo-explained/"><b>6</b>Tempo: storing traces and jumping from a log line or metric to the trace</a></li></ol><div class="xp-pn"><a class="xp-btn" href="../loki-explained/">← Loki: logs indexed by labels, not by content</a><a class="xp-btn" href="../series/">More series →</a></div></section><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../configuring-mcp-auth/"><small>AI › Generative AI › Agents</small><b>Configuring MCP authentication: hands-on OAuth 2.1 with Podman, Keycloak, TypeScript, and Python</b><span>A step-by-step hands-on guide to standing up OAuth 2.1 authentication for MCP 2026-07-28 from scratch: running Keycloak 26.8.2 in Podman with CIMD and RFC 8707 Resource Indicators, building hardened TypeScript and Python protected MCP servers side by side, wiring interactive (MCP Inspector, Claude Code, VS Code) and headless M2M clients, and verifying 401/403 step-up, cross-server audience isolation, and Origin/Host guards live.</span></a><a class="xp-card" href="../how-claude-code-remembers/"><small>AI › Agent harnesses › Claude Code</small><b>How Claude Code remembers your project: CLAUDE.md, AGENTS.md and auto memory</b><span>Each Claude Code session starts fresh. How CLAUDE.md files, AGENTS.md and auto memory carry your project&#x27;s instructions from one session to the next, what loads at launch and what waits, checked with a load-logging hook.</span></a><a class="xp-card" href="../how-google-antigravity-works/"><small>AI › Agent harnesses › Google Antigravity</small><b>How Google Antigravity works: surfaces, permissions and terminal sandbox</b><span>One shared agent harness across four surfaces—desktop app, terminal CLI, IDE extensions, and Python SDK—governed by a unified action(target) permission engine and an OS-native terminal sandbox with no VM or Docker overhead.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/infrastructure/observability/">Infrastructure › Observability</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/observability/">observability</a><a href="../tags/tracing/">tracing</a><a href="../tags/self-hosted/">self-hosted</a><a href="../tags/storage/">storage</a><a href="../tags/cli/">cli</a><a href="../tags/beginner/">beginner</a></p></div>
+<div><h2>About</h2><p>Writer: Gemini 4 Neon · Editor: Shayne Meyer · Updated December 9, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>
