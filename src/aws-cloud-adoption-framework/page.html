@@ -21,10 +21,10 @@
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:72px}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6;font-size:16px;overflow-x:clip}
-a{color:var(--purple)}
+main a,body > footer a{color:var(--purple)}
 .ref{font-size:.8em;text-decoration:none;color:var(--muted);white-space:nowrap}
 .ref:hover,.ref:focus-visible{text-decoration:underline}
-header.hero{background:linear-gradient(135deg,#232f3e 0%,#3a2a6e 60%,#5b3fd0 100%);color:#fff;padding:56px 24px 48px}
+header.hero{background:linear-gradient(135deg,#232f3e 0%,#3a2a6e 60%,#4a32b0 100%);color:#fff;padding:56px 24px 48px}
 .hero .wrap{max-width:var(--read-width,1100px);margin:0 auto}
 .hero .kicker{text-transform:uppercase;letter-spacing:.14em;font-size:13px;color:#ffc46b;font-weight:700}
 .hero h1{font-size:clamp(30px,4.4vw,44px);line-height:1.15;margin:10px 0 16px}
@@ -34,11 +34,11 @@ header.hero{background:linear-gradient(135deg,#232f3e 0%,#3a2a6e 60%,#5b3fd0 100
 .hero .ref{color:#d5daf2}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 main{max-width:var(--read-width,1100px);margin:0 auto;padding:24px}
-section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:36px 40px;margin:28px 0}
-h2{font-size:30px;margin:10px 0 6px;line-height:1.2}
-h2 + .lede{font-size:18px;color:var(--ink2);margin-top:0}
-h3{font-size:21px;margin:32px 0 8px;padding-top:8px}
-h4{font-size:16px;margin:16px 0 6px}
+main > section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:36px 40px;margin:28px 0}
+main h2{font-size:30px;margin:10px 0 6px;line-height:1.2}
+main h2 + .lede{font-size:18px;color:var(--ink2);margin-top:0}
+main h3{font-size:21px;margin:32px 0 8px;padding-top:8px}
+main h4{font-size:16px;margin:16px 0 6px}
 .lede{font-size:17px;color:var(--ink2)}
 
 /* Figures are light "paper" in both themes, so diagram colors keep their contrast. */
@@ -49,7 +49,7 @@ figcaption .ref{color:#5a6573}
 
 .grid{display:grid;gap:16px}
 .g2{grid-template-columns:repeat(2,1fr)} .g3{grid-template-columns:repeat(3,1fr)} .g4{grid-template-columns:repeat(4,1fr)}
-@media(max-width:800px){.g2,.g3,.g4{grid-template-columns:1fr} section{padding:24px 20px}}
+@media(max-width:800px){.g2,.g3,.g4{grid-template-columns:1fr} main > section{padding:24px 20px}}
 .card{border:1px solid var(--line);border-radius:10px;padding:16px 18px;background:var(--card)}
 .card h4{margin-top:0}
 .card p,.card ul{margin:6px 0 0;font-size:14.5px}
@@ -65,10 +65,10 @@ blockquote{margin:20px 0;padding:16px 22px;border-left:4px solid var(--pink);bac
 blockquote cite{display:block;font-style:normal;font-weight:700;margin-top:8px;font-size:14px;color:var(--ink)}
 .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;vertical-align:middle;letter-spacing:.03em}
 .tag.new{background:#b8327c;color:#fff} .tag.enr{background:var(--purple-l);color:var(--purple)} .tag.same{background:var(--line);color:var(--ink2)}
-table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
-th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
-th{background:#232f3e;color:#fff;font-weight:600}
-tr:nth-child(even) td{background:var(--zebra)}
+main table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+main th,main td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+main th{background:#232f3e;color:#fff;font-weight:600}
+main tr:nth-child(even) td{background:var(--zebra)}
 .tagline{font-style:italic;color:var(--muted);margin:2px 0 10px}
 .pill-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .pill{background:var(--purple-l);color:var(--purple);font-weight:600;font-size:13px;padding:5px 12px;border-radius:20px}
@@ -80,8 +80,8 @@ tr:nth-child(even) td{background:var(--zebra)}
 .stake b{color:var(--ink)}
 .refs{font-size:14.5px;padding-left:28px}
 .refs li{margin:6px 0;overflow-wrap:anywhere}
-footer{text-align:center;color:var(--muted);font-size:13px;padding:8px 24px 48px;max-width:var(--read-width,1100px);margin:0 auto}
-@media(max-width:600px){table{font-size:12.5px}th,td{padding:6px 7px}td{overflow-wrap:anywhere}}
+body > footer{text-align:center;color:var(--muted);font-size:13px;padding:8px 24px 48px;max-width:var(--read-width,1100px);margin:0 auto}
+@media(max-width:600px){main table{font-size:12.5px}main th,main td{padding:6px 7px}main td{overflow-wrap:anywhere}}
 
 /* Reusable HTML diagram components (they wrap text, so nothing overflows) */
 .flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:6px 0}
