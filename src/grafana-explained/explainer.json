@@ -1,0 +1,26 @@
+{
+  "title": "Grafana: one UI over many data sources",
+  "summary": "How Grafana unifies metrics, logs, traces, and SQL databases in one browser UI without storing telemetry itself: server-side data source proxying and columnar Data Frames, dashboards, Mixed queries and template variables, Explore, Drilldown and Correlations, Grafana-managed alerting vs. Prometheus/Loki Rulers, file provisioning and Git Sync, the AGPL-3.0 OSS vs. Enterprise boundary, and high-availability self-hosting.",
+  "category": "infrastructure/observability",
+  "also_in": [],
+  "tags": [
+    "observability",
+    "metrics",
+    "logging",
+    "tracing",
+    "self-hosted",
+    "gui",
+    "beginner"
+  ],
+  "related": [
+    "metrics-logs-and-traces",
+    "prometheus-explained",
+    "alertmanager-explained",
+    "loki-explained",
+    "tempo-explained"
+  ],
+  "sequence": 7,
+  "author": "Shayne Meyer",
+  "written_with": "Gemini 4 Neon",
+  "date": "2026-12-09"
+}

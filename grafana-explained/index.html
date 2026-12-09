@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grafana: One UI Over Many Data Sources</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites primary Grafana docs or a live Podman check on Grafana OSS v13.4.0
+   LAYOUT: hero, short answer, data sources & Data Frames, dashboards & variables, Explore/Drilldown/Correlations, Unified Alerting vs. Prometheus/Alertmanager, provisioning & Git Sync, auth/RBAC & OSS vs. Enterprise, self-hosting & HA, local lab, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(32px,4.4vw,48px);max-width:22ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:12px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh .hl{color:#ffd08a;font-weight:500}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.alt .out{background:var(--bg)}
+
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:22%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+
+.vis svg{width:100%;height:auto;display:block}
+.vis{--box-bg:light-dark(#ffffff,#102238);--box-alt:light-dark(#e3f3fc,#163554);--accent-bg:light-dark(#1c6eb8,#4fb3e8);--accent-ink:light-dark(#ffffff,#0b1726);--warn-bg:light-dark(#c94a00,#ff7a1a);--warn-ink:light-dark(#ffffff,#0b1726);--good-bg:light-dark(#0f766e,#2dd4bf);--good-ink:light-dark(#ffffff,#0b1726);--root-bg:light-dark(#2c5282,#6cb2ff);--root-ink:light-dark(#ffffff,#0b1726);--soft-warn:light-dark(#fff1e6,#3b1f0e);--soft-good:light-dark(#e6f7f5,#0d2e2c);--soft-acc:light-dark(#e8f2fc,#132c47)}
+.vis .t{font-family:Inter,sans-serif;fill:var(--ink)}
+.vis .m{font-family:Inter,sans-serif;fill:var(--mute)}
+.vis .mono{font-family:"JetBrains Mono",monospace;fill:var(--ink)}
+.vis .mono-m{font-family:"JetBrains Mono",monospace;fill:var(--mute)}
+.vis .b{fill:var(--box-bg);stroke:var(--line);stroke-width:1.2}
+.vis .ba{fill:var(--box-alt);stroke:var(--line);stroke-width:1.2}
+.vis .ln{stroke:var(--mute);stroke-width:1.6;fill:none}
+.vis .dash{stroke:var(--line);stroke-width:1.1;stroke-dasharray:4 4;fill:none}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/infrastructure/">Infrastructure</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/observability/">Observability</a><i aria-hidden="true">›</i><span aria-current="page">Grafana: one UI over many data sources</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">Grafana: one UI over many data sources</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#data-sources-and-query-path">Data sources, backend proxy and Data Frames</a></li><li><a href="#dashboards-panels-and-variables">Dashboards, panels, transformations and variables</a></li><li><a href="#explore-drilldown-and-correlations">Explore, Drilldown and cross-signal Correlations</a></li><li><a href="#unified-alerting">Grafana Alerting vs. Prometheus &amp;amp; Alertmanager</a></li><li><a href="#provisioning-and-dashboards-as-code">Provisioning, dashboards as code and Git Sync</a></li><li><a href="#auth-permissions-and-oss-boundary">Auth, RBAC and the OSS vs. Enterprise boundary</a></li><li><a href="#deployment-and-hardening">Self-hosting: config, reverse proxy and HA</a></li><li><a href="#local-lab">Running and verifying Grafana locally</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Grafana: one UI over many data sources</h1>
+   <p><b>Grafana</b> is an AGPL-3.0 visualization, exploration, and alerting platform that sits in front of the telemetry stores you already run <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-27">[27]</a>. It does <b>not</b> ingest or store your metrics, logs, or traces—instead, its Go server proxies queries on demand to Prometheus, Loki, Tempo, SQL databases, and cloud APIs, normalizes every response into columnar <b>Data Frames</b>, and renders them in one browser UI <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>.</p>
+   <p>This page walks through how Grafana ties the self-hosted stack together: backend proxying and Data Frames, dashboards, Mixed queries and template variables, Explore, Drilldown and Correlations, Grafana-managed alerting vs. Prometheus/Loki Rulers, file provisioning and Git Sync, the OSS vs. Enterprise boundary, HA deployment, and a live local run on Grafana OSS <code>v13.4.0</code>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 416" role="img" aria-label="Architecture of Grafana as one UI over many data sources. Users interact with the React UI in their browser (Dashboards, Explore, Drilldown, Alerting). Requests hit the Grafana Go server on port 3000, which reads dashboards, users, data source configs and alert rules from its metadata database (SQLite by default, or PostgreSQL/MySQL for HA) and proxies live queries via /api/ds/query and gRPC backend plugins to Prometheus, Loki, Tempo, and SQL or cloud backends. Responses return normalized as columnar Data Frames.">
+    <defs>
+     <marker id="hero-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter,sans-serif" font-size="12.5" text-anchor="middle">
+     <!-- Top: Browser -->
+     <rect x="30" y="8" width="400" height="50" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="230" y="29" fill="#10223a" font-weight="700" font-size="13.5">Browser (React UI)</text>
+     <text x="230" y="46" fill="#10223a" font-size="11">Dashboards · Explore · Drilldown · Alerting · Transformations</text>
+
+     <path d="M230 60 V86" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)" marker-start="url(#hero-ah)"/>
+
+     <!-- Center: Grafana server -->
+     <rect x="10" y="92" width="440" height="222" rx="16" fill="#10223a"/>
+     <text x="26" y="118" fill="#ffffff" text-anchor="start" font-family="Outfit,sans-serif" font-weight="700" font-size="16.5">Grafana Server (Go)</text>
+     <text x="434" y="118" fill="#e6eef7" text-anchor="end" font-size="11.5">HTTP :3000 · AGPL-3.0 OSS</text>
+
+     <rect x="24" y="132" width="198" height="68" rx="10" fill="#e3f3fc"/>
+     <text x="123" y="153" fill="#10223a" font-weight="700" font-size="13">1. Query proxy</text>
+     <text x="123" y="170" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">POST /api/ds/query</text>
+     <text x="123" y="186" fill="#10223a" font-size="11">gRPC plugins &rarr; Data Frames</text>
+
+     <rect x="238" y="132" width="198" height="68" rx="10" fill="#ff7a1a"/>
+     <text x="337" y="153" fill="#10223a" font-weight="700" font-size="13">2. Metadata DB</text>
+     <text x="337" y="170" fill="#10223a" font-size="11">SQLite3 (or Postgres/MySQL)</text>
+     <text x="337" y="186" fill="#10223a" font-size="11">Dashboards, users, secrets</text>
+
+     <rect x="24" y="214" width="198" height="66" rx="10" fill="#e3f3fc"/>
+     <text x="123" y="235" fill="#10223a" font-weight="700" font-size="13">3. Unified Alerting</text>
+     <text x="123" y="252" fill="#10223a" font-size="11">Scheduler + SSE expressions</text>
+     <text x="123" y="268" fill="#10223a" font-size="11">Built-in or external AM</text>
+
+     <rect x="238" y="214" width="198" height="66" rx="10" fill="#e3f3fc"/>
+     <text x="337" y="235" fill="#10223a" font-weight="700" font-size="13">4. Provisioning</text>
+     <text x="337" y="252" fill="#10223a" font-size="11">YAML / JSON files + Git Sync</text>
+     <text x="337" y="268" fill="#10223a" font-size="11">Unified Storage resources</text>
+
+     <text x="230" y="302" fill="#e6eef7" font-size="11.5">Stores metadata, never telemetry — data stays in each backend</text>
+
+     <!-- Arrows to backends -->
+     <path d="M68 316 V346" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M176 316 V346" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M284 316 V346" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M392 316 V346" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+
+     <!-- Bottom backends -->
+     <rect x="16" y="352" width="102" height="52" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="67" y="374" fill="#10223a" font-weight="700" font-size="12.5">Prometheus</text>
+     <text x="67" y="391" fill="#10223a" font-size="10.5">PromQL metrics</text>
+
+     <rect x="125" y="352" width="102" height="52" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="176" y="374" fill="#10223a" font-weight="700" font-size="12.5">Loki</text>
+     <text x="176" y="391" fill="#10223a" font-size="10.5">LogQL logs</text>
+
+     <rect x="234" y="352" width="102" height="52" rx="10" fill="#ff7a1a"/>
+     <text x="285" y="374" fill="#10223a" font-weight="700" font-size="12.5">Tempo</text>
+     <text x="285" y="391" fill="#10223a" font-size="10.5">TraceQL traces</text>
+
+     <rect x="343" y="352" width="102" height="52" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="394" y="374" fill="#10223a" font-weight="700" font-size="12.5">SQL / Cloud</text>
+     <text x="394" y="391" fill="#10223a" font-size="10.5">PG, MySQL, AWS</text>
+    </g>
+   </svg>
+   <figcaption>Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-16">[16]</a>, <a class="ref" href="#ref-25">[25]</a>. Grafana queries your existing stores over the network and keeps only configuration, dashboards, users, and alert state in its own database.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Parts 3 through 6 of this series introduced four specialized stores and routers—Prometheus for metrics, Alertmanager for notification routing, Loki for logs, and Tempo for traces—each with its own storage layout and query language. <b>Grafana</b> is the single web application that sits over all of them <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>. It leaves every byte of telemetry where it already lives, runs queries on demand through a pluggable backend, converts every backend's native wire format into a shared tabular structure called a <b>Data Frame</b>, and layers dashboards, ad-hoc exploration, cross-signal links, and alerting on top <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-12">[12]</a>.</p>
+ <div class="grid">
+  <div class="card">
+   <span class="tag">Core split</span>
+   <h3>Metadata in DB, telemetry in backends</h3>
+   <p>Grafana's embedded SQLite3 (or external PostgreSQL/MySQL) stores dashboards, folders, users, service accounts, encrypted data source credentials, and alert rules—never time series or log lines <a class="ref" href="#ref-23">[23]</a> <a class="ref" href="#ref-25">[25]</a> <a class="ref" href="#ref-30">[30]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Normalization</span>
+   <h3>One format: columnar Data Frames</h3>
+   <p>Whether a query hits PromQL, LogQL, TraceQL, or PostgreSQL, backend plugins return columnar <b>Data Frames</b> so panels, transformations, and alerting expressions work uniformly across sources <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Visualization</span>
+   <h3>Dynamic dashboards &amp; Mixed panels</h3>
+   <p>Combine up to 26 queries per panel—even across different backends using the <b>Mixed</b> data source—and reuse one dashboard across environments with template variables <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-8">[8]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Investigation</span>
+   <h3>Explore, Drilldown &amp; Correlations</h3>
+   <p>Use <b>Explore</b> split view for ad-hoc queries, <b>Drilldown</b> apps for queryless browsing of metrics/logs/traces, and <b>Correlations</b> to click straight from one data source into another <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-11">[11]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Alerting</span>
+   <h3>Unified Alerting (built-in or external AM)</h3>
+   <p>Evaluate multi-source <b>Grafana-managed</b> rules with Reduce/Math/SQL/Threshold expressions, or view and manage Prometheus/Loki <b>data source-managed</b> rules in the same UI <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-16">[16]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag rec">As code</span>
+   <h3>File provisioning &amp; Git Sync</h3>
+   <p>Declare data sources, dashboards, and alert rules in YAML/JSON under <code>/etc/grafana/provisioning/</code>, or turn on <b>Git Sync</b> (GA in Grafana 13) for bidirectional PRs from the UI <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-19">[19]</a> <a class="ref" href="#ref-26">[26]</a>.</p>
+  </div>
+ </div>
+
+ <div class="diag">
+  <div class="bar"><b>How Grafana sits between users and your telemetry backends</b><button class="btn" data-copy="m1">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m1">flowchart LR
+  User["Engineer in browser
+Dashboards, Explore,
+Drilldown, Alerting UI"] -->|"HTTPS :3000"| Core["Grafana Go Server
+Auth, RBAC, Unified Storage,
+Query Proxy &amp; Scheduler"]
+  Core <-->|"Metadata only:
+dashboards, users,
+encrypted creds, rules"| MetaDB[("SQLite3 default
+or PostgreSQL / MySQL")]
+  Core -->|"PromQL over HTTP"| Prom["Prometheus / Mimir"]
+  Core -->|"LogQL over HTTP"| Loki["Grafana Loki"]
+  Core -->|"TraceQL over HTTP"| Tempo["Grafana Tempo"]
+  Core -->|"SQL / Cloud APIs
+via gRPC backend plugins"| Other["PostgreSQL, MySQL,
+CloudWatch, Alertmanager"]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-25">[25]</a>, <a class="ref" href="#ref-30">[30]</a>. Every telemetry query runs live against the backend that owns that signal; Grafana persists only configuration and alert state.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="data-sources-and-query-path"><div class="wrap">
+ <h2>Data sources, backend proxy and Data Frames</h2>
+ <p>A <b>data source</b> is a saved connection to an external backend—Grafana ships with built-in core plugins for Prometheus, Loki, Tempo, Jaeger, Zipkin, Pyroscope, Elasticsearch, PostgreSQL, MySQL, MSSQL, CloudWatch, Azure Monitor, Google Cloud Monitoring, Alertmanager, and TestData, plus hundreds more in the plugin catalog <a class="ref" href="#ref-2">[2]</a>. It also includes three special built-in sources that never leave Grafana: <b>Grafana</b> (random walk, live measurements, annotations), <b>Mixed</b> (run parallel queries to different backends inside one panel), and <b>Dashboard</b> (reuse another panel's result set without issuing a second backend query) <a class="ref" href="#ref-2">[2]</a>.</p>
+ <p>When a panel or Explore view runs a query, the browser posts to Grafana's unified server-side endpoint (<code>POST /api/ds/query</code>) rather than talking directly to your databases <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-30">[30]</a>. In provisioning YAML, this is <code>access: proxy</code> (called <b>Server</b> mode in the UI), as opposed to legacy <code>access: direct</code> (Browser) mode <a class="ref" href="#ref-17">[17]</a>. Server-side proxying keeps backend credentials off the client, avoids browser CORS issues against private networks, and lets non-HTTP backends (like PostgreSQL or MySQL) and server-side Grafana Alerting work at all <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-17">[17]</a>.</p>
+
+ <h3>How backend plugins and Data Frames work</h3>
+ <p>Introduced in Grafana v7.0, Grafana's <b>plugin backend system</b> builds on HashiCorp's Go plugin architecture: the Grafana server launches each external backend plugin as a separate subprocess and talks to it over <b>gRPC</b> <a class="ref" href="#ref-4">[4]</a>. That isolation means a panic in a third-party plugin cannot crash the Grafana server, and plugins see only the request arguments passed to them rather than Grafana's process memory <a class="ref" href="#ref-4">[4]</a>. A backend plugin can implement five building blocks: <b>Query data</b>, <b>Resources</b> (custom HTTP endpoints), <b>Health checks</b>, <b>Collect metrics</b>, and <b>Streaming</b> <a class="ref" href="#ref-4">[4]</a>.</p>
+ <p>To let one Time Series or Table panel plot data from any backend without plugin-specific rendering code, every backend converts its native wire format into a <b>Data Frame</b>—a columnar table where every field is an equal-length array of uniformly typed values plus field metadata (units, display name, labels, thresholds) <a class="ref" href="#ref-3">[3]</a>. A frame with at least one time field is treated as a time series; Grafana defines standard contracts for Time series, Numeric, Heatmap, and Logs frames <a class="ref" href="#ref-3">[3]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Inside a <code>POST /api/ds/query</code> round-trip: backend proxy to columnar Data Frame</b></div>
+  <svg viewBox="0 0 820 348" role="img" aria-label="Diagram of a Grafana query round-trip. Step 1: Browser sends JSON queries array with datasource UID and time range to POST /api/ds/query. Step 2: Grafana server looks up the data source config, decrypts secureJsonData (passwords, API tokens, TLS keys) using the envelope DEK, and forwards via the data source plugin (built-in Go or gRPC subprocess) to Prometheus, Loki, Tempo, or PostgreSQL. Step 3: Native responses (PromQL matrix, LogQL streams, SQL rows) are normalized into columnar Data Frames containing schema.fields (name, type, unit, labels) and parallel data.values column arrays. Step 4: The browser receives the Data Frames, applies optional client-side Transformations, and renders the visualization.">
+   <defs>
+    <marker id="v1-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="var(--mute)"/></marker>
+   </defs>
+   <!-- Step 1: Browser request -->
+   <rect x="14" y="16" width="176" height="142" rx="12" class="b"/>
+   <rect x="14" y="16" width="176" height="30" rx="12" fill="var(--accent-bg)"/>
+   <rect x="14" y="34" width="176" height="12" fill="var(--accent-bg)"/>
+   <text x="102" y="36" text-anchor="middle" fill="var(--accent-ink)" font-family="Outfit,sans-serif" font-size="13" font-weight="700">1. Browser request</text>
+   <text x="24" y="66" class="mono" font-size="11" font-weight="700">POST /api/ds/query</text>
+   <text x="24" y="86" class="mono-m" font-size="10.5">from: "now-1h"</text>
+   <text x="24" y="102" class="mono-m" font-size="10.5">to:   "now"</text>
+   <text x="24" y="118" class="mono-m" font-size="10.5">queries: [refId: A,</text>
+   <text x="24" y="133" class="mono-m" font-size="10.5">  datasource.uid, ...]</text>
+   <text x="24" y="150" class="m" font-size="10.5">No DB creds in browser</text>
+
+   <path d="M192 86 H216" class="ln" marker-end="url(#v1-ah)"/>
+
+   <!-- Step 2: Grafana Server Proxy -->
+   <rect x="220" y="16" width="234" height="142" rx="12" class="b"/>
+   <rect x="220" y="16" width="234" height="30" rx="12" fill="var(--root-bg)"/>
+   <rect x="220" y="34" width="234" height="12" fill="var(--root-bg)"/>
+   <text x="337" y="36" text-anchor="middle" fill="var(--root-ink)" font-family="Outfit,sans-serif" font-size="13" font-weight="700">2. Server proxy &amp; plugin</text>
+   <rect x="232" y="56" width="210" height="42" rx="8" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.2"/>
+   <text x="242" y="74" class="t" font-size="11.5" font-weight="700">Decrypt secureJsonData</text>
+   <text x="242" y="90" class="m" font-size="10.5">Passwords, Bearer headers, mTLS</text>
+   <rect x="232" y="106" width="210" height="42" rx="8" class="ba"/>
+   <text x="242" y="124" class="t" font-size="11.5" font-weight="700">Built-in or gRPC subprocess</text>
+   <text x="242" y="140" class="m" font-size="10.5">Enforces data_source_proxy_whitelist</text>
+
+   <path d="M456 86 H480" class="ln" marker-end="url(#v1-ah)"/>
+
+   <!-- Step 3: Heterogeneous Backends -->
+   <rect x="484" y="16" width="322" height="142" rx="12" class="b"/>
+   <rect x="484" y="16" width="322" height="30" rx="12" fill="var(--accent-bg)"/>
+   <rect x="484" y="34" width="322" height="12" fill="var(--accent-bg)"/>
+   <text x="645" y="36" text-anchor="middle" fill="var(--accent-ink)" font-family="Outfit,sans-serif" font-size="13" font-weight="700">3. Native backend responses</text>
+   <rect x="496" y="56" width="144" height="42" rx="8" class="ba"/>
+   <text x="568" y="74" text-anchor="middle" class="t" font-size="11.5" font-weight="700">Prometheus</text>
+   <text x="568" y="90" text-anchor="middle" class="m" font-size="10.5">JSON matrix / vector</text>
+   <rect x="650" y="56" width="144" height="42" rx="8" class="ba"/>
+   <text x="722" y="74" text-anchor="middle" class="t" font-size="11.5" font-weight="700">Loki</text>
+   <text x="722" y="90" text-anchor="middle" class="m" font-size="10.5">Log streams + metadata</text>
+   <rect x="496" y="106" width="144" height="42" rx="8" class="ba"/>
+   <text x="568" y="124" text-anchor="middle" class="t" font-size="11.5" font-weight="700">Tempo</text>
+   <text x="568" y="140" text-anchor="middle" class="m" font-size="10.5">OTLP spans / TraceQL</text>
+   <rect x="650" y="106" width="144" height="42" rx="8" class="ba"/>
+   <text x="722" y="124" text-anchor="middle" class="t" font-size="11.5" font-weight="700">PostgreSQL / SQL</text>
+   <text x="722" y="140" text-anchor="middle" class="m" font-size="10.5">Row cursors over TCP</text>
+
+   <!-- Downward normalize arrow -->
+   <path d="M645 160 V184 H410 V198" class="ln" marker-end="url(#v1-ah)"/>
+   <text x="530" y="178" text-anchor="middle" class="m" font-size="11" font-weight="600">Plugin normalizes into Data Frame JSON</text>
+
+   <!-- Step 4: Data Frame + Browser pipeline -->
+   <rect x="14" y="202" width="490" height="132" rx="12" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.3"/>
+   <text x="28" y="224" class="t" font-size="13.5" font-weight="700">Columnar Data Frame (observed live in Grafana 13.4.0)</text>
+   <rect x="28" y="236" width="216" height="84" rx="8" class="b"/>
+   <text x="38" y="254" class="mono" font-size="11" font-weight="700">schema.fields[]</text>
+   <text x="38" y="272" class="mono-m" font-size="10.5">0: {name:"time", type:"time"}</text>
+   <text x="38" y="288" class="mono-m" font-size="10.5">1: {name:"A-series",</text>
+   <text x="38" y="303" class="mono-m" font-size="10.5">    type:"number", unit:...}</text>
+
+   <rect x="256" y="236" width="234" height="84" rx="8" class="b"/>
+   <text x="266" y="254" class="mono" font-size="11" font-weight="700">data.values[][] (equal length)</text>
+   <text x="266" y="272" class="mono-m" font-size="10.5">col 0: [1796840030361, ...]</text>
+   <text x="266" y="288" class="mono-m" font-size="10.5">col 1: [12, 18, 24, 42, 88]</text>
+   <text x="266" y="308" class="m" font-size="10.5">Same type per column &rarr; fast joins</text>
+
+   <path d="M506 268 H532" class="ln" marker-end="url(#v1-ah)"/>
+
+   <!-- Step 5: Browser Transformations & Panel -->
+   <rect x="536" y="202" width="270" height="132" rx="12" class="b"/>
+   <rect x="536" y="202" width="270" height="30" rx="12" fill="var(--warn-bg)"/>
+   <rect x="536" y="220" width="270" height="12" fill="var(--warn-bg)"/>
+   <text x="671" y="222" text-anchor="middle" fill="var(--warn-ink)" font-family="Outfit,sans-serif" font-size="13" font-weight="700">4. Transform &amp; render (browser)</text>
+   <text x="550" y="252" class="t" font-size="11.5" font-weight="700">Data Frame &rarr; Data Frame</text>
+   <text x="550" y="270" class="m" font-size="11">Join by field, Organize, Group by,</text>
+   <text x="550" y="286" class="m" font-size="11">Add field from calculation, Filter</text>
+   <text x="550" y="308" class="t" font-size="11.5" font-weight="700">&rarr; Time Series / Table / Logs / Trace</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-17">[17]</a>, <a class="ref" href="#ref-24">[24]</a>, <a class="ref" href="#ref-30">[30]</a>. Separating <code>jsonData</code> (plain settings) from <code>secureJsonData</code> (encrypted in Grafana's DB) lets the server attach secrets without ever sending them to the browser.</p>
+ </div>
+
+ <div class="callout">
+  <b>How custom HTTP headers stay secret:</b> In data source provisioning YAML, Grafana splits custom headers across two maps—put the header name in <code>jsonData.httpHeaderName1</code> (for example, <code>Authorization</code>) and its secret value in <code>secureJsonData.httpHeaderValue1</code> <a class="ref" href="#ref-17">[17]</a>. Grafana encrypts <code>secureJsonData</code> before writing to its database and never returns it in API reads <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-28">[28]</a>.
+ </div>
+</div></section>
+
+<section class="band" id="dashboards-panels-and-variables"><div class="wrap">
+ <h2>Dashboards, panels, transformations and variables</h2>
+ <p>A Grafana <b>dashboard</b> is a JSON (or YAML, in the v2 schema) specification of panels, layout, time controls, annotations, and template variables <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-17">[17]</a>. In Grafana 13.0, <b>Dynamic dashboards</b> reached general availability and became the default for all new and existing dashboards, adding a modernized layout engine with tabs, section-level variables, conditional panel visibility, and a Kubernetes-style v2 resource schema (<code>apiVersion: dashboard.grafana.app/v1</code>) <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-26">[26]</a>.</p>
+ <p>Each panel supports up to <b>26 queries</b> <a class="ref" href="#ref-6">[6]</a>. Selecting the <b>Mixed</b> data source lets a single panel fire parallel queries against different backends—for example, plotting request latency from Prometheus alongside error-log counts from Loki—and if one backend fails, the remaining queries still render while the failed query reports its error labeled with its data source name <a class="ref" href="#ref-2">[2]</a>. When two panels need different views of the same expensive query, pointing the second panel at the <b>Dashboard</b> data source reuses the first panel's result set without hitting the backend twice <a class="ref" href="#ref-2">[2]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Anatomy of a Grafana dashboard: variables, shared time, Mixed queries and transformations</b></div>
+  <svg viewBox="0 0 820 358" role="img" aria-label="Diagram of a Grafana dashboard layout. Top control bar holds template variables (Query variable $service, Data source variable $ds, Interval $interval, Filters) synced to URL parameters var-* alongside the shared Time Range picker (from=now-1h&to=now) and Annotations overlay. Below are three panels: Panel A uses the Mixed data source to combine Query A (Prometheus) and Query B (Loki), passes both Data Frames through a client-side Transformation (Join by time + Calculate ratio), and draws a Time Series chart; Panel B uses the Dashboard data source to reuse Panel A's already-fetched Data Frame as a Stat summary with zero extra backend queries; Panel C uses Tempo with variable $service to show slow traces.">
+   <defs>
+    <marker id="v2-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="var(--mute)"/></marker>
+   </defs>
+   <!-- Dashboard chrome -->
+   <rect x="12" y="10" width="796" height="338" rx="14" class="b"/>
+   <!-- Top URL / bar -->
+   <rect x="24" y="22" width="772" height="54" rx="10" class="ba"/>
+   <text x="38" y="42" class="t" font-size="13" font-weight="700">Dashboard controls (synced to URL: ?from=now-1h&amp;to=now&amp;var-service=checkout&amp;var-env=prod)</text>
+   <rect x="38" y="50" width="128" height="20" rx="5" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1"/>
+   <text x="102" y="64" text-anchor="middle" class="mono" font-size="10.5">$env = prod</text>
+   <rect x="174" y="50" width="166" height="20" rx="5" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1"/>
+   <text x="257" y="64" text-anchor="middle" class="mono" font-size="10.5">$service = checkout</text>
+   <rect x="348" y="50" width="144" height="20" rx="5" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1"/>
+   <text x="420" y="64" text-anchor="middle" class="mono" font-size="10.5">$ds = prometheus</text>
+   <rect x="500" y="50" width="142" height="20" rx="5" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1"/>
+   <text x="571" y="64" text-anchor="middle" class="t" font-size="10.5" font-weight="600">Annotations: deploys</text>
+   <rect x="650" y="50" width="134" height="20" rx="5" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1"/>
+   <text x="717" y="64" text-anchor="middle" class="t" font-size="10.5" font-weight="600">Last 1h · 30s refresh</text>
+
+   <!-- Panel A: Mixed + Transformations -->
+   <rect x="24" y="92" width="474" height="244" rx="12" class="b"/>
+   <rect x="24" y="92" width="474" height="30" rx="12" fill="var(--accent-bg)"/>
+   <rect x="24" y="110" width="474" height="12" fill="var(--accent-bg)"/>
+   <text x="38" y="112" fill="var(--accent-ink)" font-family="Outfit,sans-serif" font-size="13" font-weight="700">Panel A — Mixed data source (parallel queries + browser transformation)</text>
+
+   <rect x="38" y="134" width="212" height="58" rx="8" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.2"/>
+   <text x="48" y="152" class="t" font-size="11.5" font-weight="700">Query A (Prometheus)</text>
+   <text x="48" y="168" class="mono-m" font-size="10">rate(http_req_total{</text>
+   <text x="48" y="182" class="mono-m" font-size="10">  svc="$service"}[$__rate_interval])</text>
+
+   <rect x="264" y="134" width="220" height="58" rx="8" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.2"/>
+   <text x="274" y="152" class="t" font-size="11.5" font-weight="700">Query B (Loki)</text>
+   <text x="274" y="168" class="mono-m" font-size="10">sum(count_over_time({svc=</text>
+   <text x="274" y="182" class="mono-m" font-size="10">  "$service",level="error"}[5m]))</text>
+
+   <path d="M144 194 V212 H260 V220" class="ln" marker-end="url(#v2-ah)"/>
+   <path d="M374 194 V212 H260" class="ln"/>
+
+   <rect x="38" y="222" width="446" height="44" rx="8" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.2"/>
+   <text x="261" y="241" text-anchor="middle" class="t" font-size="11.5" font-weight="700">Browser Transformations (Data Frame &rarr; Data Frame)</text>
+   <text x="261" y="257" text-anchor="middle" class="m" font-size="10.5">Join by time &rarr; Rename fields &rarr; Apply unit &amp; threshold overrides</text>
+
+   <rect x="38" y="276" width="446" height="48" rx="8" class="ba"/>
+   <text x="261" y="297" text-anchor="middle" class="t" font-size="12" font-weight="700">Time Series visualization + shared crosshair &amp; deploy markers</text>
+   <text x="261" y="314" text-anchor="middle" class="m" font-size="10.5">Up to 26 queries per panel · one failed backend does not block the others</text>
+
+   <!-- Arrow Panel A -> Panel B -->
+   <path d="M500 244 H526" class="ln" marker-end="url(#v2-ah)"/>
+
+   <!-- Panel B: Dashboard DS reuse -->
+   <rect x="530" y="92" width="266" height="122" rx="12" class="b"/>
+   <rect x="530" y="92" width="266" height="30" rx="12" fill="var(--good-bg)"/>
+   <rect x="530" y="110" width="266" height="12" fill="var(--good-bg)"/>
+   <text x="544" y="112" fill="var(--good-ink)" font-family="Outfit,sans-serif" font-size="13" font-weight="700">Panel B — Dashboard data source</text>
+   <text x="544" y="142" class="t" font-size="11.5" font-weight="700">Source panel: Panel A (0 extra queries)</text>
+   <text x="544" y="160" class="m" font-size="11">Reuses Panel A's returned Data Frame,</text>
+   <text x="544" y="176" class="m" font-size="11">applies Reduce transformation &rarr; Stat</text>
+   <text x="544" y="198" class="mono-m" font-size="10.5">Saves backend load on heavy dashboards</text>
+
+   <!-- Panel C: Repeating or Trace panel -->
+   <rect x="530" y="226" width="266" height="110" rx="12" class="b"/>
+   <rect x="530" y="226" width="266" height="30" rx="12" fill="var(--root-bg)"/>
+   <rect x="530" y="244" width="266" height="12" fill="var(--root-bg)"/>
+   <text x="544" y="246" fill="var(--root-ink)" font-family="Outfit,sans-serif" font-size="13" font-weight="700">Panel C — Variable-driven Tempo</text>
+   <text x="544" y="274" class="mono-m" font-size="10.5">{ resource.service.name="$service"</text>
+   <text x="544" y="289" class="mono-m" font-size="10.5">  &amp;&amp; duration &gt; 500ms }</text>
+   <text x="544" y="310" class="m" font-size="11">Updates automatically when $service</text>
+   <text x="544" y="324" class="m" font-size="11">changes; supports repeating panels</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-8">[8]</a>. Push heavy filtering and aggregation into PromQL/LogQL/SQL; use Grafana's browser-side transformations to join across data sources or reshape the final rows.</p>
+ </div>
+
+ <h3>Template variables: one dashboard, many targets</h3>
+ <p><b>Variables</b> turn a hardcoded dashboard into a reusable template: dropdowns or inputs at the top of the page substitute values into queries, titles, descriptions, links, transformations, and repeating panels <a class="ref" href="#ref-8">[8]</a>. Grafana supports eight user-defined variable types—<b>Query</b> (populated dynamically from a data source, such as Prometheus label values), <b>Custom</b> (fixed list), <b>Text box</b>, <b>Constant</b>, <b>Data source</b> (switch the whole dashboard from staging to production), <b>Interval</b>, <b>Filters</b> (renamed from Ad hoc filters in v13.0, still <code>AdhocVariable</code> in JSON), and <b>Switch</b>—plus <b>Built-in variables</b> like <code>$__from</code>, <code>$__to</code>, <code>$__interval</code>, and <code>$__rate_interval</code>, and <b>Cross-dashboard variables</b> shared across folders <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-26">[26]</a>. By default, variable selections sync to the browser URL as <code>var-&lt;name&gt;=value</code> so pasting a link reproduces the exact view (unless <code>skipUrlSync: true</code> is set) <a class="ref" href="#ref-8">[8]</a>.</p>
+
+ <h3>Transformations vs. backend queries</h3>
+ <p><b>Transformations</b> take one or more Data Frames returned by your queries and output a reshaped Data Frame—renaming fields, joining metrics from Prometheus with metadata from PostgreSQL, pivoting rows, or adding calculated columns <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-7">[7]</a>. Because transformations run after queries return rather than inside your database, treat them as the final shaping step: filter and aggregate millions of samples in PromQL, LogQL, or SQL first, then use transformations to join heterogeneous sources or tidy up columns for display <a class="ref" href="#ref-7">[7]</a>.</p>
+</div></section>
+
+<section class="band alt" id="explore-drilldown-and-correlations"><div class="wrap">
+ <h2>Explore, Drilldown and cross-signal Correlations</h2>
+ <p>Dashboards answer questions you thought to ask before an outage. During an unfamiliar incident, you need to follow clues across metrics, logs, and traces without building panels first. Grafana gives you three complementary workflows for that.</p>
+
+ <div class="grid">
+  <div class="card">
+   <span class="tag">Ad-hoc workbench</span>
+   <h3>Explore &amp; Split View</h3>
+   <p><b>Explore</b> opens a bare query editor with no dashboard chrome, a built-in <b>Query inspector</b> (showing raw requests, timings, and Data Frame payloads), and <b>Split View</b> to query two different data sources side by side on a synchronized time range—for example, Prometheus error rates on the left and Loki logs on the right <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-11">[11]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Queryless browsing</span>
+   <h3>Grafana Drilldown apps</h3>
+   <p>Formerly called the Explore apps, <b>Grafana Drilldown</b> (Metrics Drilldown, Logs Drilldown, Traces Drilldown, Profiles Drilldown) lets you browse labels, spot spikes, filter log patterns, and inspect RED trace latency by clicking—without writing PromQL, LogQL, or TraceQL up front <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-10">[10]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag rec">Cross-source jumps</span>
+   <h3>Correlations &amp; Data source links</h3>
+   <p>In <a href="../tempo-explained/">Tempo explained</a> we wired data-source-specific links (Prometheus exemplars, Loki Derived fields, Tempo Trace-to-logs). Grafana's general-purpose <b>Correlations</b> go further: link <i>any</i> field in Explore's Logs or Table panels to a parameterized query in <i>any</i> other data source—or an external URL—and open the target straight in Explore Split View <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-11">[11]</a>.</p>
+  </div>
+ </div>
+
+ <div class="diag">
+  <div class="bar"><b>Incident triage across Drilldown, Explore Split View and Correlations</b><button class="btn" data-copy="m2">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m2">flowchart LR
+  Start["Alert fires or
+latency spikes"] -->|"Queryless browse"| MD["Metrics Drilldown
+or Dashboard panel
+(Prometheus)"]
+  MD -->|"Click exemplar dot
+(trace_id)"| Trace["Tempo Trace view
+Span waterfall &amp;
+bottleneck span"]
+  Trace -->|"Trace-to-logs link
+(service + trace_id)"| Split["Explore Split View
+Synced time window:
+Tempo left · Loki right"]
+  Split -->|"Correlation click
+(user_id or order_id)"| Any["Any target data source
+PostgreSQL row lookup
+or external ticket URL"]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-11">[11]</a>. Correlations can be defined in the UI (Administration &rarr; Plugins and data &rarr; Correlations), inside Explore's Correlations editor, or in provisioning YAML.</p>
+ </div>
+
+ <p>Notice the clean division of labor: <b>data source configuration links</b> (like Tempo's <code>tracesToLogsV2</code> or Loki's <code>derivedFields</code>) handle canonical telemetry hops between metrics, logs, and traces, while <b>Correlations</b> work across arbitrary pairs—for instance, clicking a <code>customer_id</code> in a Loki log line to run a PostgreSQL query, or clicking an <code>app</code> column in a SQL table to open Prometheus metrics in Split View <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-11">[11]</a>. Note one permission detail from the OSS role table: by default, only <b>Editors</b> and <b>Admins</b> can open Explore (Viewers cannot, unless upgraded or granted via Enterprise RBAC) <a class="ref" href="#ref-20">[20]</a> <a class="ref" href="#ref-24">[24]</a>.</p>
+</div></section>
+
+<section class="band" id="unified-alerting"><div class="wrap">
+ <h2>Grafana Alerting vs. Prometheus &amp; Alertmanager</h2>
+ <p>If you already read <a href="../prometheus-explained/">Prometheus</a>, <a href="../alertmanager-explained/">Alertmanager</a>, and <a href="../loki-explained/">Loki</a>, you already know Prometheus and Loki's Ruler can evaluate alerting rules and push firing alerts to a standalone Alertmanager. <b>Grafana Alerting</b> follows that same two-stage architecture—separating the <b>Scheduler</b> (rule evaluation) from an <b>Alertmanager</b> (grouping, routing, silences, and notifications)—while giving you one UI over <i>both</i> Grafana's own engine and your backends' native Rulers <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-29">[29]</a>.</p>
+
+ <h3>Grafana-managed vs. Data source-managed rules</h3>
+ <p>Grafana distinguishes two rule types <a class="ref" href="#ref-15">[15]</a>:</p>
+ <ul>
+  <li><b>Grafana-managed alert rules</b> (the default and Grafana Labs' recommendation) are stored in Grafana's database and evaluated by Grafana itself <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-15">[15]</a>. They can query <b>any backend plugin that supports alerting</b>—including mixing Prometheus, Loki, and PostgreSQL in one rule—chain server-side <b>Expressions</b> (<code>Reduce</code>, <code>Math</code>, <code>Resample</code>, <code>SQL</code>, <code>Threshold</code> with optional <b>Recovery threshold</b> hysteresis, plus legacy <code>Classic condition</code>), handle explicit <b>No Data</b> and <b>Error</b> states, attach panel screenshots to notifications, and track rule version and state history <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-15">[15]</a>.</li>
+  <li><b>Data source-managed alert rules</b> live inside Prometheus, Mimir, or Loki and are evaluated by that backend's own engine <a class="ref" href="#ref-15">[15]</a>. Grafana can create and edit Ruler rules in <b>Mimir</b> and <b>Loki</b> (when Loki uses non-local rule storage), and can <b>view</b> rules from <b>Prometheus</b> (read-only in Grafana because Prometheus loads rules from YAML files on disk) <a class="ref" href="#ref-15">[15]</a>. You can also import data source-managed rules into Grafana-managed rules <a class="ref" href="#ref-15">[15]</a>.</li>
+ </ul>
+
+ <div class="diag vis">
+  <div class="bar"><b>Choosing where alert rules live: Grafana-managed vs. Data source-managed</b></div>
+  <svg viewBox="0 0 820 290" role="img" aria-label="Side-by-side comparison of Grafana-managed alert rules versus Data source-managed alert rules (Prometheus, Mimir, Loki Ruler). Grafana-managed rules are stored in Grafana's DB, evaluated by Grafana's scheduler, support any alerting-enabled data source and multi-source queries, support Reduce/Math/Resample/SQL/Threshold expressions, explicit NoData/Error states, panel screenshot attachments, and can route to Grafana's built-in Alertmanager or forward to an external Prometheus Alertmanager. Data source-managed rules are stored and evaluated inside Prometheus, Mimir, or Loki, scale horizontally with the backend, keep paging even if Grafana is down, and support PromQL/LogQL single-source rules only (read-only view in Grafana for Prometheus).">
+   <!-- Left card: Grafana-managed -->
+   <rect x="14" y="14" width="388" height="262" rx="12" class="b"/>
+   <rect x="14" y="14" width="388" height="34" rx="12" fill="var(--accent-bg)"/>
+   <rect x="14" y="36" width="388" height="12" fill="var(--accent-bg)"/>
+   <text x="208" y="37" text-anchor="middle" fill="var(--accent-ink)" font-family="Outfit,sans-serif" font-size="14" font-weight="700">Grafana-managed alert rules (default)</text>
+
+   <text x="28" y="70" class="t" font-size="12" font-weight="700">Evaluated by:</text>
+   <text x="128" y="70" class="m" font-size="12">Grafana Scheduler (stored in Grafana DB)</text>
+
+   <text x="28" y="96" class="t" font-size="12" font-weight="700">Data sources:</text>
+   <text x="128" y="96" class="m" font-size="12">Any alerting backend; mix multiple in 1 rule</text>
+
+   <text x="28" y="122" class="t" font-size="12" font-weight="700">Expressions:</text>
+   <text x="128" y="122" class="m" font-size="12">Reduce, Math, Resample, SQL, Threshold</text>
+
+   <text x="28" y="148" class="t" font-size="12" font-weight="700">Safety nets:</text>
+   <text x="128" y="148" class="m" font-size="12">NoData &amp; Error states, Recovery threshold</text>
+
+   <text x="28" y="174" class="t" font-size="12" font-weight="700">Alertmanager:</text>
+   <text x="128" y="174" class="m" font-size="12">Built-in Grafana AM and/or external AM</text>
+
+   <rect x="28" y="194" width="360" height="68" rx="8" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.2"/>
+   <text x="40" y="214" class="t" font-size="11.5" font-weight="700">Best fit:</text>
+   <text x="40" y="232" class="m" font-size="11">Cross-signal alerts (Prometheus + Loki + SQL),</text>
+   <text x="40" y="248" class="m" font-size="11">SQL/cloud sources, teams wanting one UI + screenshots.</text>
+
+   <!-- Right card: Data source-managed -->
+   <rect x="418" y="14" width="388" height="262" rx="12" class="b"/>
+   <rect x="418" y="14" width="388" height="34" rx="12" fill="var(--warn-bg)"/>
+   <rect x="418" y="36" width="388" height="12" fill="var(--warn-bg)"/>
+   <text x="612" y="37" text-anchor="middle" fill="var(--warn-ink)" font-family="Outfit,sans-serif" font-size="14" font-weight="700">Data source-managed (Prometheus / Loki / Mimir)</text>
+
+   <text x="432" y="70" class="t" font-size="12" font-weight="700">Evaluated by:</text>
+   <text x="532" y="70" class="m" font-size="12">Prometheus, Mimir Ruler, or Loki Ruler</text>
+
+   <text x="432" y="96" class="t" font-size="12" font-weight="700">Data sources:</text>
+   <text x="532" y="96" class="m" font-size="12">Single backend only (PromQL or LogQL)</text>
+
+   <text x="432" y="122" class="t" font-size="12" font-weight="700">Edit in UI:</text>
+   <text x="532" y="122" class="m" font-size="12">Mimir &amp; Loki (Ruler API); Prometheus read-only</text>
+
+   <text x="432" y="148" class="t" font-size="12" font-weight="700">Blast radius:</text>
+   <text x="532" y="148" class="m" font-size="12">Still fires even if Grafana UI is down</text>
+
+   <text x="432" y="174" class="t" font-size="12" font-weight="700">Scaling:</text>
+   <text x="532" y="174" class="m" font-size="12">Scales horizontally inside Mimir / Loki</text>
+
+   <rect x="432" y="194" width="360" height="68" rx="8" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.2"/>
+   <text x="444" y="214" class="t" font-size="11.5" font-weight="700">Best fit:</text>
+   <text x="444" y="232" class="m" font-size="11">Critical infra pages that must survive a Grafana outage,</text>
+   <text x="444" y="248" class="m" font-size="11">or large Prometheus/Mimir fleets managed in Git YAML.</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-13">[13]</a>, <a class="ref" href="#ref-14">[14]</a>, <a class="ref" href="#ref-15">[15]</a>, <a class="ref" href="#ref-16">[16]</a>. Many self-hosted stacks keep critical infrastructure alerts in Prometheus + standalone Alertmanager and use Grafana-managed rules for SQL, cloud, or multi-source alerts—forwarding Grafana alerts to the same Alertmanager.</p>
+ </div>
+
+ <h3>Evaluation pipeline, states and external Alertmanagers</h3>
+ <p>A Grafana-managed alert rule runs on its evaluation group's interval (for example, every <code>10s</code> or <code>1m</code>) <a class="ref" href="#ref-14">[14]</a>. Each returned series or table row becomes its own <b>alert instance</b> that moves through up to six states: <b>Normal</b> &rarr; <b>Pending</b> (condition breached, waiting out the pending period) &rarr; <b>Alerting</b> (notification sent) &rarr; <b>Recovering</b> (condition cleared, waiting out the optional <i>Keep firing for</i> anti-flapping window) &rarr; <b>Normal (Resolved)</b> (resolved notification sent), plus <b>No Data</b> and <b>Error</b> states unique to Grafana-managed rules <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-14">[14]</a>. You can also attach a <b>Recovery threshold</b> (hysteresis) so an alert that fires above <code>1000ms</code> does not clear until latency drops below <code>900ms</code> <a class="ref" href="#ref-13">[13]</a>.</p>
+ <p>On the notification side, Grafana embeds its own <b>Grafana Alertmanager</b> (an extension of Prometheus Alertmanager, with up to 100 saved configuration history versions per organization for rollback) <a class="ref" href="#ref-16">[16]</a>. If you already run standalone Prometheus Alertmanager (part 4), you do <b>not</b> have to maintain two routing trees: add your standalone Alertmanager as an <b>Alertmanager data source</b> (Server access mode only) and toggle <i>Receive Grafana Alerts</i> in Alerting Settings so Grafana forwards all firing alerts to your existing Alertmanager—or attach it as a single contact point for specific rules <a class="ref" href="#ref-16">[16]</a>. (Note: for a Prometheus Alertmanager data source, Grafana lets you manage silences in the UI, while routing policies and contact points remain read-only because Prometheus Alertmanager's HTTP API does not support mutating them <a class="ref" href="#ref-16">[16]</a>.)</p>
+
+ <div class="diag">
+  <div class="bar"><b>Grafana-managed alert evaluation and Alertmanager routing pipeline</b><button class="btn" data-copy="m3">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m3">flowchart LR
+  Q["Queries A, B
+Prometheus, Loki,
+SQL, or TestData"] --> Expr["SSE Expressions
+Reduce · Math · Resample
+SQL · Threshold (0 or 1)"]
+  Expr --> SM["Alert State Machine
+Normal &rarr; Pending &rarr; Alerting
+Recovering · NoData · Error"]
+  SM -->|"Firing &amp; Resolved
+instances"| GAM["Built-in Grafana Alertmanager
+Notification policies,
+mute timings, silences"]
+  SM -->|"Optional forwarding
+(Alertmanager data source)"| ExtAM["External Prometheus
+Alertmanager (:9093)
+Unified routing tree"]
+  GAM --> CP["Contact Points
+Slack, PagerDuty,
+Email, Webhook"]
+  ExtAM --> CP</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-13">[13]</a>, <a class="ref" href="#ref-14">[14]</a>, <a class="ref" href="#ref-16">[16]</a>, <a class="ref" href="#ref-30">[30]</a>. Avoid legacy <i>Classic condition</i> expressions on new rules—they collapse every matching series into a single alert instance, whereas Reduce + Threshold tracks each series independently <a class="ref" href="#ref-13">[13]</a>.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="provisioning-and-dashboards-as-code"><div class="wrap">
+ <h2>Provisioning, dashboards as code and Git Sync</h2>
+ <p>Clicking through the UI to configure data sources and dashboards works for five minutes—until you recreate a container or stand up a staging environment. Grafana's built-in <b>file provisioning</b> loads YAML and JSON files from <code>/etc/grafana/provisioning/</code> (the subdirectories <code>datasources/</code>, <code>dashboards/</code>, <code>alerting/</code>, and <code>plugins/</code>) on startup and reconciles them into its database <a class="ref" href="#ref-17">[17]</a>. Give every provisioned data source and dashboard an explicit, stable <code>uid</code> so dashboard JSON panels, links, and URLs survive across rebuilds and environments <a class="ref" href="#ref-17">[17]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>File provisioning vs. bidirectional Git Sync (GA in Grafana 13)</b></div>
+  <svg viewBox="0 0 820 342" role="img" aria-label="Comparison of two Grafana as-code paths. Top path: One-way File Provisioning from /etc/grafana/provisioning/ subdirectories (datasources/*.yaml, dashboards/*.yaml pointing to JSON/v2 YAML files, alerting/*.yaml, plugins/*.yaml) loaded into Grafana at startup and refreshed every updateIntervalSeconds (filesystem watch if 10s or less, polling if over 10s). Provisioned dashboards default to allowUiUpdates: false so UI saves return HTTP 400 Cannot save provisioned dashboard. Bottom path: Bidirectional Git Sync (GA in Grafana 13 OSS and Cloud) syncing a Grafana folder with GitHub, GitLab, Bitbucket, or any pure Git repo via 60-second polling or webhooks, allowing engineers to edit in the Grafana UI and commit or open pull requests directly back to Git.">
+   <defs>
+    <marker id="v3-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="var(--mute)"/></marker>
+   </defs>
+   <!-- Top lane: File Provisioning -->
+   <rect x="14" y="12" width="792" height="176" rx="12" class="b"/>
+   <rect x="14" y="12" width="792" height="30" rx="12" fill="var(--accent-bg)"/>
+   <rect x="14" y="30" width="792" height="12" fill="var(--accent-bg)"/>
+   <text x="28" y="32" fill="var(--accent-ink)" font-family="Outfit,sans-serif" font-size="13.5" font-weight="700">Path A: One-way file provisioning (best for containers, Compose, immutable deploys)</text>
+
+   <rect x="28" y="54" width="248" height="122" rx="10" class="ba"/>
+   <text x="40" y="74" class="mono" font-size="11.5" font-weight="700">/etc/grafana/provisioning/</text>
+   <text x="40" y="94" class="mono-m" font-size="11">├── datasources/*.yaml (prune: true)</text>
+   <text x="40" y="112" class="mono-m" font-size="11">├── dashboards/*.yaml &rarr; *.json</text>
+   <text x="40" y="130" class="mono-m" font-size="11">├── alerting/*.yaml (rules, AM)</text>
+   <text x="40" y="148" class="mono-m" font-size="11">└── plugins/*.yaml (app configs)</text>
+   <text x="40" y="166" class="m" font-size="10.5">Supports $ENV_VAR &amp; $__file{/secret}</text>
+
+   <path d="M278 115 H318" class="ln" marker-end="url(#v3-ah)"/>
+   <text x="298" y="106" text-anchor="middle" class="m" font-size="10">1-way</text>
+
+   <rect x="322" y="54" width="218" height="122" rx="10" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.2"/>
+   <text x="334" y="74" class="t" font-size="12" font-weight="700">Startup &amp; periodic loader</text>
+   <text x="334" y="94" class="m" font-size="11">Reconciles into DB &amp; Unified</text>
+   <text x="334" y="110" class="m" font-size="11">Storage (<tspan class="mono" font-size="10.5">resource</tspan> table).</text>
+   <text x="334" y="130" class="m" font-size="11">&le; 10s: FS watch events</text>
+   <text x="334" y="146" class="m" font-size="11">&gt; 10s: polling (safer on</text>
+   <text x="334" y="162" class="m" font-size="11">container bind mounts)</text>
+
+   <path d="M542 115 H574" class="ln" marker-end="url(#v3-ah)"/>
+
+   <rect x="578" y="54" width="214" height="122" rx="10" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.2"/>
+   <text x="590" y="74" class="t" font-size="12" font-weight="700">UI read-only lock</text>
+   <text x="590" y="94" class="mono-m" font-size="10.5">allowUiUpdates: false</text>
+   <text x="590" y="114" class="m" font-size="11">UI / API save returns HTTP 400:</text>
+   <text x="590" y="130" class="mono" font-size="10">"Cannot save provisioned</text>
+   <text x="590" y="144" class="mono" font-size="10"> dashboard"</text>
+   <text x="590" y="164" class="m" font-size="10.5">Export JSON &rarr; commit to Git</text>
+
+   <!-- Bottom lane: Git Sync -->
+   <rect x="14" y="204" width="792" height="126" rx="12" class="b"/>
+   <rect x="14" y="204" width="792" height="30" rx="12" fill="var(--good-bg)"/>
+   <rect x="14" y="222" width="792" height="12" fill="var(--good-bg)"/>
+   <text x="28" y="224" fill="var(--good-ink)" font-family="Outfit,sans-serif" font-size="13.5" font-weight="700">Path B: Bidirectional Git Sync (GA in Grafana 13 OSS &amp; Cloud — best for UI + PR workflow)</text>
+
+   <rect x="28" y="246" width="224" height="72" rx="10" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.2"/>
+   <text x="40" y="266" class="t" font-size="12" font-weight="700">Git repository</text>
+   <text x="40" y="284" class="m" font-size="11">GitHub, GitLab, Bitbucket,</text>
+   <text x="40" y="300" class="m" font-size="11">or Pure Git (dashboards &amp; folders)</text>
+
+   <path d="M254 282 H320" class="ln" marker-end="url(#v3-ah)" marker-start="url(#v3-ah)"/>
+   <text x="287" y="272" text-anchor="middle" class="m" font-size="10">2-way</text>
+
+   <rect x="324" y="246" width="220" height="72" rx="10" class="ba"/>
+   <text x="336" y="266" class="t" font-size="12" font-weight="700">Pull &amp; push sync</text>
+   <text x="336" y="284" class="m" font-size="11">Pulls Git on 60s poll or webhook;</text>
+   <text x="336" y="300" class="m" font-size="11">UI Save commits or opens a PR</text>
+
+   <path d="M546 282 H576" class="ln" marker-end="url(#v3-ah)" marker-start="url(#v3-ah)"/>
+
+   <rect x="580" y="246" width="212" height="72" rx="10" class="ba"/>
+   <text x="592" y="266" class="t" font-size="12" font-weight="700">Provisioned folder in UI</text>
+   <text x="592" y="284" class="m" font-size="11">Branch reviews + instant rollback</text>
+   <text x="592" y="300" class="m" font-size="11">Works with Foundation SDK &amp; gcx</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-17">[17]</a>, <a class="ref" href="#ref-18">[18]</a>, <a class="ref" href="#ref-19">[19]</a>, <a class="ref" href="#ref-26">[26]</a>, <a class="ref" href="#ref-30">[30]</a>. Give every resource one owner—combining file provisioning, Git Sync, and Terraform on the same dashboard causes silent overwrites <a class="ref" href="#ref-18">[18]</a>.</p>
+ </div>
+
+ <h3>Five file-provisioning gotchas worth knowing up front</h3>
+ <table class="cmp">
+  <thead><tr><th>Detail</th><th>What Grafana actually does</th><th>Practical rule</th></tr></thead>
+  <tbody>
+   <tr><td><code>updateIntervalSeconds</code></td><td data-h="Behavior">Values <b>&le; 10</b> rely on filesystem watch events; values <b>&gt; 10</b> force periodic polling <a class="ref" href="#ref-17">[17]</a>.</td><td data-h="Practical rule">Use <code>updateIntervalSeconds: 30</code> on Docker/Podman bind mounts or NFS, where watch events often fail to propagate <a class="ref" href="#ref-17">[17]</a>.</td></tr>
+   <tr><td><code>$VAR</code> vs. <code>${VAR}</code></td><td data-h="Behavior">Grafana expands <code>${VAR}</code> first, then <code>$VAR</code>—so a password like <code>Pa$sw0rd</code> inside <code>${PASSWORD}</code> gets expanded twice into <code>Pa</code> <a class="ref" href="#ref-17">[17]</a>.</td><td data-h="Practical rule">Use <code>$PASSWORD</code> for env vars (or <code>$$</code> for a literal <code>$</code>), and note that env expansion does <i>not</i> run inside dashboard JSON files <a class="ref" href="#ref-17">[17]</a>.</td></tr>
+   <tr><td><code>allowUiUpdates</code></td><td data-h="Behavior">Default <code>false</code> blocks UI saves; setting <code>true</code> allows saving to DB, but the next file change overwrites DB regardless of <code>version</code> <a class="ref" href="#ref-17">[17]</a>.</td><td data-h="Practical rule">Keep <code>allowUiUpdates: false</code> for strict GitOps, or adopt <b>Git Sync</b> so UI edits become Git commits/PRs <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-19">[19]</a>.</td></tr>
+   <tr><td><code>prune: true</code></td><td data-h="Behavior">Without <code>prune: true</code> (or an explicit <code>deleteDatasources</code> list), removing a data source from YAML leaves it behind in the DB <a class="ref" href="#ref-17">[17]</a>.</td><td data-h="Practical rule">Set <code>prune: true</code> on data source files so deleted YAML entries are cleaned up on restart <a class="ref" href="#ref-17">[17]</a>.</td></tr>
+   <tr><td><code>foldersFromFilesStructure</code></td><td data-h="Behavior">Mirrors nested directories on disk into Grafana UI folders up to <b>4 levels deep</b> (requires unsetting <code>folder</code> and <code>folderUid</code>) <a class="ref" href="#ref-17">[17]</a>.</td><td data-h="Practical rule">Use Kubernetes format (<code>apiVersion: dashboard.grafana.app/v1</code>) if provisioning v2 / Dynamic dashboards from files <a class="ref" href="#ref-17">[17]</a>.</td></tr>
+  </tbody>
+ </table>
+
+ <p>Beyond local files and <b>Git Sync</b> (now GA for OSS and Cloud across GitHub, GitLab, Bitbucket, and pure Git, polling every 60s by default or immediately via webhooks) <a class="ref" href="#ref-19">[19]</a> <a class="ref" href="#ref-26">[26]</a>, Grafana's official as-code ecosystem includes the <b>Terraform provider</b>, the <b>Grafana Operator</b> (Kubernetes CRDs), the <b>Foundation SDK</b> (generate dashboards in Go, TypeScript, Python, Java, or PHP), and the <b><code>gcx</code></b> CLI <a class="ref" href="#ref-18">[18]</a>. Two legacy tools are explicitly out: <b>Grizzly</b> has been removed, and <b>Grafonnet</b> is no longer officially supported in favor of Foundation SDK <a class="ref" href="#ref-18">[18]</a>.</p>
+</div></section>
+
+<section class="band" id="auth-permissions-and-oss-boundary"><div class="wrap">
+ <h2>Auth, RBAC and the OSS vs. Enterprise boundary</h2>
+ <p>Grafana's repository is licensed under <b>AGPL-3.0</b> <a class="ref" href="#ref-27">[27]</a>, and its official Docker images come in two editions <a class="ref" href="#ref-23">[23]</a>: <code>grafana/grafana</code> (pure Open Source) and <code>grafana/grafana-enterprise</code> (recommended as the default in Grafana's docs—it runs free with OSS features when unlicensed and unlocks commercial features if you add a license key) <a class="ref" href="#ref-23">[23]</a>. For strict open-source compliance or clean licensing boundaries, pull <code>grafana/grafana</code>.</p>
+
+ <h3>How permissions work in Grafana OSS</h3>
+ <p>Grafana separates <b>Grafana server administrators</b> (instance-wide control over users, organizations, settings, and licenses) from <b>Organization roles</b> scoped to a single organization: <b>Admin</b>, <b>Editor</b>, <b>Viewer</b>, and <b>None</b> (no basic permissions, meant for pairing with Enterprise RBAC) <a class="ref" href="#ref-20">[20]</a> <a class="ref" href="#ref-21">[21]</a>. Inside an organization, <b>Teams</b> and <b>Folder/Dashboard permissions</b> (<code>View</code>, <code>Edit</code>, <code>Admin</code>) override basic roles for specific folders or dashboards <a class="ref" href="#ref-20">[20]</a>. For automation (Terraform, CI/CD, API scripts), use <b>Service accounts</b> with org-scoped roles and one or more <code>glsa_</code> tokens—service accounts replace legacy API keys, survive user deletion, and support optional expiration limits via <code>token_expiration_day_limit</code> <a class="ref" href="#ref-21">[21]</a> <a class="ref" href="#ref-30">[30]</a>.</p>
+
+ <div class="callout">
+  <b>The biggest OSS permission surprise:</b> In Grafana OSS, <b>every Viewer in an organization can query every data source in that organization</b>—even data sources not used on any dashboard they have permission to see <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-20">[20]</a>. Restricting who can query a specific data source requires <b>Grafana Enterprise</b> (data source permissions) <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-20">[20]</a>. On OSS, your isolation boundary between untrusted groups is separate <b>Organizations</b> (each org has its own data sources, dashboards, and service accounts) or separate Grafana instances <a class="ref" href="#ref-20">[20]</a> <a class="ref" href="#ref-21">[21]</a>.
+ </div>
+
+ <div class="diag vis">
+  <div class="bar"><b>The self-hosting boundary: Grafana OSS (AGPL-3.0) vs. Grafana Enterprise</b></div>
+  <svg viewBox="0 0 820 318" role="img" aria-label="Feature boundary diagram comparing Grafana OSS (docker image grafana/grafana, AGPL-3.0) and Grafana Enterprise (docker image grafana/grafana-enterprise, commercial license). OSS includes core data sources (Prometheus, Loki, Tempo, SQL, CloudWatch, Alertmanager), Dynamic dashboards, Explore, Drilldown, Correlations, Unified Alerting (Grafana-managed and Mimir/Loki/Prometheus views), File provisioning and Git Sync, OAuth2/OIDC/LDAP/Auth Proxy login, Orgs/Teams/Folder permissions, Service accounts, and SQLite/Postgres/MySQL HA. Enterprise adds fine-grained RBAC custom roles, Data source query permissions, SAML and Team Sync across IdPs, Query and resource caching, Saved queries, PDF/CSV reporting, Audit logging, KMS/Vault encryption and AES-GCM, Custom branding, and commercial data sources (Datadog, Splunk, Snowflake, ServiceNow, Oracle, Dynatrace).">
+   <!-- Left: OSS -->
+   <rect x="14" y="14" width="388" height="290" rx="12" class="b"/>
+   <rect x="14" y="14" width="388" height="36" rx="12" fill="var(--good-bg)"/>
+   <rect x="14" y="38" width="388" height="12" fill="var(--good-bg)"/>
+   <text x="208" y="38" text-anchor="middle" fill="var(--good-ink)" font-family="Outfit,sans-serif" font-size="14" font-weight="700">Grafana OSS — AGPL-3.0 (grafana/grafana)</text>
+
+   <text x="28" y="72" class="t" font-size="12" font-weight="700">Data &amp; UI</text>
+   <text x="28" y="90" class="m" font-size="11.5">• Prometheus, Loki, Tempo, Jaeger, Pyroscope, SQL, CloudWatch</text>
+   <text x="28" y="107" class="m" font-size="11.5">• Dynamic dashboards, Mixed panels, Variables, Transformations</text>
+   <text x="28" y="124" class="m" font-size="11.5">• Explore, Drilldown apps, Correlations, Annotations</text>
+
+   <text x="28" y="150" class="t" font-size="12" font-weight="700">Alerting &amp; As-Code</text>
+   <text x="28" y="168" class="m" font-size="11.5">• Unified Alerting (built-in AM + external Prometheus AM)</text>
+   <text x="28" y="185" class="m" font-size="11.5">• File provisioning, Git Sync (GA), Terraform, Foundation SDK</text>
+
+   <text x="28" y="211" class="t" font-size="12" font-weight="700">Access &amp; Operations</text>
+   <text x="28" y="229" class="m" font-size="11.5">• Orgs, Teams, Folder/Dashboard ACLs, Basic roles, Service accounts</text>
+   <text x="28" y="246" class="m" font-size="11.5">• Generic OAuth/OIDC, GitHub/Google/GitLab OAuth, LDAP, Proxy</text>
+   <text x="28" y="263" class="m" font-size="11.5">• SQLite3 or PostgreSQL/MySQL HA + Alerting HA gossip/Redis</text>
+   <text x="28" y="280" class="m" font-size="11.5">• Envelope DB encryption (AES-256-CFB with secret_key)</text>
+
+   <!-- Right: Enterprise -->
+   <rect x="418" y="14" width="388" height="290" rx="12" class="b"/>
+   <rect x="418" y="14" width="388" height="36" rx="12" fill="var(--warn-bg)"/>
+   <rect x="418" y="38" width="388" height="12" fill="var(--warn-bg)"/>
+   <text x="612" y="38" text-anchor="middle" fill="var(--warn-ink)" font-family="Outfit,sans-serif" font-size="14" font-weight="700">Grafana Enterprise — commercial add-ons</text>
+
+   <text x="432" y="72" class="t" font-size="12" font-weight="700">Granular Access &amp; SSO</text>
+   <text x="432" y="90" class="m" font-size="11.5">• Fine-grained RBAC (fixed &amp; custom action/scope roles)</text>
+   <text x="432" y="107" class="m" font-size="11.5">• Data source query permissions (per user / team / role)</text>
+   <text x="432" y="124" class="m" font-size="11.5">• SAML SSO, Team Sync, Enhanced/Active LDAP sync</text>
+
+   <text x="432" y="150" class="t" font-size="12" font-weight="700">Enterprise Productivity &amp; Governance</text>
+   <text x="432" y="168" class="m" font-size="11.5">• Data source query &amp; resource caching; Saved queries</text>
+   <text x="432" y="185" class="m" font-size="11.5">• Scheduled PDF reports, Usage insights, Custom branding</text>
+   <text x="432" y="202" class="m" font-size="11.5">• Audit logging, Request security, Runtime settings updates</text>
+
+   <text x="432" y="228" class="t" font-size="12" font-weight="700">KMS &amp; Commercial Plugins</text>
+   <text x="432" y="246" class="m" font-size="11.5">• AWS/GCP/Azure KMS, HashiCorp Vault, AES-GCM mode</text>
+   <text x="432" y="263" class="m" font-size="11.5">• Datadog, Splunk, New Relic, Dynatrace, Snowflake, Oracle,</text>
+   <text x="432" y="280" class="m" font-size="11.5">  ServiceNow, Jira, MongoDB, Databricks, Cloudflare, etc.</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-20">[20]</a>, <a class="ref" href="#ref-22">[22]</a>, <a class="ref" href="#ref-23">[23]</a>, <a class="ref" href="#ref-27">[27]</a>, <a class="ref" href="#ref-28">[28]</a>. Unlicensed <code>grafana/grafana-enterprise</code> runs with the OSS column above until a license token is added <a class="ref" href="#ref-23">[23]</a>.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="deployment-and-hardening"><div class="wrap">
+ <h2>Self-hosting: config, reverse proxy and HA</h2>
+ <p>Grafana reads defaults from <code>defaults.ini</code>, merges overrides from <code>custom.ini</code> (or <code>/etc/grafana/grafana.ini</code> on Linux packages), and lets you override any setting with environment variables of the form <code>GF_&lt;SECTION&gt;_&lt;KEY&gt;</code> (all uppercase, replacing dots and dashes with underscores) <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-24">[24]</a>. Config values also support variable expansion providers—<code>$__env{VAR}</code>, <code>$__file{/run/secrets/db_pass}</code>, and (in Enterprise) <code>$__vault{...}</code>—so secrets can be mounted as files instead of leaked into process environment tables <a class="ref" href="#ref-22">[22]</a> <a class="ref" href="#ref-24">[24]</a>. To preinstall plugins in containers, pass comma-separated IDs (and optional pinned versions) via <code>GF_PLUGINS_PREINSTALL</code> <a class="ref" href="#ref-23">[23]</a>.</p>
+
+ <h3>Four hardening settings every self-hoster should check</h3>
+ <div class="grid">
+  <div class="card">
+   <span class="tag rec">Back this up</span>
+   <h3><code>[security] secret_key</code></h3>
+   <p>Since v9.0, Grafana uses <b>envelope encryption</b> by default: secrets in the DB (data source passwords, contact point webhooks) are encrypted with Data Encryption Keys (DEKs, AES-256-CFB in OSS), wrapped by the Key Encryption Key in <code>secret_key</code> <a class="ref" href="#ref-24">[24]</a> <a class="ref" href="#ref-28">[28]</a>. Set a random key explicitly and back it up—losing it breaks stored credentials <a class="ref" href="#ref-24">[24]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Reverse proxy</span>
+   <h3><code>root_url</code> &amp; <code>serve_from_sub_path</code></h3>
+   <p>Set <code>[server] root_url</code> to the exact public URL so OAuth callbacks and alert links resolve properly <a class="ref" href="#ref-24">[24]</a>. If hosting under a prefix like <code>https://ops.example/grafana/</code>, also set <code>serve_from_sub_path = true</code> (default <code>false</code>) and proxy WebSocket upgrades for Grafana Live <a class="ref" href="#ref-24">[24]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">SSRF guard</span>
+   <h3><code>data_source_proxy_whitelist</code></h3>
+   <p>Because Grafana's server-side proxy reaches internal networks, restrict <code>[security] data_source_proxy_whitelist</code> to allowed <code>host:port</code> endpoints if untrusted admins can add data sources <a class="ref" href="#ref-24">[24]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Plugin trust</span>
+   <h3>Signed plugins by default</h3>
+   <p>Grafana refuses unsigned or modified plugins unless explicitly listed in <code>[plugins] allow_loading_unsigned_plugins</code> (not recommended; modified signatures are never loaded) <a class="ref" href="#ref-24">[24]</a>.</p>
+  </div>
+ </div>
+
+ <h3>Scaling from single-node SQLite to High Availability</h3>
+ <p>A single container with embedded <b>SQLite3</b> (persisted on a volume at <code>/var/lib/grafana</code>) handles small and medium teams cleanly <a class="ref" href="#ref-23">[23]</a> <a class="ref" href="#ref-25">[25]</a>. To run two or more Grafana replicas active-active behind a load balancer, switch <code>[database]</code> to a shared <b>PostgreSQL</b> or <b>MySQL</b> database <a class="ref" href="#ref-25">[25]</a>. Because Grafana stores auth tokens in that shared database by default, your load balancer does <b>not</b> need sticky sessions <a class="ref" href="#ref-25">[25]</a>. On large clusters in Grafana 13.4+, you can also enable an embedded <b>NATS message bus</b> so nodes broadcast Unified Storage writes to each other instead of polling the shared database <a class="ref" href="#ref-25">[25]</a>.</p>
+ <p>For <b>Alerting HA</b>, configure <code>[unified_alerting] ha_peers</code> so the embedded Alertmanagers form a Memberlist gossip cluster over <b>TCP and UDP port <code>9094</code></b> (or use Redis pub/sub via <code>ha_redis_address</code> if peer-to-peer gossip ports are blocked) <a class="ref" href="#ref-29">[29]</a>. By default, every replica evaluates all rules (multiplying backend query load by <i>N</i>) while gossip deduplicates notifications and replicates silences <a class="ref" href="#ref-29">[29]</a>. Setting <code>ha_single_node_evaluation = true</code> elects one primary replica (<code>grafana_alertmanager_peer_position = 0</code>) to run evaluations at 1&times; backend load and broadcast alerts to peers, trading a brief evaluation gap during failover for lower database load <a class="ref" href="#ref-29">[29]</a>.</p>
+
+ <div class="diag">
+  <div class="bar"><b>Single-node SQLite vs. active-active High Availability</b><button class="btn" data-copy="m4">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m4">flowchart TB
+  subgraph Single["Single-node self-hosted (default)"]
+    SProxy["Reverse proxy (TLS)
+root_url + subpath"] --> SG["1x Grafana container (:3000)"]
+    SG <--> SQLite[("SQLite3
+/var/lib/grafana/grafana.db")]
+  end
+  subgraph HA["Active-active High Availability (2+ replicas)"]
+    LB["Load balancer (TLS)
+No sticky sessions required"] --> G1["Grafana Node 1 (:3000)"]
+    LB --> G2["Grafana Node 2 (:3000)"]
+    G1 <-->|"Alerting HA gossip
+TCP/UDP :9094 (or Redis)
++ optional NATS watches (13.4+)"| G2
+    G1 <--> PG[("Shared PostgreSQL
+or MySQL (HA)")]
+    G2 <--> PG
+  end</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-23">[23]</a>, <a class="ref" href="#ref-24">[24]</a>, <a class="ref" href="#ref-25">[25]</a>, <a class="ref" href="#ref-29">[29]</a>. In HA setups, give every provisioned data source an explicit <code>version</code> number so older pods restarting during a rollout cannot overwrite newer configurations <a class="ref" href="#ref-17">[17]</a>.</p>
+ </div>
+</div></section>
+
+<section class="band" id="local-lab"><div class="wrap">
+ <h2>Running and verifying Grafana locally</h2>
+ <p>To verify Grafana OSS directly—while keeping the full 6-container Prometheus + Alertmanager + Loki + Tempo + Collector + Grafana Compose stack for the next explainer—we ran <code>docker.io/grafana/grafana:latest</code> (<b>Grafana v13.4.0</b>, commit <code>e360c799ed</code>, <code>linux/arm64</code>) in Podman 6.2.0 on Apple Silicon macOS with mounted provisioning files and a host-mounted <code>/var/lib/grafana</code> directory <a class="ref" href="#ref-30">[30]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Local Podman lab topology and verified probes (Grafana OSS v13.4.0)</b></div>
+  <svg viewBox="0 0 820 278" role="img" aria-label="Diagram of the local Podman verification lab. On the left, host bind mounts supply /etc/grafana/provisioning/ (datasources/testdata.yaml, dashboards/provider.yaml, alerting/rules.yaml) and /var/lib/grafana/dashboards/overview.json into the docker.io/grafana/grafana:latest (v13.4.0 Open Source) container on port 13000->3000. On the right, six verified HTTP and SQLite checks: (1) GET /api/health &amp; /api/frontend/settings confirmed v13.4.0 Open Source and 4 data sources (1 provisioned + 3 special built-ins); (2) POST /api/ds/query returned a columnar Data Frame with schema.fields and parallel data.values; (3) POST /api/dashboards/db overwrite returned HTTP 400 Cannot save provisioned dashboard; (4) GET /api/prometheus/grafana/api/v1/rules showed High Synthetic Load firing (value 1e+00); (5) Viewer service account token glsa_... got HTTP 200 on /api/ds/query and HTTP 403 on POST /api/datasources; (6) SQLite grafana.db (1.6 MB, 93 tables) stored lab-overview in Unified Storage resource table (dashboard.grafana.app), 1 data_keys DEK, and zero telemetry series.">
+   <defs>
+    <marker id="v4-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="var(--mute)"/></marker>
+   </defs>
+   <!-- Left: Host mounts -->
+   <rect x="14" y="14" width="222" height="250" rx="12" class="b"/>
+   <rect x="14" y="14" width="222" height="30" rx="12" fill="var(--accent-bg)"/>
+   <rect x="14" y="32" width="222" height="12" fill="var(--accent-bg)"/>
+   <text x="125" y="34" text-anchor="middle" fill="var(--accent-ink)" font-family="Outfit,sans-serif" font-size="13" font-weight="700">Host bind mounts (ro/rw)</text>
+   <text x="26" y="66" class="mono" font-size="10.5" font-weight="700">provisioning/datasources/</text>
+   <text x="26" y="82" class="mono-m" font-size="10">testdata.yaml (editable: false)</text>
+   <text x="26" y="106" class="mono" font-size="10.5" font-weight="700">provisioning/dashboards/</text>
+   <text x="26" y="122" class="mono-m" font-size="10">provider.yaml (allowUiUpdates: false)</text>
+   <text x="26" y="137" class="mono-m" font-size="10">overview.json (uid: lab-overview)</text>
+   <text x="26" y="161" class="mono" font-size="10.5" font-weight="700">provisioning/alerting/</text>
+   <text x="26" y="177" class="mono-m" font-size="10">rules.yaml (Reduce + Threshold &gt; 50)</text>
+   <rect x="26" y="196" width="198" height="54" rx="8" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.2"/>
+   <text x="36" y="214" class="mono" font-size="10.5" font-weight="700">/var/lib/grafana/grafana.db</text>
+   <text x="36" y="230" class="m" font-size="10">1.6 MB · 93 tables · data_keys=1</text>
+   <text x="36" y="243" class="m" font-size="10">dashboard=0 · resource=lab-overview</text>
+
+   <path d="M238 138 H266" class="ln" marker-end="url(#v4-ah)"/>
+
+   <!-- Middle: Container -->
+   <rect x="270" y="54" width="190" height="168" rx="12" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.4"/>
+   <text x="365" y="80" text-anchor="middle" class="t" font-size="13.5" font-weight="700">Podman Container</text>
+   <text x="365" y="100" text-anchor="middle" class="mono" font-size="11">grafana/grafana:latest</text>
+   <text x="365" y="120" text-anchor="middle" class="t" font-size="11.5" font-weight="600">v13.4.0 · Open Source</text>
+   <text x="365" y="138" text-anchor="middle" class="mono-m" font-size="10.5">linux/arm64 · :13000&rarr;:3000</text>
+   <text x="365" y="162" text-anchor="middle" class="m" font-size="10.5">GF_SECURITY_SECRET_KEY</text>
+   <text x="365" y="178" text-anchor="middle" class="m" font-size="10.5">4 sources (1 + 3 built-ins)</text>
+   <text x="365" y="202" text-anchor="middle" class="t" font-size="10.5" font-weight="600">Handoff: full 6-service stack</text>
+   <text x="365" y="215" text-anchor="middle" class="m" font-size="10">covered next in Compose guide</text>
+
+   <path d="M462 138 H490" class="ln" marker-end="url(#v4-ah)"/>
+
+   <!-- Right: Live probes -->
+   <rect x="494" y="14" width="312" height="250" rx="12" class="b"/>
+   <rect x="494" y="14" width="312" height="30" rx="12" fill="var(--warn-bg)"/>
+   <rect x="494" y="32" width="312" height="12" fill="var(--warn-bg)"/>
+   <text x="650" y="34" text-anchor="middle" fill="var(--warn-ink)" font-family="Outfit,sans-serif" font-size="13" font-weight="700">Verified live API &amp; DB checks</text>
+
+   <text x="508" y="64" class="t" font-size="11.5" font-weight="700">1. Edition &amp; health</text>
+   <text x="508" y="80" class="m" font-size="10.5">database: "ok", edition: "Open Source", features: {}</text>
+
+   <text x="508" y="102" class="t" font-size="11.5" font-weight="700">2. POST /api/ds/query (Data Frame)</text>
+   <text x="508" y="118" class="m" font-size="10.5">schema.fields [time, A-series] + parallel values[][]</text>
+
+   <text x="508" y="140" class="t" font-size="11.5" font-weight="700">3. Provisioned dashboard lock</text>
+   <text x="508" y="156" class="m" font-size="10.5">Overwrite POST &rarr; HTTP 400 Cannot save provisioned</text>
+
+   <text x="508" y="178" class="t" font-size="11.5" font-weight="700">4. Alert rule live evaluation</text>
+   <text x="508" y="194" class="m" font-size="10.5">provenance: "file" &rarr; state: "Alerting" (value 1e+00)</text>
+
+   <text x="508" y="216" class="t" font-size="11.5" font-weight="700">5. Service account Viewer token (glsa_)</text>
+   <text x="508" y="232" class="m" font-size="10.5">POST /api/ds/query &rarr; 200 · POST /api/datasources &rarr; 403</text>
+   <text x="508" y="252" class="mono-m" font-size="10">Permissions needed: datasources:create</text>
+  </svg>
+  <p class="cap">Source: <a class="ref" href="#ref-30">[30]</a>. Live Podman 6.2.0 verification on Apple Silicon macOS using <code>docker.io/grafana/grafana:latest</code> (<code>v13.4.0</code>).</p>
+ </div>
+
+ <h3>Start Grafana OSS with mounted provisioning</h3>
+ <div class="sh"><pre><span class="c"># Run Grafana OSS with read-only provisioning and a host-persisted /var/lib/grafana volume</span>
+podman run -d --name grafana-lab -p 13000:3000 \
+  -e GF_SECURITY_ADMIN_USER=admin \
+  -e GF_SECURITY_ADMIN_PASSWORD=lab-secret-pass \
+  -e GF_SECURITY_SECRET_KEY=lab-secret-key-for-verification \
+  -v "$PWD/provisioning:/etc/grafana/provisioning:ro" \
+  -v "$PWD/dashboards:/var/lib/grafana/dashboards:ro" \
+  -v "$PWD/data:/var/lib/grafana:rw" \
+  docker.io/grafana/grafana:latest</pre><button>Copy</button></div>
+
+ <h3>1. Inspect a real columnar Data Frame from <code>/api/ds/query</code></h3>
+ <div class="sh"><pre><span class="c"># Query the provisioned TestData data source via Grafana's server-side proxy</span>
+curl -s -u admin:lab-secret-pass -H "Content-Type: application/json" \
+  -d '{"from":"now-5m","to":"now","queries":[{"refId":"A","datasource":{"type":"grafana-testdata-datasource","uid":"testdata-lab"},"scenarioId":"csv_metric_values","stringInput":"12,18,24,42,88"}]}' \
+  http://127.0.0.1:13000/api/ds/query</pre><button>Copy</button></div>
+ <div class="out">"results": { "A": { "status": 200, "frames": [{
+  "schema": { "refId": "A", "fields": [
+    { "name": "time",     "type": "time",   "typeInfo": { "frame": "time.Time" } },
+    { "name": "A-series", "type": "number", "typeInfo": { "frame": "int64", "nullable": true } }
+  ]},
+  "data": { "values": [
+    [1796840030361, 1796840105361, 1796840180361, 1796840255361, 1796840330361],
+    [12, 18, 24, 42, 88]
+  ]}
+}]}}</div>
+
+ <h3>2. Confirm provisioned locks, live alerting and OSS Viewer permissions</h3>
+ <div class="sh"><pre><span class="c"># Attempt to overwrite a provisioned dashboard (allowUiUpdates: false)</span>
+curl -s -w "\nHTTP %{http_code}\n" -u admin:lab-secret-pass -H "Content-Type: application/json" \
+  -d '{"dashboard":{"uid":"lab-overview","title":"Overwrite Attempt","schemaVersion":39,"panels":[]},"overwrite":true}' \
+  http://127.0.0.1:13000/api/dashboards/db
+
+<span class="c"># Check live evaluation state of the file-provisioned Grafana-managed alert rule</span>
+curl -s -u admin:lab-secret-pass http://127.0.0.1:13000/api/prometheus/grafana/api/v1/rules</pre><button>Copy</button></div>
+ <div class="out">{"message":"Cannot save provisioned dashboard"}
+HTTP 400
+
+# After 10s evaluation interval:
+{"group": "lab-eval-group", "name": "High Synthetic Load", "state": "firing", "health": "ok",
+ "alerts": [{"state": "Alerting", "value": "1e+00",
+   "labels": {"__name__": "A-series", "alertname": "High Synthetic Load", "grafana_folder": "Lab", "severity": "warning", "team": "platform"}}]}</div>
+
+ <p>Creating a <code>Viewer</code> service account (<code>ci-viewer</code>) and minting a 46-character <code>glsa_</code> token confirmed the OSS permission boundary live: <code>POST /api/ds/query</code> returned <b>HTTP <code>200</code></b>, while <code>POST /api/datasources</code> returned <b>HTTP <code>403</code></b> with <code>"Permissions needed: datasources:create"</code> <a class="ref" href="#ref-30">[30]</a>.</p>
+
+ <h3>3. Inspect <code>grafana.db</code>: Unified Storage in Grafana 13</h3>
+ <div class="sh"><pre><span class="c"># Verify what Grafana 13.4 actually persists in its SQLite metadata database</span>
+sqlite3 ./data/grafana.db "SELECT \"group\", resource, name, namespace FROM resource;"</pre><button>Copy</button></div>
+ <div class="out">dashboard.grafana.app      | dashboards | lab-overview   | default
+folder.grafana.app         | folders    | dg6s0csodlse8a | default
+rules.alerting.grafana.app | configs    | default        | default
+# Plus data_source=1, alert_rule=1, data_keys=1 (envelope encryption DEK), legacy dashboard=0, and zero telemetry series.</div>
+ <p>Inspecting <code>grafana.db</code> surfaced an important Grafana 13 architectural shift: the legacy <code>dashboard</code> table had <b>0 rows</b>, because Grafana 13 stores provisioned dashboards and folders inside its Kubernetes-style Unified Storage <code>resource</code> table under <code>dashboard.grafana.app</code> and <code>folder.grafana.app</code>, alongside a single <code>data_keys</code> row for envelope encryption <a class="ref" href="#ref-28">[28]</a> <a class="ref" href="#ref-30">[30]</a>.</p>
+
+ <div class="callout">
+  <b>What was not checked live:</b> Multi-replica HA with PostgreSQL or MySQL, Alerting HA Memberlist gossip (<code>:9094</code>) or Redis pub/sub, Grafana 13.4 NATS unified storage watches, Git Sync connected to a live GitHub/GitLab repository, OAuth/OIDC/SAML identity providers, reverse-proxy subpath hosting, Enterprise RBAC/data source permissions, and wiring Prometheus + Alertmanager + Loki + Tempo data sources together in one Compose network (which is the hands-on build in the next explainer). Those parts are cited directly from official Grafana documentation <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-19">[19]</a> <a class="ref" href="#ref-22">[22]</a> <a class="ref" href="#ref-25">[25]</a> <a class="ref" href="#ref-29">[29]</a> <a class="ref" href="#ref-30">[30]</a>.
+ </div>
+ <p class="cap">Next up in this series: wiring the OpenTelemetry Collector, Prometheus, Alertmanager, Loki, Tempo, and Grafana together into one working self-hosted stack with Podman Compose.</p>
+</div></section>
+
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://grafana.com/docs/grafana/latest/">Grafana OSS and Enterprise</a><span>Official overview of Grafana's querying, visualization, exploration, and alerting capabilities.</span></li>
+  <li><a href="https://grafana.com/docs/grafana/latest/datasources/">Data sources</a> &amp; <a href="https://grafana.com/developers/plugin-tools/key-concepts/data-frames">Data frames</a><span>Built-in and special data sources (<code>Grafana</code>, <code>Mixed</code>, <code>Dashboard</code>) and the columnar Data Frame contract.</span></li>
+  <li><a href="https://grafana.com/developers/plugin-tools/key-concepts/backend-plugins">Plugin backend system</a><span>How Grafana isolates server-side backend plugins as gRPC subprocesses.</span></li>
+  <li><a href="https://grafana.com/docs/grafana/latest/visualizations/dashboards/variables/">Variables</a> &amp; <a href="https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/query-transform-data/transform-data/">Transform data</a><span>Template variable types, <code>var-*</code> URL sync, and Data Frame transformations.</span></li>
+  <li><a href="https://grafana.com/docs/grafana/latest/visualizations/explore/">Explore</a>, <a href="https://grafana.com/docs/grafana/latest/visualizations/simplified-exploration/metrics/">Drilldown</a> &amp; <a href="https://grafana.com/docs/grafana/latest/administration/correlations/">Correlations</a><span>Ad-hoc split view, queryless browsing, and cross-data-source links.</span></li>
+  <li><a href="https://grafana.com/docs/grafana/latest/alerting/alerting-rules/create-data-source-managed-rule/">Grafana-managed vs. Data source-managed rules</a> &amp; <a href="https://grafana.com/docs/grafana/latest/alerting/set-up/configure-alertmanager/">Alertmanagers</a><span>Choosing where rules evaluate and forwarding Grafana alerts to standalone Alertmanager.</span></li>
+  <li><a href="https://grafana.com/docs/grafana/latest/administration/provisioning/">Provision Grafana</a> &amp; <a href="https://grafana.com/docs/grafana/latest/as-code/git-sync/">Git Sync</a><span>YAML/JSON file provisioning, <code>allowUiUpdates</code>, and bidirectional GitOps in Grafana 13.</span></li>
+  <li><a href="https://grafana.com/docs/grafana/latest/administration/roles-and-permissions/">Roles and permissions</a> &amp; <a href="https://grafana.com/docs/grafana/latest/introduction/grafana-enterprise/">Grafana Enterprise</a><span>Basic roles, organization isolation, service accounts, and the OSS vs. Enterprise boundary.</span></li>
+  <li><a href="https://grafana.com/docs/grafana/latest/setup-grafana/configure-grafana/">Configure Grafana</a> &amp; <a href="https://grafana.com/docs/grafana/latest/setup-grafana/configure-security/configure-database-encryption/">Database encryption</a><span><code>grafana.ini</code>, <code>GF_*</code> env overrides, reverse proxy subpaths, and DEK/KEK envelope encryption.</span></li>
+  <li><a href="https://grafana.com/docs/grafana/latest/setup-grafana/set-up-for-high-availability/">High availability</a> &amp; <a href="https://grafana.com/docs/grafana/latest/alerting/set-up/configure-high-availability/">Alerting HA</a><span>Shared PostgreSQL/MySQL, Alertmanager gossip (<code>:9094</code>), single-node evaluation, and 13.4 NATS watches.</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Grafana Labs, "Grafana OSS and Enterprise." https://grafana.com/docs/grafana/latest/</li>
+  <li id="ref-2">Grafana Labs, "Data sources" (built-in core data sources, special data sources Grafana/Mixed/Dashboard, data source permissions, correlations). https://grafana.com/docs/grafana/latest/datasources/</li>
+  <li id="ref-3">Grafana Labs, "Data frames" (Grafana Plugin Tools key concepts). https://grafana.com/developers/plugin-tools/key-concepts/data-frames</li>
+  <li id="ref-4">Grafana Labs, "Plugin backend system" (HashiCorp Go plugin RPC/gRPC subprocesses and capabilities). https://grafana.com/developers/plugin-tools/key-concepts/backend-plugins</li>
+  <li id="ref-5">Grafana Labs, "Dashboards." https://grafana.com/docs/grafana/latest/visualizations/dashboards/</li>
+  <li id="ref-6">Grafana Labs, "Query and transform data" (up to 26 queries per panel, query editors, Enterprise-only Saved queries). https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/query-transform-data/</li>
+  <li id="ref-7">Grafana Labs, "Transform data." https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/query-transform-data/transform-data/</li>
+  <li id="ref-8">Grafana Labs, "Variables" (dashboard-scoped, cross-dashboard, built-in, 8 variable types, <code>var-*</code> URL sync). https://grafana.com/docs/grafana/latest/visualizations/dashboards/variables/</li>
+  <li id="ref-9">Grafana Labs, "Explore." https://grafana.com/docs/grafana/latest/visualizations/explore/</li>
+  <li id="ref-10">Grafana Labs, "Grafana Metrics Drilldown" (queryless browsing and rename from Explore apps). https://grafana.com/docs/grafana/latest/visualizations/simplified-exploration/metrics/</li>
+  <li id="ref-11">Grafana Labs, "Correlations" (interactive links in Explore Logs and Table panels, Split View, provisioning). https://grafana.com/docs/grafana/latest/administration/correlations/</li>
+  <li id="ref-12">Grafana Labs, "Grafana Alerting." https://grafana.com/docs/grafana/latest/alerting/</li>
+  <li id="ref-13">Grafana Labs, "Queries and conditions" (Reduce, Math, Resample, SQL, Threshold, Recovery threshold, legacy Classic condition). https://grafana.com/docs/grafana/latest/alerting/fundamentals/alert-rules/queries-conditions/</li>
+  <li id="ref-14">Grafana Labs, "Alert rule evaluation" (Normal, Pending, Alerting, Recovering, No Data, Error states; evaluation groups and timers). https://grafana.com/docs/grafana/latest/alerting/fundamentals/alert-rule-evaluation/</li>
+  <li id="ref-15">Grafana Labs, "Configure data source-managed alert rules" (comparison table with Grafana-managed rules, Prometheus read-only view, Mimir/Loki Ruler). https://grafana.com/docs/grafana/latest/alerting/alerting-rules/create-data-source-managed-rule/</li>
+  <li id="ref-16">Grafana Labs, "Configure Alertmanagers" (built-in Grafana Alertmanager, 100-version config history, forwarding to external Prometheus Alertmanager). https://grafana.com/docs/grafana/latest/alerting/set-up/configure-alertmanager/</li>
+  <li id="ref-17">Grafana Labs, "Provision Grafana" (<code>/etc/grafana/provisioning/</code>, env var expansion order, <code>prune</code>, <code>allowUiUpdates</code>, <code>updateIntervalSeconds</code> watch vs. polling, Kubernetes dashboard format, 4-level folder nesting). https://grafana.com/docs/grafana/latest/administration/provisioning/</li>
+  <li id="ref-18">Grafana Labs, "Deploy, configure and provision Grafana with as code workflows" (Terraform, Operator, Foundation SDK, <code>gcx</code>; Grafonnet unsupported, Grizzly removed). https://grafana.com/docs/grafana/latest/as-code/</li>
+  <li id="ref-19">Grafana Labs, "Introduction to Git Sync" (bidirectional GitOps, GitHub/GitLab/Bitbucket/Pure Git, 60s poll or webhooks). https://grafana.com/docs/grafana/latest/as-code/git-sync/</li>
+  <li id="ref-20">Grafana Labs, "Roles and permissions" (Server Admin vs. Org Admin/Editor/Viewer/None, Viewer data source access, folder/dashboard overrides). https://grafana.com/docs/grafana/latest/administration/roles-and-permissions/</li>
+  <li id="ref-21">Grafana Labs, "Service accounts" (replaces API keys, org-scoped roles, multiple tokens, <code>token_expiration_day_limit</code>). https://grafana.com/docs/grafana/latest/administration/service-accounts/</li>
+  <li id="ref-22">Grafana Labs, "Grafana Enterprise" (RBAC, data source permissions, SAML, team sync, query caching, PDF reporting, auditing, Vault, commercial plugins). https://grafana.com/docs/grafana/latest/introduction/grafana-enterprise/</li>
+  <li id="ref-23">Grafana Labs, "Run Grafana Docker image" (<code>grafana/grafana-enterprise</code> vs. <code>grafana/grafana</code>, Alpine base, <code>/var/lib/grafana</code>, <code>GF_PLUGINS_PREINSTALL</code>). https://grafana.com/docs/grafana/latest/setup-grafana/installation/docker/</li>
+  <li id="ref-24">Grafana Labs, "Configure Grafana" (<code>grafana.ini</code>, <code>GF_&lt;SECTION&gt;_&lt;KEY&gt;</code>, variable expansion providers, <code>secret_key</code>, <code>root_url</code>, <code>serve_from_sub_path</code>, <code>data_source_proxy_whitelist</code>, <code>allow_loading_unsigned_plugins</code>, deprecated <code>viewers_can_edit</code>). https://grafana.com/docs/grafana/latest/setup-grafana/configure-grafana/</li>
+  <li id="ref-25">Grafana Labs, "Set up Grafana for high availability" (shared PostgreSQL/MySQL, database auth tokens without sticky sessions, Grafana 13.4 NATS unified storage watches). https://grafana.com/docs/grafana/latest/setup-grafana/set-up-for-high-availability/</li>
+  <li id="ref-26">Grafana Labs, "What's new in Grafana v13.0" (Dynamic dashboards GA, Git Sync GA, Restore deleted dashboards GA, Ad hoc filters renamed Filters). https://grafana.com/docs/grafana/latest/whatsnew/whats-new-in-v13/whats-new-in-v13-0/</li>
+  <li id="ref-27">Grafana Labs, <code>grafana/grafana</code> LICENSE (GNU Affero General Public License v3.0). https://github.com/grafana/grafana/blob/main/LICENSE</li>
+  <li id="ref-28">Grafana Labs, "Configure database encryption" (default envelope encryption since v9.0, DEKs wrapped by KEK, AES-CFB vs. Enterprise AES-GCM and KMS). https://grafana.com/docs/grafana/latest/setup-grafana/configure-security/configure-database-encryption/</li>
+  <li id="ref-29">Grafana Labs, "Configure high availability" (Grafana Alerting Memberlist gossip on TCP/UDP <code>9094</code>, Redis pub/sub alternative, <code>ha_single_node_evaluation</code>). https://grafana.com/docs/grafana/latest/alerting/set-up/configure-high-availability/</li>
+  <li id="ref-30">Checked on Apple Silicon macOS 27.2.1 (arm64), December 9, 2026, using Podman 6.2.0 and <code>docker.io/grafana/grafana:latest</code> (<code>linux/arm64</code>, digest <code>sha256:0dcf4655bb13...</code>, Grafana <code>v13.4.0</code>, commit <code>e360c799ed</code>, Open Source edition). Started with mounted <code>/etc/grafana/provisioning/</code> (<code>datasources/testdata.yaml</code>, <code>dashboards/provider.yaml</code> with <code>allowUiUpdates: false</code>, <code>alerting/rules.yaml</code> with Reduce + Threshold &gt; 50) and <code>/var/lib/grafana</code>. Verified <code>GET /api/health</code> (<code>{"database":"ok","version":"13.4.0"}</code>) and <code>GET /api/frontend/settings</code> (<code>edition: "Open Source"</code>, <code>enabledFeatures: {}</code>, <code>datasources_count: 4</code> including the 3 special built-in sources). Verified <code>POST /api/ds/query</code> returned a columnar Data Frame (<code>schema.fields</code> with <code>time</code> and <code>A-series</code>; <code>data.values</code> with 5 timestamps and <code>[12, 18, 24, 42, 88]</code>). Verified <code>GET /api/dashboards/uid/lab-overview</code> returned <code>provisioned: true</code>, and overwriting via <code>POST /api/dashboards/db</code> failed with HTTP 400 (<code>{"message":"Cannot save provisioned dashboard"}</code>). Verified <code>GET /api/v1/provisioning/alert-rules</code> returned <code>provenance: "file"</code> and after 12s <code>GET /api/prometheus/grafana/api/v1/rules</code> showed <code>High Synthetic Load</code> in <code>Alerting</code> state (<code>value: "1e+00"</code>). Created <code>Viewer</code> service account <code>ci-viewer</code> and minted a 46-char <code>glsa_</code> token; confirmed HTTP 200 on <code>POST /api/ds/query</code> and HTTP 403 (<code>Permissions needed: datasources:create</code>) on <code>POST /api/datasources</code>. Inspected <code>grafana.db</code> (1.6 MB, 93 tables): <code>data_source=1</code>, <code>alert_rule=1</code>, <code>data_keys=1</code>, legacy <code>dashboard=0</code>, and <code>lab-overview</code> stored in Unified Storage <code>resource</code> table under <code>dashboard.grafana.app / dashboards</code>, with zero telemetry series stored. All 29 documentation and repository URLs above returned HTTP 200. Not checked live: PostgreSQL/MySQL HA cluster, Alerting HA gossip/Redis, 13.4 NATS watches, live Git Sync with GitHub/GitLab, OAuth/OIDC/SAML IdPs, reverse-proxy subpath hosting, Enterprise features, and multi-backend Prometheus/Loki/Tempo wiring (covered in the next explainer).</li>
+ </ol>
+</div></section>
+
+<footer class="band alt"><div class="wrap">
+ <p>Sources: <a href="https://grafana.com/docs/grafana/latest/">Grafana overview</a> · <a href="https://grafana.com/docs/grafana/latest/datasources/">Data sources</a> · <a href="https://grafana.com/developers/plugin-tools/key-concepts/data-frames">Data frames</a> · <a href="https://grafana.com/docs/grafana/latest/visualizations/dashboards/variables/">Variables</a> · <a href="https://grafana.com/docs/grafana/latest/visualizations/explore/">Explore</a> · <a href="https://grafana.com/docs/grafana/latest/administration/correlations/">Correlations</a> · <a href="https://grafana.com/docs/grafana/latest/alerting/alerting-rules/create-data-source-managed-rule/">Alerting</a> · <a href="https://grafana.com/docs/grafana/latest/administration/provisioning/">Provisioning</a> · <a href="https://grafana.com/docs/grafana/latest/as-code/git-sync/">Git Sync</a> · <a href="https://grafana.com/docs/grafana/latest/setup-grafana/set-up-for-high-availability/">High availability</a> · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').filter(l => !l.trimStart().startsWith('#')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section class="xp-series"><h2>Part 7 of 7 in <a href="../series/self-hosted-observability/">Self-hosted observability</a></h2><ol><li><a href="../metrics-logs-and-traces/"><b>1</b>Metrics, logs and traces: what each signal is and which tool stores which</a></li><li><a href="../opentelemetry-sdks-otlp-collector/"><b>2</b>OpenTelemetry explained: SDKs, OTLP and the Collector</a></li><li><a href="../prometheus-explained/"><b>3</b>Prometheus: the pull model, scraping, PromQL and alerting rules</a></li><li><a href="../alertmanager-explained/"><b>4</b>Alertmanager: grouping, routing, silences and inhibition</a></li><li><a href="../loki-explained/"><b>5</b>Loki: logs indexed by labels, not by content</a></li><li><a href="../tempo-explained/"><b>6</b>Tempo: storing traces and jumping from a log line or metric to the trace</a></li><li aria-current=step><a href="../grafana-explained/"><b>7</b>Grafana: one UI over many data sources</a></li></ol><div class="xp-pn"><a class="xp-btn" href="../tempo-explained/">← Tempo: storing traces and jumping from a log line or metric to the trace</a><a class="xp-btn" href="../series/">More series →</a></div></section><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../how-google-antigravity-works/"><small>AI › Agent harnesses › Google Antigravity</small><b>How Google Antigravity works: surfaces, permissions and terminal sandbox</b><span>One shared agent harness across four surfaces—desktop app, terminal CLI, IDE extensions, and Python SDK—governed by a unified action(target) permission engine and an OS-native terminal sandbox with no VM or Docker overhead.</span></a><a class="xp-card" href="../aws-cloud-adoption-framework/"><small>Cloud › AWS › Frameworks</small><b>The AWS Cloud Adoption Framework: perspectives, capabilities and the transformation journey</b><span>AWS&#x27;s framework for using the cloud to change a whole organization: the value chain from capabilities to business outcomes, the six perspectives and their 47 capabilities, and the Envision, Align, Launch and Scale journey, all from the AWS CAF whitepaper.</span></a><a class="xp-card" href="../aws-well-architected-machine-learning-lens/"><small>Cloud › AWS › Frameworks</small><b>The AWS Well-Architected Machine Learning Lens: the ML lifecycle meets the six pillars</b><span>AWS&#x27;s Well-Architected guidance for ML workloads: six lifecycle phases from business goal to monitoring, crossed with the six pillars for 105 best practices, plus the reference architecture (feature store, model registry, lineage tracker), drift and retraining, and how to run a review with the Lens.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/infrastructure/observability/">Infrastructure › Observability</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/observability/">observability</a><a href="../tags/metrics/">metrics</a><a href="../tags/logging/">logging</a><a href="../tags/tracing/">tracing</a><a href="../tags/self-hosted/">self-hosted</a><a href="../tags/gui/">gui</a><a href="../tags/beginner/">beginner</a></p></div>
+<div><h2>About</h2><p>Writer: Gemini 4 Neon · Editor: Shayne Meyer · Updated December 9, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>

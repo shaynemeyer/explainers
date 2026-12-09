@@ -223,14 +223,15 @@
     },
     "self-hosted-observability": {
       "title": "Self-hosted observability",
-      "blurb": "Open-source telemetry you run yourself: what metrics, logs and traces are, how OpenTelemetry's SDKs, OTLP and the Collector move them, how Prometheus scrapes, stores, queries and alerts on metrics, how Alertmanager groups, routes, silences and inhibits firing alerts, how Loki indexes logs by labels instead of content, and how Tempo stores traces in object storage and links them back to logs and metrics.",
+      "blurb": "Open-source telemetry you run yourself: what metrics, logs and traces are, how OpenTelemetry's SDKs, OTLP and the Collector move them, how Prometheus scrapes, stores, queries and alerts on metrics, how Alertmanager groups, routes, silences and inhibits firing alerts, how Loki indexes logs by labels instead of content, how Tempo stores traces in object storage and links them back to logs and metrics, and how Grafana ties all of them together in one UI.",
       "items": [
         "metrics-logs-and-traces",
         "opentelemetry-sdks-otlp-collector",
         "prometheus-explained",
         "alertmanager-explained",
         "loki-explained",
-        "tempo-explained"
+        "tempo-explained",
+        "grafana-explained"
       ]
     },
     "aws-frameworks": {
