@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Build it: a self-hosted observability stack with Podman Compose</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: hands-on and evidence-first; every config block is the file that was run, every claim cites docs or the local run
+   LAYOUT: hero, short answer, files, Collector, Prometheus & Alertmanager, Loki & Tempo, Grafana, Compose on Podman, send data, alert end to end, resources & limits, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(32px,4.4vw,48px);max-width:22ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:12px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh .hl{color:#ffd08a;font-weight:500}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.alt .out{background:var(--bg)}
+
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:22%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+
+.vis svg{width:100%;height:auto;display:block}
+.vis{--box-bg:light-dark(#ffffff,#102238);--box-alt:light-dark(#e3f3fc,#163554);--accent-bg:light-dark(#1c6eb8,#4fb3e8);--accent-ink:light-dark(#ffffff,#0b1726);--warn-bg:light-dark(#c94a00,#ff7a1a);--warn-ink:light-dark(#ffffff,#0b1726);--good-bg:light-dark(#0f766e,#2dd4bf);--good-ink:light-dark(#ffffff,#0b1726);--root-bg:light-dark(#2c5282,#6cb2ff);--root-ink:light-dark(#ffffff,#0b1726);--soft-warn:light-dark(#fff1e6,#3b1f0e);--soft-good:light-dark(#e6f7f5,#0d2e2c);--soft-acc:light-dark(#e8f2fc,#132c47)}
+.vis .t{font-family:Inter,sans-serif;fill:var(--ink)}
+.vis .m{font-family:Inter,sans-serif;fill:var(--mute)}
+.vis .mono{font-family:"JetBrains Mono",monospace;fill:var(--ink)}
+.vis .mono-m{font-family:"JetBrains Mono",monospace;fill:var(--mute)}
+.vis .b{fill:var(--box-bg);stroke:var(--line);stroke-width:1.2}
+.vis .ba{fill:var(--box-alt);stroke:var(--line);stroke-width:1.2}
+.vis .ln{stroke:var(--mute);stroke-width:1.6;fill:none}
+.vis .dash{stroke:var(--line);stroke-width:1.1;stroke-dasharray:4 4;fill:none}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Build it: a self-hosted observability stack with Podman Compose</h1>
+   <p>Parts 2 to 7 of this series took the <b>OpenTelemetry Collector</b>, <b>Prometheus</b>, <b>Alertmanager</b>, <b>Loki</b>, <b>Tempo</b> and <b>Grafana</b> one at a time. This page runs all six together from one <code>compose.yaml</code> on Podman, plus a small webhook receiver so an alert has somewhere to land <a class="ref" href="#ref-18">[18]</a>.</p>
+   <p>Every config file below is the file that was run, on Podman 6.2.0 with podman-compose 1.6.0 on an Apple Silicon Mac with a 2 GiB Podman machine. Each step was checked: data in, data out, an alert fired and resolved, and the links between logs and traces clicked in Grafana <a class="ref" href="#ref-18">[18]</a>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 424" role="img" aria-label="The stack this page builds. A load generator, telemetrygen, sends OTLP to the OpenTelemetry Collector on ports 4317 (gRPC) and 4318 (HTTP). The Collector exports metrics to Prometheus on port 9090 and logs to Loki on port 3100 with otlp_http, and traces to Tempo on port 3200 with otlp_grpc. Prometheus sends firing alerts to Alertmanager on port 9093, which posts them to a webhook receiver. Grafana on port 3000 queries Prometheus, Loki, Tempo and Alertmanager.">
+    <defs>
+     <marker id="hero-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter,sans-serif" font-size="12.5" text-anchor="middle">
+     <rect x="130" y="8" width="200" height="44" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="230" y="27" fill="#10223a" font-weight="700" font-size="13">telemetrygen (or your app)</text>
+     <text x="230" y="43" fill="#10223a" font-size="11">sends OTLP: metrics, logs, traces</text>
+     <path d="M230 54 V76" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+
+     <rect x="90" y="80" width="280" height="52" rx="12" fill="#10223a"/>
+     <text x="230" y="102" fill="#ffffff" font-family="Outfit,sans-serif" font-weight="700" font-size="15">OTel Collector</text>
+     <text x="230" y="121" fill="#e6eef7" font-size="11">:4317 gRPC · :4318 HTTP</text>
+
+     <path d="M120 134 L80 170" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M230 134 V170" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M340 134 L380 170" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <text x="58" y="150" fill="#10223a" font-size="10.5" font-family="JetBrains Mono,monospace">otlp_http</text>
+     <text x="270" y="157" fill="#10223a" font-size="10.5" font-family="JetBrains Mono,monospace">otlp_http</text>
+     <text x="392" y="150" fill="#10223a" font-size="10.5" font-family="JetBrains Mono,monospace">otlp_grpc</text>
+
+     <rect x="10" y="174" width="140" height="50" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="80" y="195" fill="#10223a" font-weight="700">Prometheus</text>
+     <text x="80" y="212" fill="#10223a" font-size="11">metrics · :9090</text>
+     <rect x="160" y="174" width="140" height="50" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="230" y="195" fill="#10223a" font-weight="700">Loki</text>
+     <text x="230" y="212" fill="#10223a" font-size="11">logs · :3100</text>
+     <rect x="310" y="174" width="140" height="50" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="380" y="195" fill="#10223a" font-weight="700">Tempo</text>
+     <text x="380" y="212" fill="#10223a" font-size="11">traces · :3200</text>
+
+     <path d="M60 226 V264" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <text x="34" y="250" fill="#10223a" font-size="10.5">alerts</text>
+     <rect x="10" y="268" width="140" height="50" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="80" y="289" fill="#10223a" font-weight="700">Alertmanager</text>
+     <text x="80" y="306" fill="#10223a" font-size="11">routing · :9093</text>
+     <path d="M80 320 V356" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <rect x="10" y="360" width="140" height="44" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="80" y="379" fill="#10223a" font-weight="700">webhook</text>
+     <text x="80" y="395" fill="#10223a" font-size="11">echo receiver · :8080</text>
+
+     <rect x="190" y="290" width="260" height="70" rx="12" fill="#ff7a1a"/>
+     <text x="320" y="316" fill="#10223a" font-family="Outfit,sans-serif" font-weight="700" font-size="15">Grafana · :3000</text>
+     <text x="320" y="335" fill="#10223a" font-size="11">provisioned data sources + dashboard</text>
+     <text x="320" y="351" fill="#10223a" font-size="11">queries all four, links logs and traces</text>
+     <path d="M240 288 V228" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M400 288 V228" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M200 288 L140 228" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M188 304 H154" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+
+     <text x="320" y="392" fill="#10223a" font-size="11.5">7 containers · 1 compose.yaml · 1 pod</text>
+     <text x="320" y="410" fill="#10223a" font-size="11.5">network obs_default · 4 named volumes</text>
+    </g>
+   </svg>
+   <figcaption>Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-18">[18]</a>. Every arrow was exercised in the local run.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Each service finds the others by its Compose service name on one shared network, so the wiring is just hostnames in config files: the Collector sends to <code>prometheus:9090</code>, <code>loki:3100</code> and <code>tempo:4317</code>, Prometheus sends alerts to <code>alertmanager:9093</code>, and Grafana's provisioned data sources point at all four <a class="ref" href="#ref-18">[18]</a>. Seven containers, 4 named volumes, and about 860 MB of memory used inside a 2 GiB Podman machine <a class="ref" href="#ref-18">[18]</a>.</p>
+ <div class="grid">
+  <div class="card">
+   <span class="tag">Runs</span>
+   <h3>Six services and a webhook</h3>
+   <p>Collector 0.166.0, Prometheus 3.16.0, Alertmanager 0.35.1, Loki 3.7.11, Tempo 3.1.1 and Grafana 13.4.0, all pinned by tag, plus an HTTP echo container that logs each alert Alertmanager posts <a class="ref" href="#ref-18">[18]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Wiring</span>
+   <h3>Service names, not IPs</h3>
+   <p>podman-compose creates a network named <code>obs_default</code> and puts every container in it; in the run, Prometheus resolved <code>otelcol</code> to <code>10.89.1.4</code> without any extra config <a class="ref" href="#ref-18">[18]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Checked</span>
+   <h3>Every hop, end to end</h3>
+   <p>Metrics, logs and traces sent through the Collector and read back from each store; an alert fired to the webhook in 60 seconds; a log line opened its trace in Grafana, and the trace opened its logs <a class="ref" href="#ref-18">[18]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag rec">Gotchas</span>
+   <h3>Five things that cost time</h3>
+   <p>The Collector's metrics listen on <code>127.0.0.1</code> by default, its <code>otlphttp</code> and <code>otlp</code> exporter names are deprecated, a literal <code>$</code> in Grafana provisioning needs <code>$$</code>, alert links point at container IDs until you set <code>--web.external-url</code>, and resolved alerts wait for <code>group_interval</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-18">[18]</a>.</p>
+  </div>
+ </div>
+
+ <div class="diag">
+  <div class="bar"><b>Which setting connects which service</b><button class="btn" data-copy="m1">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m1">flowchart LR
+  Gen["telemetrygen"] -->|"OTLP gRPC
+otelcol:4317"| Col["OTel Collector"]
+  Col -->|"otlp_http/prometheus
+http://prometheus:9090/api/v1/otlp"| Prom["Prometheus"]
+  Col -->|"otlp_http/loki
+http://loki:3100/otlp"| Loki["Loki"]
+  Col -->|"otlp_grpc/tempo
+tempo:4317"| Tempo["Tempo"]
+  Prom -->|"alerting.alertmanagers
+alertmanager:9093"| AM["Alertmanager"]
+  AM -->|"webhook_configs.url
+http://webhook:8080/"| Hook["webhook"]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-18">[18]</a>. Each label is the config key and value used in the run. Grafana's four connections are the <code>url</code> of each data source in <code>datasources.yaml</code> <a class="ref" href="#ref-7">[7]</a>.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="the-files"><div class="wrap">
+ <h2>The files and the compose.yaml</h2>
+ <p>One folder per service, each mounted read-only into its container. Data goes in named volumes, so <code>podman compose down -v</code> removes it and the config files stay <a class="ref" href="#ref-18">[18]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Project layout and where each file is mounted</b></div>
+  <svg viewBox="0 0 820 410" role="img" aria-label="Project layout. compose.yaml at the root defines project obs. otelcol/config.yaml is mounted at /etc/otelcol/config.yaml. The prometheus folder with prometheus.yml and rules.yml is mounted at /etc/prometheus. alertmanager/alertmanager.yml is in a folder mounted at /etc/alertmanager. loki/config.yaml at /etc/loki/config.yaml. tempo/config.yaml at /etc/tempo/config.yaml. grafana/provisioning with datasources/datasources.yaml, dashboards/dashboards.yaml and dashboards/json/stack-overview.json is mounted at /etc/grafana/provisioning. All are mounted read-only with the Z SELinux option. Four named volumes hold data: prometheus-data at /prometheus, loki-data at /loki, tempo-data at /var/tempo and grafana-data at /var/lib/grafana.">
+   <rect x="14" y="14" width="390" height="382" rx="12" class="b"/>
+   <text x="30" y="40" class="t" font-family="Outfit,sans-serif" font-size="14" font-weight="700">On the host (read-only, :ro,Z)</text>
+   <text x="30" y="66" class="mono" font-size="12" font-weight="700">compose.yaml</text><text x="390" y="66" text-anchor="end" class="m" font-size="11">name: obs</text>
+   <text x="30" y="92" class="mono" font-size="12">otelcol/config.yaml</text>
+   <text x="30" y="116" class="mono" font-size="12">prometheus/prometheus.yml</text>
+   <text x="30" y="134" class="mono" font-size="12">prometheus/rules.yml</text>
+   <text x="30" y="158" class="mono" font-size="12">alertmanager/alertmanager.yml</text>
+   <text x="30" y="182" class="mono" font-size="12">loki/config.yaml</text>
+   <text x="30" y="206" class="mono" font-size="12">tempo/config.yaml</text>
+   <text x="30" y="230" class="mono" font-size="12">grafana/provisioning/</text>
+   <text x="46" y="248" class="mono-m" font-size="11.5">datasources/datasources.yaml</text>
+   <text x="46" y="266" class="mono-m" font-size="11.5">dashboards/dashboards.yaml</text>
+   <text x="46" y="284" class="mono-m" font-size="11.5">dashboards/json/stack-overview.json</text>
+
+   <rect x="430" y="14" width="376" height="252" rx="12" class="ba"/>
+   <text x="446" y="40" class="t" font-family="Outfit,sans-serif" font-size="14" font-weight="700">Inside the containers</text>
+   <text x="446" y="92" class="mono" font-size="12">/etc/otelcol/config.yaml</text>
+   <text x="446" y="125" class="mono" font-size="12">/etc/prometheus/</text>
+   <text x="446" y="158" class="mono" font-size="12">/etc/alertmanager/</text>
+   <text x="446" y="182" class="mono" font-size="12">/etc/loki/config.yaml</text>
+   <text x="446" y="206" class="mono" font-size="12">/etc/tempo/config.yaml</text>
+   <text x="446" y="230" class="mono" font-size="12">/etc/grafana/provisioning/</text>
+   <path d="M330 88 H436" class="dash"/>
+   <path d="M330 125 H436" class="dash"/>
+   <path d="M330 154 H436" class="dash"/>
+   <path d="M330 178 H436" class="dash"/>
+   <path d="M330 202 H436" class="dash"/>
+   <path d="M330 226 H436" class="dash"/>
+
+   <rect x="430" y="280" width="376" height="116" rx="12" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.2"/>
+   <text x="446" y="306" class="t" font-family="Outfit,sans-serif" font-size="14" font-weight="700">Named volumes (data)</text>
+   <text x="446" y="330" class="mono" font-size="11.5">prometheus-data → /prometheus</text>
+   <text x="446" y="348" class="mono" font-size="11.5">loki-data → /loki</text>
+   <text x="446" y="366" class="mono" font-size="11.5">tempo-data → /var/tempo</text>
+   <text x="446" y="384" class="mono" font-size="11.5">grafana-data → /var/lib/grafana</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-17">[17]</a>, <a class="ref" href="#ref-18">[18]</a>. The webhook container has no files or volumes.</p>
+ </div>
+
+ <p>The <code>:Z</code> suffix matters on SELinux hosts such as Fedora: it tells Podman to "label the content with a private unshared label," so only that container can use it, while <code>:z</code> shares the label between containers <a class="ref" href="#ref-17">[17]</a>. On the Mac the mounts worked with it set; the SELinux side was not tested <a class="ref" href="#ref-18">[18]</a>. The top-level <code>name: obs</code> sets the project name, which prefixes every container, volume and network <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-18">[18]</a>.</p>
+
+ <div class="sh"><pre><span class="c"># compose.yaml</span>
+name: obs
+
+services:
+  otelcol:
+    image: docker.io/otel/opentelemetry-collector-contrib:0.166.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./otelcol/config.yaml:/etc/otelcol/config.yaml:ro,Z
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+
+  prometheus:
+    image: docker.io/prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - <span class="hl">--web.enable-otlp-receiver</span>
+      - <span class="hl">--web.external-url=http://localhost:9090</span>
+    volumes:
+      - ./prometheus:/etc/prometheus:ro,Z
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+
+  loki:
+    image: docker.io/grafana/loki:3.7.11
+    command: ["-config.file=/etc/loki/config.yaml"]
+    volumes:
+      - ./loki/config.yaml:/etc/loki/config.yaml:ro,Z
+      - loki-data:/loki
+    ports:
+      - "3100:3100"
+
+  tempo:
+    image: docker.io/grafana/tempo:3.1.1
+    command: ["-config.file=/etc/tempo/config.yaml"]
+    volumes:
+      - ./tempo/config.yaml:/etc/tempo/config.yaml:ro,Z
+      - tempo-data:/var/tempo
+    ports:
+      - "3200:3200"
+
+  grafana:
+    image: docker.io/grafana/grafana:13.4.0
+    environment:
+      <span class="hl">GF_AUTH_ANONYMOUS_ENABLED: "true"</span>
+      <span class="hl">GF_AUTH_ANONYMOUS_ORG_ROLE: Admin</span>
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro,Z
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+
+  alertmanager:
+    image: docker.io/prom/alertmanager:v0.35.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - <span class="hl">--web.external-url=http://localhost:9093</span>
+    volumes:
+      - ./alertmanager:/etc/alertmanager:ro,Z
+    ports:
+      - "9093:9093"
+
+  webhook:
+    image: docker.io/mendhak/http-https-echo:43
+
+volumes:
+  prometheus-data:
+  loki-data:
+  tempo-data:
+  grafana-data:</pre><button>Copy</button></div>
+
+ <div class="callout">
+  <b>Local only:</b> the two <code>GF_AUTH_ANONYMOUS_*</code> lines let anyone who can reach port 3000 use Grafana as an <code>Admin</code> without signing in. <code>org_role</code> accepts <code>Viewer</code>, <code>Editor</code> or <code>Admin</code> <a class="ref" href="#ref-12">[12]</a>. That's convenient on a laptop and wrong anywhere else; none of these services have authentication turned on in this file.
+ </div>
+ <p>Tempo publishes only <code>3200</code>, because the Collector already holds <code>4317</code> and <code>4318</code> on the host. Inside the network the Collector reaches Tempo at <code>tempo:4317</code>, and no host port is needed for that <a class="ref" href="#ref-18">[18]</a>.</p>
+</div></section>
+
+<section class="band" id="collector"><div class="wrap">
+ <h2>The Collector: one receiver, three exporters</h2>
+ <p>The Collector takes OTLP in on both ports and splits it by signal: metrics to Prometheus's OTLP receiver, logs to Loki's OTLP endpoint, traces to Tempo over gRPC. The <code>otlp_http</code> exporter treats <code>endpoint</code> as a base URL and appends the signal path, so <code>http://loki:3100/otlp</code> becomes <code>/otlp/v1/logs</code> <a class="ref" href="#ref-3">[3]</a>. Prometheus serves OTLP on <code>/api/v1/otlp/v1/metrics</code> once <code>--web.enable-otlp-receiver</code> is set, which is why its base URL ends in <code>/api/v1/otlp</code> <a class="ref" href="#ref-5">[5]</a>.</p>
+
+ <div class="sh"><pre><span class="c"># otelcol/config.yaml</span>
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+exporters:
+  <span class="hl">otlp_http/prometheus:</span>
+    endpoint: http://prometheus:9090/api/v1/otlp
+  <span class="hl">otlp_http/loki:</span>
+    endpoint: http://loki:3100/otlp
+  <span class="hl">otlp_grpc/tempo:</span>
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+
+service:
+  telemetry:
+    metrics:
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                <span class="hl">host: 0.0.0.0</span>
+                port: 8888
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      exporters: [otlp_http/prometheus]
+    traces:
+      receivers: [otlp]
+      exporters: [otlp_grpc/tempo]
+    logs:
+      receivers: [otlp]
+      exporters: [otlp_http/loki]</pre><button>Copy</button></div>
+
+ <div class="diag">
+  <div class="bar"><b>Three pipelines share one OTLP receiver</b><button class="btn" data-copy="m2">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m2">flowchart LR
+  R["receiver otlp
+:4317 gRPC, :4318 HTTP"] --> PM["pipeline metrics"]
+  R --> PT["pipeline traces"]
+  R --> PL["pipeline logs"]
+  PM --> EM["otlp_http/prometheus
+/api/v1/otlp + /v1/metrics"]
+  PT --> ET["otlp_grpc/tempo
+tempo:4317, tls.insecure"]
+  PL --> EL["otlp_http/loki
+/otlp + /v1/logs"]
+  T["service.telemetry
+pull reader on 0.0.0.0:8888"] -.->|"scraped by"| P["Prometheus job otelcol"]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-18">[18]</a>. No processors: this page keeps the pipeline minimal. Parts 2 and 6 cover batching and sampling.</p>
+ </div>
+
+ <h3>Three settings the run caught</h3>
+ <div class="grid">
+  <div class="card">
+   <span class="tag rec">Fixed</span>
+   <h3>The metrics port refused connections</h3>
+   <p>With no <code>service.telemetry</code> block, Prometheus's scrape of <code>otelcol:8888</code> failed with <code>connect: connection refused</code> <a class="ref" href="#ref-18">[18]</a>. The docs say the Collector serves its metrics at <code>http://127.0.0.1:8888/metrics</code>, which other containers can't reach <a class="ref" href="#ref-1">[1]</a>. Setting the pull reader's <code>host: 0.0.0.0</code>, the documented example, made the target <code>up</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-18">[18]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag rec">Renamed</span>
+   <h3>Exporter names changed</h3>
+   <p>Collector 0.166.0 logged <code>"otlphttp" alias is deprecated; use "otlp_http" instead</code> and the same for <code>"otlp"</code>, pointing to <code>otlp_grpc</code> <a class="ref" href="#ref-18">[18]</a>. The exporter's README lists <code>otlphttp</code> as a deprecated alias <a class="ref" href="#ref-3">[3]</a>. After the rename the warnings stopped and all three signals still arrived <a class="ref" href="#ref-18">[18]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Required</span>
+   <h3>gRPC to Tempo needs <code>tls.insecure</code></h3>
+   <p>"By default, this exporter requires TLS," so a plain-text hop inside the Compose network needs <code>tls.insecure: true</code> <a class="ref" href="#ref-4">[4]</a>. The <code>otlp_http</code> exporters didn't need it, because their endpoints use <code>http://</code> <a class="ref" href="#ref-18">[18]</a>.</p>
+  </div>
+ </div>
+ <p>Exporters also retry and queue by default: <code>retry_on_failure</code> and <code>sending_queue</code> are both enabled, retries start after 5s, back off to at most 30s and stop after 300s <a class="ref" href="#ref-2">[2]</a>. That gives a backend a few minutes to come back before data is dropped.</p>
+</div></section>
+
+<section class="band alt" id="prometheus-and-alertmanager"><div class="wrap">
+ <h2>Prometheus and Alertmanager</h2>
+ <p>Prometheus does two jobs here: it receives OTLP metrics pushed by the Collector, and it scrapes itself and the Collector's own metrics. One rule fires when any scrape target is down, and Alertmanager routes that alert to the webhook <a class="ref" href="#ref-18">[18]</a>.</p>
+
+ <div class="sh"><pre><span class="c"># prometheus/prometheus.yml</span>
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+rule_files:
+  - /etc/prometheus/rules.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+  - job_name: otelcol
+    static_configs:
+      - targets: ["otelcol:8888"]</pre><button>Copy</button></div>
+
+ <div class="sh"><pre><span class="c"># prometheus/rules.yml</span>
+groups:
+  - name: demo
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 30s
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.job }} is down"</pre><button>Copy</button></div>
+
+ <div class="sh"><pre><span class="c"># alertmanager/alertmanager.yml</span>
+route:
+  receiver: webhook
+  group_by: [alertname]
+  <span class="hl">group_wait: 10s</span>
+
+receivers:
+  - name: webhook
+    webhook_configs:
+      - url: http://webhook:8080/</pre><button>Copy</button></div>
+
+ <p>The route leaves two timers at their defaults: <code>group_interval</code> is 5m and <code>repeat_interval</code> is 4h, while <code>group_wait</code> is cut from its 30s default to 10s so the test is quicker <a class="ref" href="#ref-6">[6]</a>. <code>send_resolved</code> defaults to <code>true</code> for webhooks, so the receiver also hears when the alert clears <a class="ref" href="#ref-6">[6]</a>.</p>
+
+ <h3>Make alert links work from the browser</h3>
+ <p>Without <code>--web.external-url</code>, the first alert carried links built from container hostnames, which don't resolve outside the network. Both binaries describe the flag as the URL under which they are externally reachable, "used for generating relative and absolute links back to" them <a class="ref" href="#ref-18">[18]</a>. Setting it on both fixed the links in the next alert <a class="ref" href="#ref-18">[18]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>The same alert payload, before and after <code>--web.external-url</code></b></div>
+  <svg viewBox="0 0 820 190" role="img" aria-label="Two webhook payloads from the run. Before setting --web.external-url, generatorURL was http://3e8c290fc012:9090/graph?g0.expr=up+%3D%3D+0&amp;g0.tab=1 and externalURL was http://ba140125734b:9093, both container hostnames that a browser on the host cannot open. After setting the flag, generatorURL was http://localhost:9090/graph?g0.expr=up+%3D%3D+0&amp;g0.tab=1 and externalURL was http://localhost:9093, which open from the host.">
+   <rect x="14" y="14" width="390" height="162" rx="12" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.2"/>
+   <text x="30" y="40" class="t" font-family="Outfit,sans-serif" font-size="14" font-weight="700">Before: container hostnames</text>
+   <text x="30" y="72" class="m" font-size="11.5">generatorURL</text>
+   <text x="30" y="92" class="mono" font-size="11.5">http://3e8c290fc012:9090/graph?...</text>
+   <text x="30" y="122" class="m" font-size="11.5">externalURL</text>
+   <text x="30" y="142" class="mono" font-size="11.5">http://ba140125734b:9093</text>
+   <text x="30" y="166" class="m" font-size="11">Doesn't resolve from the host</text>
+
+   <rect x="416" y="14" width="390" height="162" rx="12" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.2"/>
+   <text x="432" y="40" class="t" font-family="Outfit,sans-serif" font-size="14" font-weight="700">After: --web.external-url set</text>
+   <text x="432" y="72" class="m" font-size="11.5">generatorURL</text>
+   <text x="432" y="92" class="mono" font-size="11.5">http://localhost:9090/graph?...</text>
+   <text x="432" y="122" class="m" font-size="11.5">externalURL</text>
+   <text x="432" y="142" class="mono" font-size="11.5">http://localhost:9093</text>
+   <text x="432" y="166" class="m" font-size="11">Opens from the host browser</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-18">[18]</a>. <code>externalURL</code> is the payload's "backlink to the Alertmanager" <a class="ref" href="#ref-6">[6]</a>; <code>generatorURL</code> links back to the Prometheus expression that fired.</p>
+ </div>
+ <p>One thing to know before changing these flags: <code>podman compose up -d</code> recreated not only Prometheus and Alertmanager but also the Collector and Grafana, which list Prometheus under <code>depends_on</code> <a class="ref" href="#ref-18">[18]</a>.</p>
+</div></section>
+
+<section class="band" id="loki-and-tempo"><div class="wrap">
+ <h2>Loki and Tempo in single-process mode</h2>
+ <p>Both run as one process with local disk storage in a named volume. The Loki file is the one tested in part 5; the Tempo file is a minimal monolithic config written for this page <a class="ref" href="#ref-18">[18]</a>. Check each before starting the stack: Loki's <code>-verify-config</code> printed <code>config is valid</code>, and Tempo needs <code>-config.verify=true</code> <a class="ref" href="#ref-18">[18]</a>.</p>
+
+ <div class="sh"><pre><span class="c"># loki/config.yaml</span>
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2024-01-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+limits_config:
+  allow_structured_metadata: true</pre><button>Copy</button></div>
+
+ <div class="sh"><pre><span class="c"># tempo/config.yaml</span>
+server:
+  http_listen_port: 3200
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+
+storage:
+  trace:
+    backend: local
+    local:
+      path: /var/tempo/blocks
+    wal:
+      path: /var/tempo/wal</pre><button>Copy</button></div>
+
+ <div class="sh"><pre><span class="c"># Check both configs before starting (run from the project folder)</span>
+podman run --rm -v "$PWD/loki/config.yaml:/etc/loki/config.yaml:ro,Z" \
+  docker.io/grafana/loki:3.7.11 -config.file=/etc/loki/config.yaml -verify-config
+podman run --rm -v "$PWD/tempo/config.yaml:/etc/tempo/config.yaml:ro,Z" \
+  docker.io/grafana/tempo:3.1.1 -config.file=/etc/tempo/config.yaml -config.verify=true</pre><button>Copy</button></div>
+ <div class="out">level=info ... caller=main.go:109 msg="config is valid"
+# Tempo prints nothing and exits 0 on a good file. With a made-up key it exits 1:
+failed parsing config: failed to parse configFile /etc/tempo/config.yaml: yaml: unmarshal errors:
+  line 3: field not_a_real_key not found in type app.Config</div>
+ <p>Tempo's flag is typed as <code>value</code> in its help output, and <code>-config.verify</code> on its own printed the help text instead of checking anything. With <code>=true</code> it validates, as the bad-key test shows <a class="ref" href="#ref-18">[18]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>What Loki kept from one OTLP log record</b></div>
+  <svg viewBox="0 0 820 236" role="img" aria-label="One OTLP log record sent by telemetrygen with service checkout and a trace ID. Loki stored service_name=checkout as its only index label, which is what /loki/api/v1/labels returned. The rest came back as structured metadata on the line: trace_id, severity_text=Error, severity_number=17, app=server and dropped_attributes_count=1, plus the detected_level=error field. The log body was 'charge failed for order 1042'.">
+   <rect x="14" y="14" width="250" height="208" rx="12" class="b"/>
+   <text x="30" y="40" class="t" font-family="Outfit,sans-serif" font-size="14" font-weight="700">OTLP log record in</text>
+   <text x="30" y="68" class="m" font-size="11.5">resource: service.name</text>
+   <text x="30" y="86" class="mono" font-size="11.5">checkout</text>
+   <text x="30" y="114" class="m" font-size="11.5">body</text>
+   <text x="30" y="132" class="mono" font-size="11.5">charge failed for order 1042</text>
+   <text x="30" y="160" class="m" font-size="11.5">severity, trace ID, attributes</text>
+   <text x="30" y="178" class="mono" font-size="11.5">Error / 17, bf140b56...</text>
+   <text x="30" y="196" class="mono" font-size="11.5">app=server</text>
+
+   <defs>
+    <marker id="v2-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="var(--mute)"/></marker>
+   </defs>
+   <path d="M268 118 H308" class="ln" marker-end="url(#v2-ah)"/>
+
+   <rect x="314" y="14" width="236" height="208" rx="12" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.4"/>
+   <text x="330" y="40" class="t" font-family="Outfit,sans-serif" font-size="14" font-weight="700">Index label (1)</text>
+   <text x="330" y="68" class="mono" font-size="12">service_name="checkout"</text>
+   <text x="330" y="100" class="m" font-size="11.5">The only value in</text>
+   <text x="330" y="118" class="mono-m" font-size="11">/loki/api/v1/labels</text>
+   <text x="330" y="150" class="m" font-size="11.5">Use it in the stream selector:</text>
+   <text x="330" y="170" class="mono" font-size="11">{service_name="checkout"}</text>
+
+   <rect x="566" y="14" width="240" height="208" rx="12" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.2"/>
+   <text x="582" y="40" class="t" font-family="Outfit,sans-serif" font-size="14" font-weight="700">Structured metadata</text>
+   <text x="582" y="68" class="mono" font-size="11.5">trace_id=bf140b56...</text>
+   <text x="582" y="88" class="mono" font-size="11.5">severity_text=Error</text>
+   <text x="582" y="108" class="mono" font-size="11.5">severity_number=17</text>
+   <text x="582" y="128" class="mono" font-size="11.5">app=server</text>
+   <text x="582" y="148" class="mono" font-size="11.5">dropped_attributes_count=1</text>
+   <text x="582" y="176" class="m" font-size="11.5">Filter after the selector:</text>
+   <text x="582" y="196" class="mono" font-size="11">| trace_id="bf140b56..."</text>
+  </svg>
+  <p class="cap">Source: <a class="ref" href="#ref-18">[18]</a>. Part 5 explains why Loki keeps OTLP attributes as structured metadata instead of index labels.</p>
+ </div>
+
+ <p>Two startup messages looked alarming and weren't. Loki logged <code>err="empty ring"</code> once before it became ready, and Tempo's backend worker logged <code>rpc error: code = NotFound desc = no jobs found</code> on an empty store. Neither repeated, and both services worked <a class="ref" href="#ref-18">[18]</a>. <b>Unverified:</b> that these are harmless in general; we didn't find either documented.</p>
+ <p>Tempo also needs a moment before a trace is searchable. Tempo counted all 6 spans as received right away, but <code>/api/search</code> returned 0 traces at about 8 seconds and both traces at about 30 seconds. Fetching a trace by ID with <code>/api/v2/traces/&lt;id&gt;</code> returned all 3 of its spans <a class="ref" href="#ref-18">[18]</a>.</p>
+</div></section>
+
+<section class="band alt" id="grafana"><div class="wrap">
+ <h2>Grafana: data sources, links and one dashboard</h2>
+ <p>Grafana gets everything from files: four data sources with fixed <code>uid</code>s so they can refer to each other, a dashboard provider, and one dashboard. Provisioned data sources can't be edited in the UI, which keeps the files as the one place to change them <a class="ref" href="#ref-11">[11]</a>; the API listed all four with <code>readOnly: true</code> <a class="ref" href="#ref-18">[18]</a>.</p>
+
+ <div class="sh"><pre><span class="c"># grafana/provisioning/datasources/datasources.yaml</span>
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    uid: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    jsonData:
+      exemplarTraceIdDestinations:
+        - name: trace_id
+          datasourceUid: tempo
+
+  - name: Loki
+    type: loki
+    uid: loki
+    access: proxy
+    url: http://loki:3100
+    jsonData:
+      <span class="hl">derivedFields:</span>
+        - name: TraceID
+          matcherType: label
+          matcherRegex: trace_id
+          url: <span class="hl">"$${__value.raw}"</span>
+          datasourceUid: tempo
+
+  - name: Tempo
+    type: tempo
+    uid: tempo
+    access: proxy
+    url: http://tempo:3200
+    jsonData:
+      <span class="hl">tracesToLogsV2:</span>
+        datasourceUid: loki
+        filterByTraceID: true
+        spanStartTimeShift: "-5m"
+        spanEndTimeShift: "5m"
+      serviceMap:
+        datasourceUid: prometheus
+
+  - name: Alertmanager
+    type: alertmanager
+    uid: alertmanager
+    access: proxy
+    url: http://alertmanager:9093
+    jsonData:
+      implementation: prometheus</pre><button>Copy</button></div>
+
+ <div class="diag">
+  <div class="bar"><b>The links between data sources, and which key makes each one</b><button class="btn" data-copy="m3">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m3">flowchart LR
+  L["Loki log line
+trace_id in structured metadata"] -->|"derivedFields
+matcherType: label"| T["Tempo trace"]
+  T -->|"tracesToLogsV2
+filterByTraceID: true"| L
+  P["Prometheus series
+with an exemplar"] -->|"exemplarTraceIdDestinations
+(set, not tested)"| T
+  T -->|"serviceMap
+datasourceUid: prometheus"| P</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-11">[11]</a>, <a class="ref" href="#ref-18">[18]</a>. The two links between Loki and Tempo were clicked in the run; the exemplar and service map links were configured but had no data to show.</p>
+ </div>
+
+ <h3>Four details in that file</h3>
+ <ul>
+  <li><b><code>$$</code> keeps a literal <code>$</code>.</b> Grafana treats text after a <code>$</code> in provisioning files as an environment variable, and the docs say to "escape the character <code>$</code> using a double <code>$$</code>" <a class="ref" href="#ref-7">[7]</a>. The API showed the derived field stored as <code>${__value.raw}</code> <a class="ref" href="#ref-18">[18]</a>.</li>
+  <li><b><code>matcherType: label</code> reads structured metadata.</b> The Label type matches a regular expression against label keys, including "indexed, parsed, or structured metadata" ones <a class="ref" href="#ref-8">[8]</a>. The docs' YAML example doesn't show the <code>matcherType</code> key; the run shows Grafana 13.4.0 stores it and uses it <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-18">[18]</a>.</li>
+  <li><b>The time shifts matter.</b> The trace-to-logs docs warn that the default shift of <code>0</code> "can return no logs" <a class="ref" href="#ref-9">[9]</a>. This file widens the window by 5 minutes each way.</li>
+  <li><b>Alertmanager's health check says "Plugin unavailable".</b> The data source still works: Grafana's proxy at <code>/api/alertmanager/alertmanager/api/v2/status</code> returned HTTP 200 and version 0.35.1 <a class="ref" href="#ref-18">[18]</a>.</li>
+ </ul>
+
+ <p>The dashboard provider loads every JSON file in one folder. Grafana creates or updates provisioned dashboards when it starts <a class="ref" href="#ref-7">[7]</a>; the dashboards folder didn't exist on the first start, which logged <code>can't read dashboard provisioning files from directory</code> until it was added and Grafana restarted <a class="ref" href="#ref-18">[18]</a>.</p>
+
+ <div class="sh"><pre><span class="c"># grafana/provisioning/dashboards/dashboards.yaml</span>
+apiVersion: 1
+
+providers:
+  - name: stack
+    type: file
+    options:
+      path: /etc/grafana/provisioning/dashboards/json</pre><button>Copy</button></div>
+
+ <div class="sh"><pre><span class="c"># grafana/provisioning/dashboards/json/stack-overview.json</span>
+{
+  "uid": "stack-overview",
+  "title": "Stack overview",
+  "schemaVersion": 41,
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Targets up",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "up", "legendFormat": "{{job}}" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Checkout traces",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "tempo", "uid": "tempo" }, "queryType": "traceql", "query": "{resource.service.name=\"checkout\"}", "limit": 20 }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "logs",
+      "title": "Checkout logs",
+      "gridPos": { "x": 0, "y": 8, "w": 24, "h": 10 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        { "refId": "A", "datasource": { "type": "loki", "uid": "loki" }, "expr": "{service_name=\"checkout\"}" }
+      ]
+    }
+  ]
+}</pre><button>Copy</button></div>
+ <p>The <code>schemaVersion</code> of 41 was chosen for this page, not taken from the docs; Grafana 13.4.0 loaded the file with it and reported the dashboard as provisioned with 3 panels <a class="ref" href="#ref-18">[18]</a>.</p>
+</div></section>
+
+<section class="band" id="compose-on-podman"><div class="wrap">
+ <h2>Running it with Podman Compose</h2>
+ <p><code>podman compose</code> is "a thin wrapper around an external compose provider such as docker-compose or podman-compose," and if both are installed, docker-compose takes precedence <a class="ref" href="#ref-13">[13]</a>. This run used podman-compose 1.6.0, and every <code>podman compose</code> command printed <code>Executing external compose provider "/opt/homebrew/bin/podman-compose"</code> first <a class="ref" href="#ref-18">[18]</a>. Setting <code>compose_warning_logs</code> to false in <code>containers.conf</code>, or <code>PODMAN_COMPOSE_WARNING_LOGS=false</code>, turns that message off <a class="ref" href="#ref-13">[13]</a>.</p>
+
+ <div class="sh"><pre><span class="c"># From the project folder</span>
+podman compose up -d
+podman ps --filter label=io.podman.compose.project=obs --format '{{.Names}} {{.Status}}'
+podman compose logs loki
+podman compose down -v</pre><button>Copy</button></div>
+
+ <div class="diag vis">
+  <div class="bar"><b>What podman-compose created for project <code>obs</code></b></div>
+  <svg viewBox="0 0 820 268" role="img" aria-label="What podman-compose 1.6.0 created. A pod named pod_obs holds seven containers: obs_otelcol_1, obs_prometheus_1, obs_alertmanager_1, obs_loki_1, obs_tempo_1, obs_grafana_1 and obs_webhook_1. All are attached to the network obs_default, where they resolve each other by service name. Four named volumes hold data: obs_prometheus-data, obs_loki-data, obs_tempo-data and obs_grafana-data. A throwaway debug container started with --network obs_default can reach the services; one started with --network container: pointing at a pod member fails with the error 'container dependency ... is part of a pod, but container is not'.">
+   <rect x="14" y="14" width="520" height="168" rx="14" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.4"/>
+   <text x="30" y="40" class="t" font-family="Outfit,sans-serif" font-size="14" font-weight="700">pod_obs · network obs_default</text>
+   <rect x="30" y="56" width="150" height="34" rx="8" class="b"/><text x="105" y="78" text-anchor="middle" class="mono" font-size="11">obs_otelcol_1</text>
+   <rect x="196" y="56" width="150" height="34" rx="8" class="b"/><text x="271" y="78" text-anchor="middle" class="mono" font-size="11">obs_prometheus_1</text>
+   <rect x="362" y="56" width="156" height="34" rx="8" class="b"/><text x="440" y="78" text-anchor="middle" class="mono" font-size="11">obs_alertmanager_1</text>
+   <rect x="30" y="100" width="150" height="34" rx="8" class="b"/><text x="105" y="122" text-anchor="middle" class="mono" font-size="11">obs_loki_1</text>
+   <rect x="196" y="100" width="150" height="34" rx="8" class="b"/><text x="271" y="122" text-anchor="middle" class="mono" font-size="11">obs_tempo_1</text>
+   <rect x="362" y="100" width="156" height="34" rx="8" class="b"/><text x="440" y="122" text-anchor="middle" class="mono" font-size="11">obs_grafana_1</text>
+   <rect x="30" y="144" width="150" height="30" rx="8" class="b"/><text x="105" y="164" text-anchor="middle" class="mono" font-size="11">obs_webhook_1</text>
+   <text x="200" y="164" class="m" font-size="11.5">Each resolves the others by service name</text>
+
+   <rect x="550" y="14" width="256" height="168" rx="14" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.2"/>
+   <text x="566" y="40" class="t" font-family="Outfit,sans-serif" font-size="14" font-weight="700">Named volumes</text>
+   <text x="566" y="70" class="mono" font-size="11.5">obs_prometheus-data</text>
+   <text x="566" y="94" class="mono" font-size="11.5">obs_loki-data</text>
+   <text x="566" y="118" class="mono" font-size="11.5">obs_tempo-data</text>
+   <text x="566" y="142" class="mono" font-size="11.5">obs_grafana-data</text>
+   <text x="566" y="168" class="m" font-size="11">Removed by down -v</text>
+
+   <rect x="14" y="196" width="390" height="60" rx="10" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.2"/>
+   <text x="30" y="220" class="t" font-size="12" font-weight="700">Works: a debug container on the network</text>
+   <text x="30" y="242" class="mono" font-size="11">podman run --rm --network obs_default ...</text>
+   <rect x="416" y="196" width="390" height="60" rx="10" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.2"/>
+   <text x="432" y="220" class="t" font-size="12" font-weight="700">Fails: joining a pod member's namespace</text>
+   <text x="432" y="242" class="mono" font-size="11">--network container:&lt;id&gt; → "is part of a pod"</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-14">[14]</a>, <a class="ref" href="#ref-16">[16]</a>, <a class="ref" href="#ref-18">[18]</a>. Names and pod as observed with podman-compose 1.6.0 on Podman 6.2.0.</p>
+ </div>
+
+ <h3>Three Podman details</h3>
+ <ul>
+  <li><b>The project runs in a pod.</b> podman-compose created <code>pod_obs</code> and put every container in it <a class="ref" href="#ref-18">[18]</a>. Its docs describe the <code>x-podman</code> <code>in_pod</code> setting for this, with default pod arguments <code>--infra=false</code> and <code>--share=</code>, so the containers don't share namespaces <a class="ref" href="#ref-14">[14]</a>.</li>
+  <li><b>So <code>--network container:</code> doesn't work for debugging.</b> Running a curl container on a pod member's network failed with <code>container dependency ... is part of a pod, but container is not: invalid argument</code>. Joining <code>--network obs_default</code> works and is how every check on this page reached the services <a class="ref" href="#ref-18">[18]</a>.</li>
+  <li><b>Names use underscores.</b> podman-compose uses <code>_</code> as its separator <a class="ref" href="#ref-14">[14]</a>; the run produced <code>obs_&lt;service&gt;_1</code> containers and an <code>obs_default</code> network <a class="ref" href="#ref-18">[18]</a>.</li>
+ </ul>
+
+ <h3>Start order without health checks</h3>
+ <p>Short <code>depends_on</code> only promises that "dependency services have been started" first; it doesn't wait for them to be ready. Waiting needs the long form with <code>condition: service_healthy</code> and a health check <a class="ref" href="#ref-15">[15]</a>. This file uses the short form, and a cold start still worked:</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Cold start from nothing: seconds until each service was ready</b></div>
+  <svg viewBox="0 0 820 250" role="img" aria-label="Bar chart of seconds after podman compose up -d until each service was ready on a cold start. Prometheus 3 seconds, Alertmanager 3, Tempo 3, Grafana 5, Loki 20. The Collector's first successful scrape by Prometheus came at 22 seconds, which depends on the 15 second scrape interval. A log record sent at 3 seconds, while Loki still reported 'Ingester not ready', was stored.">
+   <g font-family="Inter,sans-serif" font-size="12">
+    <text x="150" y="36" text-anchor="end" class="t">Prometheus</text><rect x="160" y="24" width="81" height="18" rx="4" fill="var(--accent-bg)"/><text x="248" y="38" class="m">3s</text>
+    <text x="150" y="64" text-anchor="end" class="t">Alertmanager</text><rect x="160" y="52" width="81" height="18" rx="4" fill="var(--accent-bg)"/><text x="248" y="66" class="m">3s</text>
+    <text x="150" y="92" text-anchor="end" class="t">Tempo</text><rect x="160" y="80" width="81" height="18" rx="4" fill="var(--accent-bg)"/><text x="248" y="94" class="m">3s</text>
+    <text x="150" y="120" text-anchor="end" class="t">Grafana</text><rect x="160" y="108" width="135" height="18" rx="4" fill="var(--accent-bg)"/><text x="302" y="122" class="m">5s</text>
+    <text x="150" y="148" text-anchor="end" class="t">Loki</text><rect x="160" y="136" width="540" height="18" rx="4" fill="var(--warn-bg)"/><text x="708" y="150" class="m">20s</text>
+    <text x="150" y="176" text-anchor="end" class="t">Collector scraped</text><rect x="160" y="164" width="594" height="18" rx="4" fill="var(--good-bg)"/><text x="762" y="178" class="m">22s</text>
+    <path d="M241 196 V20" class="dash"/>
+    <text x="246" y="210" class="m" font-size="11">log sent at 3s, Loki "Ingester not ready" → stored</text>
+    <text x="160" y="236" class="m" font-size="11">Polled every 2s. The Collector bar is the first scrape (15s interval), not its own readiness.</text>
+   </g>
+  </svg>
+  <p class="cap">Source: <a class="ref" href="#ref-18">[18]</a>. One cold start on one machine; <code>up -d</code> itself returned in 3 seconds.</p>
+ </div>
+ <p>A log sent 3 seconds in, while Loki's <code>/ready</code> still said <code>Ingester not ready: waiting for 15s after being ready</code>, arrived anyway, and the Collector's counter showed it sent on the first try with no failures <a class="ref" href="#ref-18">[18]</a>. If a push had failed, the exporter's default retry would have tried again for up to 300 seconds <a class="ref" href="#ref-2">[2]</a>. That's one run, not a guarantee; add health checks if you need one.</p>
+</div></section>
+
+<section class="band alt" id="send-data"><div class="wrap">
+ <h2>Send data and follow a log to its trace</h2>
+ <p><code>telemetrygen</code> from the Collector project sends test metrics, logs and traces. Run it on the stack's network so it can reach <code>otelcol:4317</code>. Give it a count: without one it exits with <code>Error: either `logs` or `duration` must be greater than 0</code> <a class="ref" href="#ref-18">[18]</a>.</p>
+
+ <div class="sh"><pre><span class="c"># One of each signal through the Collector</span>
+TG=ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.166.0
+podman run --rm --network obs_default $TG metrics --otlp-endpoint otelcol:4317 --otlp-insecure --service checkout --metrics 5
+podman run --rm --network obs_default $TG traces  --otlp-endpoint otelcol:4317 --otlp-insecure --service checkout --traces 2 --child-spans 2
+
+<span class="c"># Wait about 30 seconds, then find a trace ID</span>
+curl -sG localhost:3200/api/search --data-urlencode 'q={resource.service.name="checkout"}'
+
+<span class="c"># Send a log that carries that trace ID</span>
+podman run --rm --network obs_default $TG logs --otlp-endpoint otelcol:4317 --otlp-insecure --service checkout \
+  --logs 1 --body "charge failed for order 1042" --severity-text Error --severity-number 17 \
+  --trace-id bf140b56a8c00cbf452228eae6d4b568
+
+<span class="c"># Read the log back by its trace ID</span>
+curl -sG localhost:3100/loki/api/v1/query_range \
+  --data-urlencode 'query={service_name="checkout"} | trace_id="bf140b56a8c00cbf452228eae6d4b568"'</pre><button>Copy</button></div>
+ <div class="out"># Tempo search: 2 traces, root span "lets-go"
+bf140b56a8c00cbf452228eae6d4b568  lets-go
+22404790d7d48df00d3129e300bba824  lets-go
+# Loki: 1 stream, structured metadata trace_id=bf140b56a8c00cbf452228eae6d4b568
+charge failed for order 1042
+# Prometheus: the OTLP metric arrived as gen{job="checkout"}</div>
+ <p>telemetrygen has <code>--trace-id</code> and <code>--span-id</code> flags for logs, but its help output shows no way to choose the trace ID of the traces it generates, which is why the trace comes first and its ID is looked up <a class="ref" href="#ref-18">[18]</a>. Your trace ID will differ.</p>
+
+ <div class="diag">
+  <div class="bar"><b>Clicking from the log line to the trace and back, as tested in Grafana 13.4.0</b><button class="btn" data-copy="m4">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m4">sequenceDiagram
+  actor U as You
+  participant G as Grafana
+  participant L as Loki
+  participant T as Tempo
+  U->>G: Open Stack overview, expand the log line
+  G->>L: {service_name="checkout"}
+  L-->>G: line + trace_id in structured metadata
+  Note over G: derivedFields adds a Tempo button
+  U->>G: Click Tempo
+  G->>T: trace by ID bf140b56...
+  T-->>G: lets-go with 2 child spans
+  U->>G: Click Logs for this trace
+  G->>L: generated LogQL, filtered by trace ID
+  L-->>G: 1 line: charge failed for order 1042</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-18">[18]</a>. Clicked in Chrome against <code>localhost:3000</code>; Explore opened the Loki result in a split view next to the trace.</p>
+ </div>
+
+ <p>Grafana built this query for "Logs for this trace." It matches the trace ID either inside the log text or in the <code>trace_id</code> field, so it works whether or not your app writes the ID into the message <a class="ref" href="#ref-18">[18]</a>:</p>
+ <div class="out">{service_name="checkout"} | label_format log_line_contains_trace_id=`{{ contains "bf140b56a8c00cbf452228eae6d4b568" __line__  }}` | log_line_contains_trace_id="true" or trace_id="bf140b56a8c00cbf452228eae6d4b568"</div>
+
+ <div class="callout">
+  <b>Is <code>derivedFields</code> needed?</b> Yes. With it removed and Grafana restarted, the same expanded log line had no Tempo button and no trace section, just the line, its fields and its structured metadata. Putting it back restored both <a class="ref" href="#ref-18">[18]</a>.
+ </div>
+</div></section>
+
+<section class="band" id="alert-end-to-end"><div class="wrap">
+ <h2>Fire an alert end to end</h2>
+ <p>The easiest way to make <code>TargetDown</code> fire is to stop something Prometheus scrapes. Stopping the Collector makes <code>up{job="otelcol"}</code> drop to 0; starting it again clears the alert <a class="ref" href="#ref-18">[18]</a>.</p>
+
+ <div class="sh"><pre><span class="c"># Stop the Collector, watch the alert, then read what the webhook received</span>
+podman stop obs_otelcol_1
+curl -s localhost:9090/api/v1/alerts
+podman logs obs_webhook_1
+
+<span class="c"># Bring it back; the resolved notification follows</span>
+podman start obs_otelcol_1</pre><button>Copy</button></div>
+
+ <div class="diag vis">
+  <div class="bar"><b>Measured timeline: Collector stopped, alert sent, Collector back, resolved sent</b></div>
+  <svg viewBox="0 0 820 230" role="img" aria-label="Timeline from the run. At 0 seconds (20:08:57) the Collector was stopped. At 21 seconds the TargetDown alert was pending in Prometheus. At 51 seconds it was firing, after the 30 second for clause, and Alertmanager held it. At 60 seconds (20:09:57) Alertmanager posted the firing notification to the webhook, after the 10 second group_wait. The Collector was started again at 20:11:40 and 25 seconds later the alert had cleared in both Prometheus and Alertmanager. The resolved notification was posted at 20:14:57, exactly 5 minutes after the first post, which matches the default 5 minute group_interval.">
+   <g font-family="Inter,sans-serif" font-size="11.5">
+    <path d="M40 90 H790" stroke="var(--line)" stroke-width="3"/>
+    <circle cx="40" cy="90" r="7" fill="var(--warn-bg)"/>
+    <text x="40" y="66" text-anchor="middle" class="t" font-weight="700">0s</text>
+    <text x="40" y="116" text-anchor="middle" class="m">Collector</text><text x="40" y="132" text-anchor="middle" class="m">stopped</text>
+    <circle cx="120" cy="90" r="7" fill="var(--accent-bg)"/>
+    <text x="120" y="66" text-anchor="middle" class="t" font-weight="700">+21s</text>
+    <text x="120" y="116" text-anchor="middle" class="m">pending</text>
+    <circle cx="200" cy="90" r="7" fill="var(--warn-bg)"/>
+    <text x="200" y="66" text-anchor="middle" class="t" font-weight="700">+51s</text>
+    <text x="200" y="116" text-anchor="middle" class="m">firing</text><text x="200" y="132" text-anchor="middle" class="m">(for: 30s)</text>
+    <circle cx="280" cy="90" r="8" fill="var(--good-bg)"/>
+    <text x="280" y="66" text-anchor="middle" class="t" font-weight="700">+60s</text>
+    <text x="280" y="116" text-anchor="middle" class="m">webhook POST</text><text x="280" y="132" text-anchor="middle" class="m">(group_wait 10s)</text>
+    <circle cx="460" cy="90" r="7" fill="var(--accent-bg)"/>
+    <text x="460" y="66" text-anchor="middle" class="t" font-weight="700">20:11:40</text>
+    <text x="460" y="116" text-anchor="middle" class="m">Collector</text><text x="460" y="132" text-anchor="middle" class="m">started</text>
+    <circle cx="560" cy="90" r="7" fill="var(--accent-bg)"/>
+    <text x="560" y="66" text-anchor="middle" class="t" font-weight="700">+25s</text>
+    <text x="560" y="116" text-anchor="middle" class="m">alert cleared</text>
+    <circle cx="760" cy="90" r="8" fill="var(--good-bg)"/>
+    <text x="760" y="66" text-anchor="middle" class="t" font-weight="700">20:14:57</text>
+    <text x="760" y="116" text-anchor="middle" class="m">resolved POST</text>
+    <path d="M280 160 H760" stroke="var(--warn-bg)" stroke-width="2" stroke-dasharray="5 4"/>
+    <path d="M280 152 V168 M760 152 V168" stroke="var(--warn-bg)" stroke-width="2"/>
+    <text x="520" y="186" text-anchor="middle" class="t" font-weight="700">exactly 5m between posts = group_interval default</text>
+    <text x="520" y="206" text-anchor="middle" class="m">the alert had cleared about 3 minutes before the resolved message went out</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-18">[18]</a>. Not to scale. A second firing test after setting <code>--web.external-url</code> reached the webhook in 58 seconds.</p>
+ </div>
+
+ <p>The resolved message took much longer than the firing one. Alertmanager's <code>group_interval</code> is "how long to wait before sending subsequent notifications for an existing group," 5 minutes by default <a class="ref" href="#ref-6">[6]</a>. The first post went out at 20:09:57, so the resolved one waited until 20:14:57 even though the alert had already cleared <a class="ref" href="#ref-18">[18]</a>. Lower <code>group_interval</code> on a route if you want faster resolved messages.</p>
+
+ <p>This is the firing payload the webhook logged, trimmed to the main fields. It's version 4 of the webhook format, and each field shown is documented for Alertmanager 0.35.1 <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-18">[18]</a>:</p>
+ <div class="out">"receiver": "webhook",
+"status": "firing",
+"alerts": [{ "status": "firing",
+  "labels": { "alertname": "TargetDown", "instance": "otelcol:8888", "job": "otelcol", "severity": "page" },
+  "annotations": { "summary": "otelcol is down" },
+  "generatorURL": "http://localhost:9090/graph?g0.expr=up+%3D%3D+0&amp;g0.tab=1" }],
+"notification_reason": "first notification",
+"groupKey": "{}:{alertname=\"TargetDown\"}",
+"externalURL": "http://localhost:9093",
+"version": "4",
+"truncatedAlerts": 0</div>
+ <p class="cap">The <code>generatorURL</code> and <code>externalURL</code> shown are from the second test, after setting <code>--web.external-url</code>; the other fields are from the first test. Only the URLs were checked in the second payload <a class="ref" href="#ref-18">[18]</a>.</p>
+</div></section>
+
+<section class="band alt" id="resources-and-limits"><div class="wrap">
+ <h2>How much it uses, and what it isn't</h2>
+ <p>The whole stack fit in the default 2 GiB Podman machine. With all seven containers running, <code>free -m</code> inside the VM showed 861 MB used and 1,083 MB available out of 1,944 MB <a class="ref" href="#ref-18">[18]</a>.</p>
+
+ <table class="cmp">
+  <thead><tr><th>Container</th><th>podman stats</th><th>Note</th></tr></thead>
+  <tbody>
+   <tr><td>Grafana</td><td data-h="podman stats">302 MB, then 731 MB</td><td data-h="Note">302 MB with six services up; 731 MB just after a restart, while the VM's used total barely moved</td></tr>
+   <tr><td>Loki</td><td data-h="podman stats">129 MB</td><td data-h="Note">Between 67 and 171 MB across readings</td></tr>
+   <tr><td>Prometheus</td><td data-h="podman stats">78 MB</td><td data-h="Note"></td></tr>
+   <tr><td>Collector</td><td data-h="podman stats">70 MB</td><td data-h="Note"></td></tr>
+   <tr><td>Tempo</td><td data-h="podman stats">45 MB</td><td data-h="Note"></td></tr>
+   <tr><td>Alertmanager</td><td data-h="podman stats">32 MB</td><td data-h="Note"></td></tr>
+   <tr><td>webhook</td><td data-h="podman stats">28 MB</td><td data-h="Note"></td></tr>
+  </tbody>
+ </table>
+ <p class="cap">Source: <a class="ref" href="#ref-18">[18]</a>. Final reading unless noted. <b>Unverified:</b> that the 731 MB figure includes file cache; it's our reading of the VM total staying flat, not something we found documented. Use the VM's <code>free -m</code> as the sizing number.</p>
+
+ <div class="grid">
+  <div class="card">
+   <span class="tag">Not secure</span>
+   <h3>No authentication anywhere</h3>
+   <p>Grafana is open to anonymous Admins <a class="ref" href="#ref-12">[12]</a>, Loki runs with <code>auth_enabled: false</code>, and every port is published on the host. Fine on a laptop, not on a shared network.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Not durable</span>
+   <h3>One copy of everything</h3>
+   <p>Single replicas, local disk in named volumes, and no retention settings were added or tested. <code>down -v</code> deletes it all <a class="ref" href="#ref-18">[18]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Not tested</span>
+   <h3>What this run didn't check</h3>
+   <p>Exemplar links (telemetrygen's metrics carry none), Tempo's service map, SELinux relabeling on a Linux host, docker-compose as the provider, and anything over hours or days <a class="ref" href="#ref-18">[18]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag rec">Next</span>
+   <h3>Where to go from here</h3>
+   <p>Run the same services under systemd with <a href="../quadlet/">Quadlet</a>, keep secrets out of files with <a href="../managing-secrets-with-podman/">Podman secrets</a>, and see <a href="../podman-compose-for-developers/">Compose on Podman</a> for the day-to-day commands.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://opentelemetry.io/docs/collector/internal-telemetry/">Collector internal telemetry</a><span>Where the Collector serves its own metrics, and the pull reader settings.</span></li>
+  <li><a href="https://github.com/open-telemetry/opentelemetry-collector/blob/main/exporter/exporterhelper/README.md">Exporter helper</a><span>Default retry and queue settings shared by the OTLP exporters.</span></li>
+  <li><a href="https://prometheus.io/docs/guides/opentelemetry/">Prometheus and OpenTelemetry</a><span>Turning on the OTLP receiver and the endpoint path.</span></li>
+  <li><a href="https://github.com/prometheus/alertmanager/blob/v0.35.1/docs/configuration.md">Alertmanager configuration (v0.35.1)</a><span>Route timers, <code>webhook_config</code> and the webhook payload.</span></li>
+  <li><a href="https://grafana.com/docs/grafana/latest/administration/provisioning/">Provision Grafana</a><span>Data source and dashboard provisioning, and the <code>$$</code> escape.</span></li>
+  <li><a href="https://grafana.com/docs/grafana/latest/datasources/loki/configure/">Loki data source</a> &amp; <a href="https://grafana.com/docs/grafana/latest/datasources/tempo/configure-tempo-data-source/configure-trace-to-logs/">Trace to logs</a><span>Derived fields and the link from a trace back to its logs.</span></li>
+  <li><a href="https://docs.podman.io/en/latest/markdown/podman-compose.1.html">podman-compose(1)</a> &amp; <a href="https://github.com/containers/podman-compose/blob/main/docs/Extensions.md">podman-compose extensions</a><span>How <code>podman compose</code> picks a provider, and the pod settings.</span></li>
+  <li><a href="https://docs.docker.com/reference/compose-file/workload-spec/#depends_on">Compose <code>depends_on</code></a><span>Short versus long syntax, and waiting for a healthy dependency.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">OpenTelemetry, "Internal telemetry" (default metrics endpoint <code>http://127.0.0.1:8888/metrics</code>, pull reader <code>host</code>/<code>port</code> example). https://opentelemetry.io/docs/collector/internal-telemetry/</li>
+  <li id="ref-2">OpenTelemetry, <code>exporterhelper</code> README (<code>retry_on_failure</code> and <code>sending_queue</code> enabled by default; 5s initial interval, 30s max interval, 300s max elapsed time). https://github.com/open-telemetry/opentelemetry-collector/blob/main/exporter/exporterhelper/README.md</li>
+  <li id="ref-3">OpenTelemetry, OTLP HTTP exporter README (<code>endpoint</code> is a base URL and <code>/v1/logs</code> is appended for logs; <code>otlphttp</code> is a deprecated alias of <code>otlp_http</code>). https://github.com/open-telemetry/opentelemetry-collector/blob/main/exporter/otlphttpexporter/README.md</li>
+  <li id="ref-4">OpenTelemetry, OTLP gRPC exporter README ("By default, this exporter requires TLS"; <code>tls.insecure</code> example). https://github.com/open-telemetry/opentelemetry-collector/blob/main/exporter/otlpexporter/README.md</li>
+  <li id="ref-5">Prometheus, "Using Prometheus as your OpenTelemetry backend" (<code>--web.enable-otlp-receiver</code>, <code>/api/v1/otlp/v1/metrics</code>). https://prometheus.io/docs/guides/opentelemetry/</li>
+  <li id="ref-6">Prometheus, Alertmanager <code>docs/configuration.md</code> at tag v0.35.1 (route defaults <code>group_wait</code> 30s, <code>group_interval</code> 5m, <code>repeat_interval</code> 4h; <code>webhook_config</code> <code>send_resolved</code> default true; payload <code>version</code> "4", <code>groupKey</code>, <code>truncatedAlerts</code>, <code>externalURL</code>, <code>notification_reason</code>). https://github.com/prometheus/alertmanager/blob/v0.35.1/docs/configuration.md</li>
+  <li id="ref-7">Grafana Labs, "Provision Grafana" (environment variables in provisioning files and the <code>$$</code> escape; dashboards created or updated at startup). https://grafana.com/docs/grafana/latest/administration/provisioning/</li>
+  <li id="ref-8">Grafana Labs, "Configure the Loki data source" (derived fields; Label type matches indexed, parsed or structured metadata label keys; provisioning example). https://grafana.com/docs/grafana/latest/datasources/loki/configure/</li>
+  <li id="ref-9">Grafana Labs, "Configure trace to logs correlation" (<code>filterByTraceID</code>; span time shifts, default 0 can return no logs). https://grafana.com/docs/grafana/latest/datasources/tempo/configure-tempo-data-source/configure-trace-to-logs/</li>
+  <li id="ref-10">Grafana Labs, "Provision the Tempo data source" (<code>tracesToLogsV2</code> and <code>serviceMap</code> keys). https://grafana.com/docs/grafana/latest/datasources/tempo/configure-tempo-data-source/provision/</li>
+  <li id="ref-11">Grafana Labs, "Configure the Prometheus data source" (<code>exemplarTraceIdDestinations</code>; provisioned data sources can't be edited in the UI). https://grafana.com/docs/grafana/latest/datasources/prometheus/configure/</li>
+  <li id="ref-12">Grafana Labs, "Anonymous authentication" (<code>[auth.anonymous]</code> <code>enabled</code> and <code>org_role</code>). https://grafana.com/docs/grafana/latest/setup-grafana/configure-security/configure-authentication/anonymous-auth/</li>
+  <li id="ref-13">Podman, <code>podman-compose(1)</code> (thin wrapper around an external provider; docker-compose takes precedence; <code>compose_warning_logs</code>). https://docs.podman.io/en/latest/markdown/podman-compose.1.html</li>
+  <li id="ref-14">podman-compose, "Podman specific extensions" (<code>x-podman</code> <code>in_pod</code>, default pod arguments, underscore name separator). https://github.com/containers/podman-compose/blob/main/docs/Extensions.md</li>
+  <li id="ref-15">Docker, Compose file reference, <code>depends_on</code> (short syntax starts dependencies first; long syntax <code>condition: service_healthy</code>). https://docs.docker.com/reference/compose-file/workload-spec/#depends_on</li>
+  <li id="ref-16">Compose Specification, top-level <code>name</code> (project name). https://github.com/compose-spec/compose-spec/blob/main/spec.md</li>
+  <li id="ref-17">Podman, <code>podman-run(1)</code>, "Labeling Volume Mounts" (<code>:z</code> shared, <code>:Z</code> private). https://docs.podman.io/en/latest/markdown/podman-run.1.html</li>
+  <li id="ref-18">Checked on Apple Silicon macOS (arm64), December 9, 2026, with Podman 6.2.0 and podman-compose 1.6.0 on a Podman machine with 2 GiB memory and 7 CPUs. Images: <code>otel/opentelemetry-collector-contrib:0.166.0</code>, <code>prom/prometheus:v3.16.0</code>, <code>prom/alertmanager:v0.35.1</code>, <code>grafana/loki:3.7.11</code>, <code>grafana/tempo:3.1.1</code>, <code>grafana/grafana:13.4.0</code> (commit <code>e360c799</code>), <code>mendhak/http-https-echo:43</code> and <code>telemetrygen:v0.166.0</code>; the three Prometheus/Alertmanager/Grafana tags matched the image IDs of <code>latest</code> that day. Built the stack one service at a time, then cold-started it from nothing twice. Checked: Collector scrape refused on <code>:8888</code> until <code>host: 0.0.0.0</code>; deprecation warnings for <code>otlphttp</code> and <code>otlp</code>, gone after renaming; OTLP metrics, logs and traces read back from Prometheus, Loki and Tempo, with Collector <code>otelcol_exporter_sent_*</code> counters; Loki <code>-verify-config</code> and Tempo <code>-config.verify=true</code> (and a bad-key failure); Loki labels vs. structured metadata; Tempo search delay (0 traces at ~8s, 2 at ~30s); Grafana <code>/api/health</code>, <code>/api/datasources</code> (all 4 <code>readOnly</code>, <code>$$</code> stored as <code>$</code>), data source health, Alertmanager proxy status, <code>/api/ds/query</code> for every panel; Grafana UI in Chrome (dashboard, log-to-trace button, trace view, Logs for this trace with the generated query) and the same log line with <code>derivedFields</code> removed; <code>--help</code> text for <code>--web.external-url</code> in Prometheus and Alertmanager and <code>-config.verify</code> in Tempo; alert timeline twice (webhook at +60s and +58s, resolved 5m after the first post) and payload URLs before and after <code>--web.external-url</code>; <code>podman compose up -d</code> recreating dependents; <code>--network container:</code> failing for pod members; cold-start readiness and a log accepted while Loki reported not ready; <code>podman stats</code> and VM <code>free -m</code>; <code>podman compose down -v</code> removing 7 containers, 4 volumes, the network and the pod. Not checked: SELinux on a Linux host, docker-compose as provider, exemplars, Tempo service map, retention, TLS or authentication, and long-running behavior.</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://opentelemetry.io/docs/collector/internal-telemetry/">Collector internal telemetry</a> · <a href="https://prometheus.io/docs/guides/opentelemetry/">Prometheus OTLP</a> · <a href="https://github.com/prometheus/alertmanager/blob/v0.35.1/docs/configuration.md">Alertmanager configuration</a> · <a href="https://grafana.com/docs/grafana/latest/administration/provisioning/">Grafana provisioning</a> · <a href="https://grafana.com/docs/grafana/latest/datasources/loki/configure/">Loki data source</a> · <a href="https://docs.podman.io/en/latest/markdown/podman-compose.1.html">podman-compose(1)</a> · <a href="https://docs.docker.com/reference/compose-file/workload-spec/#depends_on">Compose depends_on</a> · a local run on Podman 6.2.0 · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').filter(l => !l.trimStart().startsWith('#')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>
+</html>

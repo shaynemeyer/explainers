@@ -1,0 +1,28 @@
+{
+  "title": "Build it: a self-hosted observability stack with Podman Compose",
+  "summary": "Run the whole series on one machine: the OpenTelemetry Collector, Prometheus, Alertmanager, Loki, Tempo and Grafana in one compose.yaml on Podman, wired together and tested end to end.",
+  "category": "infrastructure/observability",
+  "also_in": [
+    "infrastructure/containers/podman"
+  ],
+  "tags": [
+    "observability",
+    "self-hosted",
+    "compose",
+    "containers",
+    "metrics",
+    "logging",
+    "tracing",
+    "deep-dive"
+  ],
+  "related": [
+    "grafana-explained",
+    "opentelemetry-sdks-otlp-collector",
+    "podman-compose-for-developers",
+    "quadlet"
+  ],
+  "sequence": 8,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-09"
+}

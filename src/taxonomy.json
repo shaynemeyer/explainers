@@ -231,7 +231,8 @@
         "alertmanager-explained",
         "loki-explained",
         "tempo-explained",
-        "grafana-explained"
+        "grafana-explained",
+        "self-hosted-observability-with-podman-compose"
       ]
     },
     "aws-frameworks": {
