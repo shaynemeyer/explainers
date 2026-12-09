@@ -1,0 +1,20 @@
+{
+  "title": "The AWS Well-Architected Framework: Cloud Foundations and the six pillars",
+  "summary": "AWS's catalog of architecture best practices as of its November 2026 update: Cloud Foundations for the landing zone, six workload pillars, 57 review questions and 261 best practices, how to trade pillars off, availability and disaster recovery math, and how to run a review.",
+  "category": "cloud/aws/frameworks",
+  "also_in": [],
+  "tags": [
+    "architecture",
+    "security",
+    "governance",
+    "deep-dive"
+  ],
+  "related": [
+    "aws-cloud-adoption-framework",
+    "aws-well-architected-machine-learning-lens"
+  ],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-09"
+}

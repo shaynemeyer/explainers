@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The AWS Well-Architected Framework: Cloud Foundations and the Six Pillars</title>
+<style>
+/* VOICE: plain and evidence-first; every claim cites the November 2026 edition of the framework
+   LAYOUT: hero, framework sections, pillars, availability math, review, learn more, references. Figures stay on a light panel in both themes. */
+:root{color-scheme:light dark;
+  --ink:light-dark(#232f3e,#e6ebf2);--ink2:light-dark(#3b4a5c,#c4cdd8);--muted:light-dark(#5a6573,#a3afbd);
+  --line:light-dark(#e3e6ea,#2e3a4a);--bg:light-dark(#f7f8fa,#0f1722);--card:light-dark(#ffffff,#172131);--zebra:light-dark(#fafbfc,#1b2637);
+  --purple:light-dark(#5b3fd0,#c0b2ff);--purple-l:light-dark(#ece8fd,#2a2350);
+  --pink:light-dark(#b8327c,#ff9ecf);--pink-l:light-dark(#fde7f2,#3d1a2d);
+  --orange:light-dark(#a35f00,#ffc46b);--orange-l:light-dark(#fff3df,#3a2a10);
+  --teal:light-dark(#0b7566,#6fd8c6);--teal-l:light-dark(#e0f5f1,#12322d);
+  --blue:light-dark(#2457b8,#9ec0ff);--blue-l:light-dark(#e5eefc,#172a4a);
+  --red:light-dark(#b52d45,#ff9aa9);--red-l:light-dark(#fde8eb,#3d1820);
+  --gray:#b8bec6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6;font-size:16px;overflow-x:clip}
+main a,body > footer a{color:var(--purple)}
+.ref{font-size:.8em;text-decoration:none;color:var(--muted);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+header.hero{background:linear-gradient(135deg,#232f3e 0%,#1f3a5f 60%,#2457b8 100%);color:#fff;padding:56px 24px 48px}
+.hero .wrap{max-width:var(--read-width,1100px);margin:0 auto}
+.hero .kicker{text-transform:uppercase;letter-spacing:.14em;font-size:13px;color:#ffc46b;font-weight:700}
+.hero h1{font-size:clamp(30px,4.4vw,44px);line-height:1.15;margin:10px 0 16px}
+.hero h1 span{color:#ffd36b}
+.hero p{font-size:18px;color:#e6eefc;margin:0}
+.hero .meta{margin-top:24px;font-size:14px;color:#d5e2f5}
+.hero .ref{color:#d5e2f5}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+main{max-width:var(--read-width,1100px);margin:0 auto;padding:24px}
+main > section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:36px 40px;margin:28px 0}
+main h2{font-size:30px;margin:10px 0 6px;line-height:1.2}
+main h2 + .lede{font-size:18px;color:var(--ink2);margin-top:0}
+main h3{font-size:21px;margin:32px 0 8px;padding-top:8px}
+main h4{font-size:16px;margin:16px 0 6px}
+.lede{font-size:17px;color:var(--ink2)}
+
+/* Figures are light "paper" in both themes, so diagram colors keep their contrast. */
+figure{color-scheme:light;color:#232f3e;margin:24px 0;padding:20px;background:#f7f8fa;border:1px solid var(--line);border-radius:12px}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:13.5px;color:#5a6573;margin-top:12px;text-align:center}
+figcaption .ref{color:#5a6573}
+
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,1fr)} .g3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:800px){.g2,.g3{grid-template-columns:1fr} main > section{padding:24px 20px}}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px 18px;background:var(--card)}
+.card h4{margin-top:0}
+.card p,.card ul{margin:6px 0 0;font-size:14.5px}
+.card ul{padding-left:18px}
+.callout{border-left:4px solid var(--orange);background:var(--orange-l);padding:14px 18px;border-radius:0 10px 10px 0;margin:20px 0;font-size:15px}
+.callout.purple{border-color:var(--purple);background:var(--purple-l)}
+.callout.teal{border-color:var(--teal);background:var(--teal-l)}
+.callout.blue{border-color:var(--blue);background:var(--blue-l)}
+.callout b:first-child{display:block;margin-bottom:2px}
+blockquote{margin:20px 0;padding:16px 22px;border-left:4px solid var(--blue);background:var(--blue-l);border-radius:0 10px 10px 0;font-style:italic;color:var(--ink2)}
+blockquote cite{display:block;font-style:normal;font-weight:700;margin-top:8px;font-size:14px;color:var(--ink)}
+main table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+main th,main td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+main th{background:#232f3e;color:#fff;font-weight:600}
+main tr:nth-child(even) td{background:var(--zebra)}
+.tagline{font-style:italic;color:var(--muted);margin:2px 0 10px}
+.refs{font-size:14.5px;padding-left:28px}
+.refs li{margin:6px 0;overflow-wrap:anywhere}
+body > footer{text-align:center;color:var(--muted);font-size:13px;padding:8px 24px 48px;max-width:var(--read-width,1100px);margin:0 auto}
+@media(max-width:600px){main table{font-size:12.5px}main th,main td{padding:6px 7px}main td{overflow-wrap:anywhere}}
+
+/* Reusable HTML diagram components (they wrap text, so nothing overflows) */
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:6px 0}
+.flow .st{flex:1 1 0;min-width:120px;background:var(--c,#5b3fd0);color:#fff;border-radius:10px;padding:14px;font-size:13.5px;line-height:1.35}
+.flow .st b{display:block;font-size:15px;margin-bottom:4px}
+.flow .st.lt{background:var(--cl,#ece8fd);color:#232f3e}
+.flow .ar{flex:0 0 26px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px;font-weight:700}
+@media(max-width:700px){.flow{flex-direction:column}.flow .ar{flex-basis:22px;transform:rotate(90deg)}}
+.bars{display:grid;grid-template-columns:minmax(140px,240px) 1fr;gap:8px 14px;align-items:center;font-size:14px}
+.bars .lbl{font-weight:600;text-align:right}
+.bars .trk{background:#e3e6ea;border-radius:6px;height:28px;position:relative;overflow:hidden}
+.bars .fill{height:100%;border-radius:6px;background:var(--c,#5b3fd0);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;color:#fff;font-weight:800;font-size:13px;min-width:max-content;padding-left:8px;white-space:nowrap}
+.bars .grp{grid-column:1/-1;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#5a6573;margin-top:8px}
+@media(max-width:700px){.bars{grid-template-columns:1fr}.bars .lbl{text-align:left}}
+.layers{display:flex;flex-direction:column;gap:6px}
+.layers .ly{border-radius:10px;padding:12px 16px;display:grid;grid-template-columns:220px 1fr;gap:14px;align-items:baseline;background:var(--c,#5b3fd0);color:#fff;font-size:14px}
+.layers .ly b{font-size:15px}
+@media(max-width:700px){.layers .ly{grid-template-columns:1fr;gap:4px}}
+.layers .ly.lt{background:var(--cl,#ece8fd);color:#232f3e}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.tiles div{border-radius:10px;padding:14px;background:var(--cl,#e5eefc);font-size:13.5px;line-height:1.35;color:#232f3e}
+.tiles div b{display:block;font-size:14.5px;margin-bottom:3px}
+.qlist{list-style:none;padding:0;margin:8px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:6px 16px}
+.qlist li{font-size:14px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.qlist li code{font-family:ui-monospace,Menlo,monospace;font-size:12px;font-weight:700;color:#fff;background:var(--c,#5b3fd0);padding:1px 6px;border-radius:5px;margin-right:6px}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:stretch}
+.vs > div{border-radius:10px;padding:14px 16px;font-size:14px;color:#232f3e}
+.vs .mid{display:flex;align-items:center;font-weight:800;color:#5a6573;padding:0}
+.vs > div > b:first-child{display:block;margin-bottom:4px}
+.vs ul{margin:6px 0 0;padding-left:18px}
+@media(max-width:700px){.vs{grid-template-columns:1fr}.vs .mid{justify-content:center}}
+.meter{display:flex;gap:3px;margin-top:8px}
+.meter i{flex:1;height:8px;border-radius:3px;background:#d5dae2}
+.meter i.on{background:var(--c,#2457b8)}
+
+/* One color per pillar (white text passes 4.5:1 on each), as on the Machine Learning Lens page. */
+:root{--FND:#232f3e;--OPS:#5b3fd0;--SEC:#b52d45;--REL:#2457b8;--PERF:#0b7566;--COST:#8a5a00;--SUS:#3f7a24}
+.diag{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px;margin:24px 0}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-size:15px}
+.btn{font:600 13px system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:34px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--muted);text-align:left;white-space:pre-wrap}
+.cap{font-size:13.5px;color:var(--muted);margin:8px 2px 0}
+.pillar{border-left:8px solid var(--c);padding-left:16px;margin-top:36px}
+.pillar h3{margin-top:0}
+.pillar .def{color:var(--ink2);margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips span{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;padding:4px 10px;font-size:13px;font-weight:600}
+.risk{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.risk div{border-radius:10px;padding:14px;font-size:13.5px;color:#232f3e}
+.risk div b{display:block;font-size:15px;margin-bottom:4px}
+@media(max-width:700px){.risk{grid-template-columns:1fr}}
+.pairs{display:grid;gap:18px}
+.pairs h4{margin:0 0 6px;font-size:14.5px}
+.pairs .bars{grid-template-columns:minmax(120px,180px) 1fr}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/cloud/">Cloud</a><i aria-hidden="true">›</i><a href="../topics/cloud/aws/">AWS</a><i aria-hidden="true">›</i><a href="../topics/cloud/aws/frameworks/">Frameworks</a><i aria-hidden="true">›</i><span aria-current="page">The AWS Well-Architected Framework: Cloud Foundations and the six pillars</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">The AWS Well-Architected Framework: Cloud Foundations and the six pillars</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#what-changed">What changed in November 2026</a></li><li><a href="#distributed-architecture">Architecture is distributed to teams</a></li><li><a href="#design-principles">Six general design principles</a></li><li><a href="#terms-and-risk">Terms, risk and effort</a></li><li><a href="#trade-offs">Trading pillars off</a></li><li><a href="#shared-responsibility">Shared responsibility</a></li><li><a href="#cloud-foundations">Cloud Foundations</a></li><li><a href="#pillars">The six pillars</a></li><li><a href="#availability-math">Availability and disaster recovery math</a></li><li><a href="#review">Running a review</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="kicker">AWS frameworks</div>
+    <h1>The AWS <span>Well-Architected Framework</span></h1>
+    <p>Well-Architected is AWS's set of architecture best practices, asked as questions about a workload. It helps you "understand the pros and cons of decisions you make while building systems on AWS" and measure an architecture against best practices to find what to improve.<a class="ref" href="#ref-1">[1]</a> Since its November 2026 update it has two parts: Cloud Foundations, for the organization-wide setup, and Cloud Workloads, the six pillars applied to each workload.<a class="ref" href="#ref-9">[9]</a><a class="ref" href="#ref-31">[31]</a></p>
+    <div class="meta">Source: <i>AWS Well-Architected Framework</i>, last updated November 16, 2026. That update merged the six separate pillar whitepapers into one document and added Cloud Foundations.<a class="ref" href="#ref-31">[31]</a> The PDF edition is 1,136 pages.<a class="ref" href="#ref-32">[32]</a></div>
+  </div>
+</header>
+
+<main>
+<section id="short-answer">
+  <h2>The short answer</h2>
+  <p class="lede">Cloud Foundations covers the account- and organization-level decisions you make once. The six pillars cover how you design, build and operate each workload after that.<a class="ref" href="#ref-9">[9]</a></p>
+  <figure>
+    <div class="layers">
+      <div class="ly" style="--c:var(--OPS)"><b>Operational excellence</b>Run and evolve workloads, gain insight into them, and keep improving the processes that support them</div>
+      <div class="ly" style="--c:var(--SEC)"><b>Security</b>Protect data, systems and assets; control who can access what; detect and respond to security events</div>
+      <div class="ly" style="--c:var(--REL)"><b>Reliability</b>Perform the intended function correctly and consistently, and recover from failures with minimal impact</div>
+      <div class="ly" style="--c:var(--PERF)"><b>Performance efficiency</b>Use computing resources efficiently, and stay efficient as demand and technology change</div>
+      <div class="ly" style="--c:var(--COST)"><b>Cost optimization</b>Deliver business value at the lowest price point, and remove cost that no longer earns its place</div>
+      <div class="ly" style="--c:var(--SUS)"><b>Sustainability</b>Reduce the energy and resources a workload consumes, and the impact of running it</div>
+      <div class="ly" style="--c:var(--FND)"><b>Cloud Foundations</b>Organization-wide controls, standards and shared services: the blueprint for a landing zone, in place before production workloads</div>
+    </div>
+    <figcaption>Figure 1. Six workload pillars on top of Cloud Foundations. Pillar descriptions paraphrase the Cloud Workloads table. Sources: <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-9">[9]</a>.</figcaption>
+  </figure>
+  <p>Each pillar is organized into <b>capabilities</b>, groups of related best practices with a shared objective. AWS calls capabilities "the level at which you assess a workload."<a class="ref" href="#ref-9">[9]</a> Each capability has one question, such as <i>REL09: How do you back up data?</i>, and the question's choices are its best practices.<a class="ref" href="#ref-33">[33]</a><a class="ref" href="#ref-34">[34]</a></p>
+  <figure>
+    <div class="bars">
+      <div class="grp">Best practices (and questions) per area</div>
+      <div class="lbl">Cloud Foundations · 7</div><div class="trk"><div class="fill" style="width:71.4%;--c:var(--FND)">45</div></div>
+      <div class="lbl">Operational excellence · 7</div><div class="trk"><div class="fill" style="width:44.4%;--c:var(--OPS)">28</div></div>
+      <div class="lbl">Security · 11</div><div class="trk"><div class="fill" style="width:82.5%;--c:var(--SEC)">52</div></div>
+      <div class="lbl">Reliability · 13</div><div class="trk"><div class="fill" style="width:100%;--c:var(--REL)">63</div></div>
+      <div class="lbl">Performance efficiency · 5</div><div class="trk"><div class="fill" style="width:41.3%;--c:var(--PERF)">26</div></div>
+      <div class="lbl">Cost optimization · 10</div><div class="trk"><div class="fill" style="width:52.4%;--c:var(--COST)">33</div></div>
+      <div class="lbl">Sustainability · 4</div><div class="trk"><div class="fill" style="width:22.2%;--c:var(--SUS)">14</div></div>
+    </div>
+    <figcaption>Figure 2. 57 questions and 261 best practices in all: 7 and 45 in Cloud Foundations, 50 and 216 across the six pillars. Reliability is the largest pillar. Counted by us from the published review files and the documentation's table of contents, which agree. Source: <a class="ref" href="#ref-34">[34]</a>.</figcaption>
+  </figure>
+  <div class="grid g3">
+    <div class="card"><h4>A conversation, not an audit</h4><p>Reviewing an architecture is "a constructive conversation about architectural decisions, and is not an audit mechanism."<a class="ref" href="#ref-1">[1]</a></p></div>
+    <div class="card"><h4>Built from reviews</h4><p>AWS says the practices come from helping design and review thousands of customers' architectures.<a class="ref" href="#ref-1">[1]</a></p></div>
+    <div class="card"><h4>Manual or automatic</h4><p>You can review a workload by hand in the AWS Well-Architected Tool, or automatically with the AWS Well-Architected Agent.<a class="ref" href="#ref-1">[1]</a></p></div>
+  </div>
+</section>
+
+<section id="what-changed">
+  <h2>What changed in November 2026</h2>
+  <p class="lede">The update of November 16, 2026 reorganized the framework rather than just adding practices.<a class="ref" href="#ref-31">[31]</a></p>
+  <div class="diag">
+    <div class="bar"><b>From six whitepapers to one framework</b><button type="button" class="btn" data-copy="m-update">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-update">flowchart LR
+  OLD["Before: six pillar whitepapers
+operational excellence, security,
+reliability, performance efficiency,
+cost optimization, sustainability"]
+  FP["Foundational practices
+spread across the pillars"]
+  subgraph NEW["After: one document"]
+    CF["Cloud Foundations
+(new: FND01 to FND07)"]
+    CW["Cloud Workloads
+(the six pillars)"]
+    CN["Concepts
+(new section)"]
+  end
+  OLD -- "consolidated" --> CW
+  FP -- "gathered" --> CF</pre>
+    </div>
+    <p class="cap">Figure 3. Sources: <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-31">[31]</a>. Before Cloud Foundations, foundational practices "were spread across multiple areas" of the framework <a class="ref" href="#ref-6">[6]</a>.</p>
+  </div>
+  <table>
+    <tr><th style="width:28%">Change</th><th>What the release notes say</th></tr>
+    <tr><td><b>Content consolidation</b></td><td>The six pillar whitepapers became one document, so all pillar guidance is in one place.<a class="ref" href="#ref-31">[31]</a></td></tr>
+    <tr><td><b>Best practice overhaul</b></td><td>Nearly all best practices moved to a new standard format and template; all were refreshed or tweaked.<a class="ref" href="#ref-31">[31]</a></td></tr>
+    <tr><td><b>Cloud Foundations</b></td><td>New guidance on the foundational capabilities you need before applying pillar-specific practices.<a class="ref" href="#ref-31">[31]</a></td></tr>
+    <tr><td><b>Cloud Workloads</b></td><td>All workload-specific content now sits under one heading.<a class="ref" href="#ref-31">[31]</a></td></tr>
+    <tr><td><b>Concepts</b></td><td>A new section of key terms and mental models used throughout.<a class="ref" href="#ref-31">[31]</a></td></tr>
+  </table>
+  <p>The release notes list earlier versions back to 2022-03-31 (v9); the one before this update was 2024-11-06 (v13).<a class="ref" href="#ref-31">[31]</a></p>
+</section>
+
+<section id="distributed-architecture">
+  <h2>Architecture is distributed to teams</h2>
+  <p class="lede">The framework argues that a central architecture team checking every product team "does not scale" in the cloud, because of the pace of change, the breadth of services and the need for teams to move independently.<a class="ref" href="#ref-1">[1]</a></p>
+  <figure>
+    <div class="vs">
+      <div style="background:#e3e6ea"><b>Centralized (traditional)</b>A central architecture team acts as an overlay to product or feature teams and verifies that they follow best practices and standards.</div>
+      <div class="mid">→</div>
+      <div style="background:#e5eefc"><b>Distributed (cloud)</b>Architectural capability moves to the teams that build and operate workloads. It needs two things:
+        <ul><li><b>Practices</b>: shared standards, design patterns, reference architectures, access to experts</li>
+        <li><b>Mechanisms</b>: automated compliance checks, architecture fitness functions, infrastructure-as-code policies that enforce guardrails</li></ul></div>
+    </div>
+    <figcaption>Figure 4. Practices help teams decide well; mechanisms verify standards "without requiring manual oversight." Source: <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+  </figure>
+  <div class="grid g2">
+    <div class="card"><h4>Governance at scale</h4><ul><li>Define and enforce patterns with infrastructure as code</li><li>Guardrails (service control policies, permission boundaries, configuration rules) that prevent non-compliant deployments rather than detect them after the fact</li><li>Record decisions in a light format such as architecture decision records</li><li>Run Well-Architected reviews at key milestones<a class="ref" href="#ref-1">[1]</a></li></ul></div>
+    <div class="card"><h4>Evolutionary architecture</h4><ul><li>Make decisions reversible where possible</li><li>Use data to validate or challenge assumptions</li><li>Test changes with canary deployments, feature flags and A/B tests</li><li>Treat the architecture as a living artifact, and mark milestones<a class="ref" href="#ref-1">[1]</a></li></ul></div>
+  </div>
+  <p>For technology leaders, the payoff is a common language for architecture decisions, visibility into risk across the technology portfolio, themes that shared mechanisms or training can fix, and a way to track improvement between review cycles.<a class="ref" href="#ref-1">[1]</a></p>
+</section>
+
+<section id="design-principles">
+  <h2>Six general design principles</h2>
+  <p class="lede">These apply across all pillars. Each pillar then adds its own.<a class="ref" href="#ref-2">[2]</a></p>
+  <figure>
+    <div class="tiles">
+      <div><b>Stop guessing your capacity needs</b>Use as much or as little as you need, and scale in and out automatically</div>
+      <div><b>Test systems at production scale</b>Create a production-scale test environment on demand, then decommission it</div>
+      <div><b>Automate with architectural experimentation in mind</b>Track changes to automation, audit the impact, revert when needed</div>
+      <div><b>Consider evolutionary architectures</b>Automation and on-demand testing lower the risk of design changes</div>
+      <div><b>Drive architectures using data</b>Collect data on how choices affect behavior; make fact-based decisions</div>
+      <div><b>Improve through game days</b>Regularly simulate production events to find gaps and build experience</div>
+    </div>
+    <figcaption>Figure 5. The framework's general design principles, paraphrased. Source: <a class="ref" href="#ref-2">[2]</a>.</figcaption>
+  </figure>
+</section>
+
+<section id="terms-and-risk">
+  <h2>Terms, risk and effort</h2>
+  <p class="lede">The framework uses a small vocabulary consistently. Knowing it makes the questions and the review output easier to read.<a class="ref" href="#ref-3">[3]</a></p>
+  <figure>
+    <svg viewBox="0 0 960 300" role="img" aria-label="A technology portfolio contains workloads; each workload contains components, and the architecture is how those components interact">
+      <rect x="10" y="10" width="940" height="280" rx="16" fill="#e3e6ea"/>
+      <text x="30" y="38" font-size="15" font-weight="800">Technology portfolio: the workloads the business needs to operate</text>
+      <rect x="30" y="56" width="440" height="200" rx="12" fill="#ffffff" stroke="#2457b8" stroke-width="2"/>
+      <text x="50" y="82" font-size="14" font-weight="700" fill="#2457b8">Workload: online store (example)</text>
+      <rect x="490" y="56" width="440" height="200" rx="12" fill="#ffffff" stroke="#2457b8" stroke-width="2"/>
+      <text x="510" y="82" font-size="14" font-weight="700" fill="#2457b8">Workload: payroll (example)</text>
+      <g font-size="13" text-anchor="middle">
+        <rect x="50" y="100" width="120" height="50" rx="8" fill="#e5eefc"/><text x="110" y="130">Web front end</text>
+        <rect x="190" y="100" width="120" height="50" rx="8" fill="#e5eefc"/><text x="250" y="130">Order API</text>
+        <rect x="330" y="100" width="120" height="50" rx="8" fill="#e5eefc"/><text x="390" y="130">Database</text>
+        <rect x="510" y="100" width="120" height="50" rx="8" fill="#e5eefc"/><text x="570" y="130">Scheduler</text>
+        <rect x="650" y="100" width="120" height="50" rx="8" fill="#e5eefc"/><text x="710" y="130">Pay calculator</text>
+        <rect x="790" y="100" width="120" height="50" rx="8" fill="#e5eefc"/><text x="850" y="130">Ledger</text>
+      </g>
+      <g stroke="#3b4a5c" stroke-width="2"><path d="M170 125 L190 125"/><path d="M310 125 L330 125"/><path d="M630 125 L650 125"/><path d="M770 125 L790 125"/></g>
+      <g font-size="12.5" fill="#3b4a5c">
+        <text x="50" y="180">Architecture: how the components communicate and interact</text>
+        <text x="50" y="200">Component: code, configuration and AWS resources that</text>
+        <text x="50" y="218">deliver against a requirement; often the unit of ownership</text>
+        <text x="510" y="180">Workload: components that together deliver business value;</text>
+        <text x="510" y="198">the level business and technology leaders talk about</text>
+      </g>
+      <text x="480" y="278" text-anchor="middle" font-size="12" fill="#3b4a5c">The two workloads and their components are our own examples.</text>
+    </svg>
+    <figcaption>Figure 6. Component, workload, architecture and technology portfolio, as defined by the framework. Source: <a class="ref" href="#ref-3">[3]</a>.</figcaption>
+  </figure>
+
+  <h3>Level of risk</h3>
+  <p>Risks come from not following best practices. Missing practices show up as high risk issues (HRIs) and medium risk issues (MRIs).<a class="ref" href="#ref-3">[3]</a></p>
+  <figure>
+    <div class="risk">
+      <div style="background:#fde8eb;border-top:5px solid #b52d45"><b>High risk</b>A foundational, must-do practice within a pillar. Example HRI: not securing your AWS account.</div>
+      <div style="background:#fff3df;border-top:5px solid #a35f00"><b>Medium risk</b>An enabling practice that can substantially improve a workload. Example MRI: not auditing and rotating credentials periodically.</div>
+      <div style="background:#e0f5f1;border-top:5px solid #0b7566"><b>Low risk</b>Optional practices, or progress toward high and medium ones. There is no "low risk issue": these count as non-mandatory progression.</div>
+    </div>
+    <figcaption>Figure 7. The three risk levels and the framework's examples. Source: <a class="ref" href="#ref-3">[3]</a>.</figcaption>
+  </figure>
+  <h3>Level of effort</h3>
+  <figure>
+    <div class="bars">
+      <div class="lbl">Low</div><div class="trk"><div class="fill" style="width:22%;--c:#0b7566">hours to days</div></div>
+      <div class="lbl">Medium</div><div class="trk"><div class="fill" style="width:50%;--c:#a35f00">days to weeks</div></div>
+      <div class="lbl">High</div><div class="trk"><div class="fill" style="width:100%;--c:#b52d45">weeks to months</div></div>
+    </div>
+    <figcaption>Figure 8. How long a best practice might take to put in place. Bar lengths are illustrative. Each organization adjusts for team size, expertise and workload complexity. Source: <a class="ref" href="#ref-3">[3]</a>.</figcaption>
+  </figure>
+</section>
+
+<section id="trade-offs">
+  <h2>Trading pillars off</h2>
+  <p class="lede">"When architecting workloads, you make trade-offs between pillars based on your business context." The framework gives three examples and one rule.<a class="ref" href="#ref-3">[3]</a></p>
+  <figure>
+    <svg viewBox="0 0 960 250" role="img" aria-label="Development environments favor cost and sustainability; mission-critical systems favor reliability; e-commerce weighs performance; security and operational excellence are generally not traded off">
+      <g font-size="13.5" text-anchor="middle">
+        <rect x="20" y="20" width="290" height="140" rx="12" fill="#ffffff" stroke="#8a5a00" stroke-width="2"/>
+        <text x="165" y="48" font-weight="800" font-size="15">Development environment</text>
+        <rect x="45" y="66" width="115" height="30" rx="6" fill="#8a5a00"/><text x="102" y="86" fill="#fff" font-weight="700">Cost ↑</text>
+        <rect x="170" y="66" width="115" height="30" rx="6" fill="#3f7a24"/><text x="227" y="86" fill="#fff" font-weight="700">Sustainability ↑</text>
+        <rect x="107" y="108" width="115" height="30" rx="6" fill="#e5eefc"/><text x="165" y="128" fill="#2457b8" font-weight="700">Reliability ↓</text>
+        <rect x="335" y="20" width="290" height="140" rx="12" fill="#ffffff" stroke="#2457b8" stroke-width="2"/>
+        <text x="480" y="48" font-weight="800" font-size="15">Mission-critical system</text>
+        <rect x="422" y="66" width="115" height="30" rx="6" fill="#2457b8"/><text x="480" y="86" fill="#fff" font-weight="700">Reliability ↑</text>
+        <text x="480" y="122" fill="#3b4a5c">accept higher cost and</text><text x="480" y="140" fill="#3b4a5c">sustainability impact</text>
+        <rect x="650" y="20" width="290" height="140" rx="12" fill="#ffffff" stroke="#0b7566" stroke-width="2"/>
+        <text x="795" y="48" font-weight="800" font-size="15">E-commerce</text>
+        <rect x="737" y="66" width="115" height="30" rx="6" fill="#0b7566"/><text x="795" y="86" fill="#fff" font-weight="700">Performance</text>
+        <text x="795" y="122" fill="#3b4a5c">can affect revenue and</text><text x="795" y="140" fill="#3b4a5c">customers' propensity to buy</text>
+      </g>
+      <rect x="20" y="180" width="920" height="54" rx="12" fill="#232f3e"/>
+      <text x="480" y="212" text-anchor="middle" fill="#fff" font-size="14.5" font-weight="700">Floor: security and operational excellence are generally not traded off against the other pillars</text>
+    </svg>
+    <figcaption>Figure 9. Context decides which pillar you favor. Source: <a class="ref" href="#ref-3">[3]</a>.</figcaption>
+  </figure>
+  <p>Every pillar now has an "Understanding trade-offs" page built the same way: start from the business outcome and work backward, then document the decision with a quantitative estimate, success metrics and a review date, and revisit it as the workload and AWS services change.<a class="ref" href="#ref-12">[12]</a><a class="ref" href="#ref-23">[23]</a><a class="ref" href="#ref-26">[26]</a></p>
+  <div class="diag">
+    <div class="bar"><b>The trade-off method each pillar uses</b><button type="button" class="btn" data-copy="m-trade">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-trade">flowchart LR
+  BO["Business outcome
+work backward from it"] --> OPT["Options considered"]
+  OPT --> DEC["Decision with a
+quantitative estimate"]
+  DEC --> MET["Success metrics
+and a review date"]
+  MET --> MON["Track metrics
+and alert on drift"]
+  MON -- "workload or
+AWS services change" --> BO</pre>
+    </div>
+    <p class="cap">Figure 10. Sources: <a class="ref" href="#ref-12">[12]</a>, <a class="ref" href="#ref-23">[23]</a>, <a class="ref" href="#ref-26">[26]</a>. The operational excellence, performance and cost pages each list "Quantifying and documenting trade-offs" and "Monitoring and reviewing trade-offs" steps.</p>
+  </div>
+  <h3>The documented examples, with their numbers</h3>
+  <table>
+    <tr><th style="width:22%">Pillar</th><th>Worked example from the framework</th></tr>
+    <tr><td><b>Operational excellence</b></td><td>Automated the three most frequent alerts into self-healing runbooks and kept manual approval for any action restarting more than one host. About two engineer-weeks to build; success metric is 60 percent fewer manual pages for those alerts; reviewed quarterly.<a class="ref" href="#ref-12">[12]</a></td></tr>
+    <tr><td><b>Security</b></td><td>Logs routed through Transit Gateway and Network Firewall for inspection raised costs by 80 percent. Re-routing them over a VPC peer between trusted accounts cut the transit cost and kept logging fidelity.<a class="ref" href="#ref-15">[15]</a></td></tr>
+    <tr><td><b>Reliability</b></td><td>A 99.9 percent workload skipped multi-Region active-active, which the team was not staffed to run, and chose multi-AZ plus a warm standby in a second Region. "Poorly operated complexity reduces reliability."<a class="ref" href="#ref-18">[18]</a></td></tr>
+    <tr><td><b>Performance efficiency</b></td><td>A managed in-memory cache in front of a catalog database costs $1,800 more per month and cuts p99 read latency from 120 ms to 15 ms. Success metrics: p99 under 20 ms and a hit rate above 90 percent.<a class="ref" href="#ref-23">[23]</a></td></tr>
+    <tr><td><b>Cost optimization</b></td><td>Moving a game's matchmaking from t3.medium to c5.large cost $500 more per month, cut matchmaking time 40 percent, and brought in $5,000 more revenue per month.<a class="ref" href="#ref-26">[26]</a></td></tr>
+  </table>
+  <h3>When spending more is the cheaper choice</h3>
+  <figure>
+    <div class="pairs">
+      <div><h4>Redundancy for a workload that earns $10,000 an hour</h4>
+        <div class="bars">
+          <div class="lbl">Redundancy</div><div class="trk"><div class="fill" style="width:2.5%;--c:#8a5a00">$1,000 / month</div></div>
+          <div class="lbl">One 4-hour outage</div><div class="trk"><div class="fill" style="width:100%;--c:#b52d45">$40,000 revenue</div></div>
+        </div></div>
+      <div><h4>Matchmaking: t3.medium to c5.large</h4>
+        <div class="bars">
+          <div class="lbl">Extra cost</div><div class="trk"><div class="fill" style="width:10%;--c:#8a5a00">$500 / month</div></div>
+          <div class="lbl">Extra revenue</div><div class="trk"><div class="fill" style="width:100%;--c:#3f7a24">$5,000 / month</div></div>
+        </div></div>
+      <div><h4>Amazon S3 encryption: SSE-S3 to SSE-KMS</h4>
+        <div class="bars">
+          <div class="lbl">Extra cost</div><div class="trk"><div class="fill" style="width:2.4%;--c:#8a5a00">$12,000 / year</div></div>
+          <div class="lbl">Contracts won</div><div class="trk"><div class="fill" style="width:100%;--c:#3f7a24">$500,000 / year</div></div>
+        </div></div>
+    </div>
+    <figcaption>Figure 11. The cost pillar's quantified examples, each pair scaled on its own. Two figures are our arithmetic: $40,000 is four hours at $10,000 an hour, and $12,000 a year is the $5,000 to $6,000 monthly increase, annualized. Source: <a class="ref" href="#ref-26">[26]</a>.</figcaption>
+  </figure>
+</section>
+
+<section id="shared-responsibility">
+  <h2>Shared responsibility</h2>
+  <p class="lede">AWS is responsible for the cloud; you are responsible for what you run in it. Where the line falls depends on the services you choose.<a class="ref" href="#ref-4">[4]</a></p>
+  <figure>
+    <svg viewBox="0 0 960 330" role="img" aria-label="Responsibility grid for infrastructure, platform and abstracted services. The customer always owns data and permissions; AWS always owns the host, hardware and facilities; the guest OS and engine move to AWS as services become more abstracted">
+      <g font-size="14" font-weight="800" text-anchor="middle">
+        <text x="510" y="30">Infrastructure</text><text x="680" y="30">Platform</text><text x="850" y="30">Abstracted</text>
+      </g>
+      <g font-size="12.5" text-anchor="middle" fill="#3b4a5c"><text x="510" y="48">e.g. Amazon EC2</text><text x="680" y="48">e.g. Amazon RDS</text><text x="850" y="48">e.g. Amazon S3, DynamoDB</text></g>
+      <g font-size="13">
+        <text x="20" y="88">Data, classification, encryption options,</text><text x="20" y="104">IAM permissions</text>
+        <text x="20" y="152">Application, or database engine</text><text x="20" y="168">configuration and the databases</text>
+        <text x="20" y="218">Guest OS, patches, security group</text>
+        <text x="20" y="272">Host OS, virtualization, hardware,</text><text x="20" y="288">networking, facilities</text>
+      </g>
+      <g font-size="13" font-weight="700" text-anchor="middle">
+        <rect x="430" y="66" width="160" height="50" rx="8" fill="#b52d45"/><text x="510" y="96" fill="#fff">You</text>
+        <rect x="600" y="66" width="160" height="50" rx="8" fill="#b52d45"/><text x="680" y="96" fill="#fff">You</text>
+        <rect x="770" y="66" width="160" height="50" rx="8" fill="#b52d45"/><text x="850" y="96" fill="#fff">You</text>
+        <rect x="430" y="132" width="160" height="50" rx="8" fill="#b52d45"/><text x="510" y="162" fill="#fff">You</text>
+        <rect x="600" y="132" width="160" height="50" rx="8" fill="#b52d45"/><text x="680" y="162" fill="#fff">You</text>
+        <rect x="770" y="132" width="160" height="50" rx="8" fill="#232f3e"/><text x="850" y="162" fill="#fff">AWS</text>
+        <rect x="430" y="198" width="160" height="50" rx="8" fill="#b52d45"/><text x="510" y="228" fill="#fff">You</text>
+        <rect x="600" y="198" width="160" height="50" rx="8" fill="#232f3e"/><text x="680" y="228" fill="#fff">AWS</text>
+        <rect x="770" y="198" width="160" height="50" rx="8" fill="#232f3e"/><text x="850" y="228" fill="#fff">AWS</text>
+        <rect x="430" y="264" width="160" height="50" rx="8" fill="#232f3e"/><text x="510" y="294" fill="#fff">AWS</text>
+        <rect x="600" y="264" width="160" height="50" rx="8" fill="#232f3e"/><text x="680" y="294" fill="#fff">AWS</text>
+        <rect x="770" y="264" width="160" height="50" rx="8" fill="#232f3e"/><text x="850" y="294" fill="#fff">AWS</text>
+      </g>
+    </svg>
+    <figcaption>Figure 12. The three service categories the security pillar names, simplified into one grid. For platform services, AWS manages the engine and you configure it; for abstracted services, AWS runs the platform and you use endpoints. Sources: <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-5">[5]</a>.</figcaption>
+  </figure>
+  <p>AWS's side includes Regions that are fully isolated and made of multiple Availability Zones, linked by redundant, dedicated metro fiber, with all traffic between zones encrypted.<a class="ref" href="#ref-4">[4]</a></p>
+  <h3>Controls are shared too</h3>
+  <div class="grid g3">
+    <div class="card"><h4>Inherited</h4><p>Fully inherited from AWS, such as physical and environmental controls. AWS's evidence is in AWS Artifact.<a class="ref" href="#ref-5">[5]</a></p></div>
+    <div class="card"><h4>Shared</h4><p>Both sides, in separate contexts: patch management, configuration management, awareness and training.<a class="ref" href="#ref-5">[5]</a></p></div>
+    <div class="card"><h4>Customer-specific</h4><p>Yours alone, such as zoning data into specific security environments, or the network segmentation PCI-DSS requires.<a class="ref" href="#ref-5">[5]</a></p></div>
+  </div>
+  <div class="callout blue"><b>Three pillars restate the model</b>Security "of" and "in" the cloud, resilience of and in the cloud, and sustainability of and in the cloud.<a class="ref" href="#ref-4">[4]</a><a class="ref" href="#ref-29">[29]</a><a class="ref" href="#ref-36">[36]</a></div>
+</section>
+
+<section id="cloud-foundations">
+  <h2>Cloud Foundations</h2>
+  <p class="lede">Cloud Foundations defines the central capabilities that govern your whole cloud environment, enforce standards across workloads and provide shared services for workload teams. AWS calls it "the blueprint for creating a sound landing zone."<a class="ref" href="#ref-6">[6]</a></p>
+  <p>These capabilities are usually run by a dedicated team separate from workload teams: a foundation, cloud engineering or DevOps team. Cloud Foundations sets out the security, operational and financial controls to have in place before running production workloads on AWS.<a class="ref" href="#ref-6">[6]</a></p>
+  <figure>
+    <div class="tiles" style="--cl:#e3e6ea">
+      <div><b>FND01 Multi-account environment</b>Accounts and OUs as isolation boundaries; policy applied consistently</div>
+      <div><b>FND02 Identity and access management</b>Central identities, protected privileged accounts, least privilege</div>
+      <div><b>FND03 Central observability</b>Org-wide standards for logs, metrics and traces, aggregated centrally</div>
+      <div><b>FND04 Resource and inventory</b>Tagging, inventory and dependencies, shared patterns, automated patching</div>
+      <div><b>FND05 Security and compliance</b>Emergency access, audit logs, threat detection, vulnerability management, forensics</div>
+      <div><b>FND06 Cloud financial management</b>Cost visibility, attribution, budgets, licensing, commitments</div>
+      <div><b>FND07 Networking and connectivity</b>Topology, protection controls and DNS across accounts, Regions and on premises</div>
+    </div>
+    <figcaption>Figure 13. The seven capabilities, paraphrased, with the question each maps to. Sources: <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-34">[34]</a>.</figcaption>
+  </figure>
+  <h3>Seven design principles</h3>
+  <div class="chips" style="--c:var(--FND)">
+    <span>Consistent patterns across the organization</span><span>Security by design: built in, not bolted on</span><span>Automation; manual is the exception</span><span>Centralized control, distributed execution</span><span>Operational excellence through observability</span><span>Cost-conscious architecture</span><span>Future-proof, flexible foundations</span>
+  </div>
+  <p class="tagline">Paraphrased from the Cloud Foundations design principles.<a class="ref" href="#ref-7">[7]</a></p>
+  <h3>The FND questions</h3>
+  <ul class="qlist" style="--c:var(--FND)">
+    <li><code>FND01</code>How do you structure and govern multiple accounts across teams and environments?</li>
+    <li><code>FND02</code>How do you manage identities, enforce least privilege, and protect access to accounts and resources?</li>
+    <li><code>FND03</code>How do you establish consistent, centralized observability into your cloud resources across all accounts and Regions?</li>
+    <li><code>FND04</code>How do you maintain visibility, control, and governance over resources, configurations, and assets across accounts and Regions?</li>
+    <li><code>FND05</code>How do you detect, respond to, and remediate security threats and compliance violations?</li>
+    <li><code>FND06</code>How do you track, control, and optimize cloud spend across teams and workloads?</li>
+    <li><code>FND07</code>How do you design, secure, and centrally manage network connectivity across the enterprise?</li>
+  </ul>
+  <p class="tagline">Question text from the Cloud Foundations review file.<a class="ref" href="#ref-33">[33]</a></p>
+  <div class="callout"><b>Example: FND01's four best practices</b>Establish the management account and organizational structure; establish ownership for billing, security and operations; establish boundaries and scopes for your environments; and have a strategy for experimental and temporary environments. Its intent: use the management account only for governance, and give new accounts their baselines by automation.<a class="ref" href="#ref-8">[8]</a></div>
+</section>
+
+<section id="pillars">
+  <h2>The six pillars</h2>
+  <p class="lede">Each pillar below has its one-line definition, its design principles and its review questions. The questions are the capabilities you assess.<a class="ref" href="#ref-9">[9]</a><a class="ref" href="#ref-33">[33]</a></p>
+
+  <div class="pillar" style="--c:var(--OPS)">
+    <h3>Operational excellence <small>· OPS01 to OPS07</small></h3>
+    <p class="def">The goal is "to get new features and bug fixes into customers' hands quickly and reliably." The pillar spans four ongoing activities: organize, prepare, operate and evolve, all underpinned by operations as code.<a class="ref" href="#ref-10">[10]</a></p>
+    <div class="flow">
+      <div class="st" style="--c:#232f3e"><b>Organize</b>Teams around business outcomes; set by leadership, not one capability</div><div class="ar">→</div>
+      <div class="st" style="--c:var(--OPS)"><b>Prepare</b>OPS03 change flow with quality gates · OPS04 deployment risks · OPS05 supportability</div><div class="ar">→</div>
+      <div class="st" style="--c:var(--OPS)"><b>Operate</b>OPS01 observe · OPS02 insights · OPS06 event response</div><div class="ar">→</div>
+      <div class="st" style="--c:var(--OPS)"><b>Evolve</b>OPS07 learn and evolve from events</div>
+    </div>
+    <p class="tagline">Figure 14. The four activities and the seven capabilities that carry them out.<a class="ref" href="#ref-10">[10]</a></p>
+    <div class="chips"><span>Observability for actionable insights</span><span>Safely automate where possible</span><span>Frequent, small, reversible changes</span><span>Refine operations frequently</span><span>Anticipate failure</span><span>Learn from all operational events and metrics</span><span>Use managed services</span></div>
+    <p class="tagline">Design principles.<a class="ref" href="#ref-11">[11]</a></p>
+    <ul class="qlist">
+      <li><code>OPS01</code>How do you observe your workload from multiple perspectives?</li>
+      <li><code>OPS02</code>How do you derive essential insights from your telemetry?</li>
+      <li><code>OPS03</code>How do you adopt change flow processes with quality gates?</li>
+      <li><code>OPS04</code>How do you mitigate deployment risks?</li>
+      <li><code>OPS05</code>How do you establish workload supportability for production?</li>
+      <li><code>OPS06</code>How do you create an effective event response?</li>
+      <li><code>OPS07</code>How do you learn and evolve from events?</li>
+    </ul>
+  </div>
+
+  <div class="pillar" style="--c:var(--SEC)">
+    <h3>Security <small>· SEC01 to SEC11</small></h3>
+    <p class="def">Protect data, systems and assets; control who can access which resources under what conditions; and detect and respond to security events.<a class="ref" href="#ref-9">[9]</a></p>
+    <div class="chips"><span>Strong identity foundation</span><span>Maintain traceability</span><span>Security at all layers</span><span>Automate security best practices</span><span>Protect data in transit and at rest</span><span>Keep people away from data</span><span>Prepare for security events</span></div>
+    <p class="tagline">Design principles.<a class="ref" href="#ref-14">[14]</a></p>
+    <ul class="qlist">
+      <li><code>SEC01</code>How do you securely operate your workload?</li>
+      <li><code>SEC02</code>How do you manage identities for people and machines?</li>
+      <li><code>SEC03</code>How do you manage permissions for people and machines?</li>
+      <li><code>SEC04</code>How do you detect and investigate security events?</li>
+      <li><code>SEC05</code>How do you protect your network resources?</li>
+      <li><code>SEC06</code>How do you protect your compute resources?</li>
+      <li><code>SEC07</code>How do you classify your data?</li>
+      <li><code>SEC08</code>How do you protect your data at rest?</li>
+      <li><code>SEC09</code>How do you protect your data in transit?</li>
+      <li><code>SEC10</code>How do you anticipate, respond to, and recover from security incidents?</li>
+      <li><code>SEC11</code>How do you incorporate and validate application security throughout the design, development, and deployment lifecycle?</li>
+    </ul>
+    <p>Security differs from the other pillars: many of its requirements are set by regulation or contract and are not negotiable. The goal is "to meet the security requirement at the lowest cost to the other pillars," and the suggested method is threat modeling.<a class="ref" href="#ref-15">[15]</a></p>
+  </div>
+
+  <div class="pillar" style="--c:var(--REL)">
+    <h3>Reliability <small>· REL01 to REL13</small></h3>
+    <p class="def">Make a workload perform its intended function correctly and consistently, and recover from failures with minimal impact.<a class="ref" href="#ref-9">[9]</a></p>
+    <div class="chips"><span>Automatically recover from failure</span><span>Test recovery procedures</span><span>Scale horizontally</span><span>Stop guessing capacity</span><span>Manage change through automation</span></div>
+    <p class="tagline">Design principles.<a class="ref" href="#ref-17">[17]</a></p>
+    <ul class="qlist">
+      <li><code>REL01</code>How do you manage service quotas and constraints?</li>
+      <li><code>REL02</code>How do you plan your network topology?</li>
+      <li><code>REL03</code>How do you design your workload service architecture?</li>
+      <li><code>REL04</code>How do you design interactions in a distributed system to prevent failures?</li>
+      <li><code>REL05</code>How do you design interactions in a distributed system to mitigate or withstand failures?</li>
+      <li><code>REL06</code>How do you monitor workload resources?</li>
+      <li><code>REL07</code>How do you design your workload to adapt to changes in demand?</li>
+      <li><code>REL08</code>How do you implement change?</li>
+      <li><code>REL09</code>How do you back up data?</li>
+      <li><code>REL10</code>How do you use fault isolation to protect your workload?</li>
+      <li><code>REL11</code>How do you design your workload to withstand component failures?</li>
+      <li><code>REL12</code>How do you test reliability?</li>
+      <li><code>REL13</code>How do you plan for disaster recovery (DR)?</li>
+    </ul>
+    <blockquote>Failures are a given, and everything eventually fails over time: from routers to hard disks, from operating systems to memory units corrupting TCP packets, from transient errors to permanent failures.<cite>Werner Vogels, CTO, Amazon.com, quoted in the reliability pillar<a class="ref" href="#ref-16">[16]</a></cite></blockquote>
+    <div class="callout blue"><b>Static stability costs idle capacity</b>Running across three Availability Zones with enough spare capacity to lose one without scaling removes the need to launch capacity during an event, "exactly when the control plane is most stressed." In exchange, you pay for capacity that sits idle in normal operation.<a class="ref" href="#ref-18">[18]</a></div>
+  </div>
+
+  <div class="pillar" style="--c:var(--PERF)">
+    <h3>Performance efficiency <small>· PERF01 to PERF05</small></h3>
+    <p class="def">Use computing resources efficiently to meet requirements, and sustain that efficiency as demand changes and technologies evolve.<a class="ref" href="#ref-9">[9]</a></p>
+    <div class="chips"><span>Managed services to reduce complexity</span><span>Deploy closer to customers</span><span>Build scalable architectures</span><span>Experiment more often</span><span>Mechanical sympathy</span><span>Design for change and variable demand</span></div>
+    <p class="tagline">Design principles.<a class="ref" href="#ref-22">[22]</a></p>
+    <ul class="qlist">
+      <li><code>PERF01</code>How do you validate and manage your workload's performance requirements?</li>
+      <li><code>PERF02</code>How do you select and use compute resources to meet performance requirements?</li>
+      <li><code>PERF03</code>How do you select and manage data stores to meet performance requirements?</li>
+      <li><code>PERF04</code>How do you select and configure networking to meet performance requirements?</li>
+      <li><code>PERF05</code>How do you monitor, test, and improve workload performance over time?</li>
+    </ul>
+  </div>
+
+  <div class="pillar" style="--c:var(--COST)">
+    <h3>Cost optimization <small>· COST01 to COST10</small></h3>
+    <p class="def">Deliver business value at the lowest price point, and avoid or remove cost that no longer earns its place. "The key is not to minimize costs, but to optimize them relative to your business outcomes."<a class="ref" href="#ref-9">[9]</a><a class="ref" href="#ref-26">[26]</a></p>
+    <div class="chips"><span>Implement cloud financial management</span><span>Adopt a consumption model</span><span>Measure business outcomes relative to costs</span><span>Managed services and automation</span><span>Granular cost allocation</span></div>
+    <p class="tagline">Design principles.<a class="ref" href="#ref-25">[25]</a></p>
+    <ul class="qlist">
+      <li><code>COST01</code>How do you implement cloud financial management?</li>
+      <li><code>COST02</code>How do you monitor your cost and usage?</li>
+      <li><code>COST03</code>How do you manage the lifecycle of your resources?</li>
+      <li><code>COST04</code>How do you plan for and optimize data transfer costs?</li>
+      <li><code>COST05</code>How do you evaluate cost when you select services?</li>
+      <li><code>COST06</code>How do you meet cost targets when you select resource type, size, and number?</li>
+      <li><code>COST07</code>How do you use pricing models to reduce cost?</li>
+      <li><code>COST08</code>How do you plan for and supply resources to match demand?</li>
+      <li><code>COST09</code>How do you evaluate new services and optimize over time?</li>
+      <li><code>COST10</code>How do you automate operations to optimize cost?</li>
+    </ul>
+  </div>
+
+  <div class="pillar" style="--c:var(--SUS)">
+    <h3>Sustainability <small>· SUS01 to SUS04</small></h3>
+    <p class="def">Reduce the energy and resources a workload consumes, and the downstream impact of running it. AWS optimizes the sustainability <i>of</i> the cloud; customers are responsible for sustainability <i>in</i> the cloud.<a class="ref" href="#ref-9">[9]</a><a class="ref" href="#ref-29">[29]</a></p>
+    <div class="chips"><span>Understand your impact</span><span>Establish sustainability goals</span><span>Maximize utilization</span><span>Adopt more efficient hardware and software</span><span>Align computation to problem complexity</span><span>Minimize the footprint of data and processing</span></div>
+    <p class="tagline">Design principles.<a class="ref" href="#ref-28">[28]</a></p>
+    <ul class="qlist">
+      <li><code>SUS01</code>How do you measure, monitor, and account for the sustainability impact of your workload?</li>
+      <li><code>SUS02</code>How do you provision resources to match workload demand and avoid waste?</li>
+      <li><code>SUS03</code>How do you improve the resource efficiency of your workload?</li>
+      <li><code>SUS04</code>How do you manage data and processing to minimize resource use?</li>
+    </ul>
+    <p>The cost pillar's sustainability example: a manufacturer moved video delivery to Graviton instances and AWS Local Zones closer to users. Infrastructure cost went up, but network transfer energy fell 45 percent and compute-related carbon emissions fell 30 percent.<a class="ref" href="#ref-26">[26]</a></p>
+  </div>
+  <p class="tagline">Question text for all six pillars comes from the workload review file.<a class="ref" href="#ref-33">[33]</a></p>
+</section>
+
+<section id="availability-math">
+  <h2>Availability and disaster recovery math</h2>
+  <p class="lede">Availability and recovery objectives "turn reliability from an intention into a target you can design and test against." The reliability pillar calls them "among the most misunderstood concepts in reliability."<a class="ref" href="#ref-19">[19]</a></p>
+  <figure>
+    <div class="bars">
+      <div class="grp">Maximum unavailability per year (log scale)</div>
+      <div class="lbl">99% · batch and ETL jobs</div><div class="trk"><div class="fill" style="width:100%;--c:#3f7a24">3 days 15 hours</div></div>
+      <div class="lbl">99.9% · internal tools</div><div class="trk"><div class="fill" style="width:73%;--c:#0b7566">8 hours 45 minutes</div></div>
+      <div class="lbl">99.95% · online commerce, point of sale</div><div class="trk"><div class="fill" style="width:65%;--c:#2457b8">4 hours 22 minutes</div></div>
+      <div class="lbl">99.99% · video delivery, broadcast</div><div class="trk"><div class="fill" style="width:46%;--c:#5b3fd0">52 minutes</div></div>
+      <div class="lbl">99.999% · ATMs, telecom</div><div class="trk"><div class="fill" style="width:19%;--c:#b52d45">5 minutes</div></div>
+    </div>
+    <figcaption>Figure 15. Availability goals, the downtime each allows per year, and the application categories the pillar gives for each. Bars use a log scale so the 5-minute tier stays visible. Source: <a class="ref" href="#ref-19">[19]</a>.</figcaption>
+  </figure>
+  <p>Availability is the percentage of time a workload is available for use. For request-driven services you can instead use successful responses over valid requests, often measured in one- or five-minute periods and averaged into a monthly figure. Excluding planned maintenance from the total "is not advised, because your users still want to use the service during those times."<a class="ref" href="#ref-19">[19]</a></p>
+  <h3>Dependencies multiply; redundancy compounds</h3>
+  <figure>
+    <svg viewBox="0 0 960 240" role="img" aria-label="Three components at 99.99 percent in series give 99.97 percent; two components at 99.9 percent in parallel give 99.9999 percent">
+      <text x="230" y="26" text-anchor="middle" font-size="15" font-weight="800">Hard dependencies (in series)</text>
+      <g font-size="13" font-weight="700" text-anchor="middle">
+        <rect x="20" y="50" width="120" height="50" rx="8" fill="#2457b8"/><text x="80" y="80" fill="#fff">99.99%</text>
+        <rect x="170" y="50" width="120" height="50" rx="8" fill="#2457b8"/><text x="230" y="80" fill="#fff">99.99%</text>
+        <rect x="320" y="50" width="120" height="50" rx="8" fill="#2457b8"/><text x="380" y="80" fill="#fff">99.99%</text>
+      </g>
+      <g stroke="#3b4a5c" stroke-width="2"><path d="M140 75 L170 75"/><path d="M290 75 L320 75"/></g>
+      <text x="230" y="140" text-anchor="middle" font-size="13.5">99.99% × 99.99% × 99.99%</text>
+      <text x="230" y="172" text-anchor="middle" font-size="20" font-weight="800" fill="#b52d45">= 99.97%</text>
+      <text x="230" y="204" text-anchor="middle" font-size="12.5" fill="#3b4a5c">each hard dependency lowers the ceiling</text>
+      <line x1="480" y1="16" x2="480" y2="224" stroke="#d5dae2" stroke-width="2"/>
+      <text x="720" y="26" text-anchor="middle" font-size="15" font-weight="800">Redundant components (in parallel)</text>
+      <g font-size="13" font-weight="700" text-anchor="middle">
+        <rect x="520" y="44" width="150" height="40" rx="8" fill="#0b7566"/><text x="595" y="69" fill="#fff">AZ a · 99.9%</text>
+        <rect x="520" y="94" width="150" height="40" rx="8" fill="#0b7566"/><text x="595" y="119" fill="#fff">AZ b · 99.9%</text>
+      </g>
+      <text x="800" y="84" text-anchor="middle" font-size="13.5">100% − (0.1% × 0.1%)</text>
+      <text x="800" y="116" text-anchor="middle" font-size="20" font-weight="800" fill="#0b7566">= 99.9999%</text>
+      <text x="720" y="172" text-anchor="middle" font-size="12.5" fill="#3b4a5c">Shortcut for all-nines values: add the nines.</text>
+      <text x="720" y="190" text-anchor="middle" font-size="12.5" fill="#3b4a5c">Three nines + three nines = six nines.</text>
+    </svg>
+    <figcaption>Figure 16. The pillar's two calculations. A system designed for 99.99% with hard dependencies on two 99.99% systems can at most reach 99.97%. Two independent 99.9% components in parallel give 99.9999%. Source: <a class="ref" href="#ref-19">[19]</a>.</figcaption>
+  </figure>
+  <div class="grid g2">
+    <div class="card"><h4>No published number? Estimate it</h4><p>Estimate a dependency's availability from mean time between failure (MTBF) and mean time to recover (MTTR). The pillar's example: an MTBF of 150 days and an MTTR of 1 hour give about 99.97%.<a class="ref" href="#ref-19">[19]</a></p></div>
+    <div class="card"><h4>Availability has a cost</h4><p>Higher targets need exhaustive failure testing and automated recovery from every kind of failure, slow innovation because you deploy more carefully, and narrow your choice of dependencies. Set targets per part of the application, not one for the whole.<a class="ref" href="#ref-19">[19]</a></p></div>
+  </div>
+
+  <h3>RTO and RPO</h3>
+  <figure>
+    <svg viewBox="0 0 960 190" role="img" aria-label="Timeline: the last recovery point, then the disaster, then service restored. RPO spans from the last recovery point to the disaster; RTO spans from the disaster to restoration">
+      <defs><marker id="tA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3b4a5c"/></marker></defs>
+      <line x1="40" y1="100" x2="920" y2="100" stroke="#3b4a5c" stroke-width="2" marker-end="url(#tA)"/>
+      <g font-size="13" text-anchor="middle" font-weight="700">
+        <circle cx="200" cy="100" r="9" fill="#2457b8"/><text x="200" y="76">Last recovery point</text>
+        <circle cx="480" cy="100" r="9" fill="#b52d45"/><text x="480" y="76">Disaster</text>
+        <circle cx="780" cy="100" r="9" fill="#3f7a24"/><text x="780" y="76">Service restored</text>
+      </g>
+      <g stroke-width="2" marker-start="url(#tA)" marker-end="url(#tA)"><path d="M210 135 L470 135" stroke="#2457b8"/><path d="M490 135 L770 135" stroke="#3f7a24"/></g>
+      <g font-size="13.5" text-anchor="middle">
+        <text x="340" y="160" font-weight="800" fill="#2457b8">RPO</text><text x="340" y="178">data loss you accept</text>
+        <text x="630" y="160" font-weight="800" fill="#3f7a24">RTO</text><text x="630" y="178">downtime you accept</text>
+      </g>
+      <text x="480" y="30" text-anchor="middle" font-size="12.5" fill="#3b4a5c">RTO is a target for one event; MTTR is a mean over many events.</text>
+    </svg>
+    <figcaption>Figure 17. Recovery objectives apply to one-time disasters; availability measures mean resilience over a period. Both RTO and RPO are defined by the organization. Source: <a class="ref" href="#ref-19">[19]</a>.</figcaption>
+  </figure>
+
+  <h3>Four disaster recovery strategies</h3>
+  <figure>
+    <div class="grid g2" style="gap:10px">
+      <div class="card" style="border-top:4px solid #3f7a24;background:#fff"><h4>Backup and restore</h4><p>Copy data and applications to the recovery site; rebuild on demand. RPO in hours, RTO up to a day.</p><div class="meter" style="--c:#3f7a24"><i class="on"></i><i></i><i></i><i></i></div></div>
+      <div class="card" style="border-top:4px solid #0b7566;background:#fff"><h4>Pilot light</h4><p>Core data replicated and always on; compute dormant until needed. RPO in minutes, RTO in tens of minutes.</p><div class="meter" style="--c:#0b7566"><i class="on"></i><i class="on"></i><i></i><i></i></div></div>
+      <div class="card" style="border-top:4px solid #2457b8;background:#fff"><h4>Warm standby</h4><p>A scaled-down but fully working copy; scale up on failover. RPO in seconds, RTO in minutes.</p><div class="meter" style="--c:#2457b8"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div></div>
+      <div class="card" style="border-top:4px solid #b52d45;background:#fff"><h4>Multi-site active-active</h4><p>Live traffic from more than one Region; RPO and RTO toward zero at the highest operational cost.</p><div class="meter" style="--c:#b52d45"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div></div>
+    </div>
+    <figcaption>Figure 18. The strategies "in increasing order of cost and decreasing order of RTO and RPO." The cost meters show that order only, not amounts. A fully scaled warm standby serving full production load becomes a hot standby. Source: <a class="ref" href="#ref-20">[20]</a>.</figcaption>
+  </figure>
+  <div class="diag">
+    <div class="bar"><b>Choosing a strategy</b><button type="button" class="btn" data-copy="m-dr">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-dr">flowchart TB
+  OBJ["Business sets RTO and RPO"] --> PICK["Pick the least stringent strategy
+that meets both"]
+  PICK --> REP["Replicate data
+(pilot light and up)"]
+  PICK --> BAK["Point-in-time backups
+or versioning"]
+  REP --> TEST["Test the recovery"]
+  BAK --> TEST
+  TEST --> FB["Plan failback:
+resynchronize the primary first"]</pre>
+    </div>
+    <p class="cap">Figure 19. Source: <a class="ref" href="#ref-20">[20]</a>. "Replication alone does not make a workload recoverable": it copies corruption and deletion as faithfully as good data, so every strategy also needs point-in-time backups or versioning.</p>
+  </div>
+</section>
+
+<section id="review">
+  <h2>Running a review</h2>
+  <p class="lede">The conclusion's next steps: review your environment against Cloud Foundations before adding more workloads, review each workload against the pillars, and use the latest custom lenses from AWS's GitHub repository.<a class="ref" href="#ref-30">[30]</a></p>
+  <div class="diag">
+    <div class="bar"><b>From lens files to an improvement plan</b><button type="button" class="btn" data-copy="m-review">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-review">flowchart TB
+  F["cloud-foundations.json
+(7 questions)"] --> T["Import as custom lenses
+in the Well-Architected Tool"]
+  W["well-architected-framework.json
+(50 questions)"] --> T
+  T --> A["Select the best practices
+you follow"]
+  A --> R["Each question rated
+no, medium or high risk"]
+  R --> P["Fix HRIs first;
+prefer multi-pillar fixes"]
+  P -- "review again
+at milestones" --> A</pre>
+    </div>
+    <p class="cap">Figure 20. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-30">[30]</a>, <a class="ref" href="#ref-33">[33]</a>, <a class="ref" href="#ref-34">[34]</a>, <a class="ref" href="#ref-35">[35]</a>. The risk labels come from our reading of the lens files; we did not import them into the Well-Architected Tool <a class="ref" href="#ref-34">[34]</a>.</p>
+  </div>
+  <p>Each question in the files lists its best practices as choices, plus "None of these." Each question's risk rules give no risk only when every listed practice is selected. For OPS01, missing any one of its four practices rates the question high risk.<a class="ref" href="#ref-34">[34]</a></p>
+  <div class="grid g3">
+    <div class="card"><h4>Fix across pillars</h4><p>Prioritize improvements that move several pillars at once. Automating certain practices can improve operational excellence, security and cost efficiency together.<a class="ref" href="#ref-30">[30]</a></p></div>
+    <div class="card"><h4>Keep a cadence</h4><p>Set a review rhythm, capture what you learn from each event and improvement, and revisit trade-offs as business needs change.<a class="ref" href="#ref-30">[30]</a></p></div>
+    <div class="card"><h4>Bring the right people</h4><p>Involve finance, security and operations in architecture conversations from the start.<a class="ref" href="#ref-30">[30]</a></p></div>
+  </div>
+  <div class="callout teal"><b>What we checked ourselves</b>We downloaded both lens files, counted their questions and choices, and compared them with the documentation's table of contents. Both give 57 questions and 261 best practices with the same totals per pillar. See reference <a class="ref" href="#ref-34">[34]</a> for what we ran and what we did not check.</div>
+</section>
+
+<section id="learn-more">
+  <h2>Learn more</h2>
+  <ul>
+    <li>Read the framework, starting with the introduction<a class="ref" href="#ref-1">[1]</a>, then Cloud Foundations<a class="ref" href="#ref-6">[6]</a> and Cloud Workloads<a class="ref" href="#ref-9">[9]</a>. The whole document is also a PDF.<a class="ref" href="#ref-32">[32]</a></li>
+    <li>Each pillar's "Understanding trade-offs" page has more worked examples than this page shows: operational excellence<a class="ref" href="#ref-12">[12]</a>, security<a class="ref" href="#ref-15">[15]</a>, reliability<a class="ref" href="#ref-18">[18]</a>, performance efficiency<a class="ref" href="#ref-23">[23]</a> and cost optimization<a class="ref" href="#ref-26">[26]</a>. Pillar overviews: security<a class="ref" href="#ref-13">[13]</a>, performance efficiency<a class="ref" href="#ref-21">[21]</a>, cost optimization<a class="ref" href="#ref-24">[24]</a>, sustainability<a class="ref" href="#ref-27">[27]</a>.</li>
+    <li>To review a workload, see the custom lens repository<a class="ref" href="#ref-33">[33]</a> and the Well-Architected Tool's guide to custom lenses.<a class="ref" href="#ref-35">[35]</a></li>
+    <li>For ML workloads, the Machine Learning Lens applies the same pillars to the ML lifecycle (part 2 of this series).<a class="ref" href="#ref-37">[37]</a> For the organization-level view, see the Cloud Adoption Framework (part 1).<a class="ref" href="#ref-38">[38]</a></li>
+  </ul>
+</section>
+
+<section id="references">
+  <h2>References</h2>
+  <ol class="refs">
+    <li id="ref-1">AWS, <i>AWS Well-Architected Framework</i>, "Abstract and introduction." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/framework.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/framework.html</a></li>
+    <li id="ref-2">AWS, <i>AWS Well-Architected Framework</i>, "Design principles." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/design-principles.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/design-principles.html</a></li>
+    <li id="ref-3">AWS, <i>AWS Well-Architected Framework</i>, "Definitions." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html</a></li>
+    <li id="ref-4">AWS, <i>AWS Well-Architected Framework</i>, "Shared responsibility." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/shared-responsibility.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/shared-responsibility.html</a></li>
+    <li id="ref-5">AWS, <i>AWS Well-Architected Framework</i>, Security, "The shared responsibility model." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/sec-shared-responsibility.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/sec-shared-responsibility.html</a></li>
+    <li id="ref-6">AWS, <i>AWS Well-Architected Framework</i>, "Cloud Foundations." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/cloud-foundations.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/cloud-foundations.html</a></li>
+    <li id="ref-7">AWS, <i>AWS Well-Architected Framework</i>, Cloud Foundations, "Design principles." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/fnd-design-principles.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/fnd-design-principles.html</a></li>
+    <li id="ref-8">AWS, <i>AWS Well-Architected Framework</i>, Cloud Foundations, "Multi-account environment." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/fnd01.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/fnd01.html</a></li>
+    <li id="ref-9">AWS, <i>AWS Well-Architected Framework</i>, "Cloud Workloads." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/workloads.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/workloads.html</a></li>
+    <li id="ref-10">AWS, <i>AWS Well-Architected Framework</i>, "Operational excellence." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/operational-excellence.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/operational-excellence.html</a></li>
+    <li id="ref-11">AWS, <i>AWS Well-Architected Framework</i>, Operational excellence, "Design principles." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/ops-design-principles.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/ops-design-principles.html</a></li>
+    <li id="ref-12">AWS, <i>AWS Well-Architected Framework</i>, Operational excellence, "Understanding trade-offs." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/ops-understanding-tradeoffs.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/ops-understanding-tradeoffs.html</a></li>
+    <li id="ref-13">AWS, <i>AWS Well-Architected Framework</i>, "Security." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/security.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/security.html</a></li>
+    <li id="ref-14">AWS, <i>AWS Well-Architected Framework</i>, Security, "Design principles." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/sec-design-principles.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/sec-design-principles.html</a></li>
+    <li id="ref-15">AWS, <i>AWS Well-Architected Framework</i>, Security, "Understanding trade-offs." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/sec-understanding-tradeoffs.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/sec-understanding-tradeoffs.html</a></li>
+    <li id="ref-16">AWS, <i>AWS Well-Architected Framework</i>, "Reliability." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/reliability.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/reliability.html</a></li>
+    <li id="ref-17">AWS, <i>AWS Well-Architected Framework</i>, Reliability, "Design principles." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-design-principles.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-design-principles.html</a></li>
+    <li id="ref-18">AWS, <i>AWS Well-Architected Framework</i>, Reliability, "Understanding trade-offs." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-understanding-tradeoffs.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-understanding-tradeoffs.html</a></li>
+    <li id="ref-19">AWS, <i>AWS Well-Architected Framework</i>, Reliability, "Availability and recovery objectives." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-availability-and-recovery-objectives.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-availability-and-recovery-objectives.html</a></li>
+    <li id="ref-20">AWS, <i>AWS Well-Architected Framework</i>, "REL13-BP02 Use defined recovery strategies to meet the recovery objectives." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp02.html</a></li>
+    <li id="ref-21">AWS, <i>AWS Well-Architected Framework</i>, "Performance efficiency." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/performance-efficiency.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/performance-efficiency.html</a></li>
+    <li id="ref-22">AWS, <i>AWS Well-Architected Framework</i>, Performance efficiency, "Design principles." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/perf-design-principles.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/perf-design-principles.html</a></li>
+    <li id="ref-23">AWS, <i>AWS Well-Architected Framework</i>, Performance efficiency, "Understanding trade-offs." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/perf-understanding-tradeoffs.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/perf-understanding-tradeoffs.html</a></li>
+    <li id="ref-24">AWS, <i>AWS Well-Architected Framework</i>, "Cost optimization." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-optimization.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-optimization.html</a></li>
+    <li id="ref-25">AWS, <i>AWS Well-Architected Framework</i>, Cost optimization, "Design principles." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-design-principles.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-design-principles.html</a></li>
+    <li id="ref-26">AWS, <i>AWS Well-Architected Framework</i>, Cost optimization, "Understanding trade-offs." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-understanding-tradeoffs.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-understanding-tradeoffs.html</a></li>
+    <li id="ref-27">AWS, <i>AWS Well-Architected Framework</i>, "Sustainability." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/sustainability.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/sustainability.html</a></li>
+    <li id="ref-28">AWS, <i>AWS Well-Architected Framework</i>, Sustainability, "Design principles." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/sus-design-principles.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/sus-design-principles.html</a></li>
+    <li id="ref-29">AWS, <i>AWS Well-Architected Framework</i>, Sustainability, "The shared responsibility model." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/sus-shared-responsibility.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/sus-shared-responsibility.html</a></li>
+    <li id="ref-30">AWS, <i>AWS Well-Architected Framework</i>, "Conclusion." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/conclusion.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/conclusion.html</a></li>
+    <li id="ref-31">AWS, <i>AWS Well-Architected Framework</i>, "Release notes," Framework update (11-16-2026). <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/release-notes.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/release-notes.html</a></li>
+    <li id="ref-32">AWS, <i>AWS Well-Architected Framework</i> (PDF), "Last updated: November 16, 2026." We read a copy generated December 8, 2026; <code>pdfinfo</code> reports 1,136 pages. <a href="https://docs.aws.amazon.com/pdfs/wellarchitected/latest/framework/wellarchitected-framework.pdf">https://docs.aws.amazon.com/pdfs/wellarchitected/latest/framework/wellarchitected-framework.pdf</a></li>
+    <li id="ref-33">AWS Samples, <i>sample-well-architected-custom-lens</i>, well-architected-framework/ (cloud-foundations.json and well-architected-framework.json). <a href="https://github.com/aws-samples/sample-well-architected-custom-lens/tree/main/well-architected-framework">https://github.com/aws-samples/sample-well-architected-custom-lens/tree/main/well-architected-framework</a></li>
+    <li id="ref-34">Our own check, run on 2026-12-09 on macOS with Python 3: downloaded cloud-foundations.json and well-architected-framework.json from the repository in [33] at commit 2bee900 (committed 2026-11-11; the workload file names itself "Well-Architected Framework (10-04-2026)"), then counted pillars, questions and choices. Result: Cloud Foundations has 7 questions and 52 choices, of which 7 are "None of these," leaving 45 best practices. The workload file has 6 pillars, 50 questions and 266 choices, of which 50 are "None of these," leaving 216: 28 operational excellence, 52 security, 63 reliability, 26 performance efficiency, 33 cost optimization, 14 sustainability. A separate count of best practice IDs in the online documentation's table of contents (toc-contents.json for [1]) gave the same numbers per pillar. We read the risk rules in the files but did not import them into the AWS Well-Architected Tool or run a review.</li>
+    <li id="ref-35">AWS, <i>AWS Well-Architected Tool User Guide</i>, "Custom lenses." <a href="https://docs.aws.amazon.com/wellarchitected/latest/userguide/lenses-custom.html">https://docs.aws.amazon.com/wellarchitected/latest/userguide/lenses-custom.html</a></li>
+    <li id="ref-36">AWS, <i>AWS Well-Architected Framework</i>, Reliability, "The shared responsibility model." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-shared-responsibility.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/rel-shared-responsibility.html</a></li>
+    <li id="ref-37">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Abstract and introduction." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/machine-learning-lens.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/machine-learning-lens.html</a></li>
+    <li id="ref-38">AWS, <i>An Overview of the AWS Cloud Adoption Framework</i> (whitepaper), "Abstract." <a href="https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/welcome.html">https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/welcome.html</a></li>
+  </ol>
+</section>
+
+</main>
+
+<footer><p>Sources: <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/framework.html">AWS Well-Architected Framework</a> · <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/release-notes.html">Release notes</a> · <a href="https://github.com/aws-samples/sample-well-architected-custom-lens">Well-Architected custom lens repository</a> · full list in <a href="#references">References</a>. Diagrams are drawn from the framework's text and figures; examples and illustrative scales are labeled as such.</p></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
+      themeVariables:dark?{background:'#0f1722',primaryColor:'#172a4a',primaryTextColor:'#e6ebf2',primaryBorderColor:'#9ec0ff',lineColor:'#a3afbd',edgeLabelBackground:'#0f1722',textColor:'#e6ebf2',clusterBkg:'#172131',clusterBorder:'#9ec0ff',titleColor:'#e6ebf2'}
+      :{background:'#f7f8fa',primaryColor:'#e5eefc',primaryTextColor:'#232f3e',primaryBorderColor:'#2457b8',lineColor:'#232f3e',edgeLabelBackground:'#ffffff',textColor:'#232f3e',clusterBkg:'#ffffff',clusterBorder:'#2457b8',titleColor:'#232f3e'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section class="xp-series"><h2>Part 3 of 3 in <a href="../series/aws-frameworks/">AWS frameworks</a></h2><ol><li><a href="../aws-cloud-adoption-framework/"><b>1</b>The AWS Cloud Adoption Framework: perspectives, capabilities and the transformation journey</a></li><li><a href="../aws-well-architected-machine-learning-lens/"><b>2</b>The AWS Well-Architected Machine Learning Lens: the ML lifecycle meets the six pillars</a></li><li aria-current=step><a href="../aws-well-architected-framework/"><b>3</b>The AWS Well-Architected Framework: Cloud Foundations and the six pillars</a></li></ol><div class="xp-pn"><a class="xp-btn" href="../aws-well-architected-machine-learning-lens/">← The AWS Well-Architected Machine Learning Lens: the ML lifecycle meets the six pillars</a><a class="xp-btn" href="../series/">More series →</a></div></section><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../packaging-plugins-and-powers/"><small>AI › Agent harnesses</small><b>Packaging a setup: Claude Code plugins and Kiro powers</b><span>Claude Code plugins and Kiro powers both bundle skills and MCP servers into one installable folder, but manifests, file names, path variables, loading and updates differ. Inside the Agent Plugins format, install stages, migration, versions and name clashes, plus measured context cost and what happened when one folder served both tools in Claude Code.</span></a><a class="xp-card" href="../securing-kiro-with-hooks/"><small>AI › Agent harnesses › Kiro</small><b>Securing Kiro: guardrails with hooks</b><span>Kiro&#x27;s Pre Tool Use hooks can block shell commands, file writes and MCP calls before they run, but in the CLI a crashed hook lets the call through and there is no fail-closed switch. How capability permissions, workspace trust, the local command sandbox and hooks layer together, and how to roll them out to a team.</span></a><a class="xp-card" href="../securing-claude-code-with-hooks/"><small>AI › Agent harnesses › Claude Code</small><b>Securing Claude Code: guardrails with hooks</b><span>PreToolUse hooks inspect shell commands, file writes, and MCP tool calls before Claude Code executes them—but hooks fail open by default, so permissions and OS sandboxing come first. How rules, sandboxes, and hooks layer together, how onFailure: &quot;block&quot; closes the gap, and how to roll guardrails out across a team.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/cloud/aws/frameworks/">Cloud › AWS › Frameworks</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/architecture/">architecture</a><a href="../tags/security/">security</a><a href="../tags/governance/">governance</a><a href="../tags/deep-dive/">deep-dive</a></p></div>
+<div><h2>About</h2><p>Writer: Claude Opus 5.5 · Editor: Shayne Meyer · Updated December 9, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>

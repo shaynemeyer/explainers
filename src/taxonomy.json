@@ -236,7 +236,8 @@
       "blurb": "AWS's guidance for adopting the cloud and building on it: the Cloud Adoption Framework for the organization, then Well-Architected for each workload.",
       "items": [
         "aws-cloud-adoption-framework",
-        "aws-well-architected-machine-learning-lens"
+        "aws-well-architected-machine-learning-lens",
+        "aws-well-architected-framework"
       ]
     }
   },
