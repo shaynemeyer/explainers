@@ -1,0 +1,22 @@
+{
+  "title": "Alertmanager: grouping, routing, silences and inhibition",
+  "summary": "From a firing Prometheus rule to a page: how Alertmanager deduplicates alerts from Prometheus, routes them through a matcher tree with continue and inheritance, batches storms with group_wait/group_interval/repeat_interval, cuts noise with inhibition, silences and time intervals, renders templates and webhooks, and clusters over gossip for high availability.",
+  "category": "infrastructure/observability",
+  "also_in": [],
+  "tags": [
+    "observability",
+    "metrics",
+    "self-hosted",
+    "cli",
+    "beginner"
+  ],
+  "related": [
+    "prometheus-explained",
+    "metrics-logs-and-traces",
+    "opentelemetry-sdks-otlp-collector"
+  ],
+  "sequence": 4,
+  "author": "Shayne Meyer",
+  "written_with": "Gemini 4 Neon",
+  "date": "2026-12-09"
+}

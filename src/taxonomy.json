@@ -223,11 +223,12 @@
     },
     "self-hosted-observability": {
       "title": "Self-hosted observability",
-      "blurb": "Open-source telemetry you run yourself: what metrics, logs and traces are, how OpenTelemetry's SDKs, OTLP and the Collector move them, and how Prometheus scrapes, stores, queries and alerts on metrics.",
+      "blurb": "Open-source telemetry you run yourself: what metrics, logs and traces are, how OpenTelemetry's SDKs, OTLP and the Collector move them, how Prometheus scrapes, stores, queries and alerts on metrics, and how Alertmanager groups, routes, silences and inhibits firing alerts.",
       "items": [
         "metrics-logs-and-traces",
         "opentelemetry-sdks-otlp-collector",
-        "prometheus-explained"
+        "prometheus-explained",
+        "alertmanager-explained"
       ]
     },
     "aws-frameworks": {

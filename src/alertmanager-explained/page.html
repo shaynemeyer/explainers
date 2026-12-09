@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alertmanager: Grouping, Routing, Silences and Inhibition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites primary Prometheus/Alertmanager docs or a live Podman check on 0.35.1
+   LAYOUT: hero, short answer, handoff & dedupe, routing tree, grouping & timers, suppression (inhibition/silences/time intervals), receivers & templates, high availability, amtool & live checks, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(32px,4.4vw,48px);max-width:21ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:12px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh .hl{color:#ffd08a;font-weight:500}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.alt .out{background:var(--bg)}
+
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:22%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+
+.vis svg{width:100%;height:auto;display:block}
+.vis{--box-bg:light-dark(#ffffff,#102238);--box-alt:light-dark(#e3f3fc,#163554);--accent-bg:light-dark(#1c6eb8,#4fb3e8);--accent-ink:light-dark(#ffffff,#0b1726);--warn-bg:light-dark(#c94a00,#ff7a1a);--warn-ink:light-dark(#ffffff,#0b1726);--good-bg:light-dark(#0f766e,#2dd4bf);--good-ink:light-dark(#ffffff,#0b1726);--root-bg:light-dark(#2c5282,#6cb2ff);--root-ink:light-dark(#ffffff,#0b1726);--soft-warn:light-dark(#fff1e6,#3b1f0e);--soft-good:light-dark(#e6f7f5,#0d2e2c);--soft-acc:light-dark(#e8f2fc,#132c47)}
+.vis .t{font-family:Inter,sans-serif;fill:var(--ink)}
+.vis .m{font-family:Inter,sans-serif;fill:var(--mute)}
+.vis .mono{font-family:"JetBrains Mono",monospace;fill:var(--ink)}
+.vis .mono-m{font-family:"JetBrains Mono",monospace;fill:var(--mute)}
+.vis .b{fill:var(--box-bg);stroke:var(--line);stroke-width:1.2}
+.vis .ba{fill:var(--box-alt);stroke:var(--line);stroke-width:1.2}
+.vis .ln{stroke:var(--mute);stroke-width:1.6;fill:none}
+.vis .dash{stroke:var(--line);stroke-width:1.1;stroke-dasharray:4 4;fill:none}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Alertmanager: grouping, routing, silences and inhibition</h1>
+   <p>Alerting with Prometheus is split in two <a class="ref" href="#ref-1">[1]</a>. Prometheus evaluates PromQL rules and decides <i>when</i> an alert fires; <b>Alertmanager</b> takes over from there—turning a flood of firing alerts into a calm, targeted page <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</p>
+   <p>This page traces an alert's full path inside Alertmanager: HTTP handoff and deduplication, the routing tree, grouping timers, suppression (inhibition, silences and time intervals), notification templates, high-availability gossip clustering, and local verification with <code>amtool</code>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 404" role="img" aria-label="Architecture of Alertmanager. Two redundant Prometheus servers push firing alerts over HTTP POST /api/v2/alerts into Alertmanager. Inside Alertmanager, four stages run: Deduplicate and store active alerts, Route and group by labels with timers, Suppress with inhibition rules, time intervals and silences, and Render templates for receivers. Notifications then go out to PagerDuty, Slack, email, or custom webhooks.">
+    <defs>
+     <marker id="hero-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter,sans-serif" font-size="12.5" text-anchor="middle">
+     <!-- Top alert generators -->
+     <rect x="16" y="8" width="196" height="48" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="114" y="29" fill="#10223a" font-weight="700" font-size="13">Prometheus A</text>
+     <text x="114" y="45" fill="#10223a" font-size="11">evaluates alert rules</text>
+
+     <rect x="248" y="8" width="196" height="48" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="346" y="29" fill="#10223a" font-weight="700" font-size="13">Prometheus B</text>
+     <text x="346" y="45" fill="#10223a" font-size="11">redundant HA replica</text>
+
+     <path d="M114 58 V84" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M346 58 V84" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <text x="230" y="75" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="11">POST /api/v2/alerts</text>
+
+     <!-- Main Alertmanager box -->
+     <rect x="10" y="90" width="440" height="222" rx="16" fill="#10223a"/>
+     <text x="26" y="116" fill="#ffffff" text-anchor="start" font-family="Outfit,sans-serif" font-weight="700" font-size="16.5">Alertmanager</text>
+     <text x="434" y="116" fill="#e6eef7" text-anchor="end" font-size="11.5">port 9093 API · 9094 gossip</text>
+
+     <rect x="24" y="130" width="198" height="64" rx="10" fill="#e3f3fc"/>
+     <text x="123" y="152" fill="#10223a" font-weight="700" font-size="13">1. Deduplicate</text>
+     <text x="123" y="169" fill="#10223a" font-size="11">merges identical label sets</text>
+     <text x="123" y="184" fill="#10223a" font-size="11">tracks endsAt heartbeats</text>
+
+     <rect x="238" y="130" width="198" height="64" rx="10" fill="#e3f3fc"/>
+     <text x="337" y="152" fill="#10223a" font-weight="700" font-size="13">2. Route &amp; group</text>
+     <text x="337" y="169" fill="#10223a" font-size="11">matcher tree &amp; group_by</text>
+     <text x="337" y="184" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">group_wait / interval</text>
+
+     <rect x="24" y="208" width="198" height="64" rx="10" fill="#ff7a1a"/>
+     <text x="123" y="230" fill="#10223a" font-weight="700" font-size="13">3. Suppress noise</text>
+     <text x="123" y="247" fill="#10223a" font-size="11">inhibit_rules · time intervals</text>
+     <text x="123" y="262" fill="#10223a" font-size="11">active silences</text>
+
+     <rect x="238" y="208" width="198" height="64" rx="10" fill="#e3f3fc"/>
+     <text x="337" y="230" fill="#10223a" font-weight="700" font-size="13">4. Template &amp; send</text>
+     <text x="337" y="247" fill="#10223a" font-size="11">Go templates + nflog dedupe</text>
+     <text x="337" y="262" fill="#10223a" font-size="11">retries on transient errors</text>
+
+     <text x="230" y="298" fill="#e6eef7" font-size="11.5">HA cluster: replicates silences + notification log via gossip</text>
+
+     <!-- Bottom receivers -->
+     <path d="M84 314 V340" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M230 314 V340" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M376 314 V340" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+
+     <rect x="16" y="344" width="136" height="48" rx="10" fill="#ff7a1a"/>
+     <text x="84" y="365" fill="#10223a" font-weight="700" font-size="13">PagerDuty</text>
+     <text x="84" y="381" fill="#10223a" font-size="11">critical pages</text>
+
+     <rect x="162" y="344" width="136" height="48" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="230" y="365" fill="#10223a" font-weight="700" font-size="13">Slack / Email</text>
+     <text x="230" y="381" fill="#10223a" font-size="11">team channels</text>
+
+     <rect x="308" y="344" width="136" height="48" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="376" y="365" fill="#10223a" font-weight="700" font-size="13">Webhooks</text>
+     <text x="376" y="381" fill="#10223a" font-size="11">custom JSON POST</text>
+    </g>
+   </svg>
+   <figcaption>Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>. Prometheus keeps alert evaluation local; Alertmanager handles deduplication, grouping, suppression and delivery.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Everything Alertmanager does sits between a firing rule and a human's phone. Its six jobs work as a single pipeline configured through one YAML file (<code>alertmanager.yml</code>) plus runtime silences <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>:</p>
+ <table class="cmp">
+  <thead>
+   <tr><th>Job</th><th>What Alertmanager does</th><th>Key config or API</th></tr>
+  </thead>
+  <tbody>
+   <tr>
+    <td>Deduplicate <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-4">[4]</a></td>
+    <td data-h="What it does">Merges repeated alerts that share the exact same label set, even when pushed by two redundant Prometheus servers.</td>
+    <td data-h="Config / API"><code>POST /api/v2/alerts</code>, fingerprint</td>
+   </tr>
+   <tr>
+    <td>Route <a class="ref" href="#ref-3">[3]</a></td>
+    <td data-h="What it does">Walks a top-down tree of label matchers to pick the right team receiver (or fan out to multiple receivers with <code>continue: true</code>).</td>
+    <td data-h="Config / API"><code>route:</code>, <code>matchers:</code>, <code>continue:</code></td>
+   </tr>
+   <tr>
+    <td>Group <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a></td>
+    <td data-h="What it does">Batches related alerts into one notification and controls initial wait, update cadence and reminder cadence.</td>
+    <td data-h="Config / API"><code>group_by</code>, <code>group_wait</code>, <code>group_interval</code>, <code>repeat_interval</code></td>
+   </tr>
+   <tr>
+    <td>Inhibit <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a></td>
+    <td data-h="What it does">Automatically suppresses symptom alerts while a root-cause or higher-severity alert with matching labels is already firing.</td>
+    <td data-h="Config / API"><code>inhibit_rules:</code>, <code>equal:</code></td>
+   </tr>
+   <tr>
+    <td>Silence &amp; mute <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a></td>
+    <td data-h="What it does">Mutes notifications for planned maintenance (ad-hoc silences) or recurring off-hours schedules (time intervals).</td>
+    <td data-h="Config / API"><code>/api/v2/silences</code>, <code>time_intervals:</code></td>
+   </tr>
+   <tr>
+    <td>Notify &amp; cluster <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-7">[7]</a></td>
+    <td data-h="What it does">Renders Go templates to built-in receivers or webhooks, and gossips silences and send logs across HA peers so you get one page.</td>
+    <td data-h="Config / API"><code>receivers:</code>, <code>templates:</code>, <code>--cluster.*</code></td>
+   </tr>
+  </tbody>
+ </table>
+</div></section>
+
+<section class="band alt" id="handoff"><div class="wrap">
+ <h2>From Prometheus to Alertmanager: push, heartbeats and deduplication</h2>
+ <p>While Prometheus scrapes targets by pulling, it sends firing alerts to Alertmanager by <b>pushing</b> JSON arrays to <code>POST /api/v2/alerts</code> (API v1 was removed in Alertmanager 0.27.0) <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-11">[11]</a>. Each Prometheus server lists its Alertmanager endpoints under <code>alerting.alertmanagers</code>—using static targets or service discovery—and pushes to <i>every</i> Alertmanager directly, never through a load balancer <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-10">[10]</a>.</p>
+ <p>Alertmanager treats active alerts as ephemeral state backed by continuous client heartbeats <a class="ref" href="#ref-4">[4]</a>:</p>
+ <ul>
+  <li><b>Labels define identity:</b> Alertmanager hashes an alert's label set into a fingerprint to deduplicate identical copies—whether resent by the same Prometheus or pushed simultaneously by two HA Prometheus replicas <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-7">[7]</a>. Annotations (like <code>summary</code>, <code>description</code> and runbook URLs) add human context without changing identity <a class="ref" href="#ref-4">[4]</a>.</li>
+  <li><b>Continuous resends keep alerts alive:</b> Clients must keep re-sending firing alerts until they resolve <a class="ref" href="#ref-4">[4]</a>. An alert resolves once its <code>endsAt</code> timestamp passes <a class="ref" href="#ref-4">[4]</a>. If a custom client omits <code>endsAt</code>, Alertmanager sets it to now plus <code>global.resolve_timeout</code> (default <code>5m</code>)—though Prometheus always sends <code>endsAt</code> explicitly, so <code>resolve_timeout</code> has no effect on alerts coming from Prometheus <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a>.</li>
+  <li><b>Resolved alerts are resent too:</b> Because Alertmanager does not persist active alerts across crashes, clients are expected to keep re-sending resolved alerts for up to 5 minutes after resolution so resolved notifications still go out if Alertmanager restarts <a class="ref" href="#ref-4">[4]</a>.</li>
+ </ul>
+
+ <div class="diag">
+  <div class="bar"><b>How Prometheus hands firing alerts to Alertmanager</b><button type="button" class="btn" data-copy="m-handoff">Copy Mermaid</button></div>
+  <div class="mm">
+   <pre class="mermaid" id="m-handoff">flowchart LR
+  PA["Prometheus A
+(alerting rules)"]
+  PB["Prometheus B
+(HA replica)"]
+  API["POST /api/v2/alerts
+(JSON array)"]
+  DD["Deduplicate by
+label fingerprint"]
+  HB["Refresh endsAt
+on every resend"]
+  PIPE["Route, group,
+suppress &amp; notify"]
+
+  PA -- "(1) push firing alert" --> API
+  PB -- "(1) push same alert" --> API
+  API -- "(2) hash labels" --> DD
+  DD -- "(3) single active alert" --> HB
+  HB -- "(4) endsAt elapses
+or resolved resent 5m" --> PIPE</pre>
+  </div>
+  <p class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-5">[5]</a>. Identical label sets from redundant Prometheus servers collapse into one active alert inside Alertmanager.</p>
+ </div>
+
+ <div class="grid">
+  <div class="card">
+   <h3>In <code>prometheus.yml</code></h3>
+   <div class="sh"><pre><span class="c"># Point to every Alertmanager directly (no LB)</span>
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - alertmanager-1:9093
+            - alertmanager-2:9093
+            - alertmanager-3:9093</pre><button type="button">Copy</button></div>
+   <p class="cap">Sources: <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-10">[10]</a>.</p>
+  </div>
+  <div class="card">
+   <h3>What arrives at <code>POST /api/v2/alerts</code></h3>
+   <div class="sh"><pre>[
+  {
+    <span class="hl">"labels"</span>: {
+      "alertname": "HighCheckoutLatency",
+      "cluster": "prod-us-east",
+      "service": "checkout-api",
+      "team": "checkout",
+      "severity": "critical"
+    },
+    <span class="hl">"annotations"</span>: {
+      "summary": "Checkout p95 latency &gt; 500ms",
+      "description": "checkout-01 p95 is 950ms"
+    }
+  }
+]</pre><button type="button">Copy</button></div>
+   <p class="cap">Sources: <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-12">[12]</a>. <code>startsAt</code>, <code>endsAt</code> and <code>generatorURL</code> are optional in API v2 calls <a class="ref" href="#ref-4">[4]</a>.</p>
+  </div>
+ </div>
+
+ <div class="callout">
+  <b>Guarding against runaway cardinality:</b> Starting with the optional <code>--alerts.per-alertname-limit</code> flag, you can cap how many active alerts Alertmanager accepts per <code>alertname</code> <a class="ref" href="#ref-2">[2]</a>. Once reached, heartbeats for existing fingerprints still refresh while new alerts are dropped and counted in <code>alertmanager_alerts_limited_total</code> <a class="ref" href="#ref-2">[2]</a>.
+ </div>
+</div></section>
+
+<section class="band" id="routing-tree"><div class="wrap">
+ <h2>The routing tree: matchers, inheritance and <code>continue</code></h2>
+ <p>Every alert enters Alertmanager at one top-level <b>root route</b>, which must have no matchers and must name a fallback <code>receiver</code> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-11">[11]</a>. From there, Alertmanager walks child <code>routes:</code> from top to bottom <a class="ref" href="#ref-3">[3]</a>.</p>
+ <p>Four rules govern how that tree behaves:</p>
+ <ul>
+  <li><b>AND-matched label matchers:</b> Every matcher in a route's <code>matchers:</code> list must match for the alert to take that branch <a class="ref" href="#ref-3">[3]</a>. Operators are <code>=</code> (equals), <code>!=</code> (not equal), <code>=~</code> (full-string RE2 regex match), and <code>!~</code> (regex mismatch)—replacing the deprecated <code>match</code> and <code>match_re</code> maps <a class="ref" href="#ref-3">[3]</a>.</li>
+  <li><b>UTF-8 matcher syntax:</b> Since Alertmanager 0.27, a UTF-8 matcher parser runs alongside the classic parser (in fallback mode by default, or strict mode via <code>--enable-feature=utf8-strict-mode</code>) <a class="ref" href="#ref-3">[3]</a>. Always double-quote values with spaces, punctuation, empty strings (<code>foo=""</code>), or regexes, and escape backslashes (<code>"\\d+"</code>) <a class="ref" href="#ref-3">[3]</a>.</li>
+  <li><b>Inheritance down the tree:</b> Child routes inherit <code>receiver</code>, <code>group_by</code>, <code>group_wait</code>, <code>group_interval</code> and <code>repeat_interval</code> from their parent unless overridden, and merge route <code>labels</code> <a class="ref" href="#ref-3">[3]</a>. By contrast, <code>mute_time_intervals</code> and <code>active_time_intervals</code> are <b>never inherited</b> <a class="ref" href="#ref-3">[3]</a>.</li>
+  <li><b>First match wins unless <code>continue: true</code>:</b> By default (<code>continue: false</code>), evaluation stops after the first matching child <a class="ref" href="#ref-3">[3]</a>. Setting <code>continue: true</code> on a matching child tells Alertmanager to keep testing subsequent siblings—useful when a critical alert should both page on-call <i>and</i> post to the team Slack channel <a class="ref" href="#ref-3">[3]</a>. If no child matches, the alert stays at the current parent node (or root) <a class="ref" href="#ref-3">[3]</a>.</li>
+ </ul>
+
+ <div class="diag vis">
+  <div class="bar"><b>Walking a real routing tree (two alerts, one <code>continue: true</code>)</b></div>
+  <svg viewBox="0 0 780 330" role="img" aria-label="Alertmanager routing tree example. Root route defaults to team-slack with group_wait 30s. Three child routes sit below it: Child 1 matches team=checkout and severity=critical with group_wait 10s, receiver checkout-pager, and continue=true. Child 2 matches team=checkout with receiver checkout-slack, mute_time_intervals off-hours, and continue=false. Child 3 matches severity=critical with receiver oncall-pager. An incoming alert with team=checkout and severity=critical matches Child 1, continues to Child 2, and stops before Child 3. An alert with team=billing and severity=warning matches no child and falls back to the root team-slack receiver.">
+   <defs>
+    <marker id="ah-rt" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="var(--mute)"/></marker>
+    <marker id="ah-rt-w" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="var(--warn-bg)"/></marker>
+    <marker id="ah-rt-a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="var(--accent-bg)"/></marker>
+   </defs>
+   <!-- Root node -->
+   <rect x="200" y="12" width="380" height="72" rx="12" fill="var(--soft-acc)" stroke="var(--root-bg)" stroke-width="1.8"/>
+   <rect x="214" y="22" width="84" height="22" rx="11" fill="var(--root-bg)"/>
+   <text x="256" y="37" text-anchor="middle" fill="var(--root-ink)" font-family="Inter,sans-serif" font-size="11" font-weight="700">Root route</text>
+   <text x="310" y="37" class="mono" font-size="11.5" font-weight="700">receiver: team-slack</text>
+   <text x="214" y="60" class="mono-m" font-size="10.5">group_by: [alertname, cluster, service]</text>
+   <text x="214" y="75" class="mono-m" font-size="10.5">group_wait: 30s · group_interval: 5m · repeat_interval: 4h</text>
+
+   <!-- Incoming alert badges -->
+   <rect x="12" y="14" width="166" height="68" rx="10" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.3"/>
+   <text x="22" y="33" class="t" font-size="11.5" font-weight="700">Alert A (critical)</text>
+   <text x="22" y="50" class="mono" font-size="10.5">team="checkout"</text>
+   <text x="22" y="65" class="mono" font-size="10.5">severity="critical"</text>
+   <path d="M178 48 H198" stroke="var(--warn-bg)" stroke-width="2" marker-end="url(#ah-rt-w)"/>
+
+   <rect x="602" y="14" width="166" height="68" rx="10" class="b"/>
+   <text x="612" y="33" class="t" font-size="11.5" font-weight="700">Alert B (warning)</text>
+   <text x="612" y="50" class="mono" font-size="10.5">team="billing"</text>
+   <text x="612" y="65" class="mono" font-size="10.5">severity="warning"</text>
+   <path d="M602 48 H582" stroke="var(--accent-bg)" stroke-width="2" marker-end="url(#ah-rt-a)"/>
+
+   <!-- Tree branches from root -->
+   <path d="M390 84 V112 M136 112 H644 M136 112 V134 M390 112 V134 M644 112 V134" class="ln"/>
+   <path d="M136 128 V134" class="ln" marker-end="url(#ah-rt)"/>
+   <path d="M390 128 V134" class="ln" marker-end="url(#ah-rt)"/>
+   <path d="M644 128 V134" class="ln" marker-end="url(#ah-rt)"/>
+
+   <!-- Child 1 -->
+   <rect x="16" y="138" width="240" height="122" rx="12" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.6"/>
+   <rect x="28" y="148" width="116" height="22" rx="11" fill="var(--warn-bg)"/>
+   <text x="86" y="163" text-anchor="middle" fill="var(--warn-ink)" font-family="Inter,sans-serif" font-size="11" font-weight="700">1. checkout-pager</text>
+   <text x="28" y="188" class="mono" font-size="10.5">team = "checkout"</text>
+   <text x="28" y="203" class="mono" font-size="10.5">severity = "critical"</text>
+   <text x="28" y="222" class="mono-m" font-size="10.5">group_wait: 10s (override)</text>
+   <rect x="28" y="232" width="118" height="20" rx="6" fill="var(--warn-bg)"/>
+   <text x="87" y="246" text-anchor="middle" fill="var(--warn-ink)" font-family="JetBrains Mono,monospace" font-size="10.5" font-weight="700">continue: true</text>
+
+   <!-- Continue arrow 1 -> 2 -->
+   <path d="M256 242 H268" stroke="var(--warn-bg)" stroke-width="2.2" marker-end="url(#ah-rt-w)"/>
+
+   <!-- Child 2 -->
+   <rect x="270" y="138" width="240" height="122" rx="12" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.6"/>
+   <rect x="282" y="148" width="118" height="22" rx="11" fill="var(--good-bg)"/>
+   <text x="341" y="163" text-anchor="middle" fill="var(--good-ink)" font-family="Inter,sans-serif" font-size="11" font-weight="700">2. checkout-slack</text>
+   <text x="282" y="188" class="mono" font-size="10.5">team = "checkout"</text>
+   <text x="282" y="206" class="mono-m" font-size="10.5">mute_time_intervals:</text>
+   <text x="282" y="220" class="mono-m" font-size="10.5">  [off-hours]</text>
+   <text x="282" y="246" class="t" font-size="11" font-weight="700">continue: false (stops here)</text>
+
+   <!-- Child 3 -->
+   <rect x="524" y="138" width="240" height="122" rx="12" class="b"/>
+   <rect x="536" y="148" width="108" height="22" rx="11" fill="var(--accent-bg)"/>
+   <text x="590" y="163" text-anchor="middle" fill="var(--accent-ink)" font-family="Inter,sans-serif" font-size="11" font-weight="700">3. oncall-pager</text>
+   <text x="536" y="188" class="mono" font-size="10.5">severity = "critical"</text>
+   <text x="536" y="206" class="mono-m" font-size="10.5">group_wait: 10s (override)</text>
+   <text x="536" y="232" class="m" font-size="11">Not reached by Alert A;</text>
+   <text x="536" y="247" class="m" font-size="11">catches other teams' criticals.</text>
+
+   <!-- Outcomes footer bar -->
+   <rect x="16" y="274" width="494" height="44" rx="10" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.2"/>
+   <text x="28" y="293" class="t" font-size="12" font-weight="700">Alert A result:</text>
+   <text x="122" y="293" class="mono" font-size="11.5">checkout-pager, checkout-slack</text>
+   <text x="28" y="309" class="m" font-size="11">Matched 1 (continue: true) -&gt; matched 2 (continue: false) -&gt; stopped before 3.</text>
+
+   <rect x="524" y="274" width="240" height="44" rx="10" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.2"/>
+   <text x="536" y="293" class="t" font-size="12" font-weight="700">Alert B result:</text>
+   <text x="630" y="293" class="mono" font-size="11.5">team-slack</text>
+   <text x="536" y="309" class="m" font-size="11">No child matched -&gt; root fallback.</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-12">[12]</a>. Both routing outcomes were verified live with <code>amtool config routes test</code> on Alertmanager 0.35.1 <a class="ref" href="#ref-12">[12]</a>.</p>
+ </div>
+
+ <div class="diag">
+  <div class="bar"><b>Route matching logic at each level</b><button type="button" class="btn" data-copy="m-route-flow">Copy Mermaid</button></div>
+  <div class="mm">
+   <pre class="mermaid" id="m-route-flow">flowchart TD
+  In["Alert enters parent node"] --> HasChild{"Any matching
+child route?"}
+  HasChild -- "No" --> Stay["Handle with parent
+receiver &amp; timers"]
+  HasChild -- "Yes" --> Desc["Recurse into
+first matching child"]
+  Desc --> Cont{"Child has
+continue: true?"}
+  Cont -- "No (default)" --> Done["Done at this level"]
+  Cont -- "Yes" --> Sib["Test remaining
+sibling routes"]
+  Sib --> Done</pre>
+  </div>
+  <p class="cap">Source: Alertmanager Configuration reference (<code>&lt;route&gt;</code>) <a class="ref" href="#ref-3">[3]</a>.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="grouping-and-timers"><div class="wrap">
+ <h2>Grouping and timers: turning 50 alerts into 1 page</h2>
+ <p>When a network partition breaks half of a cluster, dozens of instances can fail their database checks at once <a class="ref" href="#ref-2">[2]</a>. Without grouping, on-call gets dozens of separate pages. Configuring <code>group_by: ['alertname', 'cluster', 'service']</code> tells Alertmanager to bucket every alert sharing those label values into a single compact notification—while still listing every affected instance inside it <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>. (Passing <code>group_by: ['...']</code> disables aggregation and sends every alert individually, which the docs advise against unless volume is very low or an upstream tool groups for you <a class="ref" href="#ref-3">[3]</a>.)</p>
+ <p>Three timers control when a group actually sends a notification <a class="ref" href="#ref-3">[3]</a>:</p>
+ <div class="grid">
+  <div class="card">
+   <span class="tag rec">Default: 30s</span>
+   <h3><code>group_wait</code></h3>
+   <p>How long to wait before sending the <b>first</b> notification for a brand-new group <a class="ref" href="#ref-3">[3]</a>. This gives sibling alerts (and any inhibiting root-cause alerts) time to arrive and batch into one page <a class="ref" href="#ref-3">[3]</a>. If an alert resolves before <code>group_wait</code> ends, no notification is sent at all <a class="ref" href="#ref-3">[3]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Default: 5m</span>
+   <h3><code>group_interval</code></h3>
+   <p>A recurring timer that starts as soon as <code>group_wait</code> finishes <a class="ref" href="#ref-3">[3]</a>. At each tick, Alertmanager checks whether any new alerts fired or any firing alerts resolved since the previous tick; if so, it sends an update <a class="ref" href="#ref-3">[3]</a>. It also acts as the per-send context timeout—if a slow receiver takes longer than <code>group_interval</code>, that send is canceled <a class="ref" href="#ref-3">[3]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Default: 4h</span>
+   <h3><code>repeat_interval</code></h3>
+   <p>How long to wait before re-sending a reminder for an <b>unchanged</b> firing group <a class="ref" href="#ref-3">[3]</a>. Because it is only checked on <code>group_interval</code> ticks, non-multiples are rounded up to the next multiple of <code>group_interval</code> <a class="ref" href="#ref-3">[3]</a>.</p>
+  </div>
+ </div>
+
+ <div class="diag vis">
+  <div class="bar"><b>How <code>group_wait</code>, <code>group_interval</code> and <code>repeat_interval</code> play out over time</b></div>
+  <svg viewBox="0 0 780 264" role="img" aria-label="Timeline of Alertmanager grouping timers. At T=0, Alert 1 arrives and starts a 30-second group_wait window. At T=12s, Alert 2 arrives and joins the same group. At T=30s, Alertmanager sends Notification 1 containing both Alert 1 and Alert 2, and starts the recurring 5-minute group_interval clock. At T=2m, Alert 3 arrives and waits until the next group_interval tick at T=5m30s, when Notification 2 is sent with Alerts 1, 2 and 3. After that, no new alerts arrive or resolve, so the group stays quiet across subsequent group_interval ticks until repeat_interval elapses at T=4h5m30s, triggering Reminder Notification 3.">
+   <defs>
+    <marker id="ah-tm" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="var(--mute)"/></marker>
+   </defs>
+   <!-- Shaded windows -->
+   <rect x="44" y="48" width="136" height="122" fill="var(--soft-acc)"/>
+   <rect x="180" y="48" width="230" height="122" fill="var(--soft-good)"/>
+   <rect x="410" y="48" width="330" height="122" fill="var(--soft-warn)"/>
+
+   <!-- Window header pills -->
+   <rect x="52" y="16" width="120" height="22" rx="11" fill="var(--accent-bg)"/>
+   <text x="112" y="31" text-anchor="middle" fill="var(--accent-ink)" font-family="JetBrains Mono,monospace" font-size="11" font-weight="700">group_wait 30s</text>
+
+   <rect x="220" y="16" width="150" height="22" rx="11" fill="var(--good-bg)"/>
+   <text x="295" y="31" text-anchor="middle" fill="var(--good-ink)" font-family="JetBrains Mono,monospace" font-size="11" font-weight="700">group_interval 5m</text>
+
+   <rect x="492" y="16" width="166" height="22" rx="11" fill="var(--warn-bg)"/>
+   <text x="575" y="31" text-anchor="middle" fill="var(--warn-ink)" font-family="JetBrains Mono,monospace" font-size="11" font-weight="700">repeat_interval 4h</text>
+
+   <!-- Baseline timeline axis -->
+   <line x1="36" y1="126" x2="754" y2="126" stroke="var(--ink)" stroke-width="2" marker-end="url(#ah-tm)"/>
+
+   <!-- Event markers: Arrivals above line -->
+   <circle cx="48" cy="126" r="5" fill="var(--accent-bg)"/>
+   <line x1="48" y1="74" x2="48" y2="120" stroke="var(--accent-bg)" stroke-width="1.5"/>
+   <text x="48" y="66" text-anchor="middle" class="t" font-size="11" font-weight="700">Alert 1</text>
+
+   <circle cx="116" cy="126" r="5" fill="var(--accent-bg)"/>
+   <line x1="116" y1="88" x2="116" y2="120" stroke="var(--accent-bg)" stroke-width="1.5"/>
+   <text x="116" y="80" text-anchor="middle" class="t" font-size="11" font-weight="700">Alert 2 joins</text>
+
+   <circle cx="282" cy="126" r="5" fill="var(--good-bg)"/>
+   <line x1="282" y1="74" x2="282" y2="120" stroke="var(--good-bg)" stroke-width="1.5"/>
+   <text x="282" y="66" text-anchor="middle" class="t" font-size="11" font-weight="700">Alert 3 arrives</text>
+   <text x="282" y="82" text-anchor="middle" class="m" font-size="10.5">(waits for tick)</text>
+
+   <!-- Break indicator in repeat_interval -->
+   <text x="575" y="96" text-anchor="middle" class="m" font-size="11.5">group unchanged across ticks</text>
+   <text x="575" y="112" text-anchor="middle" class="m" font-size="11">(quiet until repeat_interval)</text>
+
+   <!-- Notification send markers below line -->
+   <line x1="180" y1="48" x2="180" y2="184" stroke="var(--ink)" stroke-width="1.8" stroke-dasharray="4 3"/>
+   <rect x="112" y="186" width="136" height="44" rx="8" fill="var(--accent-bg)"/>
+   <text x="180" y="205" text-anchor="middle" fill="var(--accent-ink)" font-family="Inter,sans-serif" font-size="11.5" font-weight="700">Page #1 sent</text>
+   <text x="180" y="221" text-anchor="middle" fill="var(--accent-ink)" font-family="Inter,sans-serif" font-size="10.5">Alerts 1 + 2 batched</text>
+
+   <line x1="410" y1="48" x2="410" y2="184" stroke="var(--ink)" stroke-width="1.8" stroke-dasharray="4 3"/>
+   <rect x="342" y="186" width="136" height="44" rx="8" fill="var(--good-bg)"/>
+   <text x="410" y="205" text-anchor="middle" fill="var(--good-ink)" font-family="Inter,sans-serif" font-size="11.5" font-weight="700">Page #2 sent</text>
+   <text x="410" y="221" text-anchor="middle" fill="var(--good-ink)" font-family="Inter,sans-serif" font-size="10.5">Update: Alerts 1, 2, 3</text>
+
+   <line x1="726" y1="48" x2="726" y2="184" stroke="var(--ink)" stroke-width="1.8" stroke-dasharray="4 3"/>
+   <rect x="614" y="186" width="146" height="44" rx="8" fill="var(--warn-bg)"/>
+   <text x="687" y="205" text-anchor="middle" fill="var(--warn-ink)" font-family="Inter,sans-serif" font-size="11.5" font-weight="700">Reminder #3 sent</text>
+   <text x="687" y="221" text-anchor="middle" fill="var(--warn-ink)" font-family="Inter,sans-serif" font-size="10.5">Still firing after 4h</text>
+
+   <!-- Time labels -->
+   <text x="48" y="146" text-anchor="middle" class="mono-m" font-size="10.5">0s</text>
+   <text x="180" y="146" text-anchor="middle" class="mono" font-size="10.5" font-weight="700">30s</text>
+   <text x="410" y="146" text-anchor="middle" class="mono" font-size="10.5" font-weight="700">5m30s</text>
+   <text x="726" y="146" text-anchor="middle" class="mono" font-size="10.5" font-weight="700">+4h</text>
+
+   <text x="44" y="254" class="m" font-size="11.5">Illustrative timeline (not to scale). If Alert 1 resolves before 30s, Page #1 is never sent.</text>
+  </svg>
+  <p class="cap">Source: Alertmanager Configuration reference (<code>group_wait</code>, <code>group_interval</code>, <code>repeat_interval</code>) <a class="ref" href="#ref-3">[3]</a>.</p>
+ </div>
+</div></section>
+
+<section class="band" id="suppression"><div class="wrap">
+ <h2>Cutting noise: inhibition, silences and time intervals</h2>
+ <p>Grouping shrinks a storm into one message, but sometimes a notification should not go out at all. Alertmanager gives you three distinct suppression tools, and its notifier pipeline runs them in a fixed order before dispatching <a class="ref" href="#ref-5">[5]</a>:</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Where each suppression filter sits in Alertmanager's notifier pipeline</b></div>
+  <svg viewBox="0 0 780 176" role="img" aria-label="Alertmanager notifier suppression pipeline. A grouped alert batch enters from the left and passes through four sequential filters before delivery: 1. Inhibition rules (alert-driven, configured in YAML), 2. Active time intervals (route schedule, configured in YAML), 3. Mute time intervals (route schedule, configured in YAML), and 4. Silences (ad-hoc, created in UI, amtool or API). Alerts that survive all four checks continue to HA peer wait, notification log deduplication, and receiver delivery.">
+   <defs>
+    <marker id="ah-sup" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="var(--mute)"/></marker>
+   </defs>
+   <rect x="8" y="26" width="128" height="122" rx="12" class="ba"/>
+   <text x="72" y="54" text-anchor="middle" class="t" font-size="12.5" font-weight="700">Alert group</text>
+   <text x="72" y="74" text-anchor="middle" class="m" font-size="11">after route &amp;</text>
+   <text x="72" y="90" text-anchor="middle" class="mono-m" font-size="10.5">group_wait</text>
+   <text x="72" y="128" text-anchor="middle" class="m" font-size="10.5">Dispatcher stage</text>
+
+   <path d="M136 87 H154" class="ln" marker-end="url(#ah-sup)"/>
+
+   <rect x="158" y="26" width="132" height="122" rx="12" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.4"/>
+   <rect x="170" y="36" width="108" height="22" rx="11" fill="var(--warn-bg)"/>
+   <text x="224" y="51" text-anchor="middle" fill="var(--warn-ink)" font-family="Inter,sans-serif" font-size="11" font-weight="700">1. Inhibition</text>
+   <text x="224" y="78" text-anchor="middle" class="t" font-size="11.5" font-weight="700">Alert-driven</text>
+   <text x="224" y="96" text-anchor="middle" class="m" font-size="11">root cause mutes</text>
+   <text x="224" y="112" text-anchor="middle" class="m" font-size="11">symptom alerts</text>
+   <text x="224" y="136" text-anchor="middle" class="mono-m" font-size="10">inhibit_rules</text>
+
+   <path d="M290 87 H308" class="ln" marker-end="url(#ah-sup)"/>
+
+   <rect x="312" y="26" width="150" height="122" rx="12" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.4"/>
+   <rect x="324" y="36" width="126" height="22" rx="11" fill="var(--accent-bg)"/>
+   <text x="387" y="51" text-anchor="middle" fill="var(--accent-ink)" font-family="Inter,sans-serif" font-size="11" font-weight="700">2-3. Time intervals</text>
+   <text x="387" y="78" text-anchor="middle" class="t" font-size="11.5" font-weight="700">Clock-driven</text>
+   <text x="387" y="96" text-anchor="middle" class="m" font-size="11">active_time first,</text>
+   <text x="387" y="112" text-anchor="middle" class="m" font-size="11">then mute_time</text>
+   <text x="387" y="136" text-anchor="middle" class="mono-m" font-size="10">time_intervals</text>
+
+   <path d="M462 87 H480" class="ln" marker-end="url(#ah-sup)"/>
+
+   <rect x="484" y="26" width="132" height="122" rx="12" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.4"/>
+   <rect x="496" y="36" width="108" height="22" rx="11" fill="var(--good-bg)"/>
+   <text x="550" y="51" text-anchor="middle" fill="var(--good-ink)" font-family="Inter,sans-serif" font-size="11" font-weight="700">4. Silences</text>
+   <text x="550" y="78" text-anchor="middle" class="t" font-size="11.5" font-weight="700">Human-driven</text>
+   <text x="550" y="96" text-anchor="middle" class="m" font-size="11">temporary mute</text>
+   <text x="550" y="112" text-anchor="middle" class="m" font-size="11">with end time</text>
+   <text x="550" y="136" text-anchor="middle" class="mono-m" font-size="10">UI / amtool / API</text>
+
+   <path d="M616 87 H634" class="ln" marker-end="url(#ah-sup)"/>
+
+   <rect x="638" y="26" width="134" height="122" rx="12" class="b"/>
+   <text x="705" y="60" text-anchor="middle" class="t" font-size="12.5" font-weight="700">Dispatch</text>
+   <text x="705" y="82" text-anchor="middle" class="m" font-size="11">HA peer wait,</text>
+   <text x="705" y="98" text-anchor="middle" class="m" font-size="11">nflog dedupe &amp;</text>
+   <text x="705" y="114" text-anchor="middle" class="m" font-size="11">receiver send</text>
+  </svg>
+  <p class="cap">Source: Alertmanager High Availability documentation (Notifier Stage pipeline order) <a class="ref" href="#ref-5">[5]</a>.</p>
+ </div>
+
+ <table class="cmp">
+  <thead>
+   <tr><th>Mechanism</th><th>When to use it</th><th>Where it lives</th><th>Watch out for</th></tr>
+  </thead>
+  <tbody>
+   <tr>
+    <td>Inhibition <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a></td>
+    <td data-h="When to use it">Suppress downstream symptoms automatically while a parent outage or higher severity is firing (for example, <code>critical</code> mutes <code>warning</code>, or <code>ClusterDown</code> mutes pod alerts).</td>
+    <td data-h="Where it lives"><code>inhibit_rules:</code> in <code>alertmanager.yml</code></td>
+    <td data-h="Watch out for">Missing labels count as empty strings, so if <i>every</i> label in <code>equal:</code> is missing from both alerts, the rule still matches and inhibits <a class="ref" href="#ref-3">[3]</a>.</td>
+   </tr>
+   <tr>
+    <td>Time intervals <a class="ref" href="#ref-3">[3]</a></td>
+    <td data-h="When to use it">Suppress non-urgent routes on nights/weekends (<code>mute_time_intervals</code>) or route day vs. night shifts (<code>active_time_intervals</code>), using IANA timezones like <code>America/New_York</code>.</td>
+    <td data-h="Where it lives"><code>time_intervals:</code> + route fields in <code>alertmanager.yml</code></td>
+    <td data-h="Watch out for">Neither field is allowed on the root route or inherited by children, and a muted route still stops sibling matching unless <code>continue: true</code> is set <a class="ref" href="#ref-3">[3]</a>.</td>
+   </tr>
+   <tr>
+    <td>Silences <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-5">[5]</a></td>
+    <td data-h="When to use it">One-off maintenance windows, planned deploys or known incidents you are actively working on.</td>
+    <td data-h="Where it lives">Alertmanager Web UI, <code>amtool</code> or <code>/api/v2/silences</code> (replicated via gossip)</td>
+    <td data-h="Watch out for">Silences only suppress notifications—Prometheus still evaluates the rule, and the alert remains firing (marked <code>suppressed</code>) inside Alertmanager <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-12">[12]</a>.</td>
+   </tr>
+  </tbody>
+ </table>
+
+ <div class="grid">
+  <div class="card">
+   <h3>Inhibition rule example</h3>
+   <div class="sh"><pre>inhibit_rules:
+  - source_matchers:
+      - severity = "critical"
+    target_matchers:
+      - severity = "warning"
+    equal: ['alertname', 'cluster', 'service']
+
+  - source_matchers:
+      - alertname = "ClusterDown"
+    target_matchers:
+      - alertname != "ClusterDown"
+    equal: ['cluster']</pre><button type="button">Copy</button></div>
+   <p class="cap">Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-12">[12]</a>. An alert matching both source and target will not inhibit itself, though the docs recommend keeping source and target matchers disjoint <a class="ref" href="#ref-3">[3]</a>.</p>
+  </div>
+  <div class="card">
+   <h3>Day/night routing with time intervals</h3>
+   <div class="sh"><pre>time_intervals:
+  - name: off-hours
+    time_intervals:
+      - weekdays: ['saturday', 'sunday']
+        location: 'America/New_York'
+      - weekdays: ['monday:friday']
+        times:
+          - start_time: '00:00'
+            end_time: '09:00'
+          - start_time: '18:00'
+            end_time: '24:00'
+        location: 'America/New_York'</pre><button type="button">Copy</button></div>
+   <p class="cap">Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-12">[12]</a>. <code>start_time</code> is inclusive and <code>end_time</code> is exclusive; omitted <code>location</code> defaults to UTC <a class="ref" href="#ref-3">[3]</a>.</p>
+  </div>
+ </div>
+
+ <div class="diag">
+  <div class="bar"><b>Suppression decision before sending a notification</b><button type="button" class="btn" data-copy="m-suppress">Copy Mermaid</button></div>
+  <div class="mm">
+   <pre class="mermaid" id="m-suppress">flowchart LR
+  G["Grouped alerts"] --> I{"Matched by an
+inhibit_rule?"}
+  I -- "Yes" --> Drop1["Marked suppressed
+(inhibitedBy)"]
+  I -- "No" --> A{"Outside route
+active_time_intervals?"}
+  A -- "Yes" --> Drop2["Deferred / muted
+by schedule"]
+  A -- "No" --> M{"Inside route
+mute_time_intervals?"}
+  M -- "Yes" --> Drop2
+  M -- "No" --> S{"Matched by an
+active silence?"}
+  S -- "Yes" --> Drop3["Marked suppressed
+(silencedBy)"]
+  S -- "No" --> Send["Proceed to
+receiver dispatch"]</pre>
+  </div>
+  <p class="cap">Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-12">[12]</a>. In our live check, a warning alert matched by both an inhibition rule and a silence carried both <code>inhibitedBy</code> and <code>silencedBy</code> IDs on <code>/api/v2/alerts</code> <a class="ref" href="#ref-12">[12]</a>.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="receivers-and-templates"><div class="wrap">
+ <h2>Receivers, webhooks and Go notification templates</h2>
+ <p>Alertmanager ships with native receiver integrations for PagerDuty, Slack, email (SMTP), OpsGenie, Splunk On-Call (VictorOps), Discord, Microsoft Teams v2, Mattermost, Jira, Amazon SNS, Telegram, Pushover, Rocket.Chat, Webex, WeChat, incident.io, and generic HTTP webhooks (<code>webhook_configs</code>) <a class="ref" href="#ref-6">[6]</a>. One named receiver can list several integrations—for example, sending both an email and a PagerDuty event <a class="ref" href="#ref-11">[11]</a>.</p>
+
+ <div class="callout">
+  <b>Subtle default trap — <code>send_resolved</code> is not the same everywhere:</b> <code>pagerduty_config</code>, <code>webhook_config</code>, <code>opsgenie_config</code>, <code>discord_config</code> and <code>msteamsv2_config</code> default <code>send_resolved</code> to <code>true</code>, whereas <code>slack_config</code>, <code>email_config</code>, <code>rocketchat_config</code> and <code>wechat_config</code> default it to <code>false</code> <a class="ref" href="#ref-3">[3]</a>. If Slack never posts a "RESOLVED" update while PagerDuty auto-resolves, set <code>send_resolved: true</code> explicitly on the Slack receiver <a class="ref" href="#ref-3">[3]</a>.
+ </div>
+
+ <p>Every built-in receiver renders its message fields using Go templates over one shared <code>Data</code> object (and <code>webhook_configs</code> POSTs the same structure as JSON v4, or a custom templated JSON <code>payload</code>) <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-7">[7]</a>. Reusable named templates live in external <code>.tmpl</code> files loaded via the top-level <code>templates:</code> glob <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-8">[8]</a>. Note that Alertmanager templates are evaluated at notification time and are distinct from Prometheus rule templates evaluated when an alert fires <a class="ref" href="#ref-7">[7]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>How two grouped alerts map into Alertmanager's template <code>Data</code> object</b></div>
+  <svg viewBox="0 0 780 268" role="img" aria-label="Anatomy of Alertmanager template data for a grouped notification. Left side shows two firing alerts in the same group: checkout-01 with summary Checkout p95 latency greater than 500ms and description checkout-01 p95 is 950ms, and checkout-02 with the same summary but description checkout-02 p95 is 880ms. Middle box shows the resulting Data object: Status is firing, GroupLabels contains alertname, cluster and service, CommonAnnotations contains only summary because descriptions differed, and Alerts.Firing holds both individual alerts with their distinct instance labels and descriptions. Right box shows the rendered Slack or webhook output.">
+   <defs>
+    <marker id="ah-tpl" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="var(--mute)"/></marker>
+   </defs>
+   <!-- Left: 2 alerts -->
+   <rect x="10" y="14" width="218" height="110" rx="10" class="b"/>
+   <text x="22" y="34" class="t" font-size="12" font-weight="700">Alert #1 (firing)</text>
+   <text x="22" y="52" class="mono" font-size="10">alertname="HighCheckoutLatency"</text>
+   <text x="22" y="67" class="mono" font-size="10">instance="checkout-01:8080"</text>
+   <text x="22" y="86" class="mono-m" font-size="10">summary: "Checkout p95 &gt; 500ms"</text>
+   <text x="22" y="102" class="mono-m" font-size="10">desc: "checkout-01 is 950ms"</text>
+
+   <rect x="10" y="142" width="218" height="110" rx="10" class="b"/>
+   <text x="22" y="162" class="t" font-size="12" font-weight="700">Alert #2 (firing)</text>
+   <text x="22" y="180" class="mono" font-size="10">alertname="HighCheckoutLatency"</text>
+   <text x="22" y="195" class="mono" font-size="10">instance="checkout-02:8080"</text>
+   <text x="22" y="214" class="mono-m" font-size="10">summary: "Checkout p95 &gt; 500ms"</text>
+   <text x="22" y="230" class="mono-m" font-size="10">desc: "checkout-02 is 880ms"</text>
+
+   <path d="M228 69 H258 M228 197 H258 M244 69 V197 M244 133 H262" class="ln"/>
+   <path d="M256 133 H262" class="ln" marker-end="url(#ah-tpl)"/>
+
+   <!-- Middle: Data struct -->
+   <rect x="266" y="14" width="268" height="238" rx="12" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.5"/>
+   <rect x="278" y="24" width="150" height="22" rx="11" fill="var(--accent-bg)"/>
+   <text x="353" y="39" text-anchor="middle" fill="var(--accent-ink)" font-family="Inter,sans-serif" font-size="11" font-weight="700">Template Data / JSON</text>
+
+   <text x="278" y="66" class="mono" font-size="10.5" font-weight="700">.Status</text>
+   <text x="342" y="66" class="mono-m" font-size="10.5">"firing"</text>
+
+   <text x="278" y="88" class="mono" font-size="10.5" font-weight="700">.GroupLabels</text>
+   <text x="278" y="103" class="mono-m" font-size="10">alertname, cluster, service</text>
+
+   <text x="278" y="126" class="mono" font-size="10.5" font-weight="700">.CommonAnnotations</text>
+   <text x="278" y="141" class="mono-m" font-size="10">summary only (desc differed!)</text>
+
+   <text x="278" y="164" class="mono" font-size="10.5" font-weight="700">.Alerts.Firing</text>
+   <text x="278" y="179" class="mono-m" font-size="10">[Alert #1, Alert #2]</text>
+   <text x="278" y="195" class="m" font-size="10.5">Loop with {{ range .Alerts }}</text>
+   <text x="278" y="210" class="m" font-size="10.5">to print per-instance details.</text>
+
+   <text x="278" y="236" class="mono-m" font-size="10">.Receiver · .ExternalURL</text>
+
+   <path d="M534 133 H562" class="ln" marker-end="url(#ah-tpl)"/>
+
+   <!-- Right: Rendered message -->
+   <rect x="566" y="34" width="204" height="198" rx="12" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.5"/>
+   <rect x="578" y="44" width="124" height="22" rx="11" fill="var(--good-bg)"/>
+   <text x="640" y="59" text-anchor="middle" fill="var(--good-ink)" font-family="Inter,sans-serif" font-size="11" font-weight="700">Rendered page</text>
+   <text x="578" y="88" class="mono" font-size="11" font-weight="700">[FIRING:2]</text>
+   <text x="578" y="104" class="t" font-size="11.5" font-weight="700">HighCheckoutLatency</text>
+   <text x="578" y="124" class="m" font-size="11">Checkout p95 &gt; 500ms</text>
+   <line x1="578" y1="136" x2="758" y2="136" class="dash"/>
+   <text x="578" y="156" class="mono-m" font-size="10.5">• checkout-01 is 950ms</text>
+   <text x="578" y="174" class="mono-m" font-size="10.5">• checkout-02 is 880ms</text>
+   <text x="578" y="208" class="m" font-size="10.5">One message, full list of</text>
+   <text x="578" y="222" class="m" font-size="10.5">affected instances.</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-12">[12]</a>. Confirmed in our live webhook run: <code>commonAnnotations</code> kept <code>summary</code> and omitted per-instance <code>description</code> <a class="ref" href="#ref-12">[12]</a>.</p>
+ </div>
+
+ <div class="sh"><pre><span class="c"># Inline Slack template showing status, count and every firing alert's description</span>
+receivers:
+  - name: 'checkout-slack'
+    slack_configs:
+      - channel: '#checkout-alerts'
+        send_resolved: true
+        title: '[{{ .Status | toUpper }}:{{ len .Alerts.Firing }}] {{ .GroupLabels.alertname }}'
+        text: '{{ .CommonAnnotations.summary }}{{ range .Alerts }}{{ "\n• " }}{{ .Annotations.description }}{{ end }}'</pre><button type="button">Copy</button></div>
+ <p class="cap">Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-8">[8]</a>. You can preview templates offline before deploying with <code>amtool template render</code> <a class="ref" href="#ref-11">[11]</a>.</p>
+</div></section>
+
+<section class="band" id="high-availability"><div class="wrap">
+ <h2>High availability: gossip mesh, not a shared database</h2>
+ <p>You want alerting to stay up when a host dies, but putting Alertmanager behind a load balancer or a consensus database introduces the exact single points of failure you are trying to avoid <a class="ref" href="#ref-5">[5]</a>. Alertmanager solves high availability with a peer-to-peer <b>gossip mesh</b> built on HashiCorp Memberlist (TCP and UDP port <code>9094</code> by default) <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-11">[11]</a>.</p>
+ <ul>
+  <li><b>Every Prometheus sends to every Alertmanager:</b> Each Alertmanager node receives the full stream of active alerts independently and runs its own routing tree <a class="ref" href="#ref-5">[5]</a>.</li>
+  <li><b>Only silences and the notification log gossip:</b> Peers replicate silences (last-write-wins on <code>UpdatedAt</code>), the notification log (<code>nflog</code>, recording which groups were already sent), and cluster membership <a class="ref" href="#ref-5">[5]</a>. Active alerts are not replicated because Prometheus already pushes them to every peer <a class="ref" href="#ref-5">[5]</a>.</li>
+  <li><b>Staggered sending prevents duplicates:</b> Before sending, each peer sorts the cluster member names alphabetically and waits <code>peer_position × --cluster.peer-timeout</code> (default <code>15s</code>) <a class="ref" href="#ref-5">[5]</a>. Position 0 waits 0 seconds, sends the page, and gossips an <code>nflog</code> entry; positions 1 and 2 wake up 15s and 30s later, see that entry, and skip sending <a class="ref" href="#ref-5">[5]</a>. On startup, nodes wait for gossip to settle (3 stable peer checks, bounded by <code>--cluster.settle-timeout</code>) before sending <a class="ref" href="#ref-5">[5]</a>.</li>
+  <li><b>No quorum required:</b> Unlike Raft or etcd, odd vs. even cluster sizes make no difference—any <i>N</i> instances survive up to <i>N − 1</i> failures, with 2–3 instances typical for a single datacenter <a class="ref" href="#ref-5">[5]</a>.</li>
+ </ul>
+
+ <div class="diag">
+  <div class="bar"><b>High-availability Alertmanager mesh (normal operation)</b><button type="button" class="btn" data-copy="m-ha">Copy Mermaid</button></div>
+  <div class="mm">
+   <pre class="mermaid" id="m-ha">flowchart LR
+  P1["Prometheus A"]
+  P2["Prometheus B"]
+  subgraph Cluster["Alertmanager gossip mesh (TCP+UDP 9094)"]
+    AM1["am-1 (pos 0)
+wait 0s"]
+    AM2["am-2 (pos 1)
+wait 15s"]
+    AM3["am-3 (pos 2)
+wait 30s"]
+    AM1 -. "gossip silences + nflog" .- AM2
+    AM2 -. "gossip silences + nflog" .- AM3
+  end
+  PD["PagerDuty
+(1 page delivered)"]
+
+  P1 -- "(1) fan out" --> AM1
+  P1 --> AM2
+  P1 --> AM3
+  P2 -- "(1) fan out" --> AM1
+  P2 --> AM2
+  P2 --> AM3
+  AM1 -- "(2) sends &amp; logs nflog" --> PD
+  AM2 -. "(3) sees nflog, skips" .-> PD
+  AM3 -. "(3) sees nflog, skips" .-> PD</pre>
+  </div>
+  <p class="cap">Sources: <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-11">[11]</a>. To run a standalone single instance with clustering turned off, pass <code>--cluster.listen-address=</code> <a class="ref" href="#ref-11">[11]</a> <a class="ref" href="#ref-12">[12]</a>.</p>
+ </div>
+
+ <div class="diag vis">
+  <div class="bar"><b>Split-brain trade-off: fail open (duplicate page &gt; missed page)</b></div>
+  <svg viewBox="0 0 780 186" role="img" aria-label="Network partition behavior in an Alertmanager HA cluster. Left panel shows a unified 3-node cluster where am-1 is position 0 and sends 1 page while am-2 and am-3 deduplicate via gossip. Right panel shows a network partition splitting am-1 into Partition A and am-2 plus am-3 into Partition B. Both am-1 and am-2 become position 0 in their respective partitions and each sends a page, while am-3 deduplicates against am-2. Result is 2 pages delivered rather than 0, honoring Alertmanager's at-least-once fail-open goal.">
+   <!-- Left: Healthy -->
+   <rect x="10" y="12" width="356" height="162" rx="12" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.4"/>
+   <rect x="24" y="24" width="150" height="22" rx="11" fill="var(--good-bg)"/>
+   <text x="99" y="39" text-anchor="middle" fill="var(--good-ink)" font-family="Inter,sans-serif" font-size="11" font-weight="700">Unified cluster</text>
+
+   <rect x="26" y="60" width="96" height="54" rx="8" class="b"/>
+   <text x="74" y="81" text-anchor="middle" class="mono" font-size="11" font-weight="700">am-1</text>
+   <text x="74" y="99" text-anchor="middle" class="t" font-size="10.5" font-weight="700">pos 0 -&gt; sends</text>
+
+   <rect x="140" y="60" width="96" height="54" rx="8" class="b"/>
+   <text x="188" y="81" text-anchor="middle" class="mono" font-size="11" font-weight="700">am-2</text>
+   <text x="188" y="99" text-anchor="middle" class="m" font-size="10.5">pos 1 -&gt; skips</text>
+
+   <rect x="254" y="60" width="96" height="54" rx="8" class="b"/>
+   <text x="302" y="81" text-anchor="middle" class="mono" font-size="11" font-weight="700">am-3</text>
+   <text x="302" y="99" text-anchor="middle" class="m" font-size="10.5">pos 2 -&gt; skips</text>
+
+   <line x1="122" y1="87" x2="140" y2="87" class="ln"/>
+   <line x1="236" y1="87" x2="254" y2="87" class="ln"/>
+
+   <text x="188" y="142" text-anchor="middle" class="t" font-size="12" font-weight="700">Result: 1 notification sent</text>
+   <text x="188" y="159" text-anchor="middle" class="m" font-size="11">nflog gossips across all three peers.</text>
+
+   <!-- Right: Partition -->
+   <rect x="386" y="12" width="384" height="162" rx="12" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.4"/>
+   <rect x="400" y="24" width="186" height="22" rx="11" fill="var(--warn-bg)"/>
+   <text x="493" y="39" text-anchor="middle" fill="var(--warn-ink)" font-family="Inter,sans-serif" font-size="11" font-weight="700">During network partition</text>
+
+   <rect x="402" y="60" width="100" height="54" rx="8" class="b"/>
+   <text x="452" y="81" text-anchor="middle" class="mono" font-size="11" font-weight="700">am-1</text>
+   <text x="452" y="99" text-anchor="middle" class="t" font-size="10.5" font-weight="700">pos 0 -&gt; sends</text>
+
+   <line x1="518" y1="54" x2="518" y2="122" stroke="var(--warn-bg)" stroke-width="2.5" stroke-dasharray="5 4"/>
+   <text x="518" y="132" text-anchor="middle" class="t" font-size="10" font-weight="700">split</text>
+
+   <rect x="536" y="60" width="102" height="54" rx="8" class="b"/>
+   <text x="587" y="81" text-anchor="middle" class="mono" font-size="11" font-weight="700">am-2</text>
+   <text x="587" y="99" text-anchor="middle" class="t" font-size="10.5" font-weight="700">pos 0 -&gt; sends</text>
+
+   <rect x="654" y="60" width="102" height="54" rx="8" class="b"/>
+   <text x="705" y="81" text-anchor="middle" class="mono" font-size="11" font-weight="700">am-3</text>
+   <text x="705" y="99" text-anchor="middle" class="m" font-size="10.5">pos 1 -&gt; skips</text>
+
+   <line x1="638" y1="87" x2="654" y2="87" class="ln"/>
+
+   <text x="578" y="148" text-anchor="middle" class="t" font-size="12" font-weight="700">Result: 2 notifications (at-least-once)</text>
+   <text x="578" y="164" text-anchor="middle" class="m" font-size="11">Once healed, gossip merges nflog and silences.</text>
+  </svg>
+  <p class="cap">Source: Alertmanager High Availability documentation (Split-Brain Handling) <a class="ref" href="#ref-5">[5]</a>.</p>
+ </div>
+
+ <div class="sh"><pre><span class="c"># Starting peer 1 of a 3-node HA cluster (CLI flags, not alertmanager.yml)</span>
+alertmanager \
+  --config.file=/etc/alertmanager/alertmanager.yml \
+  --cluster.listen-address=0.0.0.0:9094 \
+  --cluster.peer=am-1.example.com:9094 \
+  --cluster.peer=am-2.example.com:9094 \
+  --cluster.peer=am-3.example.com:9094</pre><button type="button">Copy</button></div>
+ <p class="cap">Sources: <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-11">[11]</a>. Configuration reloads happen without restart via <code>POST /-/reload</code> or <code>SIGHUP</code>, and health/readiness probes live at <code>/-/healthy</code> and <code>/-/ready</code> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-9">[9]</a>.</p>
+</div></section>
+
+<section class="band alt" id="testing-with-amtool"><div class="wrap">
+ <h2>Testing routes, silences and webhooks locally with <code>amtool</code></h2>
+ <p>Every Alertmanager release bundles <code>amtool</code>—a CLI for checking configuration syntax, dry-running label sets through your routing tree in CI, and managing live alerts and silences <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-11">[11]</a>. Unlike Prometheus unit tests, <code>amtool config routes test</code> needs no running server and can assert the exact receivers with <code>--verify.receivers</code> (exiting non-zero on a mismatch) <a class="ref" href="#ref-11">[11]</a>.</p>
+ <p>Running the routing and inhibition config from this page through <code>amtool</code> 0.35.1 and an ephemeral Alertmanager container in Podman produced <a class="ref" href="#ref-12">[12]</a>:</p>
+
+ <div class="out">$ amtool check-config alertmanager.yml --enable-feature=utf8-strict-mode
+Checking 'alertmanager.yml'  SUCCESS
+Found:
+ - global config
+ - route
+ - 2 inhibit rules
+ - 4 receivers
+ - 0 templates
+
+$ amtool config routes show --config.file=alertmanager.yml
+Routing tree:
+.
+└── default-route  receiver: team-slack
+    ├── {severity="critical",team="checkout"}  continue: true  receiver: checkout-pager
+    ├── {team="checkout"}  receiver: checkout-slack
+    └── {severity="critical"}  receiver: oncall-pager
+
+$ amtool config routes test --config.file=alertmanager.yml --tree \
+    --verify.receivers=checkout-pager,checkout-slack \
+    team=checkout severity=critical alertname=HighCheckoutLatency
+Matching routes:
+.
+└── default-route
+    ├── {severity="critical",team="checkout"}  receiver: checkout-pager
+    └── {team="checkout"}  receiver: checkout-slack
+
+checkout-pager,checkout-slack
+
+$ amtool config routes test --config.file=alertmanager.yml \
+    team=billing severity=warning alertname=HighLatency
+team-slack</div>
+ <p class="cap">Captured live on Apple Silicon macOS with Podman 6.2.0 and Alertmanager / <code>amtool</code> 0.35.1 <a class="ref" href="#ref-12">[12]</a>.</p>
+
+ <h3>Live grouping, inhibition and silence check</h3>
+ <p>Posting three alerts for <code>HighCheckoutLatency</code> (two <code>critical</code> instances plus one <code>warning</code> instance) to an ephemeral Alertmanager wired to a local webhook listener confirmed all three behaviors end-to-end <a class="ref" href="#ref-12">[12]</a>:</p>
+ <div class="out"># 1. Inhibition suppressed the warning alert immediately:
+checkout-03:8080  warning   state=suppressed  inhibitedBy=['f583ac93852cff88']
+
+# 2. Grouping + continue: true delivered 2 webhooks (1 per receiver), each bundling both criticals:
+POST /checkout-pager  alerts_count=2  commonAnnotations={'summary': 'Checkout p95 latency > 500ms'}
+POST /checkout-slack  alerts_count=2  notification_reason='first notification'
+
+# 3. Silencing via amtool muted all matching alerts (default query hides suppressed alerts):
+$ amtool --alertmanager.url=http://127.0.0.1:19093 silence add \
+    --author=oncall@example.com --comment="Planned checkout deploy" --duration=1h team=checkout
+a8550b0e-caff-4115-8063-709c4ecbd2ee
+
+$ amtool --alertmanager.url=http://127.0.0.1:19093 alert query --silenced --inhibited
+Alertname            Starts At                Summary                       State
+HighCheckoutLatency  2026-12-09 16:08:47 UTC  Checkout p95 latency > 300ms  suppressed
+HighCheckoutLatency  2026-12-09 16:08:47 UTC  Checkout p95 latency > 500ms  suppressed
+HighCheckoutLatency  2026-12-09 16:08:47 UTC  Checkout p95 latency > 500ms  suppressed</div>
+ <p class="cap">Captured live against Alertmanager 0.35.1 (<code>--cluster.listen-address=</code>, <code>group_wait: 2s</code>) <a class="ref" href="#ref-12">[12]</a>. Note that <code>amtool alert query</code> hides inhibited and silenced alerts unless you pass <code>--silenced --inhibited</code> <a class="ref" href="#ref-12">[12]</a>. (Grafana also includes its own alerting engine; we will compare the two when we cover Grafana later in this series.)</p>
+</div></section>
+
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://prometheus.io/docs/alerting/latest/alertmanager/">Prometheus: Alertmanager concepts</a><span>Architecture, grouping, inhibition, silences, HA overview and per-alertname limits.</span></li>
+  <li><a href="https://prometheus.io/docs/alerting/latest/configuration/">Alertmanager: Configuration reference</a><span>Full YAML schema for <code>route</code>, timers, <code>time_intervals</code>, <code>inhibit_rules</code>, UTF-8 matchers and receivers.</span></li>
+  <li><a href="https://prometheus.io/docs/alerting/latest/high_availability/">Alertmanager: High Availability</a><span>Memberlist gossip, notifier pipeline stages, peer-position wait and split-brain fail-open behavior.</span></li>
+  <li><a href="https://prometheus.io/docs/alerting/latest/alerts_api/">Alertmanager: Alerts API (v2)</a><span>JSON schema for <code>POST /api/v2/alerts</code>, <code>endsAt</code> heartbeats and client expectations.</span></li>
+  <li><a href="https://prometheus.io/docs/alerting/latest/integrations/">Alertmanager: Notification integrations</a><span>Complete list of built-in receivers and generic webhooks.</span></li>
+  <li><a href="https://prometheus.io/docs/alerting/latest/notifications/">Alertmanager: Notification template reference</a><span><code>Data</code>, <code>Alert</code>, <code>KV</code> methods and built-in Go template functions.</span></li>
+  <li><a href="https://prometheus.io/docs/alerting/latest/notification_examples/">Alertmanager: Notification template examples</a><span>Slack, HTML email, reusable <code>.tmpl</code> files and custom webhook payloads.</span></li>
+  <li><a href="https://github.com/prometheus/alertmanager/blob/main/README.md">prometheus/alertmanager README</a><span><code>amtool</code> CLI usage, cluster flags and example configuration.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Prometheus, "Alerting overview." https://prometheus.io/docs/alerting/latest/overview/</li>
+  <li id="ref-2">Prometheus, "Alertmanager." https://prometheus.io/docs/alerting/latest/alertmanager/</li>
+  <li id="ref-3">Prometheus, "Configuration" (Alertmanager). https://prometheus.io/docs/alerting/latest/configuration/</li>
+  <li id="ref-4">Prometheus, "Alerts API." https://prometheus.io/docs/alerting/latest/alerts_api/</li>
+  <li id="ref-5">Prometheus, "High Availability." https://prometheus.io/docs/alerting/latest/high_availability/</li>
+  <li id="ref-6">Prometheus, "Notification Integrations." https://prometheus.io/docs/alerting/latest/integrations/</li>
+  <li id="ref-7">Prometheus, "Notification template reference." https://prometheus.io/docs/alerting/latest/notifications/</li>
+  <li id="ref-8">Prometheus, "Notification template examples." https://prometheus.io/docs/alerting/latest/notification_examples/</li>
+  <li id="ref-9">Prometheus, "Management API." https://prometheus.io/docs/alerting/latest/management_api/</li>
+  <li id="ref-10">Prometheus, "Configuration" (<code>alerting</code> / <code>alertmanager_config</code>). https://prometheus.io/docs/prometheus/latest/configuration/configuration/</li>
+  <li id="ref-11">Prometheus, <code>prometheus/alertmanager</code> README. https://github.com/prometheus/alertmanager/blob/main/README.md</li>
+  <li id="ref-12">Checked on Apple Silicon macOS (arm64), December 9, 2026, using Podman 6.2.0 (<code>podman-machine-default</code>) and <code>docker.io/prom/alertmanager:latest</code> (<code>alertmanager</code> and <code>amtool</code> 0.35.1, <code>linux/arm64</code>). Ran <code>amtool check-config</code> (default and <code>--enable-feature=utf8-strict-mode</code>), <code>amtool config routes show</code>, and <code>amtool config routes test --tree --verify.receivers=checkout-pager,checkout-slack</code> on the routing/inhibition config shown on this page; verified <code>team=checkout severity=critical</code> matched <code>checkout-pager,checkout-slack</code> and <code>team=billing severity=warning</code> fell back to <code>team-slack</code>. Started an ephemeral container (<code>--cluster.listen-address=</code>, <code>group_wait: 2s</code>) pointing webhooks to a local Python HTTP receiver, verified <code>GET /-/ready</code> and <code>GET /api/v2/status</code> (HTTP 200, <code>cluster.status: disabled</code>), posted two <code>critical</code> and one <code>warning</code> alert to <code>POST /api/v2/alerts</code>, and observed: immediate inhibition of <code>checkout-03</code> (<code>state=suppressed</code>, <code>inhibitedBy=['f583ac93852cff88']</code>), exactly two grouped webhooks delivered (<code>/checkout-pager</code> and <code>/checkout-slack</code>, each with <code>alerts_count=2</code>, <code>commonAnnotations={'summary': ...}</code>, and <code>notification_reason='first notification'</code>), and live silence creation, query and expiration via both <code>/api/v2/silences</code> and <code>amtool silence add/query/expire</code> (plus <code>amtool alert query</code> vs. <code>--silenced --inhibited</code>). All 11 documentation URLs above returned HTTP 200. Not checked: live delivery to external PagerDuty/Slack/SMTP services, multi-node HA Memberlist gossip and split-brain failover, <code>time_intervals</code> clock rollover, and Alertmanager TLS/basic auth (<code>--web.config.file</code>).</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://prometheus.io/docs/alerting/latest/alertmanager/">Alertmanager</a> · <a href="https://prometheus.io/docs/alerting/latest/configuration/">Configuration</a> · <a href="https://prometheus.io/docs/alerting/latest/high_availability/">High Availability</a> · <a href="https://prometheus.io/docs/alerting/latest/alerts_api/">Alerts API</a> · <a href="https://prometheus.io/docs/alerting/latest/notifications/">Notification Templates</a> · <a href="https://github.com/prometheus/alertmanager/blob/main/README.md">alertmanager README</a> · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').filter(l => !l.trimStart().startsWith('#')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>
+</html>
