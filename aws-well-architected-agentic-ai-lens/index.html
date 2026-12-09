@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The AWS Well-Architected Agentic AI Lens: Agents, Human Oversight and the Six Pillars</title>
+<style>
+/* VOICE: plain and evidence-first; every claim cites the June 2026 Agentic AI Lens or our own check of its lens file
+   LAYOUT: hero, why agents differ, vocabulary, principles and oversight, six pillars, where to start, review, learn more, references. Figures stay on a light panel in both themes. */
+:root{color-scheme:light dark;
+  --ink:light-dark(#232f3e,#e6ebf2);--ink2:light-dark(#3b4a5c,#c4cdd8);--muted:light-dark(#5a6573,#a3afbd);
+  --line:light-dark(#e3e6ea,#2e3a4a);--bg:light-dark(#f7f8fa,#0f1722);--card:light-dark(#ffffff,#172131);--zebra:light-dark(#fafbfc,#1b2637);
+  --purple:light-dark(#5b3fd0,#c0b2ff);--purple-l:light-dark(#ece8fd,#2a2350);
+  --pink:light-dark(#b8327c,#ff9ecf);--pink-l:light-dark(#fde7f2,#3d1a2d);
+  --orange:light-dark(#a35f00,#ffc46b);--orange-l:light-dark(#fff3df,#3a2a10);
+  --teal:light-dark(#0b7566,#6fd8c6);--teal-l:light-dark(#e0f5f1,#12322d);
+  --blue:light-dark(#2457b8,#9ec0ff);--blue-l:light-dark(#e5eefc,#172a4a);
+  --red:light-dark(#b52d45,#ff9aa9);--red-l:light-dark(#fde8eb,#3d1820);
+  --gray:#b8bec6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6;font-size:16px;overflow-x:clip}
+main a,body > footer a{color:var(--purple)}
+.ref{font-size:.8em;text-decoration:none;color:var(--muted);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+header.hero{background:linear-gradient(135deg,#232f3e 0%,#1f3a5f 60%,#2457b8 100%);color:#fff;padding:56px 24px 48px}
+.hero .wrap{max-width:var(--read-width,1100px);margin:0 auto}
+.hero .kicker{text-transform:uppercase;letter-spacing:.14em;font-size:13px;color:#ffc46b;font-weight:700}
+.hero h1{font-size:clamp(30px,4.4vw,44px);line-height:1.15;margin:10px 0 16px}
+.hero h1 span{color:#ffd36b}
+.hero p{font-size:18px;color:#e6eefc;margin:0}
+.hero .meta{margin-top:24px;font-size:14px;color:#d5e2f5}
+.hero .ref{color:#d5e2f5}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+main{max-width:var(--read-width,1100px);margin:0 auto;padding:24px}
+main > section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:36px 40px;margin:28px 0}
+main h2{font-size:30px;margin:10px 0 6px;line-height:1.2}
+main h2 + .lede{font-size:18px;color:var(--ink2);margin-top:0}
+main h3{font-size:21px;margin:32px 0 8px;padding-top:8px}
+main h4{font-size:16px;margin:16px 0 6px}
+.lede{font-size:17px;color:var(--ink2)}
+
+/* Figures are light "paper" in both themes, so diagram colors keep their contrast. */
+figure{color-scheme:light;color:#232f3e;margin:24px 0;padding:20px;background:#f7f8fa;border:1px solid var(--line);border-radius:12px}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:13.5px;color:#5a6573;margin-top:12px;text-align:center}
+figcaption .ref{color:#5a6573}
+
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,1fr)} .g3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:800px){.g2,.g3{grid-template-columns:1fr} main > section{padding:24px 20px}}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px 18px;background:var(--card)}
+.card h4{margin-top:0}
+.card p,.card ul{margin:6px 0 0;font-size:14.5px}
+.card ul{padding-left:18px}
+.callout{border-left:4px solid var(--orange);background:var(--orange-l);padding:14px 18px;border-radius:0 10px 10px 0;margin:20px 0;font-size:15px}
+.callout.purple{border-color:var(--purple);background:var(--purple-l)}
+.callout.teal{border-color:var(--teal);background:var(--teal-l)}
+.callout.blue{border-color:var(--blue);background:var(--blue-l)}
+.callout b:first-child{display:block;margin-bottom:2px}
+blockquote{margin:20px 0;padding:16px 22px;border-left:4px solid var(--blue);background:var(--blue-l);border-radius:0 10px 10px 0;font-style:italic;color:var(--ink2)}
+blockquote cite{display:block;font-style:normal;font-weight:700;margin-top:8px;font-size:14px;color:var(--ink)}
+main table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+main th,main td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+main th{background:#232f3e;color:#fff;font-weight:600}
+main tr:nth-child(even) td{background:var(--zebra)}
+.tagline{font-style:italic;color:var(--muted);margin:2px 0 10px}
+.refs{font-size:14.5px;padding-left:28px}
+.refs li{margin:6px 0;overflow-wrap:anywhere}
+body > footer{text-align:center;color:var(--muted);font-size:13px;padding:8px 24px 48px;max-width:var(--read-width,1100px);margin:0 auto}
+@media(max-width:600px){main table{font-size:12.5px}main th,main td{padding:6px 7px}main td{overflow-wrap:anywhere}}
+
+/* Reusable HTML diagram components (they wrap text, so nothing overflows) */
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:6px 0}
+.flow .st{flex:1 1 0;min-width:120px;background:var(--c,#5b3fd0);color:#fff;border-radius:10px;padding:14px;font-size:13.5px;line-height:1.35}
+.flow .st b{display:block;font-size:15px;margin-bottom:4px}
+.flow .st.lt{background:var(--cl,#ece8fd);color:#232f3e}
+.flow .ar{flex:0 0 26px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px;font-weight:700}
+@media(max-width:700px){.flow{flex-direction:column}.flow .ar{flex-basis:22px;transform:rotate(90deg)}}
+.bars{display:grid;grid-template-columns:minmax(140px,240px) 1fr;gap:8px 14px;align-items:center;font-size:14px}
+.bars .lbl{font-weight:600;text-align:right}
+.bars .trk{background:#e3e6ea;border-radius:6px;height:28px;position:relative;overflow:hidden}
+.bars .fill{height:100%;border-radius:6px;background:var(--c,#5b3fd0);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;color:#fff;font-weight:800;font-size:13px;min-width:max-content;padding-left:8px;white-space:nowrap}
+.bars .grp{grid-column:1/-1;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#5a6573;margin-top:8px}
+@media(max-width:700px){.bars{grid-template-columns:1fr}.bars .lbl{text-align:left}}
+.layers{display:flex;flex-direction:column;gap:6px}
+.layers .ly{border-radius:10px;padding:12px 16px;display:grid;grid-template-columns:220px 1fr;gap:14px;align-items:baseline;background:var(--c,#5b3fd0);color:#fff;font-size:14px}
+.layers .ly b{font-size:15px}
+@media(max-width:700px){.layers .ly{grid-template-columns:1fr;gap:4px}}
+.layers .ly.lt{background:var(--cl,#ece8fd);color:#232f3e}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.tiles div{border-radius:10px;padding:14px;background:var(--cl,#e5eefc);font-size:13.5px;line-height:1.35;color:#232f3e}
+.tiles div b{display:block;font-size:14.5px;margin-bottom:3px}
+.qlist{list-style:none;padding:0;margin:8px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:6px 16px}
+.qlist li{font-size:14px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.qlist li code{font-family:ui-monospace,Menlo,monospace;font-size:12px;font-weight:700;color:#fff;background:var(--c,#5b3fd0);padding:1px 6px;border-radius:5px;margin-right:6px}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:stretch}
+.vs > div{border-radius:10px;padding:14px 16px;font-size:14px;color:#232f3e}
+.vs .mid{display:flex;align-items:center;font-weight:800;color:#5a6573;padding:0}
+.vs > div > b:first-child{display:block;margin-bottom:4px}
+.vs ul{margin:6px 0 0;padding-left:18px}
+@media(max-width:700px){.vs{grid-template-columns:1fr}.vs .mid{justify-content:center}}
+.meter{display:flex;gap:3px;margin-top:8px}
+.meter i{flex:1;height:8px;border-radius:3px;background:#d5dae2}
+.meter i.on{background:var(--c,#2457b8)}
+
+/* One color per pillar (white text passes 4.5:1 on each), as on the Machine Learning Lens page. */
+:root{--FND:#232f3e;--OPS:#5b3fd0;--SEC:#b52d45;--REL:#2457b8;--PERF:#0b7566;--COST:#8a5a00;--SUS:#3f7a24}
+.diag{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px;margin:24px 0}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-size:15px}
+.btn{font:600 13px system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:34px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--muted);text-align:left;white-space:pre-wrap}
+.cap{font-size:13.5px;color:var(--muted);margin:8px 2px 0}
+.pillar{border-left:8px solid var(--c);padding-left:16px;margin-top:36px}
+.pillar h3{margin-top:0}
+.pillar .def{color:var(--ink2);margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips span{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;padding:4px 10px;font-size:13px;font-weight:600}
+.risk{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.risk div{border-radius:10px;padding:14px;font-size:13.5px;color:#232f3e}
+.risk div b{display:block;font-size:15px;margin-bottom:4px}
+@media(max-width:700px){.risk{grid-template-columns:1fr}}
+.pairs{display:grid;gap:18px}
+.pairs h4{margin:0 0 6px;font-size:14.5px}
+.pairs .bars{grid-template-columns:minmax(120px,180px) 1fr}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/cloud/">Cloud</a><i aria-hidden="true">›</i><a href="../topics/cloud/aws/">AWS</a><i aria-hidden="true">›</i><a href="../topics/cloud/aws/frameworks/">Frameworks</a><i aria-hidden="true">›</i><span aria-current="page">The AWS Well-Architected Agentic AI Lens: agents, human oversight and the six pillars</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">The AWS Well-Architected Agentic AI Lens: agents, human oversight and the six pillars</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#why-a-lens">Why agents get their own lens</a></li><li><a href="#responsible-ai">Responsible agentic AI</a></li><li><a href="#aws-stack">The AWS agent stack the Lens assumes</a></li><li><a href="#vocabulary">Key vocabulary</a></li><li><a href="#design-principles">Five design principles and human oversight</a></li><li><a href="#pillars">The six pillars</a></li><li><a href="#where-to-start">Where to start</a></li><li><a href="#review">Running a review</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="kicker">AWS frameworks</div>
+    <h1>The AWS Well-Architected <span>Agentic AI Lens</span></h1>
+    <p>AWS says teams are moving from asking "can we build an agent?" to "can we run agents reliably, securely, and cost-effectively at scale?" The Agentic AI Lens answers the second question. It extends the Well-Architected Framework with best practices for designing, deploying and operating agentic AI systems on AWS.<a class="ref" href="#ref-1">[1]</a></p>
+    <div class="meta">Source: <i>Agentic AI Lens: AWS Well-Architected Framework</i>, first published June 10, 2026, with no revisions since.<a class="ref" href="#ref-23">[23]</a> The PDF edition is 639 pages.<a class="ref" href="#ref-24">[24]</a> The Lens is meant to be used alongside the Well-Architected Framework, covered in part 2 of this series.<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-28">[28]</a></div>
+  </div>
+</header>
+
+<main>
+<section id="short-answer">
+  <h2>The short answer</h2>
+  <p class="lede">The Lens keeps the six Well-Architected pillars and adapts each one to agents. Every pillar has its own capabilities, each with one question and a set of best practices: 41 questions and 150 best practices in all.<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-27">[27]</a></p>
+  <figure>
+    <div class="bars">
+      <div class="grp">Best practices (and questions) per pillar</div>
+      <div class="lbl">Operational excellence · 7</div><div class="trk"><div class="fill" style="width:78.8%;--c:var(--OPS)">26</div></div>
+      <div class="lbl">Security · 9</div><div class="trk"><div class="fill" style="width:90.9%;--c:var(--SEC)">30</div></div>
+      <div class="lbl">Reliability · 8</div><div class="trk"><div class="fill" style="width:100%;--c:var(--REL)">33</div></div>
+      <div class="lbl">Performance efficiency · 7</div><div class="trk"><div class="fill" style="width:72.7%;--c:var(--PERF)">24</div></div>
+      <div class="lbl">Cost optimization · 7</div><div class="trk"><div class="fill" style="width:72.7%;--c:var(--COST)">24</div></div>
+      <div class="lbl">Sustainability · 3</div><div class="trk"><div class="fill" style="width:39.4%;--c:var(--SUS)">13</div></div>
+    </div>
+    <figcaption>Figure 1. Counted by us from the documentation's table of contents. Reliability is the largest pillar. Source: <a class="ref" href="#ref-27">[27]</a>.</figcaption>
+  </figure>
+  <div class="grid g3">
+    <div class="card"><h4>Use it with the Framework</h4><p>The Lens adds agent-specific guidance on top of the Well-Architected Framework rather than replacing it.<a class="ref" href="#ref-1">[1]</a></p></div>
+    <div class="card"><h4>When to use it</h4><p>Designing a new agent system, reviewing one already deployed, evaluating a workflow's reliability, security or cost, or setting organizational standards.<a class="ref" href="#ref-1">[1]</a></p></div>
+    <div class="card"><h4>Built around AWS</h4><p>Guidance and code examples assume Amazon Bedrock, Bedrock AgentCore, Strands Agents, MCP and A2A.<a class="ref" href="#ref-1">[1]</a></p></div>
+  </div>
+</section>
+
+<section id="why-a-lens">
+  <h2>Why agents get their own lens</h2>
+  <p class="lede">The Lens says agentic systems "introduce architectural dimensions that existing cloud and generative AI guidance doesn't address," and names five.<a class="ref" href="#ref-1">[1]</a></p>
+  <figure>
+    <svg viewBox="0 0 960 270" role="img" aria-label="One user request goes to an agent's reasoning loop, which fans out into many LLM calls, tool calls, memory retrievals and calls to other agents">
+      <defs><marker id="wA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3b4a5c"/></marker></defs>
+      <g font-size="18" text-anchor="middle">
+        <rect x="20" y="105" width="150" height="56" rx="10" fill="#e5eefc"/><text x="95" y="140" font-weight="700">User request</text>
+        <rect x="240" y="80" width="200" height="106" rx="14" fill="#5b3fd0"/><text x="340" y="126" fill="#fff" font-weight="800" font-size="20">Agent</text><text x="340" y="152" fill="#fff">reasoning loop</text>
+        <rect x="560" y="14" width="370" height="46" rx="10" fill="#ece8fd"/><text x="745" y="44">Many LLM inference calls</text>
+        <rect x="560" y="74" width="370" height="46" rx="10" fill="#ece8fd"/><text x="745" y="104">Tool calls (for example, MCP)</text>
+        <rect x="560" y="134" width="370" height="46" rx="10" fill="#ece8fd"/><text x="745" y="164">Memory retrievals</text>
+        <rect x="560" y="194" width="370" height="46" rx="10" fill="#ece8fd"/><text x="745" y="224">Other agents (for example, A2A)</text>
+      </g>
+      <g stroke="#3b4a5c" stroke-width="2" fill="none" marker-end="url(#wA)">
+        <path d="M170 133 L236 133"/><path d="M440 120 L556 37"/><path d="M440 128 L556 97"/><path d="M440 140 L556 157"/><path d="M440 150 L556 217"/>
+      </g>
+      <text x="480" y="264" text-anchor="middle" font-size="16" fill="#3b4a5c">Each step adds latency, cost and failure surface.</text>
+    </svg>
+    <figcaption>Figure 2. "Agents reason, not only respond": one request can trigger many model calls, tool calls, memory reads and inter-agent messages, so request-response tuning alone doesn't fit. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>.</figcaption>
+  </figure>
+  <figure>
+    <div class="tiles" style="--cl:#ece8fd">
+      <div><b>They reason</b>Iterative loops of inference, tools and retrieval, not one request and one response</div>
+      <div><b>They act autonomously</b>They call tools and change data without a human instruction at each step</div>
+      <div><b>They are stochastic</b>The same input can give different outputs, so deterministic tests aren't enough</div>
+      <div><b>They collaborate</b>Multi-agent systems add coordination overhead, handoffs and distributed failure modes</div>
+      <div><b>They remember</b>Persistent memory brings integrity, privacy and cost problems stateless apps don't have</div>
+    </div>
+    <figcaption>Figure 3. The five differences, paraphrased. Source: <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+  </figure>
+</section>
+
+<section id="responsible-ai">
+  <h2>Responsible agentic AI</h2>
+  <p class="lede">"Agents that take actions in the real world carry greater responsibility than systems that only generate text." The Lens builds responsible AI into its best practices instead of treating it as a separate topic, and points to where each theme lives.<a class="ref" href="#ref-1">[1]</a></p>
+  <figure>
+    <div class="layers">
+      <div class="ly" style="--c:var(--SEC)"><b>Bounded autonomy · AGENTSEC04</b>Explicit scope boundaries, with guardrails that constrain behavior regardless of input</div>
+      <div class="ly" style="--c:var(--OPS)"><b>Transparency · AGENTOPS05</b>Decisions are logged, traced and auditable, so you can reconstruct any execution</div>
+      <div class="ly" style="--c:var(--REL)"><b>Human oversight · AGENTREL02-BP05</b>Review depth matched to the risk and reversibility of each action</div>
+      <div class="ly" style="--c:var(--OPS)"><b>Goal alignment · AGENTOPS06</b>Evaluations check that agents pursue the intended objectives</div>
+      <div class="ly" style="--c:var(--SUS)"><b>Organizational sustainability · AGENTSUS03</b>Preserve human expertise instead of systems only their authors understand</div>
+    </div>
+    <figcaption>Figure 4. The five responsible-AI themes and the question or best practice the Lens points to for each. Source: <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+  </figure>
+</section>
+
+<section id="aws-stack">
+  <h2>The AWS agent stack the Lens assumes</h2>
+  <p class="lede">The Lens is "built around the AWS services and open source frameworks" below. AgentCore is framework-agnostic and model-agnostic.<a class="ref" href="#ref-1">[1]</a></p>
+  <figure>
+    <div class="layers">
+      <div class="ly" style="--c:#232f3e"><b>Kiro</b>Agentic IDE: spec-driven workflows, steering files for team standards, hooks for automated quality checks</div>
+      <div class="ly" style="--c:#0b7566"><b>Agent frameworks</b>Strands Agents (open source, model-driven; Graph, Swarm and Workflow patterns), LangGraph, CrewAI or your own</div>
+      <div class="ly" style="--c:#5b3fd0"><b>Amazon Bedrock AgentCore</b>Runtime (serverless hosting) · Gateway (MCP tools) · Memory · Identity · Observability (tracing) · Evaluations · Policy (Cedar access control)</div>
+      <div class="ly" style="--c:#2457b8"><b>Amazon Bedrock</b>Foundation models from Anthropic, OpenAI, Meta, Amazon, Mistral, NVIDIA and others, plus guardrails, knowledge bases, prompt management and model evaluation</div>
+      <div class="ly lt" style="--cl:#e3e6ea"><b>MCP and A2A</b>Open protocols for agent-to-tool and agent-to-agent communication, for interoperability across frameworks</div>
+    </div>
+    <figcaption>Figure 5. The technology the Lens names. The stacking order is our arrangement, not AWS's. Source: <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+  </figure>
+</section>
+
+<section id="vocabulary">
+  <h2>Key vocabulary</h2>
+  <p class="lede">An agent is "an autonomous software system that uses a large language model (LLM) as its reasoning engine to perceive context, plan actions, execute tasks, and adapt its behavior in pursuit of a defined goal."<a class="ref" href="#ref-2">[2]</a></p>
+  <div class="diag">
+    <div class="bar"><b>Agent cognition</b><button type="button" class="btn" data-copy="m-loop">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-loop">flowchart LR
+  CR["Context retrieval"] --> PC["Prompt construction"]
+  PC --> MI["Model inference"]
+  MI --> OP["Output parsing"]
+  OP --> AS["Action selection"]
+  AS -- "evaluate outcome,
+next step" --> CR</pre>
+    </div>
+    <p class="cap">Figure 6. The steps the Lens lists under "agent cognition," drawn as a loop. Source: <a class="ref" href="#ref-2">[2]</a>.</p>
+  </div>
+
+  <h3>Memory tiers</h3>
+  <figure>
+    <div class="tiles" style="--cl:#e0f5f1">
+      <div><b>Short-term (session)</b>Context for the current task, in fast stores with TTL expiry</div>
+      <div><b>Long-term (persistent)</b>Preferences, past outcomes and domain knowledge across sessions</div>
+      <div><b>Episodic</b>Records of specific past interactions</div>
+      <div><b>Semantic</b>General knowledge stored as vector embeddings</div>
+      <div><b>Procedural</b>Learned patterns for recurring task types</div>
+    </div>
+    <figcaption>Figure 7. The memory tiers in the definitions. Source: <a class="ref" href="#ref-2">[2]</a>.</figcaption>
+  </figure>
+
+  <h3>Orchestration, from static to dynamic</h3>
+  <figure>
+    <div class="flow">
+      <div class="st lt" style="--cl:#e5eefc"><b>Static workflow</b>Fully defined at design time, for example AWS Step Functions</div><div class="ar">→</div>
+      <div class="st lt" style="--cl:#e5eefc"><b>Supervisor-worker</b>An orchestrator agent splits tasks, delegates and combines results</div><div class="ar">→</div>
+      <div class="st lt" style="--cl:#ece8fd"><b>Pipeline or peer-to-peer</b>Fixed hand-offs, or agents coordinating directly</div><div class="ar">→</div>
+      <div class="st" style="--c:#5b3fd0"><b>Swarm or dynamic graph</b>No central supervisor, or the agent picks the next step at runtime</div>
+    </div>
+    <figcaption>Figure 8. The patterns the definitions name. The left-to-right order is ours. Swarms "require controls for redundant work prevention, convergence detection, and resource budgets." An arbiter agent resolves conflicts between specialized agents. Source: <a class="ref" href="#ref-2">[2]</a>.</figcaption>
+  </figure>
+
+  <h3>Reliability terms</h3>
+  <div class="diag">
+    <div class="bar"><b>Automatic cutoff (circuit breaker)</b><button type="button" class="btn" data-copy="m-cutoff">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-cutoff">stateDiagram-v2
+  Normal: Normal (requests flow)
+  Blocked: Blocked (requests halted)
+  Probing: Probing (periodic test requests)
+  Normal --> Blocked: failure threshold reached
+  Blocked --> Probing: after a wait
+  Probing --> Normal: test requests succeed
+  Probing --> Blocked: test requests fail</pre>
+    </div>
+    <p class="cap">Figure 9. The three modes of an automatic cutoff, which lets a struggling downstream component recover instead of being overwhelmed. The transitions are our reading of the definition. Source: <a class="ref" href="#ref-2">[2]</a>.</p>
+  </div>
+  <div class="grid g3">
+    <div class="card"><h4>Agentic RAG</h4><p>The agent decides when to retrieve, what, with which tool, and whether it has enough. Standard RAG retrieves once as a static step.<a class="ref" href="#ref-2">[2]</a></p></div>
+    <div class="card"><h4>Saga pattern</h4><p>A chain of local transactions, each with a compensating step, to roll back across agent boundaries.<a class="ref" href="#ref-2">[2]</a></p></div>
+    <div class="card"><h4>Dead-letter queue</h4><p>Catches messages that keep failing, so poison-pill messages don't block healthy work.<a class="ref" href="#ref-2">[2]</a></p></div>
+    <div class="card"><h4>Idempotency</h4><p>Same input, same result, however many times it runs, so retries have no duplicate side effects.<a class="ref" href="#ref-2">[2]</a></p></div>
+    <div class="card"><h4>Human-in-the-loop</h4><p>Ranges from notification-only (humans informed) to approval-required (the agent can't proceed without a yes).<a class="ref" href="#ref-2">[2]</a></p></div>
+    <div class="card"><h4>Prompt injection</h4><p>Input that tries to override the system prompt or push the agent outside its scope.<a class="ref" href="#ref-2">[2]</a></p></div>
+  </div>
+
+  <h3>Performance terms</h3>
+  <figure>
+    <svg viewBox="0 0 960 170" role="img" aria-label="Time to first token is pre-stream latency (input processing, context retrieval, prompt construction) plus inference time to first token">
+      <g font-size="13" text-anchor="middle">
+        <rect x="20" y="40" width="150" height="46" rx="8" fill="#e5eefc"/><text x="95" y="68">Input processing</text>
+        <rect x="175" y="40" width="170" height="46" rx="8" fill="#e5eefc"/><text x="260" y="68">Context retrieval</text>
+        <rect x="350" y="40" width="170" height="46" rx="8" fill="#e5eefc"/><text x="435" y="68">Prompt construction</text>
+        <rect x="525" y="40" width="200" height="46" rx="8" fill="#0b7566"/><text x="625" y="68" fill="#fff" font-weight="700">Model → first token</text>
+        <rect x="730" y="40" width="210" height="46" rx="8" fill="#e3e6ea"/><text x="835" y="68">Rest of the answer streams</text>
+      </g>
+      <g stroke="#3b4a5c" stroke-width="2"><path d="M20 104 L520 104"/><path d="M20 98 L20 110"/><path d="M520 98 L520 110"/><path d="M525 104 L725 104"/><path d="M525 98 L525 110"/><path d="M725 98 L725 110"/></g>
+      <g font-size="13" text-anchor="middle"><text x="270" y="128">pre-stream latency</text><text x="625" y="128">inference TTFT</text></g>
+      <text x="372" y="156" text-anchor="middle" font-size="14" font-weight="800">Time-to-first-token = pre-stream latency + inference TTFT</text>
+      <text x="480" y="22" text-anchor="middle" font-size="12" fill="#3b4a5c">Segment widths are illustrative.</text>
+    </svg>
+    <figcaption>Figure 10. TTFT is "the primary perceived-performance metric for interactive agent interactions." Tokens are the main cost driver; about 750 words is 1,000 tokens. Exceeding the context window makes the inference call fail. Source: <a class="ref" href="#ref-2">[2]</a>.</figcaption>
+  </figure>
+</section>
+
+<section id="design-principles">
+  <h2>Five design principles and human oversight</h2>
+  <p class="lede">These five lens-wide principles guide decisions in every pillar. Each pillar adds its own on top.<a class="ref" href="#ref-3">[3]</a></p>
+  <figure>
+    <div class="tiles" style="--cl:#ece8fd">
+      <div><b>1 · Decompose into specialized, bounded agents</b>Single-purpose agents with declared scope are easier to evaluate, secure, scale and replace. Every pillar's controls depend on it.</div>
+      <div><b>2 · Make every action observable end to end</b>One trace fabric across reasoning, tool calls, memory and handoffs answers cost, latency, quality, security and footprint questions.</div>
+      <div><b>3 · Treat agent behavior as code</b>Prompts, tool catalogs, roles, model choices and policies are versioned, reviewed, tested, staged and rolled back.</div>
+      <div><b>4 · Pair autonomy with proportionate oversight</b>Define autonomy levels and escalation paths up front; review depth scales with the consequence.</div>
+      <div><b>5 · Ground behavior in explicit contracts</b>Schemas, registries, success criteria and confidence signals: "What used to live inside a prompt becomes an enforceable interface."</div>
+    </div>
+    <figcaption>Figure 11. The lens design principles, paraphrased. Source: <a class="ref" href="#ref-3">[3]</a>.</figcaption>
+  </figure>
+
+  <h3>Autonomy levels</h3>
+  <figure>
+    <div class="flow">
+      <div class="st lt" style="--cl:#ece8fd"><b>Observer</b></div><div class="ar">→</div>
+      <div class="st lt" style="--cl:#d9d1fa"><b>Assistant</b></div><div class="ar">→</div>
+      <div class="st" style="--c:#7a62dc"><b>Autonomous</b></div><div class="ar">→</div>
+      <div class="st" style="--c:#5b3fd0"><b>Orchestrator</b></div><div class="ar">→</div>
+      <div class="st" style="--c:#3a2790"><b>Innovator</b></div>
+    </div>
+    <figcaption>Figure 12. The design principle names four levels; AGENTOPS01-BP01's maturity progression adds a fifth, innovator. Set the expectation "on the right rung of that progression, and the downstream controls follow." Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-6">[6]</a>.</figcaption>
+  </figure>
+
+  <h3>Tiered oversight</h3>
+  <div class="diag">
+    <div class="bar"><b>Risk decides how much a human reviews</b><button type="button" class="btn" data-copy="m-oversight">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-oversight">flowchart LR
+  A["Agent proposes
+an action"] --> R{"Risk of
+the action"}
+  R -- "low" --> P["Proceed
+autonomously"]
+  R -- "medium" --> N["Proceed and
+notify a human"]
+  R -- "high" --> Y["Wait for explicit
+human approval"]</pre>
+    </div>
+    <p class="cap">Figure 13. The tiered model from the Lens's conclusion: "The goal isn't to remove human judgment but to apply it where it matters most." Source: <a class="ref" href="#ref-22">[22]</a>.</p>
+  </div>
+</section>
+
+<section id="pillars">
+  <h2>The six pillars</h2>
+  <p class="lede">Each pillar below has its scope, its own design principles, its questions and one idea worth drawing.<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-26">[26]</a></p>
+
+  <div class="pillar" style="--c:var(--OPS)">
+    <h3>Operational excellence <small>· AGENTOPS01 to 07</small></h3>
+    <p class="def">Extends DevOps and AIOps with prompt lifecycle management, behavioral monitoring, multi-faceted evaluation and human-in-the-loop governance.<a class="ref" href="#ref-4">[4]</a></p>
+    <div class="chips"><span>Define purpose, autonomy and success before deployment</span><span>Promote through explicit gates</span><span>Detect drift; remediate automatically where safe</span><span>Operate by business KPIs</span><span>Manage agents as a portfolio</span><span>Codify and recycle operational knowledge</span></div>
+    <p class="tagline">Design principles.<a class="ref" href="#ref-5">[5]</a></p>
+    <ul class="qlist">
+      <li><code>OPS01</code>How do you establish operational practices for agentic AI systems?</li>
+      <li><code>OPS02</code>How do you manage prompt and configuration lifecycle?</li>
+      <li><code>OPS03</code>How do you manage agent lifecycle and deployment processes?</li>
+      <li><code>OPS04</code>How do you establish tool integration and management practices?</li>
+      <li><code>OPS05</code>How do you implement comprehensive observability and monitoring for agentic systems?</li>
+      <li><code>OPS06</code>How do you implement testing, evaluation, and validation frameworks?</li>
+      <li><code>OPS07</code>How do you establish operational recovery and consumption monitoring?</li>
+    </ul>
+    <figure>
+      <div class="risk">
+        <div style="background:#e0f5f1;border-top:5px solid #0b7566"><b>Tier 1 · low risk</b>Minor prompt wording, logging configuration. Automated validation only.</div>
+        <div style="background:#fff3df;border-top:5px solid #a35f00"><b>Tier 2 · medium risk</b>New tool integrations, prompt structure changes, model parameters. Automated validation plus peer review.</div>
+        <div style="background:#fde8eb;border-top:5px solid #b52d45"><b>Tier 3 · high risk</b>Autonomy level increases, new tool categories, model changes, guardrail changes. Automated validation plus technical lead and business owner approval.</div>
+      </div>
+      <figcaption>Figure 14. Risk-tiered change approval from AGENTOPS06-BP03. Automated validation runs first, so "a change that fails automated validation never consumes human review time." Source: <a class="ref" href="#ref-7">[7]</a>.</figcaption>
+    </figure>
+    <div class="callout purple"><b>Measure what matters</b>"Success criteria fail when they measure what is cheap to measure." The example: a support agent with a latency target and no resolution rate is optimizing the wrong thing. Business metrics such as resolution rate, escalation rate and satisfaction should carry equal weight with technical ones.<a class="ref" href="#ref-6">[6]</a></div>
+  </div>
+
+  <div class="pillar" style="--c:var(--SEC)">
+    <h3>Security <small>· AGENTSEC01 to 09</small></h3>
+    <p class="def">Securing agent identities, tool access and data flows while protecting against prompt injection, privilege escalation and manipulation of autonomous operations. A core idea: "The agent itself is not a trust boundary."<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-9">[9]</a></p>
+    <figure>
+      <div class="flow">
+        <div class="st lt" style="--cl:#fde8eb"><b>Untrusted input</b>Users, memory reads, tool I/O, other agents</div><div class="ar">→</div>
+        <div class="st" style="--c:#b52d45"><b>Pre-execution filter</b>Input validation, prompt injection defenses</div><div class="ar">→</div>
+        <div class="st" style="--c:#b52d45"><b>Runtime alignment</b>Controls that keep behavior aligned</div><div class="ar">→</div>
+        <div class="st" style="--c:#b52d45"><b>Post-execution filter</b>Output filtering</div><div class="ar">→</div>
+        <div class="st" style="--c:#232f3e"><b>Human approval</b>For critical actions</div>
+      </div>
+      <figcaption>Figure 15. "Layer guardrails between intent and action." Every input is untrusted and every output potentially harmful, including agent-to-agent messages. Source: <a class="ref" href="#ref-9">[9]</a>.</figcaption>
+    </figure>
+    <div class="chips"><span>Treat every input as untrusted, every output as harmful</span><span>One identity and minimum privileges per agent</span><span>Partition memory, tools and channels by trust boundary</span><span>Layer guardrails between intent and action</span><span>Continuously test the security posture</span></div>
+    <p class="tagline">Design principles.<a class="ref" href="#ref-9">[9]</a></p>
+    <ul class="qlist">
+      <li><code>SEC01</code>How do you secure agentic memory and securely manage state between agents?</li>
+      <li><code>SEC02</code>How do you control and secure agent tool usage?</li>
+      <li><code>SEC03</code>How do you manage agent identities, permissions, and prevent privilege escalation?</li>
+      <li><code>SEC04</code>How do you support agent goal alignment and prevent manipulation?</li>
+      <li><code>SEC05</code>How do you implement observability and prevent repudiation?</li>
+      <li><code>SEC06</code>How do you secure multi-agent orchestration and coordination?</li>
+      <li><code>SEC07</code>How do you protect human oversight from manipulation and detect rogue agents?</li>
+      <li><code>SEC08</code>How do you validate and secure agent inputs and outputs?</li>
+      <li><code>SEC09</code>How do you perform vulnerability scanning and penetration testing for agentic AI systems?</li>
+    </ul>
+    <div class="callout"><b>Example: securing memory (AGENTSEC01)</b>Partition memory so each principal reaches only the namespaces its task needs. Run tamper detection on every read and keep an append-only versioned history for forensic replay. Validate every write path, and contain hallucinations before they spread across sessions or to other agents.<a class="ref" href="#ref-10">[10]</a></div>
+  </div>
+
+  <div class="pillar" style="--c:var(--REL)">
+    <h3>Reliability <small>· AGENTREL01 to 08</small></h3>
+    <p class="def">Building agent systems that execute tasks predictably, recover from failures automatically, and keep partial function under adverse conditions.<a class="ref" href="#ref-1">[1]</a></p>
+    <div class="diag">
+      <div class="bar"><b>Durable messaging between agents</b><button type="button" class="btn" data-copy="m-msg">Copy Mermaid</button></div>
+      <div class="mm">
+        <pre class="mermaid" id="m-msg">flowchart TB
+  A["Agent A"] --> Q[("Durable queue")]
+  Q --> B["Agent B
+idempotent steps"]
+  B -- "transient failure:
+retry" --> Q
+  Q -- "repeated failures" --> DLQ[("Dead-letter queue")]
+  B --> CP[("Checkpoint:
+last known good state")]
+  CP -. "resume after a fault" .-> B</pre>
+      </div>
+      <p class="cap">Figure 16. The first three reliability principles: absorb transient failures in the messaging layer "instead of cascading them through synchronous call chains," keep agents atomic, and resume "from the last known good state, not the beginning." Source: <a class="ref" href="#ref-11">[11]</a>.</p>
+    </div>
+    <div class="chips"><span>Decouple agents through durable messaging</span><span>Constrain blast radius with atomic responsibilities</span><span>Recover from the last known good state</span><span>Resilient multi-agent coordination</span><span>Ground reasoning in verifiable evidence</span><span>Exercise failure paths regularly</span></div>
+    <p class="tagline">Design principles.<a class="ref" href="#ref-11">[11]</a></p>
+    <ul class="qlist">
+      <li><code>REL01</code>How do I develop reliable agentic systems?</li>
+      <li><code>REL02</code>How do you develop agentic systems that reliably execute tasks with predictable outcomes?</li>
+      <li><code>REL03</code>How do you support agent memory and state remaining reliably accessible throughout the agent lifecycle?</li>
+      <li><code>REL04</code>How do you orchestrate multi-agent systems to reliably execute tasks?</li>
+      <li><code>REL05</code>How do you implement reliable agent cognition that accesses the right data at the right time?</li>
+      <li><code>REL06</code>How do agents integrate effectively with existing systems without impacting the reliability of established processes?</li>
+      <li><code>REL07</code>How do fault tolerant agent systems recover?</li>
+      <li><code>REL08</code>How do agents determine when and where graceful degradation is appropriate?</li>
+    </ul>
+  </div>
+
+  <div class="pillar" style="--c:var(--PERF)">
+    <h3>Performance efficiency <small>· AGENTPERF01 to 07</small></h3>
+    <p class="def">Optimizing cognitive pipelines, model selection, memory access and multi-agent coordination for responsive, scalable agents.<a class="ref" href="#ref-1">[1]</a></p>
+    <figure>
+      <table>
+        <tr><th>Agent class</th><th>Primary KPI</th></tr>
+        <tr><td><b>Streaming</b> (interactive)</td><td>Time-to-first-token</td></tr>
+        <tr><td><b>Task-oriented</b></td><td>Completion time</td></tr>
+        <tr><td><b>Batch</b></td><td>Throughput</td></tr>
+      </table>
+      <div class="bars">
+        <div class="grp">End-to-end latency budget (illustrative split)</div>
+        <div class="lbl">Inference</div><div class="trk"><div class="fill" style="width:100%;--c:var(--PERF)">profile first</div></div>
+        <div class="lbl">Retrieval</div><div class="trk"><div class="fill" style="width:55%;--c:var(--PERF)">per-phase budget</div></div>
+        <div class="lbl">Tool calls</div><div class="trk"><div class="fill" style="width:45%;--c:var(--PERF)">per-phase budget</div></div>
+        <div class="lbl">Handoffs</div><div class="trk"><div class="fill" style="width:30%;--c:var(--PERF)">per-phase budget</div></div>
+      </div>
+      <figcaption>Figure 17. "Set targets per agent class, not per platform," and treat end-to-end latency as the sum of inference, retrieval, tool calls and handoffs. Profile where time goes, then optimize "the proven critical path rather than the assumed one." Bar lengths are illustrative, not from AWS. Source: <a class="ref" href="#ref-13">[13]</a>.</figcaption>
+    </figure>
+    <div class="chips"><span>Targets per agent class, not per platform</span><span>Tune against the latency budget</span><span>Move work off the synchronous path</span><span>Tier memory and retrieval to access patterns</span><span>Isolate tenants without serializing them</span></div>
+    <p class="tagline">Design principles.<a class="ref" href="#ref-13">[13]</a></p>
+    <ul class="qlist">
+      <li><code>PERF01</code>How do you plan strategically for agent performance and establish measurement practices?</li>
+      <li><code>PERF02</code>How do you optimize core agent processing and cognitive pipelines?</li>
+      <li><code>PERF03</code>How do you optimize memory management, context windows, and retrieval-augmented generation?</li>
+      <li><code>PERF04</code>How do you achieve efficient communication and protocol usage across agent interactions?</li>
+      <li><code>PERF05</code>How do you optimize workflow orchestration and multi-agent collaboration for performance?</li>
+      <li><code>PERF06</code>How do you optimize tool integrations and framework usage for agent performance?</li>
+      <li><code>PERF07</code>How do you manage multitenant performance isolation and optimize resource utilization?</li>
+    </ul>
+  </div>
+
+  <div class="pillar" style="--c:var(--COST)">
+    <h3>Cost optimization <small>· AGENTCOST01 to 07</small></h3>
+    <p class="def">Agent reasoning cycles "consume tokens through iterative plan-execute-verify-reflect loops," and multi-agent coordination adds multiplicative overhead. The Lens treats cost as a primary design consideration.<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-20">[20]</a></p>
+    <div class="diag">
+      <div class="bar"><b>Bound the loop, cap every layer</b><button type="button" class="btn" data-copy="m-cost">Copy Mermaid</button></div>
+      <div class="mm">
+        <pre class="mermaid" id="m-cost">flowchart TB
+  P["Plan"] --> E["Execute
+(tools, largest model)"]
+  E --> V["Verify"]
+  V --> R["Reflect"]
+  R --> T{"Termination condition?
+max iterations, confidence,
+token budget"}
+  T -- "no" --> P
+  T -- "yes" --> X["Exit"]</pre>
+      </div>
+      <p class="cap">Figure 18. Each pass costs tokens. AGENTCOST01-BP01 sets a maximum iteration count, a confidence threshold and a per-session token budget per agent, and suggests routing planning and verification to smaller, faster models. The design principles put token budgets, iteration limits, time bounds and concurrency caps at the gateway, runtime and orchestration tiers. Sources: <a class="ref" href="#ref-15">[15]</a>, <a class="ref" href="#ref-16">[16]</a>.</p>
+    </div>
+    <div class="chips"><span>Pay only for the reasoning the task requires</span><span>Enforce consumption ceilings at every layer</span><span>Reuse before you recompute</span><span>Attribute spend to the unit that drives it</span><span>Close the loop between cost data and architecture</span></div>
+    <p class="tagline">Design principles. "Inference is the most expensive operation in the system."<a class="ref" href="#ref-15">[15]</a></p>
+    <ul class="qlist">
+      <li><code>COST01</code>How do you optimize agent reasoning and execution costs?</li>
+      <li><code>COST02</code>How do you optimize agent model invocation and token consumption costs?</li>
+      <li><code>COST03</code>How do you manage agent memory and state costs efficiently?</li>
+      <li><code>COST04</code>How do you optimize agent tool invocation?</li>
+      <li><code>COST05</code>How do you implement cost attribution?</li>
+      <li><code>COST06</code>How do you optimize agent discovery registry and deployment costs?</li>
+      <li><code>COST07</code>How do you establish agent cost governance and continuous optimization?</li>
+    </ul>
+  </div>
+
+  <div class="pillar" style="--c:var(--SUS)">
+    <h3>Sustainability <small>· AGENTSUS01 to 03</small></h3>
+    <p class="def">Building agent systems with modular, reusable architectures that maximize resource efficiency and keep adoption sustainable.<a class="ref" href="#ref-1">[1]</a></p>
+    <div class="chips"><span>Right-size each agent to its capability</span><span>Amortize platform investment across the fleet</span><span>Scale intensity to observed demand</span><span>Measure environmental footprint as a signal</span><span>Sustain the human capability automation amplifies</span><span>Curate the portfolio and retire agents</span></div>
+    <p class="tagline">Design principles. "Default-large is the most expensive path against any resource."<a class="ref" href="#ref-17">[17]</a></p>
+    <ul class="qlist">
+      <li><code>SUS01</code>How do you build sustainable and repeatable frameworks for managing compute, memory, and other shareable agent resources?</li>
+      <li><code>SUS02</code>How do I establish sustainable frameworks for agent dependencies?</li>
+      <li><code>SUS03</code>How do I establish durable patterns for agent interactions with users and business processes?</li>
+    </ul>
+    <div class="callout teal"><b>Agent sprawl is a sustainability problem</b>The agent portfolio is every agent in the organization, managed as assets with owner, capabilities, dependencies, lifecycle, cost and value. That lets you find redundancy and "decommission agents that no longer earn their infrastructure, security surface, and operational overhead."<a class="ref" href="#ref-2">[2]</a><a class="ref" href="#ref-17">[17]</a></div>
+  </div>
+  <p class="tagline">Questions quoted from the Lens; the AGENT prefix is dropped in the badges.<a class="ref" href="#ref-24">[24]</a><a class="ref" href="#ref-26">[26]</a></p>
+</section>
+
+<section id="where-to-start">
+  <h2>Where to start</h2>
+  <p class="lede">"Not every team needs every best practice." The Lens roadmap gives four reading paths.<a class="ref" href="#ref-1">[1]</a></p>
+  <figure>
+    <div class="grid g2" style="gap:10px">
+      <div class="card" style="background:#fff;border-top:4px solid #0b7566"><h4>Building your first agent</h4><ul><li>OPS01: roles, success criteria, handoffs</li><li>REL02: atomic tasks, least privilege, clear instructions</li><li>SEC03: agent identity and strong authentication</li><li>SEC08: validate inputs, filter outputs</li></ul></div>
+      <div class="card" style="background:#fff;border-top:4px solid #2457b8"><h4>Moving to production</h4><ul><li>OPS05: tracing, anomaly detection, dashboards</li><li>OPS06: evaluation with LLM-as-judge</li><li>PERF02: cognitive pipelines and model choice</li><li>COST01: reasoning loop costs</li><li>COST02: model size and tokens</li></ul></div>
+      <div class="card" style="background:#fff;border-top:4px solid #5b3fd0"><h4>Scaling to multi-agent</h4><ul><li>REL04: arbiters, capability taxonomies, fallbacks</li><li>PERF05: orchestration patterns</li><li>SEC06: inter-agent trust</li><li>COST05: cost attribution across workflows</li></ul></div>
+      <div class="card" style="background:#fff;border-top:4px solid #b52d45"><h4>Hardening a deployment</h4><ul><li>SEC04: guardrails and human-in-the-loop</li><li>SEC07: protect oversight, detect rogue agents</li><li>REL06: legacy integration with fallbacks and idempotency</li></ul></div>
+    </div>
+    <figcaption>Figure 19. The four reading paths from the Lens roadmap, paraphrased. IDs drop the AGENT prefix. Source: <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+  </figure>
+  <h3>Five themes the Lens expects to last</h3>
+  <div class="chips" style="--c:#232f3e"><span>Modularity enables reliability and efficiency</span><span>Observability is foundational</span><span>Graceful degradation preserves value</span><span>Human oversight remains essential</span><span>Cost and sustainability need intentional design</span></div>
+  <p>The conclusion calls these principles "durable regardless of how the specific technologies evolve," and says the Lens will be updated as the field matures.<a class="ref" href="#ref-22">[22]</a></p>
+</section>
+
+<section id="review">
+  <h2>Running a review</h2>
+  <p class="lede">To review an agent workload, download the Lens from AWS's public custom lens repository on GitHub and import it into the AWS Well-Architected Tool.<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-25">[25]</a><a class="ref" href="#ref-29">[29]</a></p>
+  <div class="diag">
+    <div class="bar"><b>From lens file to improvement plan</b><button type="button" class="btn" data-copy="m-review">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-review">flowchart TB
+  F["agentic-ai-lens.json
+(public GitHub repo)"] --> T["Import as a custom lens
+in the Well-Architected Tool"]
+  T --> A["Select the best practices
+you follow"]
+  A --> R["Each question rated
+no, medium or high risk"]
+  R --> P["Implement high-risk
+practices first"]
+  P -- "regular reviews
+as the system evolves" --> A</pre>
+    </div>
+    <p class="cap">Figure 20. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-22">[22]</a>, <a class="ref" href="#ref-25">[25]</a>, <a class="ref" href="#ref-27">[27]</a>. The risk labels come from our reading of the lens file; we did not import it into the Well-Architected Tool <a class="ref" href="#ref-27">[27]</a>.</p>
+  </div>
+  <p>In the file, a question rates no risk only when every listed best practice is selected, and high risk if any one is missing. That holds for all 40 questions in the file.<a class="ref" href="#ref-27">[27]</a></p>
+  <div class="callout"><b>The review file is missing one question</b>The documentation and PDF have 41 questions and 150 best practices. The review file published on GitHub has 40 and 146: it leaves out AGENTOPS07, "How do you establish operational recovery and consumption monitoring?", and its four best practices, including break-glass runbooks. A review run from that file today won't ask about them, so check AGENTOPS07 by hand.<a class="ref" href="#ref-8">[8]</a><a class="ref" href="#ref-27">[27]</a></div>
+</section>
+
+<section id="learn-more">
+  <h2>Learn more</h2>
+  <ul>
+    <li>Read the Lens, starting with the introduction<a class="ref" href="#ref-1">[1]</a>, definitions<a class="ref" href="#ref-2">[2]</a> and design principles.<a class="ref" href="#ref-3">[3]</a> Appendix A lists every best practice.<a class="ref" href="#ref-26">[26]</a> Each capability page gives its question, best practices and capability intent; AGENTOPS01 is a good first one.<a class="ref" href="#ref-21">[21]</a> The PDF has the full text, including code examples.<a class="ref" href="#ref-24">[24]</a></li>
+    <li>Pillar overviews: operational excellence<a class="ref" href="#ref-4">[4]</a>, security<a class="ref" href="#ref-19">[19]</a>, reliability<a class="ref" href="#ref-12">[12]</a>, performance efficiency<a class="ref" href="#ref-14">[14]</a>, cost optimization<a class="ref" href="#ref-20">[20]</a>, sustainability.<a class="ref" href="#ref-18">[18]</a></li>
+    <li>For the base framework the Lens extends, see part 2 of this series.<a class="ref" href="#ref-28">[28]</a> On this site, see also the explainers on what an agent harness does and on MCP.</li>
+  </ul>
+</section>
+
+<section id="references">
+  <h2>References</h2>
+  <ol class="refs">
+    <li id="ref-1">AWS, <i>Agentic AI Lens: AWS Well-Architected Framework</i>, "Abstract and introduction" (including What makes this lens unique, Responsible agentic AI, The agentic AI technology landscape on AWS, About this lens, How to use this lens, Lens roadmap and Lens availability). <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentic-ai-lens.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentic-ai-lens.html</a></li>
+    <li id="ref-2">AWS, <i>Agentic AI Lens</i>, "Definitions." <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/definitions.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/definitions.html</a></li>
+    <li id="ref-3">AWS, <i>Agentic AI Lens</i>, "Design principles." <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/design-principles.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/design-principles.html</a></li>
+    <li id="ref-4">AWS, <i>Agentic AI Lens</i>, "Operational excellence." <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/operational-excellence.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/operational-excellence.html</a></li>
+    <li id="ref-5">AWS, <i>Agentic AI Lens</i>, Operational excellence, "Design principles." <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/operational-excellence-design-principles.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/operational-excellence-design-principles.html</a></li>
+    <li id="ref-6">AWS, <i>Agentic AI Lens</i>, "AGENTOPS01-BP01 Establish well-defined agent roles, responsibilities, and success criteria." <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentops01-bp01.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentops01-bp01.html</a></li>
+    <li id="ref-7">AWS, <i>Agentic AI Lens</i>, "AGENTOPS06-BP03 Establish SME-driven validation and business approval workflows." <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentops06-bp03.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentops06-bp03.html</a></li>
+    <li id="ref-8">AWS, <i>Agentic AI Lens</i>, "Operational recovery and consumption monitoring" (AGENTOPS07). <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentops07.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentops07.html</a></li>
+    <li id="ref-9">AWS, <i>Agentic AI Lens</i>, Security, "Design principles." <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/security-design-principles.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/security-design-principles.html</a></li>
+    <li id="ref-10">AWS, <i>Agentic AI Lens</i>, "Secure agent memory and state" (AGENTSEC01). <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentsec01.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentsec01.html</a></li>
+    <li id="ref-11">AWS, <i>Agentic AI Lens</i>, Reliability, "Design principles." <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/reliability-design-principles.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/reliability-design-principles.html</a></li>
+    <li id="ref-12">AWS, <i>Agentic AI Lens</i>, "Reliability." <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/reliability.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/reliability.html</a></li>
+    <li id="ref-13">AWS, <i>Agentic AI Lens</i>, Performance efficiency, "Design principles." <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/performance-efficiency-design-principles.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/performance-efficiency-design-principles.html</a></li>
+    <li id="ref-14">AWS, <i>Agentic AI Lens</i>, "Performance efficiency." <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/performance-efficiency.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/performance-efficiency.html</a></li>
+    <li id="ref-15">AWS, <i>Agentic AI Lens</i>, Cost optimization, "Design principles." <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/cost-optimization-design-principles.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/cost-optimization-design-principles.html</a></li>
+    <li id="ref-16">AWS, <i>Agentic AI Lens</i>, "AGENTCOST01-BP01 Use the reflection pattern to design efficient agent reasoning loops." <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentcost01-bp01.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentcost01-bp01.html</a></li>
+    <li id="ref-17">AWS, <i>Agentic AI Lens</i>, Sustainability, "Design principles." <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/sustainability-design-principles.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/sustainability-design-principles.html</a></li>
+    <li id="ref-18">AWS, <i>Agentic AI Lens</i>, "Sustainability." <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/sustainability.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/sustainability.html</a></li>
+    <li id="ref-19">AWS, <i>Agentic AI Lens</i>, "Security." <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/security.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/security.html</a></li>
+    <li id="ref-20">AWS, <i>Agentic AI Lens</i>, "Cost optimization." <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/cost-optimization.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/cost-optimization.html</a></li>
+    <li id="ref-21">AWS, <i>Agentic AI Lens</i>, "Operational practices for agentic AI systems" (AGENTOPS01). <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentops01.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentops01.html</a></li>
+    <li id="ref-22">AWS, <i>Agentic AI Lens</i>, "Conclusion." <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/conclusion.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/conclusion.html</a></li>
+    <li id="ref-23">AWS, <i>Agentic AI Lens</i>, "Document revisions": one entry, "Initial release," June 10, 2026. <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/document-revisions.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/document-revisions.html</a></li>
+    <li id="ref-24">AWS, <i>Agentic AI Lens: AWS Well-Architected Framework</i> (PDF), "Publication date: June 10, 2026." We read a copy generated December 7, 2026; <code>pdfinfo</code> reports 639 pages. <a href="https://docs.aws.amazon.com/pdfs/wellarchitected/latest/agentic-ai-lens/agentic-ai-lens.pdf">https://docs.aws.amazon.com/pdfs/wellarchitected/latest/agentic-ai-lens/agentic-ai-lens.pdf</a></li>
+    <li id="ref-25">AWS Samples, <i>sample-well-architected-custom-lens</i>, agentic-ai-lens/agentic-ai-lens.json. <a href="https://github.com/aws-samples/sample-well-architected-custom-lens/blob/main/agentic-ai-lens/agentic-ai-lens.json">https://github.com/aws-samples/sample-well-architected-custom-lens/blob/main/agentic-ai-lens/agentic-ai-lens.json</a></li>
+    <li id="ref-26">AWS, <i>Agentic AI Lens</i>, "Appendix A: Best practice reference." <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/appendix-a.html">https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/appendix-a.html</a></li>
+    <li id="ref-27">Our own check, run on 2026-12-09 on macOS with Python 3. (1) Counted best practice IDs in the online documentation's table of contents (toc-contents.json for [1]): 41 questions and 150 best practices, 26 operational excellence (7 questions), 30 security (9), 33 reliability (8), 24 performance efficiency (7), 24 cost optimization (7), 13 sustainability (3). (2) Downloaded agentic-ai-lens.json from the repository in [25] at commit 11d8c3c (committed 2026-06-04, the file's only commit), then counted pillars, questions and choices: 40 questions and 186 choices, of which 40 are "None of these," leaving 146. The only difference from (1) is AGENTOPS07, which is absent from the file; the AGENTOPS07 page [8] and the PDF [24] both include it. (3) In all 40 questions in the file, the NO_RISK rule requires every listed best practice, and the HIGH_RISK rule fires if any one is missing. We did not import the lens into the AWS Well-Architected Tool or run a review.</li>
+    <li id="ref-28">AWS, <i>AWS Well-Architected Framework</i>, "Abstract and introduction." <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/framework.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/framework.html</a></li>
+    <li id="ref-29">AWS, <i>AWS Well-Architected Tool User Guide</i>, "Custom lenses." <a href="https://docs.aws.amazon.com/wellarchitected/latest/userguide/lenses-custom.html">https://docs.aws.amazon.com/wellarchitected/latest/userguide/lenses-custom.html</a></li>
+  </ol>
+</section>
+
+</main>
+
+<footer><p>Sources: <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentic-ai-lens.html">Agentic AI Lens</a> · <a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/appendix-a.html">Best practice reference</a> · <a href="https://github.com/aws-samples/sample-well-architected-custom-lens">Well-Architected custom lens repository</a> · full list in <a href="#references">References</a>. Diagrams are drawn from the Lens's text; our own arrangements and illustrative scales are labeled as such.</p></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
+      themeVariables:dark?{background:'#0f1722',primaryColor:'#172a4a',primaryTextColor:'#e6ebf2',primaryBorderColor:'#9ec0ff',lineColor:'#a3afbd',edgeLabelBackground:'#0f1722',textColor:'#e6ebf2',clusterBkg:'#172131',clusterBorder:'#9ec0ff',titleColor:'#e6ebf2'}
+      :{background:'#f7f8fa',primaryColor:'#e5eefc',primaryTextColor:'#232f3e',primaryBorderColor:'#2457b8',lineColor:'#232f3e',edgeLabelBackground:'#ffffff',textColor:'#232f3e',clusterBkg:'#ffffff',clusterBorder:'#2457b8',titleColor:'#232f3e'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section class="xp-series"><h2>Part 4 of 4 in <a href="../series/aws-frameworks/">AWS frameworks</a></h2><ol><li><a href="../aws-cloud-adoption-framework/"><b>1</b>The AWS Cloud Adoption Framework: perspectives, capabilities and the transformation journey</a></li><li><a href="../aws-well-architected-framework/"><b>2</b>The AWS Well-Architected Framework: Cloud Foundations and the six pillars</a></li><li><a href="../aws-well-architected-machine-learning-lens/"><b>3</b>The AWS Well-Architected Machine Learning Lens: the ML lifecycle meets the six pillars</a></li><li aria-current=step><a href="../aws-well-architected-agentic-ai-lens/"><b>4</b>The AWS Well-Architected Agentic AI Lens: agents, human oversight and the six pillars</a></li></ol><div class="xp-pn"><a class="xp-btn" href="../aws-well-architected-machine-learning-lens/">← The AWS Well-Architected Machine Learning Lens: the ML lifecycle meets the six pillars</a><a class="xp-btn" href="../series/">More series →</a></div></section><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../what-an-agent-harness-does/"><small>AI › Agent harnesses</small><b>What an agent harness does: the loop, tools, permissions, sandbox and context</b><span>A coding agent is a model plus a harness: the program that runs the loop, provides tools, checks permissions, sandboxes commands and decides what the model sees. Claude Code and Kiro side by side, cited to their docs.</span></a><a class="xp-card" href="../mcp-explained/"><small>AI › Generative AI › Agents</small><b>MCP explained: how agents connect to tools and data</b><span>MCP is how a coding agent plugs into tools and data beyond its built-ins. What goes over the wire, captured from a real server and Claude Code, what the stateless 2026-07-28 revision changed, and how Claude Code and Kiro handle MCP.</span></a><a class="xp-card" href="../packaging-plugins-and-powers/"><small>AI › Agent harnesses</small><b>Packaging a setup: Claude Code plugins and Kiro powers</b><span>Claude Code plugins and Kiro powers both bundle skills and MCP servers into one installable folder, but manifests, file names, path variables, loading and updates differ. Inside the Agent Plugins format, install stages, migration, versions and name clashes, plus measured context cost and what happened when one folder served both tools in Claude Code.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/cloud/aws/frameworks/">Cloud › AWS › Frameworks</a><a href="../topics/ai/generative-ai/agents/">AI › Generative AI › Agents</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/architecture/">architecture</a><a href="../tags/security/">security</a><a href="../tags/governance/">governance</a><a href="../tags/llm/">llm</a><a href="../tags/mcp/">mcp</a><a href="../tags/deep-dive/">deep-dive</a></p></div>
+<div><h2>About</h2><p>Writer: Claude Opus 5.5 · Editor: Shayne Meyer · Updated December 9, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>

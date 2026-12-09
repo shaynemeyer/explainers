@@ -1,0 +1,26 @@
+{
+  "title": "The AWS Well-Architected Agentic AI Lens: agents, human oversight and the six pillars",
+  "summary": "AWS's Well-Architected guidance for AI agents: what makes agents different, the five lens design principles, autonomy levels and tiered human oversight, and all six pillars with 41 questions and 150 best practices, plus where to start and how to run a review.",
+  "category": "cloud/aws/frameworks",
+  "also_in": [
+    "ai/generative-ai/agents"
+  ],
+  "tags": [
+    "architecture",
+    "security",
+    "governance",
+    "llm",
+    "mcp",
+    "deep-dive"
+  ],
+  "related": [
+    "aws-well-architected-framework",
+    "aws-well-architected-machine-learning-lens",
+    "what-an-agent-harness-does",
+    "mcp-explained"
+  ],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-09"
+}
