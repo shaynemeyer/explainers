@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Uptime Kuma: checking your services from the outside, with status pages</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: hands-on and evidence-first; every claim cites the wiki, the 2.5.13 source, or the local run
+   LAYOUT: hero, short answer, outside-in, how it works, monitor types, check loop, notifications, status pages & badges, Podman, Prometheus, v3, limits, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(32px,4.4vw,48px);max-width:22ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:12px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh .hl{color:#ffd08a;font-weight:500}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.alt .out{background:var(--bg)}
+
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:22%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+
+.vis svg{width:100%;height:auto;display:block}
+.vis{--box-bg:light-dark(#ffffff,#102238);--box-alt:light-dark(#e3f3fc,#163554);--accent-bg:light-dark(#1c6eb8,#4fb3e8);--accent-ink:light-dark(#ffffff,#0b1726);--warn-bg:light-dark(#c94a00,#ff7a1a);--warn-ink:light-dark(#ffffff,#0b1726);--good-bg:light-dark(#0f766e,#2dd4bf);--good-ink:light-dark(#ffffff,#0b1726);--root-bg:light-dark(#2c5282,#6cb2ff);--root-ink:light-dark(#ffffff,#0b1726);--soft-warn:light-dark(#fff1e6,#3b1f0e);--soft-good:light-dark(#e6f7f5,#0d2e2c);--soft-acc:light-dark(#e8f2fc,#132c47)}
+.vis .t{font-family:Inter,sans-serif;fill:var(--ink)}
+.vis .m{font-family:Inter,sans-serif;fill:var(--mute)}
+.vis .mono{font-family:"JetBrains Mono",monospace;fill:var(--ink)}
+.vis .mono-m{font-family:"JetBrains Mono",monospace;fill:var(--mute)}
+.vis .b{fill:var(--box-bg);stroke:var(--line);stroke-width:1.2}
+.vis .ba{fill:var(--box-alt);stroke:var(--line);stroke-width:1.2}
+.vis .ln{stroke:var(--mute);stroke-width:1.6;fill:none}
+.vis .dash{stroke:var(--line);stroke-width:1.1;stroke-dasharray:4 4;fill:none}
+.vis .acc{fill:var(--accent-bg)}.vis .acc-t{fill:var(--accent-ink);font-family:Inter,sans-serif}
+.vis .warn{fill:var(--warn-bg)}.vis .warn-t{fill:var(--warn-ink);font-family:Inter,sans-serif}
+.vis .good{fill:var(--good-bg)}.vis .good-t{fill:var(--good-ink);font-family:Inter,sans-serif}
+.vis .sw{fill:var(--soft-warn);stroke:var(--line)}.vis .sg{fill:var(--soft-good);stroke:var(--line)}.vis .sa{fill:var(--soft-acc);stroke:var(--line)}
+.vis .ah{fill:var(--mute)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/infrastructure/">Infrastructure</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/observability/">Observability</a><i aria-hidden="true">›</i><span aria-current="page">Uptime Kuma: checking your services from the outside, with status pages</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">Uptime Kuma: checking your services from the outside, with status pages</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#outside-in">Outside-in versus inside-out</a></li><li><a href="#how-it-works">How Uptime Kuma works: one process, one data folder</a></li><li><a href="#monitor-types">Monitor types: Kuma asks, or Kuma waits</a></li><li><a href="#check-loop">The check loop: interval, retries and when you get told</a></li><li><a href="#notifications">Notifications: providers, webhooks and what the payload holds</a></li><li><a href="#status-pages">Status pages and badges</a></li><li><a href="#podman">Running it with Podman</a></li><li><a href="#prometheus">Feeding the series stack: /metrics into Prometheus</a></li><li><a href="#v3">What changes in v3</a></li><li><a href="#limits">Limits, and what this run didn&#x27;t check</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Uptime Kuma: checking your services from the outside, with status pages</h1>
+   <p>Parts 1 to 8 of this series collected telemetry that services send about themselves. <b>Uptime Kuma</b> works the other way: it connects to your service on a timer, the way a user would, and records whether the service answered. It's a self-hosted, MIT-licensed tool that its README calls "A fancy self-hosted monitoring tool" <a class="ref" href="#ref-1">[1]</a>.</p>
+   <p>This page covers the stable <b>2.5.13</b> release <a class="ref" href="#ref-2">[2]</a>: what a monitor is, how retries turn a failed check into a DOWN alert, notifications, status pages and badges, running it in Podman, and scraping it with the Prometheus from part 3. Timings and payloads below come from a local run <a class="ref" href="#ref-26">[26]</a>. A last section covers what changes in the 3.0 beta, which wasn't run.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 380" role="img" aria-label="Uptime Kuma checks services from the outside. One Uptime Kuma container runs monitors on a timer: an HTTP check to a website, a TCP check to a port, a Docker container check through the Podman socket, and a push monitor that waits for a cron job to call it. Results go three places: notifications such as a webhook, a public status page with badges, and a /metrics endpoint that Prometheus scrapes.">
+    <defs>
+     <marker id="hero-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter,sans-serif" font-size="12.5" text-anchor="middle">
+     <rect x="10" y="10" width="130" height="44" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="75" y="29" fill="#10223a" font-weight="700">website</text>
+     <text x="75" y="45" fill="#10223a" font-size="11">HTTP(s) check</text>
+     <rect x="165" y="10" width="130" height="44" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="230" y="29" fill="#10223a" font-weight="700">a TCP port</text>
+     <text x="230" y="45" fill="#10223a" font-size="11">TCP check</text>
+     <rect x="320" y="10" width="130" height="44" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="385" y="29" fill="#10223a" font-weight="700">container</text>
+     <text x="385" y="45" fill="#10223a" font-size="11">via Podman socket</text>
+
+     <path d="M75 128 V58" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M230 128 V58" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M385 128 V58" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <text x="128" y="98" fill="#10223a" font-size="11" font-style="italic">Kuma asks</text>
+
+     <rect x="40" y="132" width="380" height="64" rx="14" fill="#10223a"/>
+     <text x="230" y="158" fill="#ffffff" font-family="Outfit,sans-serif" font-weight="700" font-size="17">Uptime Kuma 2.5.13</text>
+     <text x="230" y="180" fill="#e6eef7" font-size="11.5">one container · :3001 · SQLite in /app/data</text>
+
+     <rect x="330" y="226" width="120" height="44" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2" stroke-dasharray="5 4"/>
+     <text x="390" y="245" fill="#10223a" font-weight="700">cron job</text>
+     <text x="390" y="261" fill="#10223a" font-size="11">GET /api/push/…</text>
+     <path d="M372 224 L350 200" stroke="#10223a" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#hero-ah)"/>
+     <text x="420" y="214" fill="#10223a" font-size="11" font-style="italic">calls Kuma</text>
+
+     <path d="M90 198 L70 296" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M200 198 L200 296" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M290 198 L330 296" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <rect x="10" y="300" width="125" height="64" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="72" y="324" fill="#10223a" font-weight="700">notifications</text>
+     <text x="72" y="342" fill="#10223a" font-size="11">webhook, email,</text>
+     <text x="72" y="356" fill="#10223a" font-size="11">chat apps…</text>
+     <rect x="145" y="300" width="125" height="64" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="207" y="324" fill="#10223a" font-weight="700">status page</text>
+     <text x="207" y="342" fill="#10223a" font-size="11">public, cached</text>
+     <text x="207" y="356" fill="#10223a" font-size="11">+ SVG badges</text>
+     <rect x="280" y="300" width="170" height="64" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="365" y="324" fill="#10223a" font-weight="700">/metrics</text>
+     <text x="365" y="342" fill="#10223a" font-size="11">scraped by Prometheus</text>
+     <text x="365" y="356" fill="#10223a" font-size="11">(part 3 of the series)</text>
+    </g>
+   </svg>
+   <figcaption>Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-11">[11]</a>, <a class="ref" href="#ref-26">[26]</a>. Every path drawn here was run locally.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Uptime Kuma is one Node.js app with a web UI. You add <b>monitors</b> (an HTTP URL, a TCP port, a container, a DNS name, a database and so on), and it runs each check on its own interval. When the result changes from UP to DOWN or back, it sends a <b>notification</b>. You can publish chosen monitors on a public <b>status page</b>, and Prometheus can scrape the results from <code>/metrics</code> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-15">[15]</a>.</p>
+ <div class="grid">
+  <div class="card">
+   <span class="tag">What it answers</span>
+   <h3>"Can a user reach it right now?"</h3>
+   <p>That's different from "how is it doing inside?" A service can export healthy metrics while users can't reach it because of DNS, a proxy or a firewall. An outside check sees the same thing a user sees <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-26">[26]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">How it decides</span>
+   <h3>Retries before DOWN</h3>
+   <p>A failed check first marks the monitor <b>PENDING</b>. It's marked <b>DOWN</b> only after <code>maxretries</code> failed retries, and only that change sends a notification. In the local run, with a 10-second interval, a 5-second retry and 2 retries, DOWN came 12 seconds after the target stopped <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-26">[26]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Where it fits</span>
+   <h3>Next to the series stack</h3>
+   <p><code>/metrics</code> exports <code>monitor_status</code>, response times, uptime ratios and certificate expiry. Prometheus scraped it with an API key, and a <code>monitor_status == 0</code> rule fired 60 seconds after it went pending <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-26">[26]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag rec">Gotchas</span>
+   <h3>Four things that cost time</h3>
+   <p>A first-run database picker you can skip with <code>UPTIME_KUMA_DB_TYPE=sqlite</code>. Badges that show <code>N/A</code> until the monitor is on a status page. <code>/metrics</code> basic auth that stops working once you create an API key. And under SELinux, a Podman socket the container can't open without <code>label=disable</code> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-23">[23]</a> <a class="ref" href="#ref-26">[26]</a>.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band alt" id="outside-in"><div class="wrap">
+ <h2>Outside-in versus inside-out</h2>
+ <p>Everything earlier in this series is <b>inside-out</b>: the app or an exporter reports its own state as metrics, logs and traces. Uptime Kuma is <b>outside-in</b>: it doesn't run inside the service. It sends a request from wherever Kuma runs and records whether an answer came back, how long it took and, for HTTPS, how long the certificate has left <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-9">[9]</a>.</p>
+ <p>The two views catch different failures. In the local run, stopping the target container gave Kuma's HTTP monitor the error <code>getaddrinfo ENOTFOUND web</code>. The name no longer resolved on the Podman network, so the service itself never saw a request. That failure is only visible from outside <a class="ref" href="#ref-26">[26]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>Two places to watch a service from</b></div>
+  <svg viewBox="0 0 780 260" role="img" aria-label="Comparison of inside-out and outside-in monitoring. On the left, inside-out: the service runs an SDK or exporter that sends metrics, logs and traces to the Collector, Prometheus, Loki and Tempo. It answers how the service is doing inside, but it can't report anything if the service or its network path is gone. On the right, outside-in: Uptime Kuma sends a request through DNS, the network and any proxy to the service and records UP or DOWN, response time and certificate days left. It answers whether a user can reach the service, but it can't see why a request was slow inside.">
+   <defs><marker id="oi-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L8 4 L0 8 z"/></marker></defs>
+   <rect x="10" y="10" width="370" height="240" rx="14" class="sa"/>
+   <text x="195" y="38" text-anchor="middle" class="t" font-weight="700" font-size="16">Inside-out (parts 1 to 8)</text>
+   <rect x="30" y="58" width="140" height="58" rx="10" class="b"/>
+   <text x="100" y="82" text-anchor="middle" class="t" font-weight="600" font-size="13">service</text>
+   <text x="100" y="100" text-anchor="middle" class="m" font-size="11.5">SDK or exporter</text>
+   <path d="M172 87 H220" class="ln" marker-end="url(#oi-ah)"/>
+   <rect x="224" y="58" width="140" height="58" rx="10" class="b"/>
+   <text x="294" y="82" text-anchor="middle" class="t" font-weight="600" font-size="13">Collector →</text>
+   <text x="294" y="100" text-anchor="middle" class="m" font-size="10">Prometheus · Loki · Tempo</text>
+   <text x="30" y="148" class="t" font-size="13"><tspan font-weight="700">Answers:</tspan> how is it doing inside?</text>
+   <text x="30" y="170" class="t" font-size="13">Which query was slow, which span failed.</text>
+   <text x="30" y="202" class="t" font-size="13"><tspan font-weight="700">Blind spot:</tspan> if the process or the</text>
+   <text x="30" y="224" class="t" font-size="13">path to it is gone, it reports nothing.</text>
+
+   <rect x="400" y="10" width="370" height="240" rx="14" class="sg"/>
+   <text x="585" y="38" text-anchor="middle" class="t" font-weight="700" font-size="16">Outside-in (this page)</text>
+   <rect x="420" y="58" width="110" height="58" rx="10" class="b"/>
+   <text x="475" y="82" text-anchor="middle" class="t" font-weight="600" font-size="13">Uptime Kuma</text>
+   <text x="475" y="100" text-anchor="middle" class="m" font-size="11.5">a timed request</text>
+   <path d="M532 87 H560" class="ln" marker-end="url(#oi-ah)"/>
+   <rect x="564" y="66" width="76" height="42" rx="8" class="ba"/>
+   <text x="602" y="92" text-anchor="middle" class="t" font-size="11.5">DNS · proxy</text>
+   <path d="M642 87 H660" class="ln" marker-end="url(#oi-ah)"/>
+   <rect x="664" y="58" width="90" height="58" rx="10" class="b"/>
+   <text x="709" y="92" text-anchor="middle" class="t" font-weight="600" font-size="13">service</text>
+   <text x="420" y="148" class="t" font-size="13"><tspan font-weight="700">Answers:</tspan> can a user reach it now?</text>
+   <text x="420" y="170" class="t" font-size="13">UP/DOWN, response time, cert days left.</text>
+   <text x="420" y="202" class="t" font-size="13"><tspan font-weight="700">Blind spot:</tspan> it sees the symptom,</text>
+   <text x="420" y="224" class="t" font-size="13">not why the request was slow inside.</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-26">[26]</a>. The "blind spot" lines describe what each kind of data can contain. They are not measurements.</p>
+ </div>
+</div></section>
+
+<section class="band" id="how-it-works"><div class="wrap">
+ <h2>How Uptime Kuma works: one process, one data folder</h2>
+ <p>Kuma runs as a single Node.js server, started as <code>node server/server.js</code> in the 2.x image (behind <code>dumb-init</code>), on port 3001 <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-26">[26]</a>. The browser UI talks to it over <b>Socket.IO</b> on a WebSocket rather than a REST API. That's why a reverse proxy in front of it has to pass the <code>Upgrade</code> and <code>Connection</code> headers. Kuma also can't be served from a subdirectory such as <code>/uptimekuma</code> <a class="ref" href="#ref-18">[18]</a>.</p>
+ <p>Each active monitor schedules its own next check with a timer, so there's no central queue. State lives in the data directory, <code>/app/data</code> in the container. Version 2 can use <b>SQLite</b> or <b>MariaDB</b> (embedded or external). The install guide warns that SQLite needs POSIX file locks, so map <code>/app/data</code> to a local volume, not NFS <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-6">[6]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>Inside the 2.5.13 container</b></div>
+  <svg viewBox="0 0 780 300" role="img" aria-label="Architecture of Uptime Kuma 2.5.13. A browser connects to the Node.js server on port 3001 over Socket.IO on a WebSocket to log in, add monitors and see live heartbeats. Inside the server, each monitor has its own timer that runs a check, applies retry logic and writes a heartbeat row. Heartbeats are stored in the data directory /app/data, which holds kuma.db for SQLite, or the server connects to MariaDB. Plain HTTP routes serve /status/slug pages, /api/badge SVG badges, /api/push/token for push monitors and /metrics for Prometheus. Notification providers send messages to webhooks and other services.">
+   <defs><marker id="arch-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L8 4 L0 8 z"/></marker></defs>
+   <rect x="10" y="40" width="130" height="70" rx="10" class="b"/>
+   <text x="75" y="68" text-anchor="middle" class="t" font-weight="700" font-size="14">browser UI</text>
+   <text x="75" y="88" text-anchor="middle" class="m" font-size="11.5">dashboard, setup</text>
+   <path d="M142 75 H196" class="ln" marker-end="url(#arch-ah)" marker-start="url(#arch-ah)"/>
+   <text x="169" y="66" text-anchor="middle" class="mono-m" font-size="10">Socket.IO</text>
+
+   <rect x="200" y="14" width="370" height="272" rx="14" class="sa"/>
+   <text x="385" y="38" text-anchor="middle" class="t" font-weight="700" font-size="15">Node.js server · :3001</text>
+   <rect x="220" y="52" width="160" height="104" rx="10" class="b"/>
+   <text x="300" y="74" text-anchor="middle" class="t" font-weight="600" font-size="13">monitor timers</text>
+   <text x="300" y="94" text-anchor="middle" class="m" font-size="11.5">one per monitor</text>
+   <text x="300" y="112" text-anchor="middle" class="m" font-size="11.5">check → retry logic</text>
+   <text x="300" y="130" text-anchor="middle" class="m" font-size="11.5">→ heartbeat row</text>
+   <rect x="392" y="52" width="160" height="104" rx="10" class="b"/>
+   <text x="472" y="74" text-anchor="middle" class="t" font-weight="600" font-size="13">HTTP routes</text>
+   <text x="472" y="94" text-anchor="middle" class="mono-m" font-size="11">/status/:slug</text>
+   <text x="472" y="110" text-anchor="middle" class="mono-m" font-size="11">/api/badge/:id/…</text>
+   <text x="472" y="126" text-anchor="middle" class="mono-m" font-size="11">/api/push/:token</text>
+   <text x="472" y="142" text-anchor="middle" class="mono-m" font-size="11">/metrics</text>
+   <rect x="220" y="170" width="332" height="44" rx="10" class="b"/>
+   <text x="386" y="197" text-anchor="middle" class="t" font-size="13"><tspan font-weight="600">notification providers</tspan> · 108 built in</text>
+   <rect x="220" y="226" width="332" height="48" rx="10" class="ba"/>
+   <text x="386" y="246" text-anchor="middle" class="t" font-weight="600" font-size="13">/app/data</text>
+   <text x="386" y="264" text-anchor="middle" class="mono-m" font-size="11">kuma.db (SQLite) · db-config.json · or MariaDB</text>
+
+   <path d="M572 104 H626" class="ln" marker-end="url(#arch-ah)"/>
+   <rect x="630" y="60" width="140" height="90" rx="10" class="b"/>
+   <text x="700" y="84" text-anchor="middle" class="t" font-weight="600" font-size="13">the public</text>
+   <text x="700" y="104" text-anchor="middle" class="m" font-size="11.5">status pages, badges</text>
+   <text x="700" y="122" text-anchor="middle" class="m" font-size="11.5">Prometheus scrapes</text>
+   <text x="700" y="140" text-anchor="middle" class="m" font-size="11.5">cron jobs push</text>
+   <path d="M554 192 H626" class="ln" marker-end="url(#arch-ah)"/>
+   <rect x="630" y="170" width="140" height="44" rx="10" class="b"/>
+   <text x="700" y="197" text-anchor="middle" class="t" font-size="13">webhook, chat, email</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-18">[18]</a>, <a class="ref" href="#ref-26">[26]</a>. The provider count is the number of files in <code>server/notification-providers</code> at tag 2.5.13, not counting the base class.</p>
+ </div>
+ <div class="callout"><b>No REST API for setup in 2.x.</b> Monitors, notifications and status pages are created through Socket.IO events such as <code>add</code>, <code>addNotification</code> and <code>saveStatusPage</code>, not plain HTTP calls. For the local run, a short Python script with <code>python-socketio</code> sent those same events. The HTTP routes in the diagram are read-only or push-only <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-26">[26]</a>. The 3.0 beta adds an "api &amp; mcp skeleton (as alpha)" <a class="ref" href="#ref-21">[21]</a>.</div>
+</div></section>
+
+<section class="band alt" id="monitor-types"><div class="wrap">
+ <h2>Monitor types: Kuma asks, or Kuma waits</h2>
+ <p>The 2.5.13 "Add New Monitor" form groups its monitor types as follows <a class="ref" href="#ref-7">[7]</a>:</p>
+ <table class="cmp">
+  <thead><tr><th>Group</th><th>Types</th></tr></thead>
+  <tbody>
+   <tr><td>General</td><td data-h="Types">HTTP(s), HTTP(s) keyword, TCP port, ping, DNS, Docker container, system service, PM2 process, HTTP(s) via a Chrome/Chromium browser engine (beta), WebSocket upgrade, SFTP</td></tr>
+   <tr><td>Special</td><td data-h="Types">Group (rolls up child monitors)</td></tr>
+   <tr><td>Passive</td><td data-h="Types">Push, manual</td></tr>
+   <tr><td>Specific</td><td data-h="Types">Globalping, gRPC(s) keyword, HTTP(s) JSON query, Kafka producer, MQTT, NTP, RabbitMQ, SIP OPTIONS ping, SMTP, SNMP, Tailscale ping</td></tr>
+   <tr><td>Database</td><td data-h="Types">Microsoft SQL Server, MongoDB, MySQL/MariaDB, Oracle Database, PostgreSQL, Radius, Redis</td></tr>
+   <tr><td>Game server</td><td data-h="Types">GameDig, Steam game server</td></tr>
+  </tbody>
+ </table>
+ <p>Three of these don't appear when Kuma runs in a container: system service, SIP OPTIONS ping and Tailscale ping. The form hides them when <code>isContainer</code> is true <a class="ref" href="#ref-7">[7]</a>.</p>
+ <p>Most types are <b>active</b>: Kuma makes the request. <b>Push</b> is the reverse. Kuma gives you a URL, and the job being watched has to call it. If no call arrives within the interval, the monitor fails with <code>No heartbeat in the time window</code>. Push monitors suit cron jobs and backups that have no port for Kuma to check <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-8">[8]</a>.</p>
+ <div class="diag">
+  <div class="bar"><b>Active check versus push</b><button class="btn" data-copy="m1">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m1">sequenceDiagram
+  participant K as Uptime Kuma
+  participant W as web (HTTP monitor)
+  participant J as backup job (push monitor)
+  Note over K,W: Active, every interval
+  K->>W: GET http://web/
+  W-->>K: 200 OK, 5 ms
+  Note over K: heartbeat UP
+  Note over J,K: Passive, job calls Kuma
+  J->>K: GET /api/push/backupToken123?status=up&msg=backup ok&ping=42
+  K-->>J: {"ok":true}
+  Note over K: no call within 30 s
+  Note over K: DOWN, No heartbeat in the time window</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-26">[26]</a>. The URLs, replies and message are from the local run. A wrong token returned <code>{"ok":false,"msg":"Monitor not found or not active."}</code>.</p>
+ </div>
+ <p>The push URL takes <code>status</code> (<code>up</code> or anything else, which counts as down), <code>msg</code> and <code>ping</code> as query parameters <a class="ref" href="#ref-8">[8]</a>:</p>
+ <div class="sh"><pre># a backup script reports success, with a duration in ms
+curl -fsS "http://localhost:3001/api/push/backupToken123?status=up&amp;msg=backup%20ok&amp;ping=42"</pre><button>Copy</button></div>
+</div></section>
+
+<section class="band" id="check-loop"><div class="wrap">
+ <h2>The check loop: interval, retries and when you get told</h2>
+ <p>Each monitor has four timing settings. In the "Add New Monitor" form, they default to an <b>interval</b> of 60 seconds, a <b>retry interval</b> of 60 seconds, <b>max retries</b> of 0 and a <b>resend interval</b> of 0 (off) <a class="ref" href="#ref-7">[7]</a>. A heartbeat has one of four statuses: <code>0</code> DOWN, <code>1</code> UP, <code>2</code> PENDING or <code>3</code> MAINTENANCE <a class="ref" href="#ref-6">[6]</a>.</p>
+ <p>When a check fails and the retry count is still below <code>maxretries</code>, the heartbeat is PENDING and the next check uses the retry interval. Once the retries run out, it's DOWN and checks go back to the normal interval. Kuma marks a heartbeat <b>important</b> only when the status changes. It sends a notification for UP→DOWN, PENDING→DOWN, DOWN→UP and MAINTENANCE→DOWN, but not for UP→PENDING or PENDING→UP. A first heartbeat sends a notification only if it's DOWN <a class="ref" href="#ref-6">[6]</a>.</p>
+ <div class="diag">
+  <div class="bar"><b>Status changes and which ones notify</b><button class="btn" data-copy="m2">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m2">stateDiagram-v2
+  direction LR
+  [*] --> UP: first check passes (no notification)
+  UP --> PENDING: check fails, retries left
+  PENDING --> PENDING: fails again, retries left
+  PENDING --> UP: check passes (no notification)
+  PENDING --> DOWN: retries used up (notify)
+  UP --> DOWN: fails with maxretries 0 (notify)
+  DOWN --> UP: check passes (notify)
+  UP --> MAINTENANCE: window starts
+  MAINTENANCE --> DOWN: fails after window (notify)
+  MAINTENANCE --> UP: passes after window</pre></div>
+  <p class="cap">Source: <code>isImportantBeat</code> and <code>isImportantForNotification</code> in <code>server/model/monitor.js</code> at tag 2.5.13 <a class="ref" href="#ref-6">[6]</a>. With <code>resendInterval</code> N above 0, Kuma also re-sends the DOWN notification every N consecutive DOWN checks.</p>
+ </div>
+ <h3>Measured: an outage from stop to recovery</h3>
+ <p>Monitor settings in the run: interval 10 s, retry interval 5 s, max retries 2. The <code>web</code> nginx container was stopped and started again with <code>podman stop</code> and <code>podman start</code> <a class="ref" href="#ref-26">[26]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>HTTP monitor timeline, 2026-12-09 UTC</b></div>
+  <svg viewBox="0 0 780 250" role="img" aria-label="Timeline of a measured outage. At T plus 0 seconds (22:23:26) the web container is stopped. At T plus 2 the check fails with getaddrinfo ENOTFOUND web and the monitor goes PENDING, retry 1. At T plus 7, after the 5 second retry interval, it is PENDING, retry 2. At T plus 12 it goes DOWN and the webhook receives the Down notification. Checks continue every 10 seconds while DOWN. At T plus 62 the container is started again. The check at T plus 72 still fails with ENOTFOUND. At T plus 82 the check returns 200 OK, the monitor goes UP and the webhook receives the Up notification.">
+   <defs><marker id="tl-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L8 4 L0 8 z"/></marker></defs>
+   <path d="M30 120 H770" class="ln" marker-end="url(#tl-ah)"/>
+   <rect x="30" y="104" width="16" height="32" class="good"/>
+   <rect x="46" y="104" width="80" height="32" fill="#d9a400"/>
+   <rect x="126" y="104" width="560" height="32" class="warn"/>
+   <rect x="686" y="104" width="74" height="32" class="good"/>
+   <text x="86" y="125" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" font-weight="700" fill="#10223a">PENDING</text>
+   <text x="406" y="125" text-anchor="middle" class="warn-t" font-size="12" font-weight="700">DOWN · checks every 10 s</text>
+   <text x="723" y="125" text-anchor="middle" class="good-t" font-size="12" font-weight="700">UP</text>
+   <g font-size="11">
+    <path d="M30 100 V62" class="dash"/><text x="30" y="40" class="t" font-weight="700">T+0</text><text x="30" y="56" class="m">web stopped</text>
+    <path d="M46 140 V172" class="dash"/><text x="40" y="186" class="mono" font-size="10.5">T+2 retry 1</text><text x="40" y="200" class="mono-m" font-size="10">ENOTFOUND web</text>
+    <path d="M86 140 V214" class="dash"/><text x="80" y="228" class="mono" font-size="10.5">T+7 retry 2</text>
+    <path d="M126 100 V78" class="dash"/><text x="130" y="74" class="t" font-weight="700">T+12 DOWN → webhook</text>
+    <path d="M526 140 V172" class="dash"/><text x="526" y="186" text-anchor="middle" class="t" font-weight="700">T+62 web started</text>
+    <path d="M606 140 V206" class="dash"/><text x="606" y="220" text-anchor="middle" class="mono-m" font-size="10">T+72 still ENOTFOUND</text>
+    <path d="M686 100 V78" class="dash"/><text x="760" y="74" text-anchor="end" class="t" font-weight="700">T+82 UP → webhook</text>
+   </g>
+  </svg>
+  <p class="cap">Source: Kuma log lines and webhook bodies from the local run <a class="ref" href="#ref-26">[26]</a>. Bar widths are to scale. The check at T+72 still failed to resolve <code>web</code> ten seconds after the container started. This run didn't establish why. The 2.x image starts <code>nscd</code>, a name-service cache, which is one possible cause (<b>Unverified</b>).</p>
+ </div>
+ <p>A rough worst case for detection is <code>interval + maxretries × retryInterval</code>, plus the check's own timeout. Kuma doesn't document that formula; it follows from the retry logic in <code>monitor.js</code> <a class="ref" href="#ref-6">[6]</a>. With the form's defaults (60 s and 0 retries), one failed check means DOWN, so a single network blip can send a notification.</p>
+</div></section>
+
+<section class="band alt" id="notifications"><div class="wrap">
+ <h2>Notifications: providers, webhooks and what the payload holds</h2>
+ <p>A notification is configured once and attached to monitors. 2.5.13 ships 108 provider files, covering chat apps, email, SMS, push services and generic webhooks. It also integrates with Apprise for services it doesn't support natively <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-26">[26]</a>. The <b>webhook</b> provider can POST JSON, POST form data, send a custom body template, or send a GET with query parameters <a class="ref" href="#ref-14">[14]</a>.</p>
+ <div class="diag">
+  <div class="bar"><b>From a failed check to a webhook POST</b><button class="btn" data-copy="m3">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m3">sequenceDiagram
+  participant T as monitor timer
+  participant DB as kuma.db
+  participant N as webhook provider
+  participant E as echo:8080/kuma
+  T->>T: check fails, retries used up
+  T->>T: status PENDING to DOWN, important = true
+  T->>N: sendNotification(monitor, heartbeat)
+  N->>E: POST JSON {heartbeat, monitor, msg}
+  E-->>N: 200
+  T->>DB: store heartbeat row</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-14">[14]</a>, <a class="ref" href="#ref-26">[26]</a>. The webhook URL is the echo container in the local run.</p>
+ </div>
+ <p>The JSON body has three keys: <code>heartbeat</code>, <code>monitor</code> (the full monitor settings) and a ready-made <code>msg</code>. This is the DOWN body from the run, shortened to a few of its 91 monitor fields <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-26">[26]</a>:</p>
+ <div class="out">POST /kuma   user-agent: Uptime-Kuma/2.5.13   content-length: 2228
+{
+  "heartbeat": {"monitorID":1, "status":0, "time":"2026-12-09 22:23:38.827",
+                "msg":"getaddrinfo ENOTFOUND web", "important":true, "retries":3,
+                "timezone":"UTC", "localDateTime":"2026-12-09 22:23:38"},
+  "monitor":   {"id":1, "name":"web (HTTP)", "type":"http", "url":"http://web/",
+                "interval":10, "retryInterval":5, "maxretries":2, ... },
+  "msg": "[web (HTTP)] [🔴 Down] getaddrinfo ENOTFOUND web"
+}</div>
+ <p>During the first outage, the echo receiver got exactly five POSTs. There was one DOWN for each of the HTTP, TCP and push monitors, and one UP for each of the two that recovered. There were none for the PENDING checks and none when the monitors were first added and came up UP. A second outage, after the container monitor was added, gave six more: three DOWN and three UP. The container monitor's UP message reads, in part, "Container has not reported health and is currently running" <a class="ref" href="#ref-26">[26]</a>.</p>
+ <div class="callout"><b>Maintenance windows</b> pause these notifications for the monitors you choose and put a message on status pages. While a window is active, a monitor's heartbeats are MAINTENANCE instead of UP or DOWN <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-16">[16]</a>. Maintenance windows weren't tested in this run.</div>
+</div></section>
+
+<section class="band" id="status-pages"><div class="wrap">
+ <h2>Status pages and badges</h2>
+ <p>A <b>status page</b> is a public page at <code>/status/&lt;slug&gt;</code> that shows the monitors you add to it, in groups. It's meant for users, not operators: results are cached for 5 minutes and the page reloads every 5 minutes. You can have several pages, and each can answer on its own domain name through a reverse proxy <a class="ref" href="#ref-15">[15]</a>. The same data is available as JSON from <code>/api/status-page/&lt;slug&gt;</code> and <code>/api/status-page/heartbeat/&lt;slug&gt;</code> <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-26">[26]</a>.</p>
+ <p><b>Badges</b> are SVG images from <code>/api/badge/&lt;id&gt;/status</code>, <code>/uptime</code>, <code>/ping</code>, <code>/avg-response</code>, <code>/cert-exp</code> and <code>/response</code>, which you can embed in a README <a class="ref" href="#ref-17">[17]</a>. Kuma generates them only for monitors that are on a published status page <a class="ref" href="#ref-17">[17]</a>. In the run, monitor 2 (not on any page) returned a gray <code>N/A</code> badge, while monitor 1 (on the page) returned <code>Status: Up</code> <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-26">[26]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>What's public and what isn't</b></div>
+  <svg viewBox="0 0 780 250" role="img" aria-label="Public and private parts of Uptime Kuma. Private, behind login: the dashboard with all four monitors, web HTTP, web TCP 80, nightly backup push and web container. Public: the status page example has one group, Website, containing web HTTP. Because web HTTP is on a published page, its badge returns Status: Up and Uptime 24h. Monitor 2, web TCP 80, is not on any page, so its badge returns N/A.">
+   <rect x="10" y="10" width="300" height="230" rx="14" class="sa"/>
+   <text x="160" y="36" text-anchor="middle" class="t" font-weight="700" font-size="15">Dashboard (login required)</text>
+   <g font-size="12.5">
+    <rect x="30" y="52" width="260" height="34" rx="8" class="b"/><circle cx="48" cy="69" r="6" class="good"/><text x="62" y="73" class="t">#1 web (HTTP)</text>
+    <rect x="30" y="94" width="260" height="34" rx="8" class="b"/><circle cx="48" cy="111" r="6" class="good"/><text x="62" y="115" class="t">#2 web (TCP 80)</text>
+    <rect x="30" y="136" width="260" height="34" rx="8" class="b"/><circle cx="48" cy="153" r="6" class="warn"/><text x="62" y="157" class="t">#3 nightly backup (push)</text>
+    <rect x="30" y="178" width="260" height="34" rx="8" class="b"/><circle cx="48" cy="195" r="6" class="good"/><text x="62" y="199" class="t">#4 web (container)</text>
+   </g>
+   <path d="M292 69 H350" class="ln"/>
+   <rect x="350" y="10" width="200" height="140" rx="14" class="sg"/>
+   <text x="450" y="36" text-anchor="middle" class="t" font-weight="700" font-size="15">/status/example</text>
+   <text x="450" y="56" text-anchor="middle" class="m" font-size="11.5">public · cached 5 min</text>
+   <rect x="366" y="68" width="168" height="66" rx="8" class="b"/>
+   <text x="378" y="88" class="t" font-weight="600" font-size="12.5">Website</text>
+   <circle cx="384" cy="113" r="6" class="good"/><text x="396" y="117" class="t" font-size="12.5">web (HTTP)</text>
+   <rect x="580" y="22" width="190" height="26" rx="5" fill="#555555"/><rect x="660" y="22" width="110" height="26" rx="5" fill="#007a3d"/>
+   <text x="620" y="40" text-anchor="middle" font-family="Inter,sans-serif" font-size="12" fill="#ffffff">Status</text><text x="715" y="40" text-anchor="middle" font-family="Inter,sans-serif" font-size="12" fill="#ffffff">Up</text>
+   <text x="675" y="66" text-anchor="middle" class="mono-m" font-size="10.5">/api/badge/1/status</text>
+   <rect x="580" y="84" width="190" height="26" rx="5" fill="#555555"/><rect x="680" y="84" width="90" height="26" rx="5" fill="#9a6700"/>
+   <text x="630" y="102" text-anchor="middle" font-family="Inter,sans-serif" font-size="12" fill="#ffffff">Uptime (24h)</text><text x="725" y="102" text-anchor="middle" font-family="Inter,sans-serif" font-size="12" fill="#ffffff">35.71%</text>
+   <text x="675" y="128" text-anchor="middle" class="mono-m" font-size="10.5">/api/badge/1/uptime/24</text>
+   <path d="M292 111 C 420 200, 540 200, 578 196" class="dash"/>
+   <rect x="580" y="182" width="190" height="26" rx="5" fill="#555555"/>
+   <text x="675" y="200" text-anchor="middle" font-family="Inter,sans-serif" font-size="12" fill="#ffffff">N/A</text>
+   <text x="675" y="226" text-anchor="middle" class="mono-m" font-size="10.5">/api/badge/2/status (not public)</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-15">[15]</a>, <a class="ref" href="#ref-17">[17]</a>, <a class="ref" href="#ref-26">[26]</a>. Badge text is from the SVG <code>&lt;title&gt;</code> returned in the run. The colors are redrawn, not copied. The 35.71% uptime was measured after about two minutes of monitoring, most of it during the outage above.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="podman"><div class="wrap">
+ <h2>Running it with Podman</h2>
+ <p>The install guide's container command maps port 3001 and a volume to <code>/app/data</code>, using the <code>louislam/uptime-kuma:2</code> tag <a class="ref" href="#ref-3">[3]</a>. The Docker Tags page recommends <code>2</code> or <code>2-slim</code>. It also offers tags pinned to a release (<code>2.x.x</code>) and <code>-rootless</code> variants, with the warning that in rootless images "some features may not work as expected" <a class="ref" href="#ref-4">[4]</a>. This run pinned <code>2.5.13</code>.</p>
+ <p>This is the file that was run with <code>podman compose up -d</code>. It's the official compose example <a class="ref" href="#ref-3">[3]</a> plus three changes, each explained below. It also starts an nginx container to watch, an echo container for the webhook, and Prometheus <a class="ref" href="#ref-26">[26]</a>:</p>
+ <div class="sh"><pre><span class="c"># compose.yaml</span>
+services:
+  uptime-kuma:
+    image: docker.io/louislam/uptime-kuma:2.5.13
+    security_opt:
+      - label=disable                 <span class="c"># (3) only for the socket mount below</span>
+    environment:
+      UPTIME_KUMA_DB_TYPE: sqlite     <span class="c"># (1) skip the database picker</span>
+    volumes:
+      - kuma-data:/app/data
+      - /run/user/501/podman/podman.sock:/var/run/docker.sock   <span class="c"># (2) optional</span>
+    ports:
+      - "3001:3001"
+  web:
+    image: docker.io/library/nginx:1.29-alpine
+  echo:
+    image: docker.io/mendhak/http-https-echo:43
+  prometheus:
+    image: docker.io/prom/prometheus:v3.16.0
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./kuma-rules.yml:/etc/prometheus/kuma-rules.yml:ro
+      - ./kuma-api-key:/etc/prometheus/kuma-api-key:ro
+    ports:
+      - "9090:9090"
+volumes:
+  kuma-data:</pre><button>Copy</button></div>
+ <div class="diag">
+  <div class="bar"><b>The three changes, and why</b><button class="btn" data-copy="m4">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m4">flowchart TD
+  A["podman compose up -d"] --> B{"UPTIME_KUMA_DB_TYPE set?"}
+  B -->|"no"| C["/ redirects to /setup-database
+pick SQLite or MariaDB in the browser"]
+  B -->|"yes: sqlite"| D["/setup shows
+create the admin user"]
+  D --> E{"Docker container monitors?"}
+  E -->|"no"| F["done"]
+  E -->|"yes"| G["mount the Podman socket
+at /var/run/docker.sock"]
+  G --> H{"SELinux enforcing?"}
+  H -->|"yes"| I["Permission denied
+until label=disable"]
+  H -->|"no"| F
+  I --> F</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-19">[19]</a>, <a class="ref" href="#ref-22">[22]</a>, <a class="ref" href="#ref-23">[23]</a>, <a class="ref" href="#ref-26">[26]</a>. Every branch except "SELinux not enforcing" was run. The Podman machine's Fedora CoreOS VM reported <code>Enforcing</code>.</p>
+ </div>
+ <h3>(1) Skip the database picker</h3>
+ <p>Without <code>UPTIME_KUMA_DB_TYPE</code>, a fresh 2.5.13 container logs <code>db-config.json is not found or invalid</code>, then <code>Waiting for user action...</code>, and <code>/</code> redirects to <code>/setup-database</code>. With <code>UPTIME_KUMA_DB_TYPE=sqlite</code>, it goes straight to migrations and the admin-user setup page <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-26">[26]</a>.</p>
+ <h3>(2) Watching containers through the Podman socket</h3>
+ <p>The Docker container monitor reads a container's state from the Docker API. The wiki's method is to mount <code>/var/run/docker.sock</code> into Kuma. It also warns that exposing the socket gives Kuma "full control over the Docker daemon on the host", and that Kuma shouldn't be exposed to the internet when you do this <a class="ref" href="#ref-19">[19]</a>. Podman serves a Docker-compatible API on its own socket. For rootless Podman, that's <code>%t/podman/podman.sock</code>, where <code>%t</code> is <code>XDG_RUNTIME_DIR</code> <a class="ref" href="#ref-22">[22]</a>. Ask Podman for the path:</p>
+ <div class="sh"><pre>podman info --format '{{.Host.RemoteSocket.Path}}'</pre><button>Copy</button></div>
+ <div class="out">unix:///run/user/501/podman/podman.sock</div>
+ <p>On a Mac, that path is inside the Podman machine, and it's the path the bind mount needs. With the socket mounted, a Kuma "docker host" of type <code>socket</code> at <code>/var/run/docker.sock</code> worked. The monitor for <code>kuma_web_1</code> reported UP. After <code>podman stop</code>, it went PENDING and then DOWN with <code>Container State is exited</code> <a class="ref" href="#ref-26">[26]</a>.</p>
+ <h3>(3) Why <code>label=disable</code></h3>
+ <p>Without it, <code>ls /var/run/docker.sock</code> inside the container returned <code>Permission denied</code>. The same mount in a throwaway Alpine container was also denied. Adding <code>--security-opt label=disable</code> let it reach the API, which answered <code>/version</code> with <code>"Name":"Podman Engine","Version":"5.7.1"</code>. <code>podman-run(1)</code> says this option "disables SELinux separation for the container" <a class="ref" href="#ref-23">[23]</a> <a class="ref" href="#ref-26">[26]</a>. No AVC denial appeared in the kernel log, so the SELinux link rests on this with/without test. That makes the trade-off real: you're turning off one layer of isolation for a container that can already control every other container. If you don't need container monitors, leave out both the socket and <code>label=disable</code>.</p>
+ <div class="callout"><b>Root or not.</b> The <code>2.5.13</code> image has no <code>USER</code>, so Kuma runs as root inside the container. Under rootless Podman, that's your own user outside the container. The <code>2.5.13-rootless</code> image runs as <code>uid=1000(node)</code> and also started and served <code>/api/entry-page</code> in the run. Which features don't work in the rootless image wasn't tested <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-26">[26]</a>.</div>
+</div></section>
+
+<section class="band" id="prometheus"><div class="wrap">
+ <h2>Feeding the series stack: <code>/metrics</code> into Prometheus</h2>
+ <p>Kuma serves Prometheus metrics at <code>/metrics</code> <a class="ref" href="#ref-11">[11]</a>. The wiki page lists two metrics, but the 2.5.13 source defines six gauges, all labeled with <code>monitor_id</code>, <code>monitor_name</code>, <code>monitor_type</code>, <code>monitor_url</code>, <code>monitor_hostname</code>, <code>monitor_port</code> and any monitor tags <a class="ref" href="#ref-9">[9]</a>:</p>
+ <table class="cmp">
+  <thead><tr><th>Metric</th><th>Meaning (from the help text)</th></tr></thead>
+  <tbody>
+   <tr><td><code>monitor_status</code></td><td data-h="Meaning">1 = UP, 0 = DOWN, 2 = PENDING, 3 = MAINTENANCE</td></tr>
+   <tr><td><code>monitor_response_time</code></td><td data-h="Meaning">Last response time, in milliseconds</td></tr>
+   <tr><td><code>monitor_response_time_seconds</code></td><td data-h="Meaning">Average response time over a <code>window</code> label (<code>1d</code>, <code>30d</code>, <code>365d</code> in the run)</td></tr>
+   <tr><td><code>monitor_uptime_ratio</code></td><td data-h="Meaning">Uptime from 0.0 to 1.0 over the same <code>window</code> labels</td></tr>
+   <tr><td><code>monitor_cert_days_remaining</code></td><td data-h="Meaning">Days until the TLS certificate expires</td></tr>
+   <tr><td><code>monitor_cert_is_valid</code></td><td data-h="Meaning">1 = valid, 0 = not</td></tr>
+  </tbody>
+ </table>
+ <p>In the run, labels with no value came through as the string <code>"null"</code>, for example <code>monitor_port="null"</code> on an HTTP monitor. The certificate metrics didn't appear at all because no monitor used HTTPS <a class="ref" href="#ref-26">[26]</a>. The source also notes that a new tag name only becomes a label after a restart <a class="ref" href="#ref-9">[9]</a>.</p>
+ <h3>Authentication: basic auth, then API keys</h3>
+ <p><code>/metrics</code> requires login with your Kuma username and password over HTTP basic auth. Once you create your first API key, basic auth for the endpoint is "permanently disabled". After that, you send the key as the password with any username <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-12">[12]</a>. Checked in the run:</p>
+ <div class="out">no credentials                       → 401
+admin:&lt;password&gt;, before any API key  → 200
+admin:&lt;password&gt;, after creating a key → 401
+:uk1_…  or  anything:uk1_…             → 200</div>
+ <div class="diag">
+  <div class="bar"><b>From a check to a Prometheus alert</b><button class="btn" data-copy="m5">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m5">flowchart LR
+  K["Uptime Kuma
+monitor_status"] -->|"scrape every 15s
+basic_auth password_file"| P["Prometheus
+v3.16.0"]
+  P -->|"monitor_status == 0
+for: 1m"| R["MonitorDown
+pending then firing"]
+  R -->|"alerting.alertmanagers
+(part 4, not rerun here)"| A["Alertmanager"]
+  P --> G["Grafana panels
+(part 7)"]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-24">[24]</a>, <a class="ref" href="#ref-25">[25]</a>, <a class="ref" href="#ref-26">[26]</a>. The scrape and rule were run. Delivery through Alertmanager was tested in parts 4 and 8, not on this page.</p>
+ </div>
+ <p>The scrape config keeps the key in a file with <code>password_file</code> rather than inline <a class="ref" href="#ref-24">[24]</a>:</p>
+ <div class="sh"><pre><span class="c"># prometheus.yml</span>
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+rule_files:
+  - /etc/prometheus/kuma-rules.yml
+scrape_configs:
+  - job_name: uptime-kuma
+    static_configs:
+      - targets: ["uptime-kuma:3001"]
+    basic_auth:
+      username: prometheus
+      password_file: /etc/prometheus/kuma-api-key</pre><button>Copy</button></div>
+ <div class="sh"><pre><span class="c"># kuma-rules.yml</span>
+groups:
+  - name: uptime-kuma
+    rules:
+      - alert: MonitorDown
+        expr: monitor_status == 0
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.monitor_name }} is down"
+          description: "Uptime Kuma reports {{ $labels.monitor_name }} ({{ $labels.monitor_type }}) as DOWN."
+      - alert: UptimeKumaScrapeFailing
+        expr: up{job="uptime-kuma"} == 0
+        for: 2m
+        annotations:
+          summary: "Prometheus cannot scrape Uptime Kuma"</pre><button>Copy</button></div>
+ <p><code>promtool check rules</code> reported <code>SUCCESS: 2 rules found</code>. The target showed <code>up</code>, and the unpushed backup monitor showed <code>monitor_status 0</code>. <code>MonitorDown</code> went <code>pending</code> at 22:25:42 and <code>firing</code> by 22:26:42 <a class="ref" href="#ref-25">[25]</a> <a class="ref" href="#ref-26">[26]</a>. <code>monitor_status == 0</code> skips PENDING (2) on purpose, since Kuma's retries already handle that.</p>
+ <table class="cmp">
+  <thead><tr><th></th><th>Kuma's own notifications</th><th>Prometheus + Alertmanager</th></tr></thead>
+  <tbody>
+   <tr><td>Set up in</td><td data-h="Kuma">The web UI, per monitor</td><td data-h="Prometheus">YAML rules and routes, in Git</td></tr>
+   <tr><td>Grouping, silences, inhibition</td><td data-h="Kuma">Maintenance windows only <a class="ref" href="#ref-16">[16]</a></td><td data-h="Prometheus">Yes (part 4 of the series)</td></tr>
+   <tr><td>Keeps working if Prometheus is down</td><td data-h="Kuma">Yes, sent from Kuma directly</td><td data-h="Prometheus">No</td></tr>
+   <tr><td>Alerts if Kuma itself is down</td><td data-h="Kuma">No</td><td data-h="Prometheus">Yes, with an <code>up == 0</code> rule like the one above</td></tr>
+  </tbody>
+ </table>
+ <p class="cap">The table is a comparison of documented features, not a recommendation. Teams that use both often send a notification from each. That's an opinion, not something this run measured.</p>
+</div></section>
+
+<section class="band alt" id="v3"><div class="wrap">
+ <h2>What changes in v3</h2>
+ <p>Version 3 is in beta. <code>3.0.0-beta.4</code> and <code>2.5.13</code> were both published on 2026-12-01 <a class="ref" href="#ref-2">[2]</a>. The migration guide calls it "a major version update" with breaking changes. It upgrades the database in place with "no downgrade path", so back up the whole <code>data</code> directory first <a class="ref" href="#ref-20">[20]</a>. Nothing in this section was run. It comes from the guide and the release notes.</p>
+ <div class="diag vis">
+  <div class="bar"><b>2.5.13 versus the 3.0 beta</b></div>
+  <svg viewBox="0 0 780 290" role="img" aria-label="Comparison of Uptime Kuma 2.5.13 and 3.0 beta. Metrics: in 2.5.13 /metrics is on and needs auth; in v3 it is off by default and turned on in Settings, General, Prometheus API. First admin: in 2.5.13 created in the setup page; in v3 it can come from UK_INITIAL_ADMIN_USERNAME and UK_INITIAL_ADMIN_PASSWORD. Auth: in 2.5.13 built-in login; in v3 Better Auth, and third-party apps will probably break. API: in 2.5.13 Socket.IO only for setup; in v3 an API and MCP skeleton as alpha. Platforms: in 2.5.13 Docker tag 2 and Node 20.4 or newer for non-Docker; in v3 Docker tag beta, no linux/arm/v7, and Node.js 26.2.0 or newer for non-Docker, started with node --run start.">
+   <text x="160" y="26" class="m" font-weight="600" font-size="13">2.5.13 (stable)</text>
+   <text x="480" y="26" class="m" font-weight="600" font-size="13">3.0 beta</text>
+   <g font-size="12.5">
+    <text x="10" y="62" class="t" font-weight="700">/metrics</text>
+    <rect x="150" y="42" width="300" height="32" rx="8" class="b"/><text x="162" y="63" class="t">on, needs auth</text>
+    <rect x="470" y="42" width="300" height="32" rx="8" class="sw"/><text x="482" y="63" class="t">off by default · Settings → General</text>
+    <text x="10" y="108" class="t" font-weight="700">first admin</text>
+    <rect x="150" y="88" width="300" height="32" rx="8" class="b"/><text x="162" y="109" class="t">created on the /setup page</text>
+    <rect x="470" y="88" width="300" height="32" rx="8" class="sg"/><text x="482" y="109" class="mono" font-size="11">UK_INITIAL_ADMIN_USERNAME / _PASSWORD</text>
+    <text x="10" y="154" class="t" font-weight="700">auth</text>
+    <rect x="150" y="134" width="300" height="32" rx="8" class="b"/><text x="162" y="155" class="t">built-in login</text>
+    <rect x="470" y="134" width="300" height="32" rx="8" class="sw"/><text x="482" y="155" class="t">Better Auth · 3rd-party apps likely break</text>
+    <text x="10" y="200" class="t" font-weight="700">API</text>
+    <rect x="150" y="180" width="300" height="32" rx="8" class="b"/><text x="162" y="201" class="t">Socket.IO for setup</text>
+    <rect x="470" y="180" width="300" height="32" rx="8" class="sg"/><text x="482" y="201" class="t">API &amp; MCP skeleton (alpha)</text>
+    <text x="10" y="246" class="t" font-weight="700">platforms</text>
+    <rect x="150" y="226" width="300" height="52" rx="8" class="b"/><text x="162" y="247" class="t">tag 2 · Node.js ≥ 20.4 (non-Docker)</text><text x="162" y="267" class="mono-m" font-size="11">node server/server.js</text>
+    <rect x="470" y="226" width="300" height="52" rx="8" class="sw"/><text x="482" y="247" class="t">tag beta · no linux/arm/v7 · Node ≥ 26.2.0</text><text x="482" y="267" class="mono-m" font-size="11">node --run start</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-20">[20]</a>, <a class="ref" href="#ref-21">[21]</a>. Orange marks changes that can break an existing setup. Green marks additions.</p>
+ </div>
+ <p>For this series, the change to watch is <code>/metrics</code>. It's off by default in v3 "Due to the CPU usage", so the Prometheus scrape above won't get Kuma's metrics until you turn it on in <b>Settings → General → Prometheus API</b> <a class="ref" href="#ref-20">[20]</a>. The beta.1 notes also list a move to <code>better-sqlite</code>, Node.js 26 in the image, and dashboard performance work for "more monitors" <a class="ref" href="#ref-21">[21]</a>. v3 has its own tags (<code>beta</code>, <code>beta-slim</code>, <code>beta-rootless</code>, <code>beta-slim-rootless</code>), separate from the <code>2</code> tags <a class="ref" href="#ref-20">[20]</a>.</p>
+</div></section>
+
+<section class="band" id="limits"><div class="wrap">
+ <h2>Limits, and what this run didn't check</h2>
+ <div class="grid">
+  <div class="card">
+   <span class="tag">One vantage point</span>
+   <h3>It checks from where it runs</h3>
+   <p>Every active check starts from Kuma's own network. A Kuma on the same host or Podman network as the service won't catch an outage on the public path. Running it somewhere else, or using the Globalping monitor type, gives a different vantage point <a class="ref" href="#ref-7">[7]</a>. Where to run it is a design choice; this run used one Podman network.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Config</span>
+   <h3>Monitors live in the database</h3>
+   <p>In 2.x, monitors are stored in <code>kuma.db</code> and created through the UI's Socket.IO events. There's no documented config file to keep in Git <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-8">[8]</a>. So the data volume is the thing to back up <a class="ref" href="#ref-20">[20]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Scale</span>
+   <h3>One instance</h3>
+   <p>None of the 2.x install, Docker or environment-variable pages describe running more than one Kuma against the same data <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-5">[5]</a>. Whether that's possible wasn't checked, so treat it as one instance (<b>Unverified</b>).</p>
+  </div>
+  <div class="card">
+   <span class="tag rec">Not tested</span>
+   <h3>What this run didn't check</h3>
+   <p>HTTPS monitors and certificate metrics, MariaDB, maintenance windows, notification types other than the JSON webhook, the status page in a browser, reverse-proxy and custom-domain setup, which features fail in the rootless image, Alertmanager delivery from the rule above, v3, and anything over hours or days <a class="ref" href="#ref-26">[26]</a>.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://github.com/louislam/uptime-kuma/wiki/%F0%9F%94%A7-How-to-Install">How to Install</a><span>The container command, the SQLite file-lock warning and the non-Docker setup.</span></li>
+  <li><a href="https://github.com/louislam/uptime-kuma/wiki/Environment-Variables">Environment Variables</a><span><code>UPTIME_KUMA_DB_*</code>, <code>DATA_DIR</code>, ports, and the v3 admin variables.</span></li>
+  <li><a href="https://github.com/louislam/uptime-kuma/wiki/Prometheus-API-Keys">Prometheus API Keys</a><span>How keys replace basic auth on <code>/metrics</code>.</span></li>
+  <li><a href="https://github.com/louislam/uptime-kuma/wiki/Status-Page">Status Page</a> &amp; <a href="https://github.com/louislam/uptime-kuma/wiki/Badge">Badge</a><span>Caching, domains and the badge endpoints.</span></li>
+  <li><a href="https://github.com/louislam/uptime-kuma/wiki/How-to-Monitor-Docker-Containers">How to Monitor Docker Containers</a><span>Socket and TCP options, and the security warning.</span></li>
+  <li><a href="https://github.com/louislam/uptime-kuma/wiki/Migration-From-v2-To-v3">Migration from v2 to v3</a><span>Breaking changes, backup steps and beta tags.</span></li>
+  <li><a href="https://github.com/louislam/uptime-kuma/blob/2.5.13/server/model/monitor.js"><code>monitor.js</code> at 2.5.13</a><span>The check loop, retries and notification rules.</span></li>
+  <li><a href="https://docs.podman.io/en/latest/markdown/podman-system-service.1.html">podman-system-service(1)</a><span>Podman's Docker-compatible API socket.</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Uptime Kuma, GitHub repository and README ("A fancy self-hosted monitoring tool"; MIT license, confirmed with <code>gh api repos/louislam/uptime-kuma</code>). https://github.com/louislam/uptime-kuma</li>
+  <li id="ref-2">Uptime Kuma, Releases (<code>2.5.13</code> and <code>3.0.0-beta.4</code> both published 2026-12-01; <code>2.5.13</code> is the latest non-prerelease). https://github.com/louislam/uptime-kuma/releases</li>
+  <li id="ref-3">Uptime Kuma wiki, "How to Install" (<code>docker run … -p 3001:3001 -v uptime-kuma:/app/data … louislam/uptime-kuma:2</code>; POSIX file-lock warning for SQLite; Node.js &gt;= 20.4 and <code>node server/server.js</code> for non-Docker; WebSocket needs <code>Upgrade</code> and <code>Connection</code> headers). https://github.com/louislam/uptime-kuma/wiki/%F0%9F%94%A7-How-to-Install</li>
+  <li id="ref-4">Uptime Kuma wiki, "Docker Tags" (recommended <code>2</code> and <code>2-slim</code>; pinned <code>2.x.x</code>; rootless tags and the "some features may not work as expected" warning). https://github.com/louislam/uptime-kuma/wiki/Docker-Tags</li>
+  <li id="ref-5">Uptime Kuma wiki, "Environment Variables" (<code>UPTIME_KUMA_DB_TYPE</code> <code>sqlite</code>/<code>mariadb</code> since 2.0.0; <code>DATA_DIR</code>; <code>UPTIME_KUMA_PORT</code> default 3001; <code>UK_INITIAL_ADMIN_USERNAME</code>/<code>UK_INITIAL_ADMIN_PASSWORD</code> since 3.0.0). https://github.com/louislam/uptime-kuma/wiki/Environment-Variables</li>
+  <li id="ref-6">Uptime Kuma source, <code>server/model/monitor.js</code> at tag 2.5.13 (status codes 0–3; retry logic setting PENDING while <code>retries &lt; maxretries</code>; <code>retryInterval</code> used while PENDING; <code>isImportantBeat</code>, <code>isImportantForNotification</code>, <code>sendNotification</code>; <code>resendInterval</code> down count; push "No heartbeat in the time window"; maintenance status). https://github.com/louislam/uptime-kuma/blob/2.5.13/server/model/monitor.js</li>
+  <li id="ref-7">Uptime Kuma source, <code>src/pages/EditMonitor.vue</code> at tag 2.5.13 (monitor type groups and options, <code>v-if</code> hiding system service, SIP OPTIONS and Tailscale ping in containers; <code>monitorDefaults</code> interval 60, retryInterval 60, maxretries 0, resendInterval 0). https://github.com/louislam/uptime-kuma/blob/2.5.13/src/pages/EditMonitor.vue</li>
+  <li id="ref-8">Uptime Kuma source, <code>server/routers/api-router.js</code> at tag 2.5.13 (<code>/api/push/:pushToken</code> with <code>status</code>, <code>msg</code>, <code>ping</code>; badge routes; <code>isMonitorPublic</code> check returning an N/A badge). https://github.com/louislam/uptime-kuma/blob/2.5.13/server/routers/api-router.js</li>
+  <li id="ref-9">Uptime Kuma source, <code>server/prometheus.js</code> at tag 2.5.13 (six gauges and their help text; common labels; tags as labels need a restart). https://github.com/louislam/uptime-kuma/blob/2.5.13/server/prometheus.js</li>
+  <li id="ref-10">Uptime Kuma source, <code>server/auth.js</code> at tag 2.5.13 (<code>apiAuth</code>: API-key authorizer when <code>apiKeysEnabled</code>, otherwise user basic auth). https://github.com/louislam/uptime-kuma/blob/2.5.13/server/auth.js</li>
+  <li id="ref-11">Uptime Kuma wiki, "Prometheus Integration" (<code>/metrics</code> endpoint; labels; example scrape config). https://github.com/louislam/uptime-kuma/wiki/Prometheus-Integration</li>
+  <li id="ref-12">Uptime Kuma wiki, "Prometheus API Keys" (basic auth "permanently disabled" after the first key; <code>curl -u":&lt;key&gt;"</code>). https://github.com/louislam/uptime-kuma/wiki/Prometheus-API-Keys</li>
+  <li id="ref-13">Uptime Kuma wiki, "Notification Methods" (native providers in <code>server/notification-providers</code>; Apprise integration). https://github.com/louislam/uptime-kuma/wiki/Notification-Methods</li>
+  <li id="ref-14">Uptime Kuma source, <code>server/notification-providers/webhook.js</code> at tag 2.5.13 (body <code>{heartbeat, monitor, msg}</code>; JSON, form-data, custom template and GET modes; additional headers). https://github.com/louislam/uptime-kuma/blob/2.5.13/server/notification-providers/webhook.js</li>
+  <li id="ref-15">Uptime Kuma wiki, "Status Page" (for public users; 5-minute cache and refresh; multiple pages; domain names per page). https://github.com/louislam/uptime-kuma/wiki/Status-Page</li>
+  <li id="ref-16">Uptime Kuma wiki, "Maintenance" (temporarily disable notifications; show a maintenance message on status pages). https://github.com/louislam/uptime-kuma/wiki/Maintenance</li>
+  <li id="ref-17">Uptime Kuma wiki, "Badge" (status, uptime, ping, avg-response, cert-exp and response badges; generated for monitors added to published status pages). https://github.com/louislam/uptime-kuma/wiki/Badge</li>
+  <li id="ref-18">Uptime Kuma wiki, "Reverse Proxy" (based on WebSocket; <code>Upgrade</code> and <code>Connection</code> headers; no subdirectory support). https://github.com/louislam/uptime-kuma/wiki/Reverse-Proxy</li>
+  <li id="ref-19">Uptime Kuma wiki, "How to Monitor Docker Containers" (bind <code>/var/run/docker.sock</code>; caution that it gives "full control over the Docker daemon on the host"). https://github.com/louislam/uptime-kuma/wiki/How-to-Monitor-Docker-Containers</li>
+  <li id="ref-20">Uptime Kuma wiki, "Migration From v2 To v3" (back up <code>data</code>; no downgrade path; <code>/metrics</code> disabled by default "Due to the CPU usage"; no <code>linux/arm/v7</code>; Node.js 26.2.0; <code>node --run start</code>; Better Auth; beta tags). https://github.com/louislam/uptime-kuma/wiki/Migration-From-v2-To-v3</li>
+  <li id="ref-21">Uptime Kuma, release notes for <code>3.0.0-beta.1</code> (initial admin from environment variables; "api &amp; mcp skeleton (as alpha)"; Node.js 26; better-sqlite; dashboard performance). https://github.com/louislam/uptime-kuma/releases/tag/3.0.0-beta.1</li>
+  <li id="ref-22">Podman, <code>podman-system-service(1)</code> (<code>podman.socket</code> <code>ListenStream=%t/podman/podman.sock</code>; <code>%t</code> is <code>XDG_RUNTIME_DIR</code>). https://docs.podman.io/en/latest/markdown/podman-system-service.1.html</li>
+  <li id="ref-23">Podman, <code>podman-run(1)</code>, <code>--security-opt</code> (<code>label=disable</code>: "Turn off label separation for the container"; "disables SELinux separation for the container"). https://docs.podman.io/en/latest/markdown/podman-run.1.html</li>
+  <li id="ref-24">Prometheus, Configuration (<code>basic_auth</code> <code>password_file</code>; <code>password</code> and <code>password_file</code> are mutually exclusive). https://prometheus.io/docs/prometheus/latest/configuration/configuration/</li>
+  <li id="ref-25">Prometheus, Alerting rules (<code>for</code> keeps an alert pending before it fires). https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/</li>
+  <li id="ref-26">Checked on Apple Silicon macOS (arm64), December 9, 2026, with Podman client 6.2.0 (machine engine 5.7.1, Fedora CoreOS, SELinux <code>Enforcing</code>) and podman-compose 1.6.0. Images: <code>louislam/uptime-kuma:2.5.13</code> (arm64, digest <code>sha256:40531fec…</code>, Node.js 22.23.5), <code>2.5.13-rootless</code>, <code>nginx:1.29-alpine</code>, <code>mendhak/http-https-echo:43</code>, <code>prom/prometheus:v3.16.0</code>. Source read from a clone of tag 2.5.13. Monitors, notification, status page, API key and Docker host were created with a Python <code>python-socketio</code> client sending the UI's Socket.IO events. Checked: the <code>/setup-database</code> redirect without <code>UPTIME_KUMA_DB_TYPE</code> and its absence with it; HTTP, TCP, push and Docker container monitors (10 s interval, 5 s retry, 2 retries); outage timings from Kuma logs (PENDING at +2 s and +7 s, DOWN at +12 s, ENOTFOUND at +72 s, UP at +82 s); five webhook POSTs and their bodies; push success and wrong-token replies; <code>/metrics</code> output and auth (401/200/401/200); <code>/api/status-page/example</code>, <code>/heartbeat/example</code> and <code>/status/example</code> (200); <code>N/A</code> versus <code>Status: Up</code> badges; Prometheus scrape with <code>password_file</code>, <code>promtool check rules</code> and <code>MonitorDown</code> pending to firing; Podman socket <code>Permission denied</code> with and without <code>label=disable</code> (in Kuma and in <code>alpine:3</code>); image users (<code>root</code> versus <code>uid=1000(node)</code>); provider count of 108 files. Not checked: see "What this run didn't check" above.</li>
+ </ol>
+</div></section>
+
+<footer class="band alt"><div class="wrap">
+ <p>Sources: <a href="https://github.com/louislam/uptime-kuma">Uptime Kuma</a> · <a href="https://github.com/louislam/uptime-kuma/wiki/%F0%9F%94%A7-How-to-Install">How to Install</a> · <a href="https://github.com/louislam/uptime-kuma/wiki/Prometheus-API-Keys">Prometheus API Keys</a> · <a href="https://github.com/louislam/uptime-kuma/wiki/Migration-From-v2-To-v3">Migration v2 to v3</a> · <a href="https://github.com/louislam/uptime-kuma/blob/2.5.13/server/model/monitor.js">monitor.js (2.5.13)</a> · <a href="https://docs.podman.io/en/latest/markdown/podman-run.1.html">podman-run(1)</a> · <a href="https://prometheus.io/docs/prometheus/latest/configuration/configuration/">Prometheus configuration</a>. Tested locally on December 9, 2026.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').filter(l => !l.trimStart().startsWith('#')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section class="xp-series"><h2>Part 9 of 9 in <a href="../series/self-hosted-observability/">Self-hosted observability</a></h2><ol><li><a href="../metrics-logs-and-traces/"><b>1</b>Metrics, logs and traces: what each signal is and which tool stores which</a></li><li><a href="../opentelemetry-sdks-otlp-collector/"><b>2</b>OpenTelemetry explained: SDKs, OTLP and the Collector</a></li><li><a href="../prometheus-explained/"><b>3</b>Prometheus: the pull model, scraping, PromQL and alerting rules</a></li><li><a href="../alertmanager-explained/"><b>4</b>Alertmanager: grouping, routing, silences and inhibition</a></li><li><a href="../loki-explained/"><b>5</b>Loki: logs indexed by labels, not by content</a></li><li><a href="../tempo-explained/"><b>6</b>Tempo: storing traces and jumping from a log line or metric to the trace</a></li><li><a href="../grafana-explained/"><b>7</b>Grafana: one UI over many data sources</a></li><li><a href="../self-hosted-observability-with-podman-compose/"><b>8</b>Build it: a self-hosted observability stack with Podman Compose</a></li><li aria-current=step><a href="../uptime-kuma-explained/"><b>9</b>Uptime Kuma: checking your services from the outside, with status pages</a></li></ol><div class="xp-pn"><a class="xp-btn" href="../self-hosted-observability-with-podman-compose/">← Build it: a self-hosted observability stack with Podman Compose</a><a class="xp-btn" href="../series/">More series →</a></div></section><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../configuring-mcp-auth/"><small>AI › Generative AI › Agents</small><b>Configuring MCP authentication: hands-on OAuth 2.1 with Podman, Keycloak, TypeScript, and Python</b><span>A step-by-step hands-on guide to standing up OAuth 2.1 authentication for MCP 2026-07-28 from scratch: running Keycloak 26.8.2 in Podman with CIMD and RFC 8707 Resource Indicators, building hardened TypeScript and Python protected MCP servers side by side, wiring interactive (MCP Inspector, Claude Code, VS Code) and headless M2M clients, and verifying 401/403 step-up, cross-server audience isolation, and Origin/Host guards live.</span></a><a class="xp-card" href="../get-podman-running/"><small>Infrastructure › Containers › Podman</small><b>Get Podman running: install, first container, fixes</b><span>Copy-paste steps to install Podman on a Mac, Windows or Linux, run your first container, and fix the errors people hit first.</span></a><a class="xp-card" href="../docker-to-podman/"><small>Infrastructure › Containers › Podman</small><b>Docker to Podman</b><span>Daemonless architecture, the docker alias, DOCKER_HOST, Compose, Quadlet, pods, and the six gotchas everyone hits.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/infrastructure/observability/">Infrastructure › Observability</a><a href="../topics/infrastructure/containers/podman/">Infrastructure › Containers › Podman</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/observability/">observability</a><a href="../tags/self-hosted/">self-hosted</a><a href="../tags/metrics/">metrics</a><a href="../tags/containers/">containers</a><a href="../tags/compose/">compose</a><a href="../tags/beginner/">beginner</a></p></div>
+<div><h2>About</h2><p>Writer: Claude Opus 5.5 · Editor: Shayne Meyer · Updated December 9, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>

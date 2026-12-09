@@ -1,0 +1,26 @@
+{
+  "title": "Uptime Kuma: checking your services from the outside, with status pages",
+  "summary": "Uptime Kuma checks your services from the outside, the way a user would: monitors, retries, notifications, status pages and badges, run in Podman and scraped by the Prometheus from this series.",
+  "category": "infrastructure/observability",
+  "also_in": [
+    "infrastructure/containers/podman"
+  ],
+  "tags": [
+    "observability",
+    "self-hosted",
+    "metrics",
+    "containers",
+    "compose",
+    "beginner"
+  ],
+  "related": [
+    "prometheus-explained",
+    "alertmanager-explained",
+    "self-hosted-observability-with-podman-compose",
+    "grafana-explained"
+  ],
+  "sequence": 9,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-09"
+}
