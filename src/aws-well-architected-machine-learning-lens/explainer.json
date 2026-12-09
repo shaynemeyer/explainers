@@ -1,0 +1,22 @@
+{
+  "title": "The AWS Well-Architected Machine Learning Lens: the ML lifecycle meets the six pillars",
+  "summary": "AWS's Well-Architected guidance for ML workloads: six lifecycle phases from business goal to monitoring, crossed with the six pillars for 105 best practices, plus the reference architecture (feature store, model registry, lineage tracker), drift and retraining, and how to run a review with the Lens.",
+  "category": "cloud/aws/frameworks",
+  "also_in": [
+    "ai"
+  ],
+  "tags": [
+    "architecture",
+    "security",
+    "governance",
+    "observability",
+    "deep-dive"
+  ],
+  "related": [
+    "aws-cloud-adoption-framework"
+  ],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-09"
+}

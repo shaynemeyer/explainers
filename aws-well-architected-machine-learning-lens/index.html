@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The AWS Well-Architected Machine Learning Lens: The ML Lifecycle Meets the Six Pillars</title>
+<style>
+/* VOICE: plain and evidence-first; every claim cites the AWS whitepaper it comes from
+   LAYOUT: hero, framework sections, learn more, references. Figures stay on a light panel in both themes. */
+:root{color-scheme:light dark;
+  --ink:light-dark(#232f3e,#e6ebf2);--ink2:light-dark(#3b4a5c,#c4cdd8);--muted:light-dark(#5a6573,#a3afbd);
+  --line:light-dark(#e3e6ea,#2e3a4a);--bg:light-dark(#f7f8fa,#0f1722);--card:light-dark(#ffffff,#172131);--zebra:light-dark(#fafbfc,#1b2637);
+  --purple:light-dark(#5b3fd0,#c0b2ff);--purple-l:light-dark(#ece8fd,#2a2350);
+  --pink:light-dark(#b8327c,#ff9ecf);--pink-l:light-dark(#fde7f2,#3d1a2d);
+  --orange:light-dark(#a35f00,#ffc46b);--orange-l:light-dark(#fff3df,#3a2a10);
+  --teal:light-dark(#0b7566,#6fd8c6);--teal-l:light-dark(#e0f5f1,#12322d);
+  --blue:light-dark(#2457b8,#9ec0ff);--blue-l:light-dark(#e5eefc,#172a4a);
+  --red:light-dark(#b52d45,#ff9aa9);--red-l:light-dark(#fde8eb,#3d1820);
+  --gray:#b8bec6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6;font-size:16px;overflow-x:clip}
+main a,body > footer a{color:var(--purple)}
+.ref{font-size:.8em;text-decoration:none;color:var(--muted);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+header.hero{background:linear-gradient(135deg,#232f3e 0%,#3a2a6e 60%,#4a32b0 100%);color:#fff;padding:56px 24px 48px}
+.hero .wrap{max-width:var(--read-width,1100px);margin:0 auto}
+.hero .kicker{text-transform:uppercase;letter-spacing:.14em;font-size:13px;color:#ffc46b;font-weight:700}
+.hero h1{font-size:clamp(30px,4.4vw,44px);line-height:1.15;margin:10px 0 16px}
+.hero h1 span{color:#ffd36b}
+.hero p{font-size:18px;color:#e6e9ff;margin:0}
+.hero .meta{margin-top:24px;font-size:14px;color:#d5daf2}
+.hero .ref{color:#d5daf2}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+main{max-width:var(--read-width,1100px);margin:0 auto;padding:24px}
+main > section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:36px 40px;margin:28px 0}
+main h2{font-size:30px;margin:10px 0 6px;line-height:1.2}
+main h2 + .lede{font-size:18px;color:var(--ink2);margin-top:0}
+main h3{font-size:21px;margin:32px 0 8px;padding-top:8px}
+main h4{font-size:16px;margin:16px 0 6px}
+.lede{font-size:17px;color:var(--ink2)}
+
+/* Figures are light "paper" in both themes, so diagram colors keep their contrast. */
+figure{color-scheme:light;color:#232f3e;margin:24px 0;padding:20px;background:#f7f8fa;border:1px solid var(--line);border-radius:12px}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:13.5px;color:#5a6573;margin-top:12px;text-align:center}
+figcaption .ref{color:#5a6573}
+
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,1fr)} .g3{grid-template-columns:repeat(3,1fr)} .g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:800px){.g2,.g3,.g4{grid-template-columns:1fr} main > section{padding:24px 20px}}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px 18px;background:var(--card)}
+.card h4{margin-top:0}
+.card p,.card ul{margin:6px 0 0;font-size:14.5px}
+.card ul{padding-left:18px}
+.card.p{border-top:4px solid var(--purple)} .card.k{border-top:4px solid var(--pink)} .card.o{border-top:4px solid var(--orange)}
+.card.t{border-top:4px solid var(--teal)} .card.b{border-top:4px solid var(--blue)} .card.r{border-top:4px solid var(--red)}
+.callout{border-left:4px solid var(--orange);background:var(--orange-l);padding:14px 18px;border-radius:0 10px 10px 0;margin:20px 0;font-size:15px}
+.callout.purple{border-color:var(--purple);background:var(--purple-l)}
+.callout.pink{border-color:var(--pink);background:var(--pink-l)}
+.callout.teal{border-color:var(--teal);background:var(--teal-l)}
+.callout b:first-child{display:block;margin-bottom:2px}
+blockquote{margin:20px 0;padding:16px 22px;border-left:4px solid var(--pink);background:var(--pink-l);border-radius:0 10px 10px 0;font-style:italic;color:var(--ink2)}
+blockquote cite{display:block;font-style:normal;font-weight:700;margin-top:8px;font-size:14px;color:var(--ink)}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;vertical-align:middle;letter-spacing:.03em}
+.tag.new{background:#b8327c;color:#fff} .tag.enr{background:var(--purple-l);color:var(--purple)} .tag.same{background:var(--line);color:var(--ink2)}
+main table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+main th,main td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+main th{background:#232f3e;color:#fff;font-weight:600}
+main tr:nth-child(even) td{background:var(--zebra)}
+.tagline{font-style:italic;color:var(--muted);margin:2px 0 10px}
+.pill-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.pill{background:var(--purple-l);color:var(--purple);font-weight:600;font-size:13px;padding:5px 12px;border-radius:20px}
+.pill.pk{background:var(--pink-l);color:var(--pink)}
+.pill.or{background:var(--orange-l);color:var(--orange)}
+.pill.tl{background:var(--teal-l);color:var(--teal)}
+.persp-banner{display:flex;align-items:center;gap:16px;margin-bottom:8px;border-left:8px solid var(--c,var(--ink));padding-left:14px}
+.stake{font-size:14px;color:var(--ink2);background:var(--bg);border-radius:8px;padding:10px 14px;margin:12px 0}
+.stake b{color:var(--ink)}
+.refs{font-size:14.5px;padding-left:28px}
+.refs li{margin:6px 0;overflow-wrap:anywhere}
+body > footer{text-align:center;color:var(--muted);font-size:13px;padding:8px 24px 48px;max-width:var(--read-width,1100px);margin:0 auto}
+@media(max-width:600px){main table{font-size:12.5px}main th,main td{padding:6px 7px}main td{overflow-wrap:anywhere}}
+
+/* Reusable HTML diagram components (they wrap text, so nothing overflows) */
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:6px 0}
+.flow .st{flex:1 1 0;min-width:120px;background:var(--c,#5b3fd0);color:#fff;border-radius:10px;padding:14px;font-size:13.5px;line-height:1.35}
+.flow .st b{display:block;font-size:15px;margin-bottom:4px}
+.flow .st.lt{background:var(--cl,var(--purple-l));color:var(--ink)}
+.flow .ar{flex:0 0 26px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px;font-weight:700}
+@media(max-width:700px){.flow{flex-direction:column}.flow .ar{flex-basis:22px;transform:rotate(90deg)}}
+.bars{display:grid;grid-template-columns:minmax(140px,240px) 1fr;gap:8px 14px;align-items:center;font-size:14px}
+.bars .lbl{font-weight:600;text-align:right}
+.bars .trk{background:#eceef1;border-radius:6px;height:28px;position:relative;overflow:hidden}
+.bars .fill{height:100%;border-radius:6px;background:var(--c,#5b3fd0);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;color:#fff;font-weight:800;font-size:13px;min-width:46px}
+.bars .grp{grid-column:1/-1;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#5a6573;margin-top:8px}
+@media(max-width:700px){.bars{grid-template-columns:1fr}.bars .lbl{text-align:left}}
+.quad{display:grid;grid-template-columns:40px 1fr 1fr;gap:8px;font-size:14px}
+.quad .q{border-radius:10px;padding:14px;min-height:96px}
+.quad .q b{display:block;margin-bottom:4px}
+.quad .ax{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#5a6573;text-transform:uppercase;letter-spacing:.06em}
+.quad .ax.v{writing-mode:vertical-rl;transform:rotate(180deg)}
+.layers{display:flex;flex-direction:column;gap:6px}
+.layers .ly{border-radius:10px;padding:12px 16px;display:grid;grid-template-columns:200px 1fr;gap:14px;align-items:baseline;background:var(--c,#5b3fd0);color:#fff;font-size:14px}
+.layers .ly b{font-size:15px}
+@media(max-width:700px){.layers .ly{grid-template-columns:1fr;gap:4px}}
+.layers .ly.lt{background:var(--cl,var(--purple-l));color:#232f3e}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips span{background:rgba(255,255,255,.22);border-radius:12px;padding:2px 10px;font-size:12.5px;font-weight:600}
+.lt .chips span,.card .chips span,.capbox .chips span{background:var(--bg);border:1px solid var(--line)}
+.hub{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center}
+.hub .core{width:150px;height:150px;border-radius:50%;background:#232f3e;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;padding:14px;font-size:15px}
+.hub .side{display:flex;flex-direction:column;gap:8px}
+.hub .side div{background:#fff;border:1px solid #e3e6ea;border-left:4px solid var(--c,#5b3fd0);border-radius:8px;padding:9px 12px;font-size:13.5px}
+@media(max-width:700px){.hub{grid-template-columns:1fr}.hub .core{margin:0 auto}}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tiles div{border-radius:10px;padding:14px;background:var(--cl,#ece8fd);font-size:13.5px;line-height:1.35}
+.tiles div b{display:block;font-size:14.5px;margin-bottom:3px}
+.tl{position:relative;padding-left:26px}
+.tl:before{content:"";position:absolute;left:9px;top:6px;bottom:6px;width:3px;background:var(--line);border-radius:2px}
+.tl .ev{position:relative;margin:0 0 14px}
+.tl .ev:before{content:"";position:absolute;left:-23px;top:5px;width:13px;height:13px;border-radius:50%;background:var(--c,var(--purple));box-shadow:0 0 0 3px var(--card)}
+.tl .ev b{display:block}
+.tl .ev span{font-size:14px;color:var(--ink2)}
+.qlist{list-style:none;padding:0;margin:8px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:6px 16px}
+.qlist li{font-size:14px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.qlist li code{font-family:ui-monospace,Menlo,monospace;font-size:12px;font-weight:700;color:var(--c,var(--purple));background:var(--cl,var(--purple-l));padding:1px 6px;border-radius:5px;margin-right:6px}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:stretch}
+.vs > div{border-radius:10px;padding:14px 16px;font-size:14px}
+.vs .mid{display:flex;align-items:center;font-weight:800;color:var(--muted);padding:0}
+.vs > div > b:first-child{display:block;margin-bottom:4px}
+@media(max-width:700px){.vs{grid-template-columns:1fr}.vs .mid{justify-content:center}}
+.meter{display:flex;gap:3px;margin-top:6px}
+.meter i{flex:1;height:7px;border-radius:3px;background:var(--line)}
+.meter i.on{background:var(--c,var(--purple))}
+
+/* ML Lens: one color per Well-Architected pillar (white text passes 4.5:1 on each). */
+:root{--OPS:#5b3fd0;--SEC:#b52d45;--REL:#2457b8;--PERF:#0b7566;--COST:#8a5a00;--SUS:#3f7a24}
+.diag{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px;margin:24px 0}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-size:15px}
+.btn{font:600 13px system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:34px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--muted);text-align:left;white-space:pre-wrap}
+.cap{font-size:13.5px;color:var(--muted);margin:8px 2px 0}
+.heat{display:grid;grid-template-columns:130px repeat(6,1fr) 54px;gap:4px;font-size:13px}
+.heat > div{padding:8px 6px;border-radius:6px;text-align:center;font-weight:700}
+.heat .h{color:#fff;font-size:11px;padding:8px 2px;line-height:1.25}
+.heat .r{text-align:left;font-weight:700;background:#eceef1}
+.heat .t{background:#232f3e;color:#fff}
+.heat .c0{background:#f1f2f4;color:#5a6573}.heat .c1{background:#e6e1fb;color:#2b1f6b}.heat .c2{background:#cfc6f6;color:#2b1f6b}
+.heat .c3{background:#a996ee;color:#1a1240}.heat .c4{background:#5b3fd0;color:#fff}.heat .c5{background:#3a2790;color:#fff}
+@media(max-width:800px){.heat{grid-template-columns:110px repeat(6,1fr) 44px;font-size:11.5px}.heat .h{font-size:10px;writing-mode:vertical-rl;transform:rotate(180deg)}}
+.bp{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;font-weight:700;background:var(--purple-l);color:var(--purple);padding:1px 6px;border-radius:5px;white-space:nowrap}
+.anat{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.anat div{background:#fff;border:1px solid #e3e6ea;border-top:4px solid var(--c,#5b3fd0);border-radius:8px;padding:12px;font-size:13.5px}
+.anat div b{display:block;margin-bottom:4px}
+
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/cloud/">Cloud</a><i aria-hidden="true">›</i><a href="../topics/cloud/aws/">AWS</a><i aria-hidden="true">›</i><a href="../topics/cloud/aws/frameworks/">Frameworks</a><i aria-hidden="true">›</i><span aria-current="page">The AWS Well-Architected Machine Learning Lens: the ML lifecycle meets the six pillars</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">The AWS Well-Architected Machine Learning Lens: the ML lifecycle meets the six pillars</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#why-a-lens">Why ML gets its own lens</a></li><li><a href="#design-principles">Ten design principles</a></li><li><a href="#lifecycle">The ML lifecycle</a></li><li><a href="#architecture">The reference architecture</a></li><li><a href="#phases">Phase by phase</a></li><li><a href="#best-practices">Reading a best practice</a></li><li><a href="#review">Running a review with the Lens</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="kicker">AWS frameworks</div>
+    <h1>The AWS Well-Architected <span>Machine Learning Lens</span></h1>
+    <p>The Machine Learning Lens applies AWS's Well-Architected Framework to ML workloads. It splits an ML workload into six lifecycle phases, from business goal to monitoring, and gives best practices for each phase under each of the six Well-Architected pillars.<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-3">[3]</a><a class="ref" href="#ref-14">[14]</a> Where the Cloud Adoption Framework asks how an organization adopts the cloud, the Lens asks how one ML workload should be built and run.</p>
+    <div class="meta">Source: <i>Machine Learning Lens: AWS Well-Architected Framework</i>, published November 19, 2025, a new version that restructured every best practice. The Lens was first published April 16, 2020.<a class="ref" href="#ref-19">[19]</a> AWS retired its <i>Cloud Adoption Framework for AI</i> whitepaper "for historical reference only," and that whitepaper's web pages now redirect here.<a class="ref" href="#ref-30">[30]</a><a class="ref" href="#ref-31">[31]</a></div>
+  </div>
+</header>
+
+<main>
+<section id="short-answer">
+  <h2>The short answer</h2>
+  <p class="lede">The Lens is a grid. Down one side are the six phases of the ML lifecycle; across the top are the six Well-Architected pillars. Each cell holds the best practices for that phase and pillar: 105 in all.<a class="ref" href="#ref-14">[14]</a></p>
+  <figure>
+    <div class="heat" role="table" aria-label="Number of ML Lens best practices by lifecycle phase and pillar">
+      <div></div>
+      <div class="h" style="background:var(--OPS)">Operational excellence</div><div class="h" style="background:var(--SEC)">Security</div><div class="h" style="background:var(--REL)">Reliability</div><div class="h" style="background:var(--PERF)">Performance efficiency</div><div class="h" style="background:var(--COST)">Cost optimization</div><div class="h" style="background:var(--SUS)">Sustainability</div><div class="t">Total</div>
+      <div class="r">Business goal</div><div class="c3">3</div><div class="c1">1</div><div class="c0">0</div><div class="c1">1</div><div class="c2">2</div><div class="c1">1</div><div class="t">8</div>
+      <div class="r">Problem framing</div><div class="c4">6</div><div class="c1">1</div><div class="c2">2</div><div class="c2">2</div><div class="c2">2</div><div class="c2">2</div><div class="t">15</div>
+      <div class="r">Data processing</div><div class="c2">2</div><div class="c4">5</div><div class="c3">3</div><div class="c1">1</div><div class="c3">4</div><div class="c3">3</div><div class="t">18</div>
+      <div class="r">Model development</div><div class="c2">2</div><div class="c3">3</div><div class="c3">4</div><div class="c4">6</div><div class="c5">14</div><div class="c3">4</div><div class="t">33</div>
+      <div class="r">Deployment</div><div class="c1">1</div><div class="c1">1</div><div class="c2">2</div><div class="c2">2</div><div class="c3">3</div><div class="c3">4</div><div class="t">13</div>
+      <div class="r">Monitoring</div><div class="c2">2</div><div class="c2">2</div><div class="c2">2</div><div class="c4">6</div><div class="c3">4</div><div class="c2">2</div><div class="t">18</div>
+      <div class="t">Total</div><div class="t">16</div><div class="t">13</div><div class="t">13</div><div class="t">18</div><div class="t">29</div><div class="t">16</div><div class="t">105</div>
+    </div>
+    <figcaption>Figure 1. Best practices per cell, counted from AWS's index of best practices by lifecycle phase. Reliability has none for the business goal phase. Model development under cost optimization is the largest cell, with 14. Sources: <a class="ref" href="#ref-14">[14]</a>; the totals match the Lens's published review file <a class="ref" href="#ref-29">[29]</a>.</figcaption>
+  </figure>
+  <div class="grid g3">
+    <div class="card p"><h4>Phase first</h4><p>Each best practice belongs to one lifecycle phase, so you can review just the phase you're working on.<a class="ref" href="#ref-14">[14]</a></p></div>
+    <div class="card k"><h4>Pillar second</h4><p>Within a phase, the practices are grouped by the six pillars of the Well-Architected Framework.<a class="ref" href="#ref-14">[14]</a><a class="ref" href="#ref-20">[20]</a></p></div>
+    <div class="card t"><h4>Cloud-agnostic, with AWS help</h4><p>The guidance is meant to be cloud- and technology-agnostic. Separate implementation guidance shows how to apply it on AWS.<a class="ref" href="#ref-1">[1]</a></p></div>
+  </div>
+</section>
+
+<section id="why-a-lens">
+  <h2>Why ML gets its own lens</h2>
+  <p class="lede">Ordinary applications follow deterministic, step-by-step instructions. ML workloads learn from data through iterative, continuous cycles, and the data keeps changing. A model that was accurate at launch drifts, so it needs monitoring and, often, retraining on refined data.<a class="ref" href="#ref-1">[1]</a></p>
+  <figure>
+    <svg viewBox="0 0 960 250" role="img" aria-label="A traditional application runs fixed logic once built; an ML workload loops through data, training, deployment and monitoring">
+      <defs><marker id="wA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3b4a5c"/></marker></defs>
+      <text x="230" y="28" text-anchor="middle" font-size="15" font-weight="800">Traditional application</text>
+      <g font-size="13" text-anchor="middle">
+        <rect x="30" y="50" width="120" height="56" rx="10" fill="#e5eefc"/><text x="90" y="83">Input</text>
+        <rect x="170" y="50" width="120" height="56" rx="10" fill="#2457b8"/><text x="230" y="76" fill="#fff" font-weight="700">Fixed logic</text><text x="230" y="94" fill="#fff">written by people</text>
+        <rect x="310" y="50" width="120" height="56" rx="10" fill="#e5eefc"/><text x="370" y="83">Output</text>
+      </g>
+      <g stroke="#3b4a5c" stroke-width="2" marker-end="url(#wA)"><path d="M150 78 L168 78"/><path d="M290 78 L308 78"/></g>
+      <text x="230" y="140" text-anchor="middle" font-size="12.5" fill="#3b4a5c">Behavior changes only when the code changes.</text>
+      <line x1="480" y1="20" x2="480" y2="230" stroke="#d5dae2" stroke-width="2"/>
+      <text x="720" y="28" text-anchor="middle" font-size="15" font-weight="800">ML workload</text>
+      <g font-size="13" text-anchor="middle">
+        <rect x="530" y="50" width="130" height="50" rx="10" fill="#ece8fd"/><text x="595" y="80">Data</text>
+        <rect x="780" y="50" width="130" height="50" rx="10" fill="#5b3fd0"/><text x="845" y="80" fill="#fff" font-weight="700">Train model</text>
+        <rect x="780" y="160" width="130" height="50" rx="10" fill="#ece8fd"/><text x="845" y="190">Deploy</text>
+        <rect x="530" y="160" width="130" height="50" rx="10" fill="#b52d45"/><text x="595" y="190" fill="#fff" font-weight="700">Monitor drift</text>
+      </g>
+      <g stroke="#3b4a5c" stroke-width="2" fill="none" marker-end="url(#wA)"><path d="M660 75 L776 75"/><path d="M845 100 L845 156"/><path d="M780 185 L664 185"/><path d="M595 160 L595 104"/></g>
+      <text x="720" y="135" text-anchor="middle" font-size="12.5" fill="#3b4a5c">Data changes, so the loop repeats.</text>
+    </svg>
+    <figcaption>Figure 2. Why the Lens exists: ML behavior comes from data, and data evolves. Drawn from the Lens introduction. Source: <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+  </figure>
+
+  <h3>Machine Learning Lens, Generative AI Lens, or CAF?</h3>
+  <table>
+    <tr><th style="width:22%">Guidance</th><th>What it covers</th></tr>
+    <tr><td><b>Machine Learning Lens</b></td><td>The broad range of ML workloads: supervised and unsupervised learning, classification, regression, clustering, computer vision, fraud detection, recommendations, forecasting, anomaly detection. AWS calls it "the foundational lens for ML workloads."<a class="ref" href="#ref-1">[1]</a></td></tr>
+    <tr><td><b>Generative AI Lens</b></td><td>Foundation models and applications that generate content, with emphasis on prompt engineering, model selection, RAG and generative AI governance.<a class="ref" href="#ref-1">[1]</a></td></tr>
+    <tr><td><b>AWS CAF</b></td><td>The organization, not a workload: six perspectives of organizational capabilities. Covered in part 1 of this series.<a class="ref" href="#ref-32">[32]</a></td></tr>
+  </table>
+  <p>The Lens is written for people in technology roles: CTOs, architects, developers, data scientists and ML engineers.<a class="ref" href="#ref-1">[1]</a></p>
+</section>
+
+<section id="design-principles">
+  <h2>Ten design principles</h2>
+  <p class="lede">The Lens starts from ten general principles for ML workloads. The best practices that follow put them into practice.<a class="ref" href="#ref-2">[2]</a><a class="ref" href="#ref-20">[20]</a></p>
+  <figure>
+    <div class="tiles" style="--cl:#ece8fd">
+      <div><b>Assign ownership</b>Right skills and resources, with accountability</div>
+      <div><b>Provide protection</b>Secure model data, algorithms, compute and endpoints</div>
+      <div><b>Enable resiliency</b>Fault tolerance and recovery through version control, traceability, explainability</div>
+      <div><b>Enable reusability</b>Independent, shareable modular components</div>
+      <div><b>Enable reproducibility</b>Version infrastructure, data, models and code</div>
+      <div><b>Optimize resources</b>Trade-off analysis across resources and configurations</div>
+      <div><b>Reduce cost</b>Automate and optimize processes and resources</div>
+      <div><b>Enable automation</b>Pipelines plus CI, CD and continuous training (CT)</div>
+      <div><b>Continuous improvement</b>Monitor, analyze and learn</div>
+      <div><b>Minimize environmental impact</b>Sustainability goals, managed services, efficient hardware</div>
+    </div>
+    <figcaption>Figure 3. The Lens's ten design principles, paraphrased. Source: <a class="ref" href="#ref-2">[2]</a>.</figcaption>
+  </figure>
+</section>
+
+<section id="lifecycle">
+  <h2>The ML lifecycle</h2>
+  <p class="lede">The Lens defines the ML lifecycle as a cyclic, iterative process with six phases. The phases are not strictly sequential: feedback loops can send work back to an earlier phase.<a class="ref" href="#ref-3">[3]</a></p>
+  <div class="diag">
+    <div class="bar"><b>Six phases and their feedback loops</b><button type="button" class="btn" data-copy="m-life">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-life">flowchart LR
+  BG["(1) Business goal"] --> PF["(2) ML problem framing"]
+  PF --> DP["(3) Data processing
+collect, prepare, engineer features"]
+  DP --> MD["(4) Model development
+train, tune, evaluate"]
+  MD --> DE["(5) Deployment
+inference, prediction"]
+  DE --> MO["(6) Monitoring"]
+  MD -. "performance feedback" .-> DP
+  MO -. "model drift feedback" .-> DP
+  MO -. "retrain" .-> MD</pre>
+    </div>
+    <p class="cap">Figure 4. Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-6">[6]</a>. The two named feedback loops come from the Lens's architecture diagram; the retrain loop is the model update pipeline described under monitoring <a class="ref" href="#ref-13">[13]</a>.</p>
+  </div>
+  <div class="grid g3">
+    <div class="card p"><h4>(1) Business goal</h4><p>A clear problem and measurable business value, judged against specific objectives and success criteria.<a class="ref" href="#ref-3">[3]</a></p></div>
+    <div class="card p"><h4>(2) ML problem framing</h4><p>What is observed and what should be predicted (the label or target variable), and which metrics to optimize.<a class="ref" href="#ref-3">[3]</a></p></div>
+    <div class="card p"><h4>(3) Data processing</h4><p>Collect data, preprocess it, and engineer features: create, transform, extract and select variables.<a class="ref" href="#ref-3">[3]</a></p></div>
+    <div class="card p"><h4>(4) Model development</h4><p>Build, train, tune and evaluate, including a CI/CD pipeline that releases to staging and production.<a class="ref" href="#ref-3">[3]</a></p></div>
+    <div class="card p"><h4>(5) Deployment</h4><p>Put the trained, validated model into production and make predictions against it.<a class="ref" href="#ref-3">[3]</a></p></div>
+    <div class="card p"><h4>(6) Monitoring</h4><p>Check that the model keeps its desired performance, with early detection and mitigation.<a class="ref" href="#ref-3">[3]</a></p></div>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>The reference architecture</h2>
+  <p class="lede">The Lens's cloud-agnostic architecture diagram adds shared components around the phases. Feature stores keep features consistent between training and inference, a model registry versions models, and a lineage tracker records what produced each release.<a class="ref" href="#ref-6">[6]</a></p>
+  <div class="diag">
+    <div class="bar"><b>Shared components around the lifecycle</b><button type="button" class="btn" data-copy="m-arch">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-arch">flowchart TB
+  subgraph DATA["Data processing"]
+    direction LR
+    C["Collect data"] --> P["Pre-process data"] --> F["Engineer features"]
+  end
+  FS[("Feature store
+offline: training, batch
+online: real-time inference")]
+  F --> FS
+  FS --> T["Train, tune, evaluate"]
+  T --> REG[("Model registry
+artifacts and metadata")]
+  REG --> EP["Production endpoint"]
+  FS --> EP
+  EP --> MON["Model monitoring"]
+  MON --> AL["Alarm manager"]
+  AL --> RT["Model update
+re-training pipeline"]
+  SCH["Scheduler"] --> RT
+  RT --> T
+  LIN["Lineage tracker
+IaC, data, model, code"] -.- REG</pre>
+    </div>
+    <p class="cap">Figure 5. Simplified from the Lens's architecture, deployment and monitoring diagrams. Sources: <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-12">[12]</a>, <a class="ref" href="#ref-13">[13]</a>.</p>
+  </div>
+  <table>
+    <tr><th style="width:24%">Component</th><th>What it does</th></tr>
+    <tr><td><b>Online and offline feature store</b></td><td>Cuts duplicate feature-engineering code across teams. The online store serves low-latency real-time inference; the offline store keeps feature history for training and batch scoring.<a class="ref" href="#ref-6">[6]</a></td></tr>
+    <tr><td><b>Model registry</b></td><td>Stores trained models and their metadata, and acts as version control for model lineage.<a class="ref" href="#ref-6">[6]</a></td></tr>
+    <tr><td><b>Alarm manager</b></td><td>Receives alerts from monitoring and notifies targets such as the re-training pipeline.<a class="ref" href="#ref-6">[6]</a></td></tr>
+    <tr><td><b>Scheduler</b></td><td>Starts re-training at business-defined intervals.<a class="ref" href="#ref-6">[6]</a></td></tr>
+    <tr><td><b>Lineage tracker</b></td><td>Lets you re-create the ML environment as it was at a point in time.<a class="ref" href="#ref-6">[6]</a></td></tr>
+  </table>
+  <h3>What the lineage tracker records</h3>
+  <figure>
+    <div class="layers">
+      <div class="ly" style="--c:#2457b8"><b>Infrastructure as code</b>Environment definitions in version control, to avoid configuration drift</div>
+      <div class="ly" style="--c:#0b7566"><b>Data</b>Schemas and metadata in version control; the data itself in storage such as a data lake</div>
+      <div class="ly" style="--c:#5b3fd0"><b>Code</b>Implementation code and model algorithm code, point-in-time in version control</div>
+      <div class="ly" style="--c:#8a5a00"><b>Features</b>Feature list and previous versions, held in the feature store</div>
+      <div class="ly" style="--c:#b52d45"><b>Model container image</b>Versioned in a container registry</div>
+    </div>
+    <figcaption>Figure 6. Lineage tracker components. Together they let you go back to a specific release and re-create it. Source: <a class="ref" href="#ref-6">[6]</a>.</figcaption>
+  </figure>
+</section>
+
+<section id="phases">
+  <h2>Phase by phase</h2>
+  <p class="lede">Each phase has its own page in the Lens describing the work, before the best practices for that phase.<a class="ref" href="#ref-4">[4]</a><a class="ref" href="#ref-13">[13]</a></p>
+
+  <h3>(1) Business goal identification</h3>
+  <p>AWS calls this "the most important phase of the ML lifecycle." Start by asking whether ML is the right approach at all, and check that enough relevant, high-quality training data exists.<a class="ref" href="#ref-4">[4]</a></p>
+  <div class="flow" style="--c:#5b3fd0">
+    <div class="st"><b>Business</b>Requirements, stakeholders, a business question, how value will be measured</div><div class="ar">→</div>
+    <div class="st"><b>Frame</b>Define the ML task; review published work; small POCs</div><div class="ar">→</div>
+    <div class="st"><b>Data and cost</b>Feasibility, data needs, cost of training, inference and wrong predictions</div><div class="ar">→</div>
+    <div class="st"><b>Production</b>How to handle ML errors; pathways to production</div>
+  </div>
+  <p class="tagline">Groups of steps from the Lens's list for this phase.<a class="ref" href="#ref-4">[4]</a></p>
+
+  <h3>(2) ML problem framing</h3>
+  <p>One business problem can be framed as several ML problems. The Lens's example is a manufacturer that wants to maximize profit, with three possible framings:<a class="ref" href="#ref-5">[5]</a></p>
+  <figure>
+    <svg viewBox="0 0 960 200" role="img" aria-label="One business goal, maximize profit, framed as three different ML problems">
+      <defs><marker id="fA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3b4a5c"/></marker></defs>
+      <rect x="20" y="70" width="200" height="60" rx="12" fill="#232f3e"/><text x="120" y="96" text-anchor="middle" fill="#fff" font-weight="800" font-size="14">Business goal</text><text x="120" y="116" text-anchor="middle" fill="#fff" font-size="13">Maximize profit</text>
+      <g stroke="#3b4a5c" stroke-width="2" fill="none" marker-end="url(#fA)"><path d="M220 100 L330 35"/><path d="M220 100 L330 100"/><path d="M220 100 L330 165"/></g>
+      <g font-size="13.5">
+        <rect x="335" y="12" width="600" height="46" rx="10" fill="#ece8fd"/><text x="355" y="41">Forecast demand for existing products, to optimize output</text>
+        <rect x="335" y="77" width="600" height="46" rx="10" fill="#ece8fd"/><text x="355" y="106">Forecast input materials, to reduce capital locked up in stock</text>
+        <rect x="335" y="142" width="600" height="46" rx="10" fill="#ece8fd"/><text x="355" y="171">Predict sales of new products, to prioritize development</text>
+      </g>
+    </svg>
+    <figcaption>Figure 7. The Lens's problem-framing example. Each framing has a different label to predict and different metrics. Source: <a class="ref" href="#ref-5">[5]</a>.</figcaption>
+  </figure>
+  <p>Its steps include tying a technical metric (such as accuracy) to a business outcome (such as sales), and checking whether ML is needed at all: "Some business problems don't need ML as simple business rules can do a much better job." Start with a model that is simple to interpret.<a class="ref" href="#ref-5">[5]</a></p>
+
+  <h3>(3) Data processing</h3>
+  <p>Data processing is data collection (labeling, ingesting and aggregating) followed by data preparation (preprocessing and feature engineering), with exploratory data analysis to understand the data and check its quality.<a class="ref" href="#ref-7">[7]</a><a class="ref" href="#ref-8">[8]</a><a class="ref" href="#ref-9">[9]</a></p>
+  <div class="callout purple"><b>One rule worth remembering</b>"The same sequence of data processing steps that is applied to the training data needs to also be applied to the inference requests."<a class="ref" href="#ref-7">[7]</a> The Lens's best practice for this is a feature store, which reduces training-serving skew.<a class="ref" href="#ref-17">[17]</a></div>
+
+  <h3>(4) Model development</h3>
+  <div class="grid g2">
+    <div class="card p"><h4>Training and tuning</h4><ul><li>Pick an algorithm by running experiments; weigh success metrics, explainability and compute needs</li><li><b>Data parallelism</b> splits the training set across nodes; <b>model parallelism</b> splits the model itself</li><li>Use a debugger to catch bottlenecks, overfitting and vanishing gradients<a class="ref" href="#ref-10">[10]</a></li></ul></div>
+    <div class="card p"><h4>Evaluation</h4><ul><li><b>Offline</b> evaluation uses a holdout set never used in training or validation; <b>online</b> evaluation uses live data</li><li>For multiclass models, measure error rates per class</li><li>Depending on results, fine-tune the data, the algorithm, or both<a class="ref" href="#ref-11">[11]</a></li></ul></div>
+  </div>
+
+  <h3>(5) Deployment</h3>
+  <p>An application sends requests to a production endpoint. The endpoint pulls the model from the registry, features from the feature store, and inference code from a container repository. The Lens names four ways to release a new model version:<a class="ref" href="#ref-12">[12]</a></p>
+  <figure>
+    <svg viewBox="0 0 960 220" role="img" aria-label="Four deployment strategies: blue/green, canary, A/B and shadow">
+      <g font-size="15" font-weight="800" text-anchor="middle"><text x="120" y="24">Blue/green</text><text x="360" y="24">Canary</text><text x="600" y="24">A/B</text><text x="840" y="24">Shadow</text></g>
+      <g font-size="12" text-anchor="middle">
+        <rect x="40" y="40" width="75" height="44" rx="6" fill="#2457b8"/><text x="77" y="67" fill="#fff" font-weight="700">blue</text>
+        <rect x="125" y="40" width="75" height="44" rx="6" fill="#3f7a24"/><text x="162" y="67" fill="#fff" font-weight="700">green</text>
+        <text x="120" y="110">two identical environments;</text><text x="120" y="126">test green, then switch</text><text x="120" y="142">all traffic to it</text>
+        <rect x="280" y="40" width="140" height="44" rx="6" fill="#dcdfe4"/><rect x="280" y="40" width="22" height="44" rx="6" fill="#5b3fd0"/>
+        <text x="360" y="110">new version to a small</text><text x="360" y="126">group first, then roll</text><text x="360" y="142">out gradually</text>
+        <rect x="520" y="40" width="160" height="44" rx="6" fill="#dcdfe4"/><rect x="520" y="40" width="80" height="44" rx="6" fill="#5b3fd0"/>
+        <text x="600" y="110">split traffic between</text><text x="600" y="126">models; larger groups,</text><text x="600" y="142">days or weeks</text>
+        <rect x="760" y="40" width="160" height="20" rx="5" fill="#dcdfe4"/><rect x="760" y="64" width="160" height="20" rx="5" fill="#5b3fd0"/>
+        <text x="840" y="110">both versions get the</text><text x="840" y="126">input; only the old one</text><text x="840" y="142">serves the application</text>
+      </g>
+      <text x="480" y="200" text-anchor="middle" font-size="12.5" fill="#3b4a5c">Purple = new model version. The bars are illustrations; the descriptions follow the Lens.</text>
+    </svg>
+    <figcaption>Figure 8. Deployment and testing strategies named in the Lens. Source: <a class="ref" href="#ref-12">[12]</a>.</figcaption>
+  </figure>
+
+  <h3>(6) Monitoring</h3>
+  <p>The monitoring system captures data, compares it with the training set, applies rules to detect issues and sends alerts, on a schedule, on an event, or when a person starts it. It looks for problems with data quality, model quality, bias drift and feature attribution drift.<a class="ref" href="#ref-13">[13]</a></p>
+  <div class="vs">
+    <div style="background:var(--purple-l)"><b>Data drift</b>The distribution of input data changes significantly compared with the training data.<a class="ref" href="#ref-13">[13]</a></div>
+    <div class="mid">vs.</div>
+    <div style="background:var(--pink-l)"><b>Concept drift</b>The properties of the target variable change.<a class="ref" href="#ref-13">[13]</a></div>
+  </div>
+  <div class="diag">
+    <div class="bar"><b>From drift to retraining</b><button type="button" class="btn" data-copy="m-drift">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-drift">flowchart LR
+  EP["Production endpoint"] --> CAP["Capture requests
+and predictions"]
+  CAP --> CMP{"Compare with
+training baseline"}
+  CMP -- "within limits" --> EP
+  CMP -- "drift or quality issue" --> AL["Alarm manager"]
+  AL --> UP["Model update pipeline
+data prep, CI/CD/CT, features"]
+  UP --> NEW["Retrained model"]
+  NEW --> EP</pre>
+    </div>
+    <p class="cap">Figure 9. Sources: <a class="ref" href="#ref-13">[13]</a>, <a class="ref" href="#ref-15">[15]</a>. The best practice on data drift lists "retraining models on fixed schedules without considering actual data drift patterns" as an anti-pattern <a class="ref" href="#ref-15">[15]</a>.</p>
+  </div>
+</section>
+
+<section id="best-practices">
+  <h2>Reading a best practice</h2>
+  <p class="lede">Every best practice has an ID that encodes its pillar and phase, then the same set of headings.<a class="ref" href="#ref-14">[14]</a><a class="ref" href="#ref-15">[15]</a></p>
+  <figure>
+    <svg viewBox="0 0 960 170" role="img" aria-label="Anatomy of the ID MLPERF06-BP03">
+      <g font-family="ui-monospace,Menlo,monospace" font-size="40" font-weight="700" text-anchor="middle">
+        <text x="150" y="70" fill="#232f3e">ML</text><text x="330" y="70" fill="#0b7566">PERF</text><text x="500" y="70" fill="#5b3fd0">06</text><text x="610" y="70" fill="#3b4a5c">-</text><text x="740" y="70" fill="#b52d45">BP03</text>
+      </g>
+      <g font-size="13.5" text-anchor="middle">
+        <text x="150" y="110">Machine Learning Lens</text>
+        <text x="330" y="110">pillar: performance</text><text x="330" y="128">efficiency</text>
+        <text x="500" y="110">question 6</text><text x="500" y="128">(here, monitoring)</text>
+        <text x="740" y="110">best practice 3</text><text x="740" y="128">"Evaluate data drift"</text>
+      </g>
+    </svg>
+    <figcaption>Figure 10. How the IDs read. Prefixes are MLOPS, MLSEC, MLREL, MLPERF, MLCOST and MLSUS. In most pillars question 01 is the business goal phase and 06 is monitoring; reliability has only five questions because it has no business goal practices. Sources: <a class="ref" href="#ref-14">[14]</a>, <a class="ref" href="#ref-29">[29]</a>.</figcaption>
+  </figure>
+  <h3>The anatomy, using <span class="bp">MLPERF06-BP03</span> Evaluate data drift</h3>
+  <figure>
+    <div class="anat">
+      <div style="--c:#5b3fd0"><b>Desired outcome</b>You detect and mitigate data drift so the model stays accurate over time.</div>
+      <div style="--c:#b52d45"><b>Common anti-patterns</b>Deploying without drift monitoring; assuming a model trained on history stays accurate; checking by hand at arbitrary intervals.</div>
+      <div style="--c:#3f7a24"><b>Benefits</b>Catch degradation before it hits the business; data-driven retraining decisions.</div>
+      <div style="--c:#8a5a00"><b>Risk if not established</b>High.</div>
+      <div style="--c:#2457b8"><b>Implementation guidance</b>What drift is and how to monitor for it, naming services such as SageMaker AI Model Monitor and SageMaker AI Clarify.</div>
+      <div style="--c:#0b7566"><b>Implementation steps and resources</b>Numbered steps, then links to documentation and blog posts.</div>
+    </div>
+    <figcaption>Figure 11. The headings every best practice page uses, filled in from one example. Source: <a class="ref" href="#ref-15">[15]</a>.</figcaption>
+  </figure>
+  <h3>Four practices that show the range</h3>
+  <table>
+    <tr><th style="width:26%">Best practice</th><th>The point</th></tr>
+    <tr><td><span class="bp">MLCOST02-BP01</span> Identify if machine learning is the right solution</td><td>Compare ML against simpler, rules-based options before paying for data preparation, training and hosting. Risk if skipped: high.<a class="ref" href="#ref-18">[18]</a></td></tr>
+    <tr><td><span class="bp">MLREL03-BP02</span> Verify feature consistency across training and inference</td><td>Serve the same feature definitions to training and inference from a feature store to cut training-serving skew. Risk if skipped: high.<a class="ref" href="#ref-17">[17]</a></td></tr>
+    <tr><td><span class="bp">MLSEC04-BP03</span> Protect against data poisoning threats</td><td>Poisoning works by injecting corrupt training data or changing existing data such as labels. Defend with data validation, drift monitoring, version control and rollback. Risk if skipped: high.<a class="ref" href="#ref-16">[16]</a></td></tr>
+    <tr><td><span class="bp">MLPERF06-BP03</span> Evaluate data drift</td><td>Monitor input distributions continuously and retrain based on drift, not just the calendar. Risk if skipped: high.<a class="ref" href="#ref-15">[15]</a></td></tr>
+  </table>
+</section>
+
+<section id="review">
+  <h2>Running a review with the Lens</h2>
+  <p class="lede">You can review a workload against the Lens in the AWS Well-Architected Tool. AWS publishes the Lens as a custom lens file in a public GitHub repository; you download it and import it into the tool.<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-27">[27]</a><a class="ref" href="#ref-28">[28]</a></p>
+  <div class="diag">
+    <div class="bar"><b>From lens file to improvement plan</b><button type="button" class="btn" data-copy="m-review">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-review">flowchart LR
+  GH["machine-learning-lens.json
+(public GitHub repo)"] --> IMP["Import as a custom lens
+in the Well-Architected Tool"]
+  IMP --> Q["Answer 35 questions
+(6 per pillar, 5 for reliability)"]
+  Q --> RISK["Each question rated
+no, medium or high risk"]
+  RISK --> PLAN["Improvement plan"]</pre>
+    </div>
+    <p class="cap">Figure 12. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-28">[28]</a>, <a class="ref" href="#ref-29">[29]</a>. The question counts and risk labels come from our reading of the lens file; we did not import it into the Well-Architected Tool <a class="ref" href="#ref-29">[29]</a>.</p>
+  </div>
+  <p>Each question in the file lists the best practices as choices, plus "None of these." Its risk rule for the first question rates it no risk only when all three practices are selected and high risk if any one is missing.<a class="ref" href="#ref-29">[29]</a></p>
+  <div class="callout teal"><b>What we checked ourselves</b>We downloaded the lens file, counted its questions and choices, and compared them with the documentation's index. Both give 105 best practices with the same totals per pillar. See reference <a class="ref" href="#ref-29">[29]</a> for what we ran and what we did not check.</div>
+</section>
+
+<section id="learn-more">
+  <h2>Learn more</h2>
+  <ul>
+    <li>Read the Lens itself, starting with the introduction<a class="ref" href="#ref-1">[1]</a> and the index of best practices by phase<a class="ref" href="#ref-14">[14]</a>. Its conclusion recommends also reviewing the general Well-Architected pillar best practices.<a class="ref" href="#ref-20">[20]</a></li>
+    <li>The pillar sections each open with a one-line definition of the pillar: operational excellence<a class="ref" href="#ref-21">[21]</a>, security<a class="ref" href="#ref-22">[22]</a>, reliability<a class="ref" href="#ref-23">[23]</a>, performance efficiency<a class="ref" href="#ref-24">[24]</a>, cost optimization<a class="ref" href="#ref-25">[25]</a> and sustainability<a class="ref" href="#ref-26">[26]</a>.</li>
+    <li>For the organization-level view, see part 1 of this series on the AWS Cloud Adoption Framework.<a class="ref" href="#ref-32">[32]</a></li>
+  </ul>
+</section>
+
+<section id="references">
+  <h2>References</h2>
+  <ol class="refs">
+    <li id="ref-1">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Abstract and introduction." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/machine-learning-lens.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/machine-learning-lens.html</a></li>
+    <li id="ref-2">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Well-Architected machine learning design principles." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/design-principles.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/design-principles.html</a></li>
+    <li id="ref-3">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Well-Architected machine learning lifecycle." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/machine-learning-lifecycle.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/machine-learning-lifecycle.html</a></li>
+    <li id="ref-4">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Business goal identification." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/business-goal-identification.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/business-goal-identification.html</a></li>
+    <li id="ref-5">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "ML problem framing." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/ml-problem-framing.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/ml-problem-framing.html</a></li>
+    <li id="ref-6">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "ML lifecycle architecture diagram." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/architecture-diagram.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/architecture-diagram.html</a></li>
+    <li id="ref-7">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Data processing." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/data-processing.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/data-processing.html</a></li>
+    <li id="ref-8">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Data collection." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/data-collection.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/data-collection.html</a></li>
+    <li id="ref-9">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Data preparation." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/data-preparation.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/data-preparation.html</a></li>
+    <li id="ref-10">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Model training and tuning." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/model-training-and-tuning.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/model-training-and-tuning.html</a></li>
+    <li id="ref-11">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Model evaluation." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/model-evaluation.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/model-evaluation.html</a></li>
+    <li id="ref-12">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Deployment." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/deployment.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/deployment.html</a></li>
+    <li id="ref-13">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Monitoring." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/monitoring.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/monitoring.html</a></li>
+    <li id="ref-14">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Best practices by ML lifecycle." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/best-practices-by-ml-lifecycle-phase.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/best-practices-by-ml-lifecycle-phase.html</a></li>
+    <li id="ref-15">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "MLPERF06-BP03 Evaluate data drift." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/mlperf06-bp03.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/mlperf06-bp03.html</a></li>
+    <li id="ref-16">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "MLSEC04-BP03 Protect against data poisoning threats." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/mlsec04-bp03.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/mlsec04-bp03.html</a></li>
+    <li id="ref-17">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "MLREL03-BP02 Verify feature consistency across training and inference." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/mlrel03-bp02.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/mlrel03-bp02.html</a></li>
+    <li id="ref-18">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "MLCOST02-BP01 Identify if machine learning is the right solution." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/mlcost02-bp01.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/mlcost02-bp01.html</a></li>
+    <li id="ref-19">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Document revisions." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/document-revisions.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/document-revisions.html</a></li>
+    <li id="ref-20">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Conclusion." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/conclusion.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/conclusion.html</a></li>
+    <li id="ref-21">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Operational excellence." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/operational-excellence.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/operational-excellence.html</a></li>
+    <li id="ref-22">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Security." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/security.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/security.html</a></li>
+    <li id="ref-23">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Reliability." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/reliability.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/reliability.html</a></li>
+    <li id="ref-24">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Performance efficiency." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/performance-efficiency.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/performance-efficiency.html</a></li>
+    <li id="ref-25">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Cost optimization." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/cost-optimization.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/cost-optimization.html</a></li>
+    <li id="ref-26">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>, "Sustainability." <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/sustainability.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/sustainability.html</a></li>
+    <li id="ref-27">AWS Samples, <i>sample-well-architected-custom-lens</i>, machine-learning-lens/machine-learning-lens.json. <a href="https://github.com/aws-samples/sample-well-architected-custom-lens/blob/main/machine-learning-lens/machine-learning-lens.json">https://github.com/aws-samples/sample-well-architected-custom-lens/blob/main/machine-learning-lens/machine-learning-lens.json</a></li>
+    <li id="ref-28">AWS, <i>AWS Well-Architected Tool User Guide</i>, "Custom lenses." <a href="https://docs.aws.amazon.com/wellarchitected/latest/userguide/lenses-custom.html">https://docs.aws.amazon.com/wellarchitected/latest/userguide/lenses-custom.html</a></li>
+    <li id="ref-29">Our own check, run on 2026-12-09 on macOS with Python 3.14: downloaded machine-learning-lens.json from the repository in [27] at commit 142fde6 (committed 2025-11-20), then counted pillars, questions and choices. Result: 6 pillars; 35 questions (6 each, 5 for reliability); 140 choices, of which 35 are "None of these," leaving 105 best practices: 16 operational excellence, 13 security, 13 reliability, 18 performance efficiency, 29 cost optimization, 16 sustainability. A separate count of the IDs on the index page [14] gave the same totals. We read the risk rules in the file but did not import the lens into the AWS Well-Architected Tool or run a review.</li>
+    <li id="ref-30">AWS, <i>AWS Cloud Adoption Framework for Artificial Intelligence, Machine Learning, and Generative AI</i> (whitepaper, PDF), published February 13, 2024; its front matter reads "This whitepaper is for historical reference only." <a href="https://docs.aws.amazon.com/pdfs/whitepapers/latest/aws-caf-for-ai/aws-caf-for-ai.pdf">https://docs.aws.amazon.com/pdfs/whitepapers/latest/aws-caf-for-ai/aws-caf-for-ai.pdf</a></li>
+    <li id="ref-31">Our own check, run on 2026-12-09 with curl: the CAF for AI web pages, including https://docs.aws.amazon.com/whitepapers/latest/aws-caf-for-ai/aws-caf-for-ai.html and .../foundational-aiml-capabilities.html, return HTTP 302 with a Location of the Machine Learning Lens introduction [1]. The PDF [30] still returns 200.</li>
+    <li id="ref-32">AWS, <i>An Overview of the AWS Cloud Adoption Framework</i> (whitepaper), "Abstract." <a href="https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/welcome.html">https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/welcome.html</a></li>
+  </ol>
+</section>
+
+</main>
+
+<footer><p>Sources: <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/machine-learning-lens.html">Machine Learning Lens</a> · <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/best-practices-by-ml-lifecycle-phase.html">Best practices by ML lifecycle</a> · <a href="https://github.com/aws-samples/sample-well-architected-custom-lens">Well-Architected custom lens repository</a> · full list in <a href="#references">References</a>. Diagrams are drawn from the Lens's text and figures; illustrations are labeled as such.</p></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
+      themeVariables:dark?{background:'#0f1722',primaryColor:'#2a2350',primaryTextColor:'#e6ebf2',primaryBorderColor:'#c0b2ff',lineColor:'#a3afbd',edgeLabelBackground:'#0f1722',textColor:'#e6ebf2',clusterBkg:'#172131',clusterBorder:'#c0b2ff',titleColor:'#e6ebf2'}
+      :{background:'#f7f8fa',primaryColor:'#ece8fd',primaryTextColor:'#232f3e',primaryBorderColor:'#5b3fd0',lineColor:'#232f3e',edgeLabelBackground:'#ffffff',textColor:'#232f3e',clusterBkg:'#ffffff',clusterBorder:'#5b3fd0',titleColor:'#232f3e'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section class="xp-series"><h2>Part 2 of 2 in <a href="../series/aws-frameworks/">AWS frameworks</a></h2><ol><li><a href="../aws-cloud-adoption-framework/"><b>1</b>The AWS Cloud Adoption Framework: perspectives, capabilities and the transformation journey</a></li><li aria-current=step><a href="../aws-well-architected-machine-learning-lens/"><b>2</b>The AWS Well-Architected Machine Learning Lens: the ML lifecycle meets the six pillars</a></li></ol><div class="xp-pn"><a class="xp-btn" href="../aws-cloud-adoption-framework/">← The AWS Cloud Adoption Framework: perspectives, capabilities and the transformation journey</a><a class="xp-btn" href="../series/">More series →</a></div></section><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../opentelemetry-sdks-otlp-collector/"><small>Infrastructure › Observability</small><b>OpenTelemetry explained: SDKs, OTLP and the Collector</b><span>How telemetry gets from your code to a backend: the OpenTelemetry API and SDK, the OTEL_* environment variables, OTLP over gRPC and HTTP, and Collector pipelines and deployment patterns. Ends with a real Collector v0.166.0 run in Podman, fed a span by curl.</span></a><a class="xp-card" href="../packaging-plugins-and-powers/"><small>AI › Agent harnesses</small><b>Packaging a setup: Claude Code plugins and Kiro powers</b><span>Claude Code plugins and Kiro powers both bundle skills and MCP servers into one installable folder, but manifests, file names, path variables, loading and updates differ. Inside the Agent Plugins format, install stages, migration, versions and name clashes, plus measured context cost and what happened when one folder served both tools in Claude Code.</span></a><a class="xp-card" href="../securing-kiro-with-hooks/"><small>AI › Agent harnesses › Kiro</small><b>Securing Kiro: guardrails with hooks</b><span>Kiro&#x27;s Pre Tool Use hooks can block shell commands, file writes and MCP calls before they run, but in the CLI a crashed hook lets the call through and there is no fail-closed switch. How capability permissions, workspace trust, the local command sandbox and hooks layer together, and how to roll them out to a team.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/cloud/aws/frameworks/">Cloud › AWS › Frameworks</a><a href="../topics/ai/">AI</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/architecture/">architecture</a><a href="../tags/security/">security</a><a href="../tags/governance/">governance</a><a href="../tags/observability/">observability</a><a href="../tags/deep-dive/">deep-dive</a></p></div>
+<div><h2>About</h2><p>Writer: Claude Opus 5.5 · Editor: Shayne Meyer · Updated December 9, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>
