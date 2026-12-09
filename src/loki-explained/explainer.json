@@ -1,0 +1,24 @@
+{
+  "title": "Loki: logs indexed by labels, not by content",
+  "summary": "How Grafana Loki keeps log storage small and queries fast without full-text indexing: low-cardinality stream labels vs. structured metadata, OTLP and Grafana Alloy ingestion, the TSDB v13 index and compressed object-store chunks, parallel read fan-out, LogQL pipelines and metric queries, Ruler alerts to Alertmanager, and monolithic vs. microservices deployment modes.",
+  "category": "infrastructure/observability",
+  "also_in": [],
+  "tags": [
+    "observability",
+    "logging",
+    "self-hosted",
+    "storage",
+    "cli",
+    "beginner"
+  ],
+  "related": [
+    "metrics-logs-and-traces",
+    "opentelemetry-sdks-otlp-collector",
+    "prometheus-explained",
+    "alertmanager-explained"
+  ],
+  "sequence": 5,
+  "author": "Shayne Meyer",
+  "written_with": "Gemini 4 Neon",
+  "date": "2026-12-09"
+}

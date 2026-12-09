@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loki: Logs Indexed by Labels, Not by Content</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites primary Grafana Loki docs or a live Podman check on 3.7.11
+   LAYOUT: hero, short answer, labels & structured metadata, ingestion (OTLP/Alloy/push), storage & TSDB v13, read path, LogQL pipelines & metrics, ruler & alerting, deployment modes, local lab, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(32px,4.4vw,48px);max-width:21ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:12px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh .hl{color:#ffd08a;font-weight:500}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.alt .out{background:var(--bg)}
+
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:22%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+
+.vis svg{width:100%;height:auto;display:block}
+.vis{--box-bg:light-dark(#ffffff,#102238);--box-alt:light-dark(#e3f3fc,#163554);--accent-bg:light-dark(#1c6eb8,#4fb3e8);--accent-ink:light-dark(#ffffff,#0b1726);--warn-bg:light-dark(#c94a00,#ff7a1a);--warn-ink:light-dark(#ffffff,#0b1726);--good-bg:light-dark(#0f766e,#2dd4bf);--good-ink:light-dark(#ffffff,#0b1726);--root-bg:light-dark(#2c5282,#6cb2ff);--root-ink:light-dark(#ffffff,#0b1726);--soft-warn:light-dark(#fff1e6,#3b1f0e);--soft-good:light-dark(#e6f7f5,#0d2e2c);--soft-acc:light-dark(#e8f2fc,#132c47)}
+.vis .t{font-family:Inter,sans-serif;fill:var(--ink)}
+.vis .m{font-family:Inter,sans-serif;fill:var(--mute)}
+.vis .mono{font-family:"JetBrains Mono",monospace;fill:var(--ink)}
+.vis .mono-m{font-family:"JetBrains Mono",monospace;fill:var(--mute)}
+.vis .b{fill:var(--box-bg);stroke:var(--line);stroke-width:1.2}
+.vis .ba{fill:var(--box-alt);stroke:var(--line);stroke-width:1.2}
+.vis .ln{stroke:var(--mute);stroke-width:1.6;fill:none}
+.vis .dash{stroke:var(--line);stroke-width:1.1;stroke-dasharray:4 4;fill:none}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/infrastructure/">Infrastructure</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/observability/">Observability</a><i aria-hidden="true">›</i><span aria-current="page">Loki: logs indexed by labels, not by content</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">Loki: logs indexed by labels, not by content</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#labels-and-structured-metadata">Streams, labels, cardinality and structured metadata</a></li><li><a href="#ingestion">Getting logs into Loki: OTLP, Grafana Alloy and the push API</a></li><li><a href="#storage-and-tsdb">Inside Loki&#x27;s storage: write path, TSDB v13, chunks and Compactor</a></li><li><a href="#read-path">The read path: Query Frontend, Queriers and distributed grep</a></li><li><a href="#logql">LogQL: log pipelines, parsers and metric queries</a></li><li><a href="#ruler-and-alerting">Recording rules, alerting rules and the Ruler</a></li><li><a href="#deployment-modes">Deployment modes: one binary, three shapes</a></li><li><a href="#local-lab">Running and verifying Loki locally</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Loki: logs indexed by labels, not by content</h1>
+   <p><b>Grafana Loki</b> is an AGPL-3.0 log aggregation system modeled after Prometheus <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-19">[19]</a>. Instead of building a full-text search index over every word in every log line, Loki indexes only a small set of <b>stream labels</b> and stores compressed log chunks in object storage <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</p>
+   <p>This page traces the entire system: stream labels vs. structured metadata, OTLP and Grafana Alloy ingestion, the TSDB <code>v13</code> index and object-store chunks, parallel read fan-out, LogQL pipelines and metric queries, Ruler alerts to Alertmanager, deployment modes, and a live local run on Loki <code>3.7.11</code>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 412" role="img" aria-label="Architecture of Grafana Loki. Agents such as Grafana Alloy and the OpenTelemetry Collector push logs over HTTP to /loki/api/v1/push or /otlp/v1/logs. Inside Loki, the Distributor validates and hashes streams to Ingesters with a local WAL, which flush compressed chunks and daily TSDB index files to Object Storage while the Compactor merges indexes and applies retention. On reads, the Query Frontend splits LogQL queries across Queriers that merge in-memory ingester data with object-store chunks. The Ruler evaluates LogQL rules to send alerts to Alertmanager and recording metrics to Prometheus, while Grafana and LogCLI query Loki.">
+    <defs>
+     <marker id="hero-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter,sans-serif" font-size="12.5" text-anchor="middle">
+     <!-- Top shippers -->
+     <rect x="16" y="8" width="196" height="48" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="114" y="29" fill="#10223a" font-weight="700" font-size="13">Grafana Alloy / Agents</text>
+     <text x="114" y="45" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">POST /loki/api/v1/push</text>
+
+     <rect x="248" y="8" width="196" height="48" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="346" y="29" fill="#10223a" font-weight="700" font-size="13">OTel Collector / SDKs</text>
+     <text x="346" y="45" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">POST /otlp/v1/logs</text>
+
+     <path d="M114 58 V84" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M346 58 V84" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+
+     <!-- Main Loki box -->
+     <rect x="10" y="90" width="440" height="232" rx="16" fill="#10223a"/>
+     <text x="26" y="116" fill="#ffffff" text-anchor="start" font-family="Outfit,sans-serif" font-weight="700" font-size="16.5">Grafana Loki</text>
+     <text x="434" y="116" fill="#e6eef7" text-anchor="end" font-size="11.5">port 3100 HTTP · single binary</text>
+
+     <rect x="24" y="130" width="198" height="66" rx="10" fill="#e3f3fc"/>
+     <text x="123" y="151" fill="#10223a" font-weight="700" font-size="13">1. Write path</text>
+     <text x="123" y="168" fill="#10223a" font-size="11">Distributor hashes streams</text>
+     <text x="123" y="184" fill="#10223a" font-size="11">Ingester buffers WAL + chunks</text>
+
+     <rect x="238" y="130" width="198" height="66" rx="10" fill="#ff7a1a"/>
+     <text x="337" y="151" fill="#10223a" font-weight="700" font-size="13">2. Object storage</text>
+     <text x="337" y="168" fill="#10223a" font-size="11">TSDB v13 label index (24h)</text>
+     <text x="337" y="184" fill="#10223a" font-size="11">compressed log chunks + Compactor</text>
+
+     <rect x="24" y="210" width="198" height="66" rx="10" fill="#e3f3fc"/>
+     <text x="123" y="231" fill="#10223a" font-weight="700" font-size="13">3. Read path</text>
+     <text x="123" y="248" fill="#10223a" font-size="11">Query Frontend shards queries</text>
+     <text x="123" y="264" fill="#10223a" font-size="11">Queriers scan chunks in parallel</text>
+
+     <rect x="238" y="210" width="198" height="66" rx="10" fill="#e3f3fc"/>
+     <text x="337" y="231" fill="#10223a" font-weight="700" font-size="13">4. Ruler</text>
+     <text x="337" y="248" fill="#10223a" font-size="11">evaluates LogQL rules on schedule</text>
+     <text x="337" y="264" fill="#10223a" font-size="11">fires alerts &amp; recording metrics</text>
+
+     <text x="230" y="304" fill="#e6eef7" font-size="11.5">Indexes only stream labels — structured metadata &amp; text stay inside chunks</text>
+
+     <!-- Bottom consumers -->
+     <path d="M84 324 V350" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M230 324 V350" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M376 324 V350" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+
+     <rect x="16" y="354" width="136" height="48" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="84" y="375" fill="#10223a" font-weight="700" font-size="13">Grafana / LogCLI</text>
+     <text x="84" y="391" fill="#10223a" font-size="11">LogQL queries</text>
+
+     <rect x="162" y="354" width="136" height="48" rx="10" fill="#ff7a1a"/>
+     <text x="230" y="375" fill="#10223a" font-weight="700" font-size="13">Alertmanager</text>
+     <text x="230" y="391" fill="#10223a" font-size="11">log-based alerts</text>
+
+     <rect x="308" y="354" width="136" height="48" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="376" y="375" fill="#10223a" font-weight="700" font-size="13">Prometheus</text>
+     <text x="376" y="391" fill="#10223a" font-size="11">remote-write rules</text>
+    </g>
+   </svg>
+   <figcaption>Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-16">[16]</a>, <a class="ref" href="#ref-18">[18]</a>. Loki separates a tiny label index from compressed object-store chunks so one binary scales from a laptop to Kubernetes.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Full-text search engines invert every word of every log line into a large index, which makes arbitrary keyword search instant at the cost of heavy RAM, CPU and disk overhead. Loki makes the opposite trade-off: "Loki does not index the contents of the logs, but only indexes metadata about your logs as a set of labels for each log stream" <a class="ref" href="#ref-1">[1]</a>. Raw log lines are compressed into chunks and written to cheap object storage (Amazon S3, Google Cloud Storage, Azure Blob Storage, or the local filesystem for small setups) <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</p>
+ <div class="grid">
+  <div class="card">
+   <span class="tag">Indexing</span>
+   <h3>Small label index + structured metadata</h3>
+   <p>Keep stream labels low-cardinality (aim for at most 10–15 labels; Loki enforces a default limit of 15) <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a>. High-cardinality fields such as <code>trace_id</code>, <code>user_id</code> or pod names go into <b>structured metadata</b> stored inside the chunk, not the index <a class="ref" href="#ref-6">[6]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Ingestion</span>
+   <h3>Push over HTTP (native or OTLP)</h3>
+   <p>Unlike Prometheus's pull scraper, agents push logs to Loki over HTTP <a class="ref" href="#ref-1">[1]</a>. Loki natively accepts both <code>POST /loki/api/v1/push</code> (Grafana Alloy, third-party shippers) and <code>POST /otlp/v1/logs</code> (OpenTelemetry Collector) <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-18">[18]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Storage</span>
+   <h3>One object store, TSDB v13 schema</h3>
+   <p>Loki stores both daily 24-hour <b>TSDB</b> index files and compressed log chunks in a single object store <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-10">[10]</a>. Schema <code>v13</code> (chunk format V4) with <code>store: tsdb</code> is required for structured metadata and native OTLP <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-20">[20]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Querying</span>
+   <h3>Distributed grep + LogQL metrics</h3>
+   <p>At query time, the Query Frontend splits a LogQL query into parallel shards <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-10">[10]</a>. Queriers narrow chunks by stream labels, scan raw lines fast, parse on demand (<code>json</code>, <code>logfmt</code>, <code>pattern</code>, <code>regexp</code>), and compute PromQL-style metrics <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-15">[15]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Alerting</span>
+   <h3>Ruler to Alertmanager &amp; Prometheus</h3>
+   <p>Loki's built-in <b>Ruler</b> evaluates Prometheus-compatible LogQL alerting rules (firing straight to Alertmanager) and recording rules (remote-writing derived time series to Prometheus or Mimir) <a class="ref" href="#ref-16">[16]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag rec">Packaging</span>
+   <h3>One binary, multiple modes</h3>
+   <p>All Loki components compile into one binary controlled by <code>-target</code> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-17">[17]</a>: run <b>monolithic</b> (<code>-target=all</code>) up to ~20 GB/day, or split into <b>microservices</b> on Kubernetes. Simple Scalable (SSD) mode is deprecated for removal in Loki 4.0 <a class="ref" href="#ref-17">[17]</a>.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band alt" id="labels-and-structured-metadata"><div class="wrap">
+ <h2>Streams, labels, cardinality and structured metadata</h2>
+ <p>A <b>log stream</b> in Loki is a unique combination of key-value label pairs paired with its chronological sequence of log lines <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-4">[4]</a>. Every stream requires at least one label <a class="ref" href="#ref-4">[4]</a>, and label names follow Prometheus rules (<code>[a-zA-Z_:][a-zA-Z0-9_:]*</code>, with dots and slashes converted to underscores) <a class="ref" href="#ref-4">[4]</a>.</p>
+ <p>Because Loki builds one index entry and flushes separate chunks for every unique label set, <b>cardinality</b>—the number of distinct stream combinations—decides whether Loki stays fast or falls over <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a>. Adding an unbounded value like <code>ip_address</code>, <code>user_id</code> or <code>trace_id</code> as a stream label multiplies streams by thousands, bloats the TSDB index, and forces ingesters to flush thousands of tiny, poorly compressed chunks <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a>. Even small bounded labels multiply: 3 status codes &times; 5 HTTP methods = 15 streams; adding 3 endpoints triples that to 45 <a class="ref" href="#ref-5">[5]</a>.</p>
+ <p>Modern Loki (schema <code>v13</code>, chunk format V4, enabled by default since Loki 3.0) solves the high-cardinality gap with <b>structured metadata</b>: flat key-value pairs attached to an individual log line and stored compressed inside the chunk alongside the line, never in the label index <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-7">[7]</a>. You filter on structured metadata directly in LogQL (<code>| trace_id="..."</code>) without running a JSON or regex parser at query time <a class="ref" href="#ref-6">[6]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Where every piece of a log record lives in Loki (schema v13)</b></div>
+  <svg viewBox="0 0 820 330" role="img" aria-label="Diagram splitting one incoming log entry into three storage tiers in Loki schema v13. Tier 1: Stream Labels (service_name=checkout, env=prod) go into the small TSDB inverted index for fast stream lookup. Tier 2: Structured Metadata (trace_id, user_id, pod) is deduplicated in the chunk header symbol table, unindexed, and filterable without parsing. Tier 3: Raw Log Line body (JSON or text) is compressed inside chunk blocks and parsed only at query time. Below, a cardinality contrast shows low-cardinality stream labels creating 2 dense chunks versus adding request_id as a label creating thousands of tiny chunks.">
+   <defs>
+    <marker id="v1-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="var(--mute)"/></marker>
+   </defs>
+   <!-- Incoming record -->
+   <rect x="16" y="14" width="788" height="54" rx="10" class="ba"/>
+   <text x="30" y="34" class="t" font-size="13" font-weight="700">Incoming log entry</text>
+   <text x="172" y="34" class="mono" font-size="11.5">labels: {service_name="checkout", env="prod"}  |  meta: {trace_id="4bf9...", user_id="u-889", pod="checkout-7f9b8c-xyz99"}</text>
+   <text x="30" y="55" class="mono-m" font-size="11.5">ts: 1796834551103503872   body: {"level":"error","msg":"upstream payment-gateway timeout","status":504,"latency_ms":3012}</text>
+
+   <!-- Arrows down to 3 tiers -->
+   <path d="M145 68 V96" class="ln" marker-end="url(#v1-ah)"/>
+   <path d="M410 68 V96" class="ln" marker-end="url(#v1-ah)"/>
+   <path d="M675 68 V96" class="ln" marker-end="url(#v1-ah)"/>
+
+   <!-- Tier 1: Stream Labels -->
+   <rect x="16" y="102" width="248" height="122" rx="12" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.5"/>
+   <rect x="16" y="102" width="248" height="30" rx="12" fill="var(--accent-bg)"/>
+   <rect x="16" y="120" width="248" height="12" fill="var(--accent-bg)"/>
+   <text x="140" y="122" text-anchor="middle" fill="var(--accent-ink)" font-family="Outfit,sans-serif" font-size="13.5" font-weight="700">1. Stream labels (Indexed)</text>
+   <text x="28" y="152" class="mono" font-size="11.5">service_name="checkout"</text>
+   <text x="28" y="170" class="mono" font-size="11.5">env="prod"</text>
+   <text x="28" y="192" class="m" font-size="11.5">Stored in TSDB inverted index.</text>
+   <text x="28" y="210" class="m" font-size="11.5">Low cardinality (&le;15 labels default).</text>
+
+   <!-- Tier 2: Structured Metadata -->
+   <rect x="286" y="102" width="248" height="122" rx="12" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.5"/>
+   <rect x="286" y="102" width="248" height="30" rx="12" fill="var(--good-bg)"/>
+   <rect x="286" y="120" width="248" height="12" fill="var(--good-bg)"/>
+   <text x="410" y="122" text-anchor="middle" fill="var(--good-ink)" font-family="Outfit,sans-serif" font-size="13.5" font-weight="700">2. Structured metadata (In chunk)</text>
+   <text x="298" y="152" class="mono" font-size="11.5">trace_id="4bf92f35..."</text>
+   <text x="298" y="170" class="mono" font-size="11.5">user_id="u-889"  pod="...xyz99"</text>
+   <text x="298" y="192" class="m" font-size="11.5">Not indexed; symbol table in chunk.</text>
+   <text x="298" y="210" class="m" font-size="11.5">Filterable directly; &le;64KB / 128 keys.</text>
+
+   <!-- Tier 3: Log Body -->
+   <rect x="556" y="102" width="248" height="122" rx="12" class="b"/>
+   <rect x="556" y="102" width="248" height="30" rx="12" fill="var(--root-bg)"/>
+   <rect x="556" y="120" width="248" height="12" fill="var(--root-bg)"/>
+   <text x="680" y="122" text-anchor="middle" fill="var(--root-ink)" font-family="Outfit,sans-serif" font-size="13.5" font-weight="700">3. Log line body (Compressed)</text>
+   <text x="568" y="152" class="mono" font-size="11">{"level":"error","status":504,</text>
+   <text x="568" y="170" class="mono" font-size="11"> "latency_ms":3012,"msg":"..."}</text>
+   <text x="568" y="192" class="m" font-size="11.5">Compressed block bytes (default &le;256KB).</text>
+   <text x="568" y="210" class="m" font-size="11.5">Grepped or parsed at query time.</text>
+
+   <!-- Bottom cardinality contrast -->
+   <rect x="16" y="242" width="386" height="74" rx="10" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.2"/>
+   <text x="30" y="264" class="t" font-size="12.5" font-weight="700">Good: static source labels + metadata in chunk</text>
+   <text x="30" y="284" class="mono" font-size="11">{service_name="checkout", env="prod"}  &rarr; 1 dense stream</text>
+   <text x="30" y="303" class="m" font-size="11.5">Small index, high compression ratio, fast parallel scans.</text>
+
+   <rect x="418" y="242" width="386" height="74" rx="10" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.2"/>
+   <text x="432" y="264" class="t" font-size="12.5" font-weight="700">Bad: high-cardinality field promoted to label</text>
+   <text x="432" y="284" class="mono" font-size="11">{service_name="checkout", user_id="u-889"} &rarr; 100k+ streams</text>
+   <text x="432" y="303" class="m" font-size="11.5">Index explosion, thousands of tiny chunks, slow queries.</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-7">[7]</a>. Structured metadata lives inside the chunk's compressed symbol table (chunk format V4 / schema <code>v13</code>), keeping high-cardinality fields out of the TSDB index.</p>
+ </div>
+
+ <table class="cmp">
+  <thead><tr><th>Dimension</th><th>Stream labels</th><th>Structured metadata</th><th>Log line body</th></tr></thead>
+  <tbody>
+   <tr>
+    <td>Indexed in TSDB?</td>
+    <td data-h="Stream labels">Yes — identifies the stream <a class="ref" href="#ref-4">[4]</a></td>
+    <td data-h="Structured metadata">No — stored per chunk in a compressed string table <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-6">[6]</a></td>
+    <td data-h="Log line body">No — stored as compressed raw bytes <a class="ref" href="#ref-2">[2]</a></td>
+   </tr>
+   <tr>
+    <td>Best for</td>
+    <td data-h="Stream labels">Static origin metadata: <code>service_name</code>, <code>namespace</code>, <code>cluster</code>, <code>env</code> <a class="ref" href="#ref-4">[4]</a></td>
+    <td data-h="Structured metadata">High-cardinality IDs: <code>trace_id</code>, <code>span_id</code>, <code>user_id</code>, ephemeral pod/host names, OTel log/scope attributes <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-7">[7]</a></td>
+    <td data-h="Log line body">Human messages, JSON/logfmt payloads, stack traces <a class="ref" href="#ref-7">[7]</a></td>
+   </tr>
+   <tr>
+    <td>Default limits</td>
+    <td data-h="Stream labels">15 index labels per stream <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a></td>
+    <td data-h="Structured metadata">64 KB and 128 entries per line (HTTP 400 on overflow) <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-7">[7]</a></td>
+    <td data-h="Log line body">256 KB per line (<code>max_line_size</code>; optional truncation) <a class="ref" href="#ref-7">[7]</a></td>
+   </tr>
+   <tr>
+    <td>How you query it</td>
+    <td data-h="Stream labels">Stream selector <code>{service_name="checkout"}</code> <a class="ref" href="#ref-14">[14]</a></td>
+    <td data-h="Structured metadata">Direct label filter <code>| trace_id="4bf9..."</code> (no parser) <a class="ref" href="#ref-6">[6]</a></td>
+    <td data-h="Log line body">Line filter <code>|= "timeout"</code> or parser <code>| json</code> / <code>| pattern</code> <a class="ref" href="#ref-14">[14]</a></td>
+   </tr>
+  </tbody>
+ </table>
+
+ <div class="callout">
+  <strong>Automatic <code>service_name</code> and log-level discovery:</strong> If an incoming stream lacks a <code>service_name</code> label, Loki checks a built-in fallback list in order (<code>service</code>, <code>app</code>, <code>application</code>, <code>app_name</code>, <code>name</code>, <code>app_kubernetes_io_name</code>, <code>container</code>, <code>container_name</code>, <code>k8s_container_name</code>, <code>component</code>, <code>workload</code>, <code>job</code>, <code>k8s_job_name</code>) and assigns <code>service_name="unknown_service"</code> if none match <a class="ref" href="#ref-4">[4]</a>. That is why pushing an empty label set <code>{}</code> in our live check still succeeded and landed in <code>{service_name="unknown_service"}</code>, and why Loki attached a <code>detected_level</code> metadata field automatically <a class="ref" href="#ref-20">[20]</a>.
+ </div>
+</div></section>
+
+<section class="band" id="ingestion"><div class="wrap">
+ <h2>Getting logs into Loki: OTLP, Grafana Alloy and the push API</h2>
+ <p>Where Prometheus pulls metrics on a scrape interval, Loki receives logs via <b>HTTP push</b> <a class="ref" href="#ref-1">[1]</a>. Two ingest endpoints handle almost every setup <a class="ref" href="#ref-18">[18]</a>:</p>
+ <ul>
+  <li><b><code>POST /loki/api/v1/push</code></b> — Loki's native endpoint, accepting Snappy-compressed protobuf by default (<code>application/x-protobuf</code>) or JSON (<code>application/json</code>, optionally gzipped) <a class="ref" href="#ref-18">[18]</a>. Each JSON entry is <code>["&lt;unix-epoch-ns&gt;", "&lt;log line&gt;"]</code>, with an optional third element holding a flat string-to-string structured metadata object <a class="ref" href="#ref-18">[18]</a>. Timestamps must be quoted strings; sending a bare JSON number returns HTTP 400 <a class="ref" href="#ref-18">[18]</a> <a class="ref" href="#ref-20">[20]</a>.</li>
+  <li><b><code>POST /otlp/v1/logs</code></b> — Loki's native OpenTelemetry HTTP endpoint <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-18">[18]</a>. In the OpenTelemetry Collector, point the OTLP HTTP exporter at <code>http://&lt;loki-addr&gt;/otlp</code> (the collector appends <code>/v1/logs</code> automatically; putting the full path produces an error) <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-18">[18]</a>.</li>
+ </ul>
+ <p>For host, container and Kubernetes log scraping, Grafana Labs recommends <b>Grafana Alloy</b> (<code>loki.source.file</code>, <code>loki.source.kubernetes</code>, <code>loki.source.journal</code> &rarr; <code>loki.process</code> &rarr; <code>loki.write</code>) <a class="ref" href="#ref-9">[9]</a>. <b>Promtail reached end of life (EOL) on March 2, 2026</b>—commercial support and updates have ended (only <code>lambda-promtail</code> is excluded), and Alloy ships a built-in migration path for legacy Promtail configs <a class="ref" href="#ref-8">[8]</a>. Third-party shippers such as Fluent Bit and Vector also push to Loki <a class="ref" href="#ref-1">[1]</a>.</p>
+
+ <div class="diag">
+  <div class="bar"><b>How OTLP and native push map into Loki streams and metadata</b><button class="btn" data-copy="m1">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m1">flowchart LR
+  subgraph Shippers["Log producers and collectors"]
+    Alloy["Grafana Alloy
+(replaces EOL Promtail)"]
+    OTel["OpenTelemetry Collector
+or OTLP SDKs"]
+    Third["Fluent Bit / Vector /
+custom HTTP client"]
+  end
+
+  subgraph Ingest["Loki Distributor (port 3100)"]
+    Push["POST /loki/api/v1/push
+(protobuf or JSON)"]
+    OTLP["POST /otlp/v1/logs
+(OTLP HTTP)"]
+    Map["Normalize &amp; validate
+dots -&gt; underscores
+check limits &amp; tenant ID"]
+  end
+
+  subgraph Model["Loki data model (schema v13)"]
+    Idx["TSDB index labels
+(default OTel resource attrs
+or explicit stream labels)"]
+    Meta["Structured metadata
+(other resource attrs,
+scope &amp; log attrs, trace_id)"]
+    Body["Chunk log line
+(LogRecord.Body string)"]
+  end
+
+  Alloy --> Push
+  Third --> Push
+  OTel -- "endpoint: /otlp" --> OTLP
+  Push --> Map
+  OTLP --> Map
+  Map --> Idx
+  Map --> Meta
+  Map --> Body</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-18">[18]</a>. Native OTLP ingestion automatically splits OpenTelemetry resource attributes into index labels and routes remaining resource, scope and log attributes to structured metadata.</p>
+ </div>
+
+ <h3>OTLP mapping details worth knowing up front</h3>
+ <ul>
+  <li><b>17 default index labels (with two caveats):</b> By default, Loki promotes 17 OTel resource attributes to index labels—converting dots to underscores (e.g., <code>service.name</code> &rarr; <code>service_name</code>, <code>deployment.environment.name</code> &rarr; <code>deployment_environment_name</code>, <code>cloud.region</code> &rarr; <code>cloud_region</code>, plus Kubernetes workload attributes) <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-7">[7]</a>. Everything else—unlisted resource attributes, all <code>InstrumentationScope</code> fields, and all <code>LogRecord</code> attributes including <code>trace_id</code> and <code>span_id</code>—becomes structured metadata <a class="ref" href="#ref-7">[7]</a>. Grafana Labs cautions that <code>k8s.pod.name</code> and <code>service.instance.id</code> remain on the default list only to avoid breaking existing users; new deployments should move them to structured metadata via <code>limits_config.otlp_config</code> <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-7">[7]</a>.</li>
+  <li><b>Large stack traces:</b> Because OTLP log attributes land in structured metadata, a huge <code>exception.stacktrace</code> attribute can breach the 64 KB structured-metadata limit and trigger HTTP 400 (counted under <code>loki_discarded_samples_total</code> with reason <code>structured_metadata_too_large</code>) <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-7">[7]</a>. The documented fix is an OTel Collector <code>transform</code> processor that appends <code>exception.stacktrace</code> onto the log body (where the 256 KB <code>max_line_size</code> applies) and deletes the attribute <a class="ref" href="#ref-7">[7]</a>.</li>
+  <li><b>Out-of-order writes and multi-tenancy:</b> Out-of-order ingestion is enabled globally by default within a default 2-hour window; older lines fail with <code>too far behind</code> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a>. When multi-tenancy is enabled, every request carries an <code>X-Scope-OrgID</code> header; when disabled (<code>auth_enabled: false</code>), Loki ignores the header and stores data under tenant ID <code>fake</code> <a class="ref" href="#ref-2">[2]</a>. Note that Loki's HTTP API does not perform authentication or authorization itself—put an authenticating reverse proxy (such as NGINX) in front of it <a class="ref" href="#ref-18">[18]</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="storage-and-tsdb"><div class="wrap">
+ <h2>Inside Loki's storage: write path, TSDB v13, chunks and Compactor</h2>
+ <p>Since Loki 2.0, Loki runs in <b>single-store</b> mode: both index files and compressed log chunks live in one object store bucket (S3, GCS, Azure Blob Storage, or filesystem), eliminating separate index databases <a class="ref" href="#ref-2">[2]</a>. Starting with Loki 2.8, <b>TSDB</b> (adapted from Prometheus's TSDB format) is the recommended index store, superseding the deprecated <code>boltdb-shipper</code> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-10">[10]</a>. All new storage features—including structured metadata and Bloom filters—require TSDB <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-6">[6]</a>.</p>
+
+ <div class="diag">
+  <div class="bar"><b>Write path: from HTTP push to durable object storage</b><button class="btn" data-copy="m2">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m2">sequenceDiagram
+  autonumber
+  participant C as Collector (Alloy / OTel)
+  participant D as Distributor
+  participant R as Hash Ring (Memberlist)
+  participant I as Ingesters (N replicas)
+  participant W as Local WAL Disk
+  participant S as Object Storage (S3/GCS/FS)
+  participant K as Compactor
+
+  C->>D: POST /loki/api/v1/push or /otlp/v1/logs
+  D->>D: Validate labels, timestamps &amp; rate limits
+  D->>R: Hash (tenant ID + sorted labels)
+  R-->>D: Target ingester replicas (default RF=3)
+  D->>I: Forward stream in parallel
+  I->>W: Append record to Write Ahead Log
+  I->>I: Append line to in-memory active chunk
+  I-->>D: ACK write
+  D-->>C: HTTP 204 once quorum succeeds (floor(RF/2)+1)
+  Note over I,S: On chunk size, idle timeout or max age
+  I->>S: Flush compressed V4 chunk + ship TSDB index
+  K->>S: Merge daily 24h TSDB indexes &amp; apply retention</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-11">[11]</a>, <a class="ref" href="#ref-12">[12]</a>. Consistent hashing with Dynamo-style quorum writes (<code>floor(RF/2) + 1</code>) and a local WAL protect recent logs before they flush to object storage.</p>
+ </div>
+
+ <h3>What each stage on the write path guarantees</h3>
+ <ul>
+  <li><b>Distributor (stateless gatekeeper):</b> Validates label syntax, timestamps, line sizes and per-tenant ingest rates (dividing each tenant's global rate limit across active distributors in the ring) <a class="ref" href="#ref-3">[3]</a>. It sorts labels so <code>{a="1",b="2"}</code> and <code>{b="2",a="1"}</code> hash identically, hashes tenant ID + label set against the consistent hash ring (maintained via Memberlist gossip or a KV store), fans out to <code>replication_factor</code> ingesters (typically 3), and returns success once a quorum (<code>floor(RF/2) + 1</code>, i.e., 2 of 3) acknowledges <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>.</li>
+  <li><b>Ingester + WAL (durable memory buffer):</b> Buffers active chunks in memory per tenant and label set, logging writes to a local <b>Write Ahead Log</b> (enabled by default, <code>--ingester.wal-enabled=true</code>) so restarts replay acknowledged data without losing it <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-11">[11]</a>. By default, Loki checks the WAL filesystem every 10 seconds and rejects new writes if disk usage hits 90% (<code>--ingester.wal-disk-full-threshold=0.90</code>, Linux/macOS; not available on Windows) <a class="ref" href="#ref-11">[11]</a>. During crash recovery, if WAL replay exceeds 90% of <code>--ingester.wal-replay-memory-ceiling</code> (default 4 GB), the ingester flushes early to stay within RAM <a class="ref" href="#ref-11">[11]</a>. When a chunk fills up, goes idle, or hits max age, it is compressed and flushed to object storage—content-hashed by tenant, labels and bytes so identical replicas do not duplicate objects <a class="ref" href="#ref-3">[3]</a>.</li>
+  <li><b>Compactor &amp; log retention:</b> Runs as a singleton (<code>compaction_interval</code> default 10m) to merge per-ingester TSDB files into one index file per tenant per 24-hour table <a class="ref" href="#ref-12">[12]</a>. By default, <code>compactor.retention-enabled</code> is off and <b>logs live forever</b> <a class="ref" href="#ref-12">[12]</a>. Once enabled (along with <code>delete_request_store</code> and a 24h index period), the Compactor enforces global <code>retention_period</code>, per-stream <code>retention_stream</code> rules (minimum 24h period, highest numeric <code>priority</code> wins, shorter period breaks ties), and GDPR/ad-hoc deletion requests via <code>POST /loki/api/v1/delete</code> <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-18">[18]</a>. It strips chunk references from the index first, writes deletion markers (on persistent disk or in object storage via <code>deletion_marker_object_store_prefix</code>), and waits <code>retention_delete_delay</code> (e.g., 2h) before deleting chunk blobs so Index Gateways never hit missing chunks <a class="ref" href="#ref-12">[12]</a>.</li>
+ </ul>
+
+ <div class="diag vis">
+  <div class="bar"><b>Inside object storage: daily TSDB tables, V4 chunks and Compactor sweeps</b></div>
+  <svg viewBox="0 0 820 264" role="img" aria-label="Object storage layout in Loki. On the left, daily 24-hour TSDB index tables (such as index_20796) map each tenant and label set to chunk references plus chunk size in KB and line counts for dynamic query sharding. In the middle, immutable V4 chunk blobs under chunks/<tenant>/<fingerprint>/ store a header, compressed structuredMetadata symbol table, and compressed log line blocks with nanosecond timestamps. On the right, the Compactor merges daily TSDB indexes, writes deletion markers, and sweeps expired chunks after retention_delete_delay.">
+   <defs>
+    <marker id="v2-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="var(--mute)"/></marker>
+   </defs>
+   <!-- Bucket frame -->
+   <rect x="10" y="10" width="800" height="244" rx="14" class="b"/>
+   <text x="26" y="34" class="t" font-family="Outfit,sans-serif" font-size="14.5" font-weight="700">Single Object Store Bucket (S3 / GCS / Azure Blob / local filesystem)</text>
+
+   <!-- TSDB Index column -->
+   <rect x="26" y="48" width="236" height="190" rx="10" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.3"/>
+   <text x="38" y="70" class="t" font-size="13" font-weight="700">TSDB Index (24h tables)</text>
+   <text x="38" y="90" class="mono" font-size="11">index_20795/  (yesterday)</text>
+   <text x="38" y="108" class="mono" font-size="11">index_20796/  (today)</text>
+   <rect x="38" y="120" width="212" height="104" rx="8" class="b"/>
+   <text x="48" y="139" class="mono" font-size="10.5">{service_name="checkout",</text>
+   <text x="48" y="154" class="mono" font-size="10.5"> env="prod"} &rarr; [chunk_A, chunk_B]</text>
+   <text x="48" y="176" class="m" font-size="11">Also records per-chunk size (KB)</text>
+   <text x="48" y="192" class="m" font-size="11">&amp; line count so Query Frontend</text>
+   <text x="48" y="208" class="m" font-size="11">plans 300–600 MB shards.</text>
+
+   <!-- Arrow index -> chunks -->
+   <path d="M262 142 H292" class="ln" marker-end="url(#v2-ah)"/>
+
+   <!-- V4 Chunk column -->
+   <rect x="298" y="48" width="268" height="190" rx="10" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.3"/>
+   <text x="310" y="70" class="t" font-size="13" font-weight="700">Chunk Blob (format V4 / schema v13)</text>
+   <text x="310" y="88" class="mono-m" font-size="10.5">chunks/&lt;tenant&gt;/&lt;fingerprint&gt;/&lt;chunk_id&gt;</text>
+
+   <rect x="310" y="98" width="244" height="24" rx="5" class="b"/>
+   <text x="432" y="114" text-anchor="middle" class="mono" font-size="10.5">MagicNumber | version | encoding</text>
+
+   <rect x="310" y="126" width="244" height="32" rx="5" fill="var(--good-bg)"/>
+   <text x="432" y="146" text-anchor="middle" fill="var(--good-ink)" font-family="JetBrains Mono,monospace" font-size="10.5">compressed structuredMetadata table</text>
+
+   <rect x="310" y="162" width="244" height="36" rx="5" class="b"/>
+   <text x="432" y="178" text-anchor="middle" class="mono" font-size="10.5">block-1 .. block-n (compressed lines)</text>
+   <text x="432" y="193" text-anchor="middle" class="m" font-size="10">each line: ts(ns) + bytes + symbol refs</text>
+
+   <rect x="310" y="202" width="244" height="24" rx="5" class="ba"/>
+   <text x="432" y="218" text-anchor="middle" class="mono" font-size="10.5">block directory (mint, maxt, offset) + CRC</text>
+
+   <!-- Compactor column -->
+   <path d="M594 114 H568" class="ln" marker-end="url(#v2-ah)"/>
+   <rect x="594" y="48" width="200" height="190" rx="10" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.3"/>
+   <text x="606" y="70" class="t" font-size="13" font-weight="700">Compactor (singleton)</text>
+   <text x="606" y="94" class="t" font-size="11.5">1. Merges daily TSDB</text>
+   <text x="606" y="110" class="m" font-size="11">1 index file / tenant / day.</text>
+   <text x="606" y="134" class="t" font-size="11.5">2. Applies retention &amp; deletes</text>
+   <text x="606" y="150" class="m" font-size="11">Drops chunk refs from index,</text>
+   <text x="606" y="166" class="m" font-size="11">writes deletion marker files.</text>
+   <text x="606" y="190" class="t" font-size="11.5">3. Async chunk sweep</text>
+   <text x="606" y="206" class="m" font-size="11">Deletes blobs after delay</text>
+   <text x="606" y="222" class="m" font-size="11">(e.g. 2h) for safe reads.</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-12">[12]</a>, <a class="ref" href="#ref-20">[20]</a>. In our live local run, flushing four streams wrote four blobs under <code>/loki/chunks/fake/&lt;fingerprint&gt;/</code> and a daily TSDB table <code>index_20796</code> <a class="ref" href="#ref-20">[20]</a>.</p>
+ </div>
+
+ <div class="callout">
+  <strong>What about Bloom filters?</strong> For "needle-in-a-haystack" searches (such as finding one <code>trace_id</code> across 24 hours of a busy cluster), Loki includes experimental <b>Bloom filter query acceleration</b> built around structured metadata (Bloom Planner, Bloom Builder and Bloom Gateway) <a class="ref" href="#ref-13">[13]</a>. Bloom blocks hash structured metadata keys, key-value pairs and chunk IDs so the Index Gateway can skip chunks that definitely do not contain a match <a class="ref" href="#ref-13">[13]</a>. Grafana Labs notes this feature is experimental (no SLA), intended for volumes above <b>75 TB/month</b>, and by design <b>not supported in single-binary mode</b> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-13">[13]</a>.
+ </div>
+</div></section>
+
+<section class="band" id="read-path"><div class="wrap">
+ <h2>The read path: Query Frontend, Queriers and distributed grep</h2>
+ <p>If Loki does not index log text, how does searching gigabytes of logs still feel fast? Instead of one thread reading a massive file, Loki turns queries into <b>parallel, sharded scans</b> across cheap stateless workers <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-10">[10]</a>:</p>
+ <ol>
+  <li><b>Split &amp; shard:</b> The <b>Query Frontend</b> receives the LogQL request, splits long time ranges into intervals, and uses TSDB's <b>Dynamic Query Sharding</b> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-10">[10]</a>. Because the TSDB index records each chunk's size in KB and line count, the Query Frontend plans shards targeting <b>300–600 MB per shard</b> (<code>tsdb_max_bytes_per_shard: 600MB</code>, doubling shards with the default <code>power_of_two</code> strategy up to <code>tsdb_max_query_parallelism: 128</code>) <a class="ref" href="#ref-10">[10]</a>.</li>
+  <li><b>Queue:</b> Sub-queries enter the <b>Query Scheduler</b> queue (preventing one large tenant query from starving other tenants) <a class="ref" href="#ref-2">[2]</a>.</li>
+  <li><b>Dual read + deduplicate:</b> Each <b>Querier</b> pulls sub-queries from the queue and queries <i>both</i> live <b>Ingesters</b> (for recent, unflushed logs still in memory) and long-term <b>Object Storage</b> (via the TSDB index / Index Gateway) <a class="ref" href="#ref-2">[2]</a>. Because ingesters hold replicated copies and recent chunks can overlap with flushed chunks, the Querier iterates through matching lines and deduplicates them <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>.</li>
+  <li><b>Merge &amp; report stats:</b> The Query Frontend waits for all sub-queries to finish, merges the results, and returns the payload along with execution statistics (<code>totalBytesProcessed</code>, <code>totalLinesProcessed</code>, ingester vs. store bytes and chunks downloaded) <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-18">[18]</a>.</li>
+ </ol>
+
+ <div class="diag">
+  <div class="bar"><b>Parallel read fan-out across live ingesters and object storage</b><button class="btn" data-copy="m3">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m3">flowchart TD
+  Client["Grafana / LogCLI / curl
+GET /loki/api/v1/query_range"]
+  QF["Query Frontend
+Splits time range &amp; plans 300-600 MB shards"]
+  QS["Query Scheduler
+Fair per-tenant work queue"]
+  Q1["Querier 1
+Shard A"]
+  Q2["Querier 2
+Shard B"]
+  Q3["Querier 3
+Shard C"]
+  Ing["Ingesters
+(in-memory recent chunks)"]
+  Store["Index Gateway &amp; Object Storage
+(TSDB v13 index + flushed chunks)"]
+
+  Client -- "LogQL query" --> QF
+  QF -- "sharded sub-queries" --> QS
+  QS --> Q1
+  QS --> Q2
+  QS --> Q3
+  Q1 &amp; Q2 &amp; Q3 -- "(1) live tail" --> Ing
+  Q1 &amp; Q2 &amp; Q3 -- "(2) historical chunks" --> Store
+  Q1 &amp; Q2 &amp; Q3 -- "deduplicated shard results" --> QF
+  QF -- "merged streams or matrix + stats" --> Client</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-18">[18]</a>. TSDB stores chunk byte sizes in the index so the Query Frontend can size shards dynamically rather than guessing static split counts.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="logql"><div class="wrap">
+ <h2>LogQL: log pipelines, parsers and metric queries</h2>
+ <p><b>LogQL</b> borrows Prometheus's label-matcher syntax (<code>=</code>, <code>!=</code>, <code>=~</code>, <code>!~</code>) and range-vector aggregations, then adds a left-to-right <b>log pipeline</b> for filtering, parsing and formatting lines <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-15">[15]</a>. Every LogQL query starts with a stream selector inside <code>{}</code> <a class="ref" href="#ref-14">[14]</a>.</p>
+ <p>Pipeline order directly controls query speed <a class="ref" href="#ref-14">[14]</a>. Each stage runs left to right per line and drops non-matching lines immediately <a class="ref" href="#ref-14">[14]</a>. Putting fast raw byte <b>line filters</b> (<code>|=</code> contains, <code>!=</code> does not contain, <code>|~</code> regex, <code>!~</code> negative regex) <i>before</i> parsers avoids decoding JSON or running regular expressions on lines you are going to throw away anyway <a class="ref" href="#ref-14">[14]</a>. Note one subtle regex difference: stream-selector regexes (<code>=~</code>, <code>!~</code>) are <b>fully anchored</b> across the whole label value, whereas line-filter regexes (<code>|~</code>, <code>!~</code>) are <b>unanchored</b> substring matches (both use Go RE2 syntax, case-sensitive unless prefixed with <code>(?i)</code>) <a class="ref" href="#ref-14">[14]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Anatomy of a LogQL query: narrow early, parse late, aggregate last</b></div>
+  <svg viewBox="0 0 820 278" role="img" aria-label="Dissected LogQL metric query showing five stages left to right. Stage 1: stream selector {service_name=&quot;checkout&quot;, env=&quot;prod&quot;} hits the TSDB index to pick chunks. Stage 2: line filter |= &quot;error&quot; != &quot;canceled&quot; performs a fast raw byte scan before parsing. Stage 3: structured metadata filter | pod=~&quot;checkout-.*&quot; checks chunk metadata without body parsing. Stage 4: parser and label filter | json | status &gt;= 500 parses surviving lines and compares typed numbers. Stage 5: range metric aggregation sum by (status) (rate(... [5m])) converts matching lines into per-second time series.">
+   <defs>
+    <marker id="v3-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="var(--mute)"/></marker>
+   </defs>
+   <!-- Full query bar -->
+   <rect x="16" y="14" width="788" height="46" rx="10" fill="#10223a"/>
+   <text x="410" y="42" text-anchor="middle" fill="#e6eef7" font-family="JetBrains Mono,monospace" font-size="11.5">sum by (status) (rate({service_name="checkout", env="prod"} |= "error" != "canceled" | pod=~"checkout-.*" | json | status &gt;= 500 [5m]))</text>
+
+   <!-- 5 stage boxes -->
+   <rect x="16" y="84" width="144" height="176" rx="10" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.3"/>
+   <rect x="16" y="84" width="144" height="28" rx="10" fill="var(--accent-bg)"/>
+   <rect x="16" y="100" width="144" height="12" fill="var(--accent-bg)"/>
+   <text x="88" y="103" text-anchor="middle" fill="var(--accent-ink)" font-family="Outfit,sans-serif" font-size="12.5" font-weight="700">1. Stream selector</text>
+   <text x="26" y="132" class="mono" font-size="10.5">{service_name=</text>
+   <text x="26" y="147" class="mono" font-size="10.5"> "checkout",</text>
+   <text x="26" y="162" class="mono" font-size="10.5"> env="prod"}</text>
+   <text x="26" y="190" class="t" font-size="11" font-weight="600">Hits TSDB index</text>
+   <text x="26" y="207" class="m" font-size="10.5">Skips unrelated</text>
+   <text x="26" y="222" class="m" font-size="10.5">chunks completely.</text>
+   <text x="26" y="246" class="t" font-size="10.5" font-weight="700">Cost: Cheapest</text>
+
+   <path d="M160 172 H174" class="ln" marker-end="url(#v3-ah)"/>
+
+   <rect x="177" y="84" width="144" height="176" rx="10" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.3"/>
+   <rect x="177" y="84" width="144" height="28" rx="10" fill="var(--good-bg)"/>
+   <rect x="177" y="100" width="144" height="12" fill="var(--good-bg)"/>
+   <text x="249" y="103" text-anchor="middle" fill="var(--good-ink)" font-family="Outfit,sans-serif" font-size="12.5" font-weight="700">2. Line filter</text>
+   <text x="187" y="132" class="mono" font-size="10.5">|= "error"</text>
+   <text x="187" y="147" class="mono" font-size="10.5">!= "canceled"</text>
+   <text x="187" y="190" class="t" font-size="11" font-weight="600">Distributed grep</text>
+   <text x="187" y="207" class="m" font-size="10.5">Raw byte match</text>
+   <text x="187" y="222" class="m" font-size="10.5">before any parser.</text>
+   <text x="187" y="246" class="t" font-size="10.5" font-weight="700">Cost: Very fast</text>
+
+   <path d="M321 172 H335" class="ln" marker-end="url(#v3-ah)"/>
+
+   <rect x="338" y="84" width="144" height="176" rx="10" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.3"/>
+   <rect x="338" y="84" width="144" height="28" rx="10" fill="var(--good-bg)"/>
+   <rect x="338" y="100" width="144" height="12" fill="var(--good-bg)"/>
+   <text x="410" y="103" text-anchor="middle" fill="var(--good-ink)" font-family="Outfit,sans-serif" font-size="12.5" font-weight="700">3. Metadata filter</text>
+   <text x="348" y="132" class="mono" font-size="10.5">| pod=~"checkout</text>
+   <text x="348" y="147" class="mono" font-size="10.5">   -.*"</text>
+   <text x="348" y="190" class="t" font-size="11" font-weight="600">Chunk metadata</text>
+   <text x="348" y="207" class="m" font-size="10.5">Reads symbol refs;</text>
+   <text x="348" y="222" class="m" font-size="10.5">no JSON decode.</text>
+   <text x="348" y="246" class="t" font-size="10.5" font-weight="700">Cost: Fast</text>
+
+   <path d="M482 172 H496" class="ln" marker-end="url(#v3-ah)"/>
+
+   <rect x="499" y="84" width="144" height="176" rx="10" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.3"/>
+   <rect x="499" y="84" width="144" height="28" rx="10" fill="var(--warn-bg)"/>
+   <rect x="499" y="100" width="144" height="12" fill="var(--warn-bg)"/>
+   <text x="571" y="103" text-anchor="middle" fill="var(--warn-ink)" font-family="Outfit,sans-serif" font-size="12.5" font-weight="700">4. Parse &amp; filter</text>
+   <text x="509" y="132" class="mono" font-size="10.5">| json</text>
+   <text x="509" y="147" class="mono" font-size="10.5">| status &gt;= 500</text>
+   <text x="509" y="190" class="t" font-size="11" font-weight="600">Extract + typecast</text>
+   <text x="509" y="207" class="m" font-size="10.5">Numbers, durations,</text>
+   <text x="509" y="222" class="m" font-size="10.5">bytes or strings.</text>
+   <text x="509" y="246" class="t" font-size="10.5" font-weight="700">Cost: CPU per line</text>
+
+   <path d="M643 172 H657" class="ln" marker-end="url(#v3-ah)"/>
+
+   <rect x="660" y="84" width="144" height="176" rx="10" class="b"/>
+   <rect x="660" y="84" width="144" height="28" rx="10" fill="var(--root-bg)"/>
+   <rect x="660" y="100" width="144" height="12" fill="var(--root-bg)"/>
+   <text x="732" y="103" text-anchor="middle" fill="var(--root-ink)" font-family="Outfit,sans-serif" font-size="12.5" font-weight="700">5. Metric rollup</text>
+   <text x="670" y="132" class="mono" font-size="10.5">sum by (status)</text>
+   <text x="670" y="147" class="mono" font-size="10.5"> (rate(...[5m]))</text>
+   <text x="670" y="190" class="t" font-size="11" font-weight="600">Logs &rarr; numbers</text>
+   <text x="670" y="207" class="m" font-size="10.5">PromQL-style</text>
+   <text x="670" y="222" class="m" font-size="10.5">instant / matrix.</text>
+   <text x="670" y="246" class="t" font-size="10.5" font-weight="700">Output: Time series</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-14">[14]</a>, <a class="ref" href="#ref-15">[15]</a>. Line filter expressions are the fastest filter after the stream selector; always place them before parsers so only matching lines are decoded <a class="ref" href="#ref-14">[14]</a>.</p>
+ </div>
+
+ <h3>Five built-in parsers (and why <code>pattern</code> beats <code>regexp</code>)</h3>
+ <p>Loki ships five parsers—<code>json</code>, <code>logfmt</code>, <code>pattern</code>, <code>regexp</code> and <code>unpack</code>—that extract temporary fields from log lines without ever writing them to the TSDB index <a class="ref" href="#ref-14">[14]</a>. If a line fails to parse, Loki does not drop it silently; instead it attaches an <code>__error__</code> label (which you can filter out with <code>| __error__=""</code>) <a class="ref" href="#ref-14">[14]</a>. Extracted label filters automatically infer strings, 64-bit numbers, Go durations (<code>&gt; 250ms</code>) and byte sizes (<code>&gt; 20MB</code>) <a class="ref" href="#ref-14">[14]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Choosing a LogQL parser: JSON, logfmt and pattern on real log formats</b></div>
+  <svg viewBox="0 0 820 260" role="img" aria-label="Three-row visual comparison of LogQL parsers. Row 1: JSON log line parsed with | json status, latency_ms extracts status=504 and latency_ms=3012 while flattening nested keys with underscores. Row 2: logfmt line parsed with | logfmt extracts level=error, method=POST, duration=845ms. Row 3: unstructured Nginx access log parsed with | pattern using named placeholders like &lt;ip&gt; and wildcard &lt;_&gt; extracts ip, method, uri, status and bytes faster and more readably than regex.">
+   <!-- Row 1: JSON -->
+   <rect x="14" y="12" width="792" height="72" rx="10" class="b"/>
+   <rect x="14" y="12" width="106" height="72" rx="10" fill="var(--accent-bg)"/>
+   <rect x="108" y="12" width="12" height="72" fill="var(--accent-bg)"/>
+   <text x="67" y="45" text-anchor="middle" fill="var(--accent-ink)" font-family="JetBrains Mono,monospace" font-size="13" font-weight="700">| json</text>
+   <text x="67" y="64" text-anchor="middle" fill="var(--accent-ink)" font-family="Inter,sans-serif" font-size="10.5">structured</text>
+   <text x="132" y="34" class="mono-m" font-size="11">Line:   {"level":"error","resp":{"status":504},"latency_ms":3012}</text>
+   <text x="132" y="54" class="mono" font-size="11">Query:  | json status="resp.status", latency_ms  (or bare | json to flatten all keys)</text>
+   <text x="132" y="73" class="t" font-size="11.5">Extracts: <tspan font-family="JetBrains Mono,monospace">status="504"</tspan>, <tspan font-family="JetBrains Mono,monospace">latency_ms="3012"</tspan> (nested keys flatten with <tspan font-family="JetBrains Mono,monospace">_</tspan>; arrays skipped unless targeted)</text>
+
+   <!-- Row 2: logfmt -->
+   <rect x="14" y="94" width="792" height="72" rx="10" class="b"/>
+   <rect x="14" y="94" width="106" height="72" rx="10" fill="var(--good-bg)"/>
+   <rect x="108" y="94" width="12" height="72" fill="var(--good-bg)"/>
+   <text x="67" y="127" text-anchor="middle" fill="var(--good-ink)" font-family="JetBrains Mono,monospace" font-size="13" font-weight="700">| logfmt</text>
+   <text x="67" y="146" text-anchor="middle" fill="var(--good-ink)" font-family="Inter,sans-serif" font-size="10.5">key=value</text>
+   <text x="132" y="116" class="mono-m" font-size="11">Line:   level=error method=POST path=/v1/checkout duration=845ms status=502</text>
+   <text x="132" y="136" class="mono" font-size="11">Query:  | logfmt | duration &gt; 500ms  (supports --strict and --keep-empty flags)</text>
+   <text x="132" y="155" class="t" font-size="11.5">Extracts: <tspan font-family="JetBrains Mono,monospace">method="POST"</tspan>, <tspan font-family="JetBrains Mono,monospace">duration="845ms"</tspan>, <tspan font-family="JetBrains Mono,monospace">status="502"</tspan> (duration unit parsed natively)</text>
+
+   <!-- Row 3: pattern -->
+   <rect x="14" y="176" width="792" height="72" rx="10" class="b"/>
+   <rect x="14" y="176" width="106" height="72" rx="10" fill="var(--warn-bg)"/>
+   <rect x="108" y="176" width="12" height="72" fill="var(--warn-bg)"/>
+   <text x="67" y="209" text-anchor="middle" fill="var(--warn-ink)" font-family="JetBrains Mono,monospace" font-size="13" font-weight="700">| pattern</text>
+   <text x="67" y="228" text-anchor="middle" fill="var(--warn-ink)" font-family="Inter,sans-serif" font-size="10.5">unstructured</text>
+   <text x="132" y="198" class="mono-m" font-size="11">Line:   10.0.4.19 - - [09/Dec/2026:16:00:20 +0000] "POST /v1/checkout HTTP/1.1" 504 128</text>
+   <text x="132" y="218" class="mono" font-size="11">Query:  | pattern `&lt;ip&gt; - - [&lt;_&gt;] "&lt;method&gt; &lt;uri&gt; &lt;_&gt;" &lt;status&gt; &lt;bytes&gt;`</text>
+   <text x="132" y="237" class="t" font-size="11.5">Extracts: <tspan font-family="JetBrains Mono,monospace">ip</tspan>, <tspan font-family="JetBrains Mono,monospace">method</tspan>, <tspan font-family="JetBrains Mono,monospace">uri</tspan>, <tspan font-family="JetBrains Mono,monospace">status</tspan>, <tspan font-family="JetBrains Mono,monospace">bytes</tspan> — easier and faster than <tspan font-family="JetBrains Mono,monospace">| regexp</tspan> (<tspan font-family="JetBrains Mono,monospace">&lt;_&gt;</tspan> skips fields)</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-14">[14]</a>, <a class="ref" href="#ref-20">[20]</a>. Prefer <code>| json</code> or <code>| logfmt</code> for structured logs and <code>| pattern</code> over <code>| regexp</code> for unstructured lines; <code>| unpack</code> handles log lines previously packed with embedded labels <a class="ref" href="#ref-14">[14]</a>.</p>
+ </div>
+
+ <h3>Turning logs into metrics (and avoiding the 50,000-series trap)</h3>
+ <p>LogQL supports two families of range-vector aggregations, mirroring PromQL <a class="ref" href="#ref-15">[15]</a>:</p>
+ <ul>
+  <li><b>Log range aggregations</b> count lines or bytes: <code>rate(...)</code> (lines/sec), <code>count_over_time(...)</code>, <code>bytes_rate(...)</code>, <code>bytes_over_time(...)</code>, and <code>absent_over_time(...)</code> (returns <code>1</code> when a stream goes silent) <a class="ref" href="#ref-15">[15]</a>.</li>
+  <li><b>Unwrapped range aggregations</b> extract a numeric value from a parsed or metadata label using <code>| unwrap &lt;label&gt;</code> (with optional <code>duration_seconds(...)</code> or <code>bytes(...)</code> converters), then compute <code>avg_over_time</code>, <code>sum_over_time</code>, <code>min/max_over_time</code>, <code>rate_counter</code>, or <code>quantile_over_time(0.95, ...)</code> <a class="ref" href="#ref-15">[15]</a>.</li>
+ </ul>
+ <div class="callout">
+  <strong>Structured metadata + metric queries:</strong> Because Loki automatically attaches structured metadata fields (like <code>trace_id</code> or <code>user_id</code>) to returned lines, running a metric aggregation without grouping or dropping them can trip <code>maximum of series (50000) reached for a single query</code> <a class="ref" href="#ref-6">[6]</a>. Aggregate explicitly with <code>sum by (service_name) (...)</code> or strip extra labels first with <code>| keep service_name</code> or <code>| drop trace_id, user_id</code> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-14">[14]</a>. Also note that <code>GET /loki/api/v1/query</code> (instant queries) accepts metric queries only—sending a log query returns HTTP 400 <a class="ref" href="#ref-18">[18]</a> <a class="ref" href="#ref-20">[20]</a>.
+ </div>
+</div></section>
+
+<section class="band" id="ruler-and-alerting"><div class="wrap">
+ <h2>Recording rules, alerting rules and the Ruler</h2>
+ <p>Loki includes a built-in <b>Ruler</b> component that evaluates Prometheus-compatible rule files on a schedule, using LogQL expressions instead of PromQL <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-16">[16]</a>. That unlocks two workflows that pair Loki directly with the rest of this series:</p>
+ <ul>
+  <li><b>Alerting rules &rarr; Alertmanager:</b> Catch events that never appear as Prometheus metrics—such as black-box third-party appliance logs, leaked credentials in logs, or high-cardinality per-tenant error ratios—and send firing alerts straight to Alertmanager (configured via <code>ruler.alertmanager_url</code>) <a class="ref" href="#ref-16">[16]</a>. (Grafana also offers Grafana-managed alerts that can query multiple data sources at once <a class="ref" href="#ref-16">[16]</a>.)</li>
+  <li><b>Recording rules &rarr; Prometheus / Mimir:</b> Precompute expensive LogQL metric queries on an interval and push the resulting numeric time series over Prometheus remote-write (<code>ruler.remote_write</code>, compatible with Prometheus &ge; 2.25, Grafana Mimir and Thanos Receiver) <a class="ref" href="#ref-16">[16]</a>. Loki automatically attaches the tenant's <code>X-Scope-OrgID</code> header to remote-write requests <a class="ref" href="#ref-16">[16]</a>.</li>
+ </ul>
+
+ <div class="diag">
+  <div class="bar"><b>How Loki's Ruler connects logs to Alertmanager and Prometheus</b><button class="btn" data-copy="m4">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m4">flowchart LR
+  Rules["Rule files (YAML)
+managed via local disk,
+object store or lokitool"]
+  Ruler["Loki Ruler
+evaluates LogQL on interval"]
+  LokiQ["Loki Queriers &amp;
+Ingesters"]
+  AM["Alertmanager
+groups, routes &amp; silences
+log-based alerts"]
+  Prom["Prometheus / Mimir
+remote_write stores
+precomputed time series"]
+
+  Rules --> Ruler
+  Ruler -- "(1) run LogQL metric query" --> LokiQ
+  LokiQ -- "(2) vector result" --> Ruler
+  Ruler -- "alerting rules (threshold met for duration)" --> AM
+  Ruler -- "recording rules (POST /api/v1/write)" --> Prom</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-16">[16]</a>, <a class="ref" href="#ref-18">[18]</a>. Loki's Ruler uses the same YAML rule-group schema as Prometheus and ships <code>lokitool</code> (replacing <code>cortextool</code> since Loki 3.1) to format, diff and sync rule files <a class="ref" href="#ref-16">[16]</a>.</p>
+ </div>
+
+ <div class="sh"><button>Copy</button><pre><span class="c"># Prometheus-compatible Loki rule group (alerting + recording)</span>
+groups:
+  - name: checkout_log_rules
+    interval: 1m
+    limit: 20                         <span class="c"># cap generated alerts/samples per group</span>
+    rules:
+      - alert: HighCheckoutErrorRatio
+        <span class="hl">expr: |
+          sum by (service_name) (rate({service_name="checkout", env="prod"} |= "error" [5m]))
+          /
+          sum by (service_name) (rate({service_name="checkout", env="prod"} [5m]))
+          &gt; 0.05</span>
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Checkout error logs exceeded 5% over 5m"
+
+      - record: gateway:http_5xx:rate1m
+        <span class="hl">expr: |
+          sum(rate({service_name="gateway", env="prod"}
+            | pattern `&lt;ip&gt; - - [&lt;_&gt;] "&lt;method&gt; &lt;uri&gt; &lt;_&gt;" &lt;status&gt; &lt;bytes&gt;`
+            | status &gt;= 500 [1m]))</span></pre></div>
+ <p class="cap">Sources: <a class="ref" href="#ref-14">[14]</a>, <a class="ref" href="#ref-16">[16]</a>. Setting per-group <code>limit</code> protects Alertmanager and remote-write targets from a runaway rule; when exceeded, Loki discards the rule's samples or clears its alerts and marks rule health <code>err</code> <a class="ref" href="#ref-16">[16]</a>.</p>
+</div></section>
+
+<section class="band alt" id="deployment-modes"><div class="wrap">
+ <h2>Deployment modes: one binary, three shapes</h2>
+ <p>All of Loki's components compile into a single binary and container image <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-17">[17]</a>. The <code>-target</code> flag picks which components run inside each process—and because object storage holds all persisted data, you can move between deployment modes later with minimal configuration changes <a class="ref" href="#ref-17">[17]</a>. Run <code>loki -config.file=/etc/loki/local-config.yaml -list-targets</code> to print every target supported by your version <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-20">[20]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>One Loki binary, three deployment modes</b></div>
+  <svg viewBox="0 0 820 278" role="img" aria-label="Three deployment modes of Grafana Loki using the same binary. Left: Monolithic mode (-target=all) runs all components in one process, scaling up to ~20 GB/day and supporting HA with multiple replicas, memberlist ring and shared object storage. Center: Simple Scalable Deployment (-target=write, read, backend) scales up to ~1 TB/day behind an Nginx proxy, marked Deprecated for removal in Loki 4.0. Right: Microservices mode runs each component (Distributor, Ingester, Query Frontend, Querier, Index Gateway, Compactor, Ruler, optional Blooms) as separate Kubernetes deployments for largest scale.">
+   <!-- Col 1: Monolithic -->
+   <rect x="14" y="14" width="252" height="250" rx="12" fill="var(--soft-good)" stroke="var(--good-bg)" stroke-width="1.5"/>
+   <rect x="14" y="14" width="252" height="36" rx="12" fill="var(--good-bg)"/>
+   <rect x="14" y="38" width="252" height="12" fill="var(--good-bg)"/>
+   <text x="140" y="37" text-anchor="middle" fill="var(--good-ink)" font-family="Outfit,sans-serif" font-size="14" font-weight="700">Monolithic (-target=all)</text>
+   <rect x="30" y="64" width="220" height="84" rx="8" class="b"/>
+   <text x="140" y="84" text-anchor="middle" class="t" font-size="12" font-weight="700">1 process (or HA replicas)</text>
+   <text x="140" y="102" text-anchor="middle" class="m" font-size="11">Distributor · Ingester · Querier</text>
+   <text x="140" y="118" text-anchor="middle" class="m" font-size="11">Query Frontend · Compactor · Ruler</text>
+   <text x="140" y="136" text-anchor="middle" class="mono-m" font-size="10">shared object store + memberlist</text>
+   <text x="30" y="172" class="t" font-size="11.5" font-weight="700">Best for:</text>
+   <text x="30" y="190" class="m" font-size="11.5">Local labs, Compose, small teams</text>
+   <text x="30" y="206" class="m" font-size="11.5">(~up to 20 GB/day; HA monolithic</text>
+   <text x="30" y="222" class="m" font-size="11.5">replaces most SSD clusters).</text>
+   <text x="30" y="248" class="t" font-size="11" font-weight="600">Status: Recommended starting point</text>
+
+   <!-- Col 2: Simple Scalable (Deprecated) -->
+   <rect x="284" y="14" width="252" height="250" rx="12" fill="var(--soft-warn)" stroke="var(--warn-bg)" stroke-width="1.5"/>
+   <rect x="284" y="14" width="252" height="36" rx="12" fill="var(--warn-bg)"/>
+   <rect x="284" y="38" width="252" height="12" fill="var(--warn-bg)"/>
+   <text x="410" y="37" text-anchor="middle" fill="var(--warn-ink)" font-family="Outfit,sans-serif" font-size="14" font-weight="700">Simple Scalable (SSD)</text>
+   <rect x="300" y="64" width="68" height="72" rx="8" class="b"/>
+   <text x="334" y="88" text-anchor="middle" class="mono" font-size="11" font-weight="700">write</text>
+   <text x="334" y="106" text-anchor="middle" class="m" font-size="9.5">Distributor</text>
+   <text x="334" y="120" text-anchor="middle" class="m" font-size="9.5">Ingester</text>
+
+   <rect x="376" y="64" width="68" height="72" rx="8" class="b"/>
+   <text x="410" y="88" text-anchor="middle" class="mono" font-size="11" font-weight="700">read</text>
+   <text x="410" y="106" text-anchor="middle" class="m" font-size="9.5">Frontend</text>
+   <text x="410" y="120" text-anchor="middle" class="m" font-size="9.5">Querier</text>
+
+   <rect x="452" y="64" width="68" height="72" rx="8" class="b"/>
+   <text x="486" y="88" text-anchor="middle" class="mono" font-size="11" font-weight="700">backend</text>
+   <text x="486" y="106" text-anchor="middle" class="m" font-size="9.5">Compactor</text>
+   <text x="486" y="120" text-anchor="middle" class="m" font-size="9.5">Ruler · Idx</text>
+
+   <text x="300" y="156" class="m" font-size="11">Needs reverse proxy (NGINX) in front.</text>
+   <text x="300" y="178" class="t" font-size="11.5" font-weight="700">Important deprecation:</text>
+   <text x="300" y="196" class="m" font-size="11.5">Scales near ~1 TB/day, but</text>
+   <text x="300" y="212" class="m" font-size="11.5">deprecated and scheduled for</text>
+   <text x="300" y="228" class="m" font-size="11.5">removal in Loki 4.0.</text>
+   <text x="300" y="248" class="t" font-size="11" font-weight="600">Plan: Migrate to HA monolithic or K8s</text>
+
+   <!-- Col 3: Microservices -->
+   <rect x="554" y="14" width="252" height="250" rx="12" fill="var(--soft-acc)" stroke="var(--accent-bg)" stroke-width="1.5"/>
+   <rect x="554" y="14" width="252" height="36" rx="12" fill="var(--accent-bg)"/>
+   <rect x="554" y="38" width="252" height="12" fill="var(--accent-bg)"/>
+   <text x="680" y="37" text-anchor="middle" fill="var(--accent-ink)" font-family="Outfit,sans-serif" font-size="14" font-weight="700">Microservices (Distributed)</text>
+   <rect x="570" y="64" width="106" height="24" rx="6" class="b"/><text x="623" y="80" text-anchor="middle" class="mono" font-size="10">distributor</text>
+   <rect x="684" y="64" width="106" height="24" rx="6" class="b"/><text x="737" y="80" text-anchor="middle" class="mono" font-size="10">ingester (STS)</text>
+   <rect x="570" y="94" width="106" height="24" rx="6" class="b"/><text x="623" y="110" text-anchor="middle" class="mono" font-size="10">query-frontend</text>
+   <rect x="684" y="94" width="106" height="24" rx="6" class="b"/><text x="737" y="110" text-anchor="middle" class="mono" font-size="10">querier</text>
+   <rect x="570" y="124" width="106" height="24" rx="6" class="b"/><text x="623" y="140" text-anchor="middle" class="mono" font-size="10">index-gateway</text>
+   <rect x="684" y="124" width="106" height="24" rx="6" class="b"/><text x="737" y="140" text-anchor="middle" class="mono" font-size="10">compactor / ruler</text>
+   <text x="570" y="172" class="t" font-size="11.5" font-weight="700">Best for:</text>
+   <text x="570" y="190" class="m" font-size="11.5">High-volume Kubernetes clusters</text>
+   <text x="570" y="206" class="m" font-size="11.5">needing independent scaling of</text>
+   <text x="570" y="222" class="m" font-size="11.5">read, write, compaction &amp; blooms.</text>
+   <text x="570" y="248" class="t" font-size="11" font-weight="600">Status: Production scale target</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-17">[17]</a>. Note: "SSD" in Loki docs stands for Simple Scalable Deployment, not solid-state drives—Loki persists data to object storage <a class="ref" href="#ref-17">[17]</a>.</p>
+ </div>
+
+ <div class="callout">
+  <strong>Deprecation notice for Simple Scalable (SSD):</strong> Grafana Loki's official docs warn that "Simple Scalable Deployment (SSD) mode is being deprecated and will be removed with the Loki 4.0 release" <a class="ref" href="#ref-17">[17]</a>. For new self-hosted deployments, start with single-binary monolithic mode (or HA monolithic with Memberlist and shared object storage) and move straight to microservices mode when you outgrow it <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-17">[17]</a>.
+ </div>
+</div></section>
+
+<section class="band" id="local-lab"><div class="wrap">
+ <h2>Running and verifying Loki locally</h2>
+ <p>Everything below was executed live against <code>docker.io/grafana/loki:3.7.11</code> in Podman 6.2.0 on Apple Silicon macOS <a class="ref" href="#ref-20">[20]</a>. You can run the exact same checks to verify your schema, test OTLP attribute mapping, and inspect how Loki separates indexed labels from structured metadata.</p>
+
+ <h3>1. Minimal TSDB v13 config and <code>-verify-config</code></h3>
+ <div class="sh"><button>Copy</button><pre><span class="c"># loki-config.yaml — single-binary monolithic mode with TSDB v13 + structured metadata</span>
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2024-01-01
+      <span class="hl">store: tsdb</span>
+      object_store: filesystem
+      <span class="hl">schema: v13</span>
+      index:
+        prefix: index_
+        period: 24h
+
+limits_config:
+  <span class="hl">allow_structured_metadata: true</span>
+  max_label_names_per_series: 15</pre></div>
+
+ <div class="sh"><button>Copy</button><pre><span class="c"># Validate before starting (catches schema/structured-metadata mismatches)</span>
+podman run --rm -v "$PWD/loki-config.yaml:/etc/loki-lab/loki-config.yaml:ro" \
+  docker.io/grafana/loki:3.7.11 -config.file=/etc/loki-lab/loki-config.yaml -verify-config
+
+<span class="c"># Start monolithic Loki on localhost:3100</span>
+podman run -d --name loki-lab -p 127.0.0.1:3100:3100 \
+  -v "$PWD/loki-config.yaml:/etc/loki-lab/loki-config.yaml:ro" \
+  docker.io/grafana/loki:3.7.11 -target=all -config.file=/etc/loki-lab/loki-config.yaml</pre></div>
+
+ <div class="out"># Changing schema: v13 to v12 while allow_structured_metadata: true fails fast:
+level=error msg="validating config" err="CONFIG ERROR: schema v13 is required to store Structured Metadata and use native OTLP ingestion, your schema version is v12."
+
+# With schema: v13 and store: tsdb:
+level=info msg="config is valid"</div>
+
+ <h3>2. Push native JSON (with structured metadata) and native OTLP</h3>
+ <div class="sh"><button>Copy</button><pre><span class="c"># Push a native Loki JSON log with structured metadata (timestamp must be a quoted ns string)</span>
+NOW_NS="$(date +%s)000000000"
+curl -sS -o /dev/null -w "HTTP %{http_code}\n" -H "Content-Type: application/json" \
+  -X POST "http://127.0.0.1:3100/loki/api/v1/push" --data-raw "{
+    \"streams\": [{
+      \"stream\": {\"service_name\": \"checkout\", \"env\": \"prod\"},
+      \"values\": [[
+        \"$NOW_NS\",
+        \"{\\\"level\\\":\\\"error\\\",\\\"msg\\\":\\\"upstream payment-gateway timeout\\\",\\\"status\\\":504,\\\"latency_ms\\\":3012}\",
+        {\"trace_id\": \"4bf92f3577b34da6a3ce929d0e0e4736\", \"user_id\": \"u-889\", \"pod\": \"checkout-7f9b8c-xyz99\"}
+      ]]
+    }]
+  }"
+
+<span class="c"># Push a second service via native OTLP HTTP JSON (/otlp/v1/logs) sharing the same trace_id</span>
+curl -sS -o /dev/null -w "HTTP %{http_code}\n" -H "Content-Type: application/json" \
+  -X POST "http://127.0.0.1:3100/otlp/v1/logs" --data-raw "{
+    \"resourceLogs\": [{
+      \"resource\": {\"attributes\": [
+        {\"key\": \"service.name\", \"value\": {\"stringValue\": \"payments\"}},
+        {\"key\": \"deployment.environment.name\", \"value\": {\"stringValue\": \"prod\"}},
+        {\"key\": \"cloud.region\", \"value\": {\"stringValue\": \"us-west-2\"}},
+        {\"key\": \"team.owner\", \"value\": {\"stringValue\": \"billing\"}}
+      ]},
+      \"scopeLogs\": [{
+        \"scope\": {\"name\": \"payments.worker\", \"version\": \"1.4.0\"},
+        \"logRecords\": [{
+          \"timeUnixNano\": \"$NOW_NS\",
+          \"severityNumber\": 17, \"severityText\": \"ERROR\",
+          \"body\": {\"stringValue\": \"stripe webhook signature verification failed\"},
+          \"traceId\": \"4bf92f3577b34da6a3ce929d0e0e4736\",
+          \"spanId\": \"00f067aa0ba902b7\",
+          \"attributes\": [
+            {\"key\": \"http.request.method\", \"value\": {\"stringValue\": \"POST\"}},
+            {\"key\": \"retry.attempt\", \"value\": {\"intValue\": \"3\"}}
+          ]
+        }]
+      }]
+    }]
+  }"</pre></div>
+
+ <h3>3. Verify indexed labels vs. structured metadata and LogQL queries</h3>
+ <div class="sh"><button>Copy</button><pre><span class="c"># Check which keys actually entered the TSDB index</span>
+curl -sS "http://127.0.0.1:3100/loki/api/v1/labels"
+
+<span class="c"># Correlate logs across checkout, gateway and payments by trace_id (no parser needed)</span>
+curl -sS -G "http://127.0.0.1:3100/loki/api/v1/query_range" \
+  --data-urlencode 'query={service_name=~"checkout|gateway|payments"} | trace_id="4bf92f3577b34da6a3ce929d0e0e4736"'
+
+<span class="c"># Metric query: unwrap latency_ms from JSON and average over 15m</span>
+curl -sS -G "http://127.0.0.1:3100/loki/api/v1/query" \
+  --data-urlencode 'query=avg by (service_name) (avg_over_time({service_name="checkout"} | json | unwrap latency_ms [15m]))'
+
+<span class="c"># Force an immediate chunk flush to inspect TSDB + V4 chunks on disk</span>
+curl -sS -X POST -w "HTTP %{http_code}\n" "http://127.0.0.1:3100/flush"</pre></div>
+
+ <div class="out"># 1. Both native JSON and OTLP pushes returned HTTP 204.
+#    GET /loki/api/v1/labels proves ONLY low-cardinality labels entered the index:
+{"status":"success","data":["cloud_region","deployment_environment_name","env","service_name"]}
+#    (trace_id, span_id, user_id, pod, team_owner, scope_name, http_request_method and retry_attempt are NOT indexed!)
+
+# 2. Cross-service structured-metadata query matched 3 streams (checkout + gateway + payments) in one shot,
+#    and surfaced OTLP's non-default attributes (team_owner="billing", scope_name="payments.worker",
+#    http_request_method="POST", retry_attempt="3", detected_level="error") automatically without parsing.
+
+# 3. Metric instant queries via /loki/api/v1/query:
+#    sum by (service_name) (count_over_time({env="prod"} |= "error" [15m]))  -> checkout: "2"
+#    avg by (service_name) (avg_over_time({service_name="checkout"} | json | unwrap latency_ms [15m])) -> "1299.6666666666667"
+#    Sending a log query ({service_name="checkout"}) to /loki/api/v1/query returns HTTP 400:
+#    "log queries are not supported as an instant query type, please change your query to a range query type"
+
+# 4. POST /flush (HTTP 204) wrote:
+#    /loki/wal/00000000
+#    /loki/tsdb-shipper-cache/index_20796/fake
+#    /loki/chunks/fake/&lt;stream-fingerprint&gt;/&lt;base64-chunk-id&gt;  (4 blobs — 1 per stream)</div>
+ <p class="cap">Captured live against Grafana Loki <code>3.7.11</code> in Podman 6.2.0 <a class="ref" href="#ref-20">[20]</a>. Next up in this series: Tempo stores distributed traces in object storage using the same <code>trace_id</code> we just queried here, and Grafana ties Prometheus, Loki and Tempo into one UI.</p>
+</div></section>
+
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://grafana.com/docs/loki/latest/get-started/overview/">Grafana Loki overview</a><span>Core philosophy: indexing stream labels rather than full log content.</span></li>
+  <li><a href="https://grafana.com/docs/loki/latest/get-started/architecture/">Loki architecture</a><span>Write path, read path, single-store TSDB and binary chunk V4 format.</span></li>
+  <li><a href="https://grafana.com/docs/loki/latest/get-started/labels/">Understand labels</a> &amp; <a href="https://grafana.com/docs/loki/latest/get-started/labels/structured-metadata/">Structured metadata</a><span>Cardinality rules, default OTel label mapping and per-line limits.</span></li>
+  <li><a href="https://grafana.com/docs/loki/latest/send-data/otel/">Ingesting logs via OpenTelemetry</a><span>Native <code>/otlp/v1/logs</code> endpoint, attribute mapping and large stack traces.</span></li>
+  <li><a href="https://grafana.com/docs/loki/latest/send-data/alloy/">Ingesting logs with Grafana Alloy</a><span>Recommended replacement after Promtail's March 2, 2026 EOL.</span></li>
+  <li><a href="https://grafana.com/docs/loki/latest/query/log_queries/">LogQL log queries</a> &amp; <a href="https://grafana.com/docs/loki/latest/query/metric_queries/">metric queries</a><span>Line filters, parsers (<code>json</code>, <code>logfmt</code>, <code>pattern</code>), <code>unwrap</code> and aggregations.</span></li>
+  <li><a href="https://grafana.com/docs/loki/latest/operations/storage/tsdb/">Single Store TSDB</a> &amp; <a href="https://grafana.com/docs/loki/latest/operations/storage/retention/">Log retention</a><span>Dynamic query sharding, Compactor sweeps and per-stream retention rules.</span></li>
+  <li><a href="https://grafana.com/docs/loki/latest/alert/">Loki alerting &amp; recording rules</a><span>Evaluating LogQL rules in the Ruler to feed Alertmanager and Prometheus.</span></li>
+  <li><a href="https://grafana.com/docs/loki/latest/get-started/deployment-modes/">Loki deployment modes</a><span>Monolithic, microservices and the Loki 4.0 Simple Scalable deprecation.</span></li>
+  <li><a href="https://grafana.com/docs/loki/latest/reference/loki-http-api/">Loki HTTP API reference</a><span>Endpoints for pushing, querying, flushing, rules and log deletion.</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Grafana Labs, "Loki overview." https://grafana.com/docs/loki/latest/get-started/overview/</li>
+  <li id="ref-2">Grafana Labs, "Loki architecture." https://grafana.com/docs/loki/latest/get-started/architecture/</li>
+  <li id="ref-3">Grafana Labs, "Loki components." https://grafana.com/docs/loki/latest/get-started/components/</li>
+  <li id="ref-4">Grafana Labs, "Understand labels." https://grafana.com/docs/loki/latest/get-started/labels/</li>
+  <li id="ref-5">Grafana Labs, "Cardinality." https://grafana.com/docs/loki/latest/get-started/labels/cardinality/</li>
+  <li id="ref-6">Grafana Labs, "What is structured metadata." https://grafana.com/docs/loki/latest/get-started/labels/structured-metadata/</li>
+  <li id="ref-7">Grafana Labs, "Ingesting logs to Loki using OpenTelemetry Collector." https://grafana.com/docs/loki/latest/send-data/otel/</li>
+  <li id="ref-8">Grafana Labs, "Promtail agent" (EOL March 2, 2026). https://grafana.com/docs/loki/latest/send-data/promtail/</li>
+  <li id="ref-9">Grafana Labs, "Ingesting logs to Loki using Alloy." https://grafana.com/docs/loki/latest/send-data/alloy/</li>
+  <li id="ref-10">Grafana Labs, "Single Store TSDB (tsdb)." https://grafana.com/docs/loki/latest/operations/storage/tsdb/</li>
+  <li id="ref-11">Grafana Labs, "Write Ahead Log." https://grafana.com/docs/loki/latest/operations/storage/wal/</li>
+  <li id="ref-12">Grafana Labs, "Log retention." https://grafana.com/docs/loki/latest/operations/storage/retention/</li>
+  <li id="ref-13">Grafana Labs, "Manage bloom filter building and querying (Experimental)." https://grafana.com/docs/loki/latest/operations/bloom-filters/</li>
+  <li id="ref-14">Grafana Labs, "Log queries" (LogQL). https://grafana.com/docs/loki/latest/query/log_queries/</li>
+  <li id="ref-15">Grafana Labs, "Metric queries" (LogQL). https://grafana.com/docs/loki/latest/query/metric_queries/</li>
+  <li id="ref-16">Grafana Labs, "Alerting" (Loki Ruler alerting and recording rules). https://grafana.com/docs/loki/latest/alert/</li>
+  <li id="ref-17">Grafana Labs, "Loki deployment modes." https://grafana.com/docs/loki/latest/get-started/deployment-modes/</li>
+  <li id="ref-18">Grafana Labs, "Loki HTTP API." https://grafana.com/docs/loki/latest/reference/loki-http-api/</li>
+  <li id="ref-19">Grafana Labs, <code>grafana/loki</code> LICENSE (GNU Affero General Public License v3.0). https://github.com/grafana/loki/blob/main/LICENSE</li>
+  <li id="ref-20">Checked on Apple Silicon macOS 27.2.1 (arm64), December 9, 2026, using Podman 6.2.0 and <code>docker.io/grafana/loki:3.7.11</code> (<code>linux/arm64</code>, revision <code>56f8c86a</code>, Go 1.26.10). Ran <code>loki -version</code>, <code>loki -config.file=/etc/loki/local-config.yaml -list-targets</code>, and <code>loki -verify-config</code>: confirmed <code>schema: v12</code> with <code>allow_structured_metadata: true</code> failed with <code>CONFIG ERROR: schema v13 is required to store Structured Metadata and use native OTLP ingestion, your schema version is v12</code>, while <code>schema: v13</code> + <code>store: tsdb</code> passed (<code>config is valid</code>). Started monolithic Loki (<code>-target=all</code>), verified <code>GET /ready</code> and <code>GET /loki/api/v1/status/buildinfo</code> (HTTP 200), pushed native JSON streams with structured metadata to <code>POST /loki/api/v1/push</code> (HTTP 204) and OTLP HTTP JSON to <code>POST /otlp/v1/logs</code> (HTTP 204). Confirmed negative tests: numeric timestamp returned HTTP 400 (<code>Value looks like Number/Boolean/None</code>), while empty stream labels <code>{}</code> returned HTTP 204 and auto-populated <code>{service_name="unknown_service"}</code>. Verified <code>GET /loki/api/v1/labels</code> returned only the 4 indexed labels (<code>cloud_region</code>, <code>deployment_environment_name</code>, <code>env</code>, <code>service_name</code>), while <code>GET /loki/api/v1/query_range</code> matched all 3 services via structured metadata <code>trace_id</code> without a parser, parsed JSON with <code>| json | status &gt;= 500</code>, and parsed Nginx logs with <code>| pattern</code>. Verified <code>GET /loki/api/v1/query</code> computed <code>count_over_time</code> (<code>2</code>) and <code>unwrap latency_ms</code> average (<code>1299.6666666666667</code>) and rejected a log query with HTTP 400 (<code>log queries are not supported as an instant query type</code>). Ran <code>POST /flush</code> (HTTP 204) and inspected <code>/loki/wal/00000000</code>, <code>/loki/tsdb-shipper-cache/index_20796/fake</code> and 4 chunk blobs under <code>/loki/chunks/fake/</code>. All 19 documentation and repository URLs above returned HTTP 200. Not checked live: S3/GCS/Azure object stores, multi-node HA Memberlist ring and quorum replication, microservices deployment on Kubernetes, Compactor retention sweeps and deletion requests, Bloom filter components, live Ruler alert/remote-write delivery, Grafana Alloy migration from Promtail, <code>logcli</code>, and Grafana UI Logs Drilldown.</li>
+ </ol>
+</div></section>
+
+<footer class="band alt"><div class="wrap">
+ <p>Sources: <a href="https://grafana.com/docs/loki/latest/get-started/overview/">Loki overview</a> · <a href="https://grafana.com/docs/loki/latest/get-started/architecture/">Architecture</a> · <a href="https://grafana.com/docs/loki/latest/get-started/labels/structured-metadata/">Structured metadata</a> · <a href="https://grafana.com/docs/loki/latest/send-data/otel/">OpenTelemetry</a> · <a href="https://grafana.com/docs/loki/latest/operations/storage/tsdb/">TSDB</a> · <a href="https://grafana.com/docs/loki/latest/query/log_queries/">LogQL</a> · <a href="https://grafana.com/docs/loki/latest/alert/">Ruler</a> · <a href="https://grafana.com/docs/loki/latest/get-started/deployment-modes/">Deployment modes</a> · full list in <a href="#references">References</a>.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').filter(l => !l.trimStart().startsWith('#')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section class="xp-series"><h2>Part 5 of 5 in <a href="../series/self-hosted-observability/">Self-hosted observability</a></h2><ol><li><a href="../metrics-logs-and-traces/"><b>1</b>Metrics, logs and traces: what each signal is and which tool stores which</a></li><li><a href="../opentelemetry-sdks-otlp-collector/"><b>2</b>OpenTelemetry explained: SDKs, OTLP and the Collector</a></li><li><a href="../prometheus-explained/"><b>3</b>Prometheus: the pull model, scraping, PromQL and alerting rules</a></li><li><a href="../alertmanager-explained/"><b>4</b>Alertmanager: grouping, routing, silences and inhibition</a></li><li aria-current=step><a href="../loki-explained/"><b>5</b>Loki: logs indexed by labels, not by content</a></li></ol><div class="xp-pn"><a class="xp-btn" href="../alertmanager-explained/">← Alertmanager: grouping, routing, silences and inhibition</a><a class="xp-btn" href="../series/">More series →</a></div></section><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../configuring-mcp-auth/"><small>AI › Generative AI › Agents</small><b>Configuring MCP authentication: hands-on OAuth 2.1 with Podman, Keycloak, TypeScript, and Python</b><span>A step-by-step hands-on guide to standing up OAuth 2.1 authentication for MCP 2026-07-28 from scratch: running Keycloak 26.8.2 in Podman with CIMD and RFC 8707 Resource Indicators, building hardened TypeScript and Python protected MCP servers side by side, wiring interactive (MCP Inspector, Claude Code, VS Code) and headless M2M clients, and verifying 401/403 step-up, cross-server audience isolation, and Origin/Host guards live.</span></a><a class="xp-card" href="../how-claude-code-remembers/"><small>AI › Agent harnesses › Claude Code</small><b>How Claude Code remembers your project: CLAUDE.md, AGENTS.md and auto memory</b><span>Each Claude Code session starts fresh. How CLAUDE.md files, AGENTS.md and auto memory carry your project&#x27;s instructions from one session to the next, what loads at launch and what waits, checked with a load-logging hook.</span></a><a class="xp-card" href="../how-google-antigravity-works/"><small>AI › Agent harnesses › Google Antigravity</small><b>How Google Antigravity works: surfaces, permissions and terminal sandbox</b><span>One shared agent harness across four surfaces—desktop app, terminal CLI, IDE extensions, and Python SDK—governed by a unified action(target) permission engine and an OS-native terminal sandbox with no VM or Docker overhead.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/infrastructure/observability/">Infrastructure › Observability</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/observability/">observability</a><a href="../tags/logging/">logging</a><a href="../tags/self-hosted/">self-hosted</a><a href="../tags/storage/">storage</a><a href="../tags/cli/">cli</a><a href="../tags/beginner/">beginner</a></p></div>
+<div><h2>About</h2><p>Writer: Gemini 4 Neon · Editor: Shayne Meyer · Updated December 9, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>
