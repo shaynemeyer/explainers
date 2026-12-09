@@ -35,6 +35,10 @@
             "bedrock": {
               "name": "Bedrock",
               "blurb": "Managed foundation models."
+            },
+            "frameworks": {
+              "name": "Frameworks",
+              "blurb": "AWS's adoption and architecture guidance: the Cloud Adoption Framework, Well-Architected and its lenses."
             }
           }
         },
@@ -225,6 +229,13 @@
         "opentelemetry-sdks-otlp-collector",
         "prometheus-explained"
       ]
+    },
+    "aws-frameworks": {
+      "title": "AWS frameworks",
+      "blurb": "AWS's guidance for adopting the cloud and building on it: the Cloud Adoption Framework for the organization, then Well-Architected for each workload.",
+      "items": [
+        "aws-cloud-adoption-framework"
+      ]
     }
   },
   "tags": {
@@ -253,6 +264,8 @@
     "tracing": "Following one request across services as a tree of spans.",
     "self-hosted": "Runs on infrastructure you operate, not a vendor's cloud.",
     "llm": "Touches how a large language model is called, given context or given tools.",
-    "mcp": "Touches the Model Context Protocol: servers, clients or MCP tools."
+    "mcp": "Touches the Model Context Protocol: servers, clients or MCP tools.",
+    "architecture": "System design principles, patterns and trade-offs.",
+    "governance": "Organizational oversight: strategy, risk, cost and compliance."
   }
 }

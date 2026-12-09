@@ -1,0 +1,17 @@
+{
+  "title": "The AWS Cloud Adoption Framework: perspectives, capabilities and the transformation journey",
+  "summary": "AWS's framework for using the cloud to change a whole organization: the value chain from capabilities to business outcomes, the six perspectives and their 47 capabilities, and the Envision, Align, Launch and Scale journey, all from the AWS CAF whitepaper.",
+  "category": "cloud/aws/frameworks",
+  "also_in": [],
+  "tags": [
+    "governance",
+    "architecture",
+    "security",
+    "beginner"
+  ],
+  "related": [],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-09"
+}

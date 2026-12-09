@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The AWS Cloud Adoption Framework: Perspectives, Capabilities and the Transformation Journey</title>
+<style>
+/* VOICE: plain and evidence-first; every claim cites the AWS whitepaper it comes from
+   LAYOUT: hero, framework sections, learn more, references. Figures stay on a light panel in both themes. */
+:root{color-scheme:light dark;
+  --ink:light-dark(#232f3e,#e6ebf2);--ink2:light-dark(#3b4a5c,#c4cdd8);--muted:light-dark(#5a6573,#a3afbd);
+  --line:light-dark(#e3e6ea,#2e3a4a);--bg:light-dark(#f7f8fa,#0f1722);--card:light-dark(#ffffff,#172131);--zebra:light-dark(#fafbfc,#1b2637);
+  --purple:light-dark(#5b3fd0,#c0b2ff);--purple-l:light-dark(#ece8fd,#2a2350);
+  --pink:light-dark(#b8327c,#ff9ecf);--pink-l:light-dark(#fde7f2,#3d1a2d);
+  --orange:light-dark(#a35f00,#ffc46b);--orange-l:light-dark(#fff3df,#3a2a10);
+  --teal:light-dark(#0b7566,#6fd8c6);--teal-l:light-dark(#e0f5f1,#12322d);
+  --blue:light-dark(#2457b8,#9ec0ff);--blue-l:light-dark(#e5eefc,#172a4a);
+  --red:light-dark(#b52d45,#ff9aa9);--red-l:light-dark(#fde8eb,#3d1820);
+  --gray:#b8bec6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6;font-size:16px;overflow-x:clip}
+a{color:var(--purple)}
+.ref{font-size:.8em;text-decoration:none;color:var(--muted);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+header.hero{background:linear-gradient(135deg,#232f3e 0%,#3a2a6e 60%,#5b3fd0 100%);color:#fff;padding:56px 24px 48px}
+.hero .wrap{max-width:var(--read-width,1100px);margin:0 auto}
+.hero .kicker{text-transform:uppercase;letter-spacing:.14em;font-size:13px;color:#ffc46b;font-weight:700}
+.hero h1{font-size:clamp(30px,4.4vw,44px);line-height:1.15;margin:10px 0 16px}
+.hero h1 span{color:#ffd36b}
+.hero p{font-size:18px;color:#e6e9ff;margin:0}
+.hero .meta{margin-top:24px;font-size:14px;color:#d5daf2}
+.hero .ref{color:#d5daf2}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+main{max-width:var(--read-width,1100px);margin:0 auto;padding:24px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:36px 40px;margin:28px 0}
+h2{font-size:30px;margin:10px 0 6px;line-height:1.2}
+h2 + .lede{font-size:18px;color:var(--ink2);margin-top:0}
+h3{font-size:21px;margin:32px 0 8px;padding-top:8px}
+h4{font-size:16px;margin:16px 0 6px}
+.lede{font-size:17px;color:var(--ink2)}
+
+/* Figures are light "paper" in both themes, so diagram colors keep their contrast. */
+figure{color-scheme:light;color:#232f3e;margin:24px 0;padding:20px;background:#f7f8fa;border:1px solid var(--line);border-radius:12px}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:13.5px;color:#5a6573;margin-top:12px;text-align:center}
+figcaption .ref{color:#5a6573}
+
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,1fr)} .g3{grid-template-columns:repeat(3,1fr)} .g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:800px){.g2,.g3,.g4{grid-template-columns:1fr} section{padding:24px 20px}}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px 18px;background:var(--card)}
+.card h4{margin-top:0}
+.card p,.card ul{margin:6px 0 0;font-size:14.5px}
+.card ul{padding-left:18px}
+.card.p{border-top:4px solid var(--purple)} .card.k{border-top:4px solid var(--pink)} .card.o{border-top:4px solid var(--orange)}
+.card.t{border-top:4px solid var(--teal)} .card.b{border-top:4px solid var(--blue)} .card.r{border-top:4px solid var(--red)}
+.callout{border-left:4px solid var(--orange);background:var(--orange-l);padding:14px 18px;border-radius:0 10px 10px 0;margin:20px 0;font-size:15px}
+.callout.purple{border-color:var(--purple);background:var(--purple-l)}
+.callout.pink{border-color:var(--pink);background:var(--pink-l)}
+.callout.teal{border-color:var(--teal);background:var(--teal-l)}
+.callout b:first-child{display:block;margin-bottom:2px}
+blockquote{margin:20px 0;padding:16px 22px;border-left:4px solid var(--pink);background:var(--pink-l);border-radius:0 10px 10px 0;font-style:italic;color:var(--ink2)}
+blockquote cite{display:block;font-style:normal;font-weight:700;margin-top:8px;font-size:14px;color:var(--ink)}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;vertical-align:middle;letter-spacing:.03em}
+.tag.new{background:#b8327c;color:#fff} .tag.enr{background:var(--purple-l);color:var(--purple)} .tag.same{background:var(--line);color:var(--ink2)}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+th{background:#232f3e;color:#fff;font-weight:600}
+tr:nth-child(even) td{background:var(--zebra)}
+.tagline{font-style:italic;color:var(--muted);margin:2px 0 10px}
+.pill-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.pill{background:var(--purple-l);color:var(--purple);font-weight:600;font-size:13px;padding:5px 12px;border-radius:20px}
+.pill.pk{background:var(--pink-l);color:var(--pink)}
+.pill.or{background:var(--orange-l);color:var(--orange)}
+.pill.tl{background:var(--teal-l);color:var(--teal)}
+.persp-banner{display:flex;align-items:center;gap:16px;margin-bottom:8px;border-left:8px solid var(--c,var(--ink));padding-left:14px}
+.stake{font-size:14px;color:var(--ink2);background:var(--bg);border-radius:8px;padding:10px 14px;margin:12px 0}
+.stake b{color:var(--ink)}
+.refs{font-size:14.5px;padding-left:28px}
+.refs li{margin:6px 0;overflow-wrap:anywhere}
+footer{text-align:center;color:var(--muted);font-size:13px;padding:8px 24px 48px;max-width:var(--read-width,1100px);margin:0 auto}
+@media(max-width:600px){table{font-size:12.5px}th,td{padding:6px 7px}td{overflow-wrap:anywhere}}
+
+/* Reusable HTML diagram components (they wrap text, so nothing overflows) */
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:6px 0}
+.flow .st{flex:1 1 0;min-width:120px;background:var(--c,#5b3fd0);color:#fff;border-radius:10px;padding:14px;font-size:13.5px;line-height:1.35}
+.flow .st b{display:block;font-size:15px;margin-bottom:4px}
+.flow .st.lt{background:var(--cl,var(--purple-l));color:var(--ink)}
+.flow .ar{flex:0 0 26px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px;font-weight:700}
+@media(max-width:700px){.flow{flex-direction:column}.flow .ar{flex-basis:22px;transform:rotate(90deg)}}
+.bars{display:grid;grid-template-columns:minmax(140px,240px) 1fr;gap:8px 14px;align-items:center;font-size:14px}
+.bars .lbl{font-weight:600;text-align:right}
+.bars .trk{background:#eceef1;border-radius:6px;height:28px;position:relative;overflow:hidden}
+.bars .fill{height:100%;border-radius:6px;background:var(--c,#5b3fd0);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;color:#fff;font-weight:800;font-size:13px;min-width:46px}
+.bars .grp{grid-column:1/-1;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#5a6573;margin-top:8px}
+@media(max-width:700px){.bars{grid-template-columns:1fr}.bars .lbl{text-align:left}}
+.quad{display:grid;grid-template-columns:40px 1fr 1fr;gap:8px;font-size:14px}
+.quad .q{border-radius:10px;padding:14px;min-height:96px}
+.quad .q b{display:block;margin-bottom:4px}
+.quad .ax{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#5a6573;text-transform:uppercase;letter-spacing:.06em}
+.quad .ax.v{writing-mode:vertical-rl;transform:rotate(180deg)}
+.layers{display:flex;flex-direction:column;gap:6px}
+.layers .ly{border-radius:10px;padding:12px 16px;display:grid;grid-template-columns:200px 1fr;gap:14px;align-items:baseline;background:var(--c,#5b3fd0);color:#fff;font-size:14px}
+.layers .ly b{font-size:15px}
+@media(max-width:700px){.layers .ly{grid-template-columns:1fr;gap:4px}}
+.layers .ly.lt{background:var(--cl,var(--purple-l));color:#232f3e}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips span{background:rgba(255,255,255,.22);border-radius:12px;padding:2px 10px;font-size:12.5px;font-weight:600}
+.lt .chips span,.card .chips span,.capbox .chips span{background:var(--bg);border:1px solid var(--line)}
+.hub{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center}
+.hub .core{width:150px;height:150px;border-radius:50%;background:#232f3e;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;padding:14px;font-size:15px}
+.hub .side{display:flex;flex-direction:column;gap:8px}
+.hub .side div{background:#fff;border:1px solid #e3e6ea;border-left:4px solid var(--c,#5b3fd0);border-radius:8px;padding:9px 12px;font-size:13.5px}
+@media(max-width:700px){.hub{grid-template-columns:1fr}.hub .core{margin:0 auto}}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tiles div{border-radius:10px;padding:14px;background:var(--cl,#ece8fd);font-size:13.5px;line-height:1.35}
+.tiles div b{display:block;font-size:14.5px;margin-bottom:3px}
+.tl{position:relative;padding-left:26px}
+.tl:before{content:"";position:absolute;left:9px;top:6px;bottom:6px;width:3px;background:var(--line);border-radius:2px}
+.tl .ev{position:relative;margin:0 0 14px}
+.tl .ev:before{content:"";position:absolute;left:-23px;top:5px;width:13px;height:13px;border-radius:50%;background:var(--c,var(--purple));box-shadow:0 0 0 3px var(--card)}
+.tl .ev b{display:block}
+.tl .ev span{font-size:14px;color:var(--ink2)}
+.qlist{list-style:none;padding:0;margin:8px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:6px 16px}
+.qlist li{font-size:14px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.qlist li code{font-family:ui-monospace,Menlo,monospace;font-size:12px;font-weight:700;color:var(--c,var(--purple));background:var(--cl,var(--purple-l));padding:1px 6px;border-radius:5px;margin-right:6px}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:stretch}
+.vs > div{border-radius:10px;padding:14px 16px;font-size:14px}
+.vs .mid{display:flex;align-items:center;font-weight:800;color:var(--muted);padding:0}
+.vs > div > b:first-child{display:block;margin-bottom:4px}
+@media(max-width:700px){.vs{grid-template-columns:1fr}.vs .mid{justify-content:center}}
+.meter{display:flex;gap:3px;margin-top:6px}
+.meter i{flex:1;height:7px;border-radius:3px;background:var(--line)}
+.meter i.on{background:var(--c,var(--purple))}
+
+/* AWS CAF: one color per perspective. Bases carry white text (4.5:1 or better); tints flip with the theme. */
+:root{--pB:#3f7a24;--pP:#b8501a;--pG:#2a67a8;--pL:#e0a800;--pS:#5f656d;--pO:#34465e;
+  --pBl:light-dark(#e8f3e1,#1c2e14);--pPl:light-dark(#fdeee3,#3a2114);--pGl:light-dark(#e3effa,#14283f);
+  --pLl:light-dark(#fdf4d6,#332a0c);--pSl:light-dark(#eef0f2,#252a31);--pOl:light-dark(#e3e8ef,#1d2633);
+  --pBx:light-dark(#d3e8c5,#2a4220);--pLx:light-dark(#f7e3a1,#4a3c10)}
+header.hero{background:linear-gradient(135deg,#0d2340 0%,#124a86 60%,#17508f 100%)}
+.capmap{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;font-size:12.5px}
+.capmap .col h4{margin:0 0 8px;font-size:14px;text-align:center;padding:8px 4px;border-radius:8px;color:#fff;background:#232f3e}
+.capmap .c{padding:6px 8px;border-radius:5px;margin-bottom:5px;line-height:1.3}
+.capmap .c.b1{background:var(--pBl);color:#2d5418}.capmap .c.b2{background:var(--pPl);color:#7a3a0c}
+.capmap .c.b3{background:var(--pGl);color:#173f6b}.capmap .c.b4{background:var(--pLl);color:#5e4500}
+.capmap .c.b5{background:var(--pSl);color:#3e444b}.capmap .c.b6{background:var(--pOl);color:#1d2a3c}
+@media(max-width:800px){.capmap{grid-template-columns:repeat(2,1fr)}}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;margin:10px 0}
+.mat{font-size:11.5px}
+.mat .row{display:grid;grid-template-columns:110px 1fr;border-bottom:1px solid #e3e6ea}
+.mat .row .lbl{font-weight:800;font-size:13px;display:flex;align-items:center;padding:8px 0}
+.mat .lanes{padding:6px 0}
+.mat .lane{position:relative;height:22px;margin:3px 0}
+.mat .bar{position:absolute;top:0;height:20px;border-radius:4px;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:16px}
+.mat .bar.b1{background:#cfe5c2;color:#2d5418}.mat .bar.b2{background:#f8d3b8;color:#7a3a0c}
+.mat .bar.b3{background:#c6dcf3;color:#173f6b}.mat .bar.b4{background:#f7e3a1;color:#5e4500}
+.mat .bar.b5{background:#dcdfe3;color:#3e444b}.mat .bar.b6{background:#c9d2de;color:#1d2a3c}
+.capbox{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:12px 0;background:var(--card);border-left:5px solid var(--c)}
+.capbox h4{margin:0 0 2px;font-size:16px}
+.capbox .tagline{margin:0 0 8px;font-size:14px}
+.capbox ul{margin:6px 0 0;padding-left:20px;font-size:14.5px}
+.capbox p{margin:6px 0 0;font-size:14.5px}
+</style>
+</head>
+<body>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="kicker">AWS frameworks · Part 1</div>
+    <h1>The <span>AWS Cloud Adoption Framework</span> (AWS CAF)</h1>
+    <p>AWS CAF is AWS's playbook for using the cloud to transform an organization, not just its data center. It names the business outcomes you can expect, the four kinds of transformation that produce them, the 47 organizational capabilities those transformations depend on, and a four-phase way to make progress. <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a> This guide walks through all of it with diagrams.</p>
+    <div class="meta">Source: <i>An Overview of the AWS Cloud Adoption Framework</i>, AWS Whitepaper, third publication November 22, 2021 (freshness review February 19, 2023). The first edition dates from February 2015. <a class="ref" href="#ref-14">[14]</a> The capability count (47) is ours, from counting the capabilities the whitepaper lists for each perspective. <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-11">[11]</a></div>
+  </div>
+</header>
+
+<main>
+<section id="why">
+  <h2>Why AWS CAF exists</h2>
+  <p class="lede">Digital technology keeps raising the pace of change, so competitive advantages don't last. The whitepaper cites a projection that 50% of S&amp;P 500 companies will be replaced in the next decade. Public sector organizations face the same pressure from citizens who expect better digital services. <a class="ref" href="#ref-2">[2]</a></p>
+  <p>AWS calls the response <b>cloud transformation</b>: using the cloud to drive organizational change. How well you can do that is your <b>cloud readiness</b>, and it rests on a set of foundational organizational capabilities. AWS CAF names those capabilities and gives prescriptive guidance for each. <a class="ref" href="#ref-2">[2]</a></p>
+
+  <figure>
+    <div class="tiles" style="--cl:#e3effa">
+      <div><b>Lower costs</b></div>
+      <div><b>Reduce business risk</b></div>
+      <div><b>Improve operational efficiency</b></div>
+      <div><b>Become more agile</b></div>
+      <div><b>Innovate faster</b></div>
+      <div><b>Create new revenue streams</b></div>
+      <div><b>Reinvent customer &amp; employee experience</b></div>
+    </div>
+    <figcaption>Figure 1. The business outcomes the whitepaper says AWS can help you reach. Source: <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+  </figure>
+
+  <h3>Three ways to use the framework</h3>
+  <p>The abstract names three uses, in this order: <a class="ref" href="#ref-1">[1]</a></p>
+  <div class="flow" style="--c:#124a86">
+    <div class="st"><b>① Identify &amp; prioritize</b>transformation opportunities</div>
+    <div class="ar">→</div>
+    <div class="st"><b>② Evaluate &amp; improve</b>your cloud readiness</div>
+    <div class="ar">→</div>
+    <div class="st"><b>③ Iteratively evolve</b>your transformation roadmap</div>
+  </div>
+  <div class="callout"><b>Related: Well-Architected</b>AWS CAF works at the organization level. The AWS Well-Architected Framework works at the workload level, with six pillars for building reliable, secure, efficient, cost-effective and sustainable systems. AWS Professional Services also offers CAF-aligned engagements. <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a></div>
+</section>
+
+<section id="value">
+  <h2>The cloud transformation value chain</h2>
+  <p class="lede">The core model of AWS CAF: foundational capabilities enable transformation, and transformation accelerates business outcomes. The four transformation domains form their own chain, each one enabling the next. <a class="ref" href="#ref-3">[3]</a></p>
+
+  <figure>
+    <svg viewBox="0 0 960 430" role="img" aria-label="Value chain: four transformation domains on six foundational capability bands, leading to business outcomes">
+      <defs><marker id="vA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#fff"/></marker></defs>
+      <text x="320" y="24" text-anchor="middle" font-size="13" font-weight="800" fill="#124a86" letter-spacing="1.2">TRANSFORMATION DOMAINS</text>
+      <g font-size="16" font-weight="800" fill="#fff" text-anchor="middle">
+        <rect x="20" y="36" width="140" height="150" fill="#1468b8"/><text x="90" y="105">Technology</text>
+        <rect x="170" y="36" width="140" height="150" fill="#1468b8"/><text x="240" y="105">Process</text>
+        <rect x="320" y="36" width="140" height="150" fill="#1468b8"/><text x="390" y="105">Organization</text>
+        <rect x="470" y="36" width="140" height="150" fill="#1468b8"/><text x="540" y="105">Product</text>
+      </g>
+      <g stroke="#fff" stroke-width="2.5" marker-end="url(#vA)"><path d="M135 150 L195 150"/><path d="M285 150 L345 150"/><path d="M435 150 L495 150"/></g>
+      <g font-size="13.5" font-weight="800" fill="#fff" text-anchor="middle">
+        <rect x="20" y="196" width="590" height="30" fill="#3f7a24"/><text x="315" y="216">Business</text>
+        <rect x="20" y="230" width="590" height="30" fill="#b8501a"/><text x="315" y="250">People</text>
+        <rect x="20" y="264" width="590" height="30" fill="#2a67a8"/><text x="315" y="284">Governance</text>
+        <rect x="20" y="298" width="590" height="30" fill="#e0a800"/><text x="315" y="318" fill="#3a2b00">Platform</text>
+        <rect x="20" y="332" width="590" height="30" fill="#5f656d"/><text x="315" y="352">Security</text>
+        <rect x="20" y="366" width="590" height="30" fill="#34465e"/><text x="315" y="386">Operations</text>
+      </g>
+      <text x="315" y="420" text-anchor="middle" font-size="13" font-weight="800" fill="#124a86" letter-spacing="1.2">FOUNDATIONAL CAPABILITIES</text>
+      <path d="M625 36 L860 36 L940 216 L860 396 L625 396 L700 216 Z" fill="#0d5aa7"/>
+      <g font-size="15" font-weight="800" fill="#fff" text-anchor="middle">
+        <text x="800" y="110">Reduce business risk</text>
+        <text x="808" y="175">Improve ESG</text>
+        <text x="808" y="240">Grow revenue</text>
+        <text x="800" y="300">Increase operational</text><text x="800" y="320">efficiency</text>
+      </g>
+      <text x="790" y="70" text-anchor="middle" font-size="12" font-weight="800" fill="#ffd36b" letter-spacing="1.2">BUSINESS OUTCOMES</text>
+    </svg>
+    <figcaption>Figure 2. The cloud transformation value chain (redrawn from the whitepaper). The capability bands run under all four domains. Source: <a class="ref" href="#ref-3">[3]</a>.</figcaption>
+  </figure>
+
+  <div class="grid g2">
+    <div class="card b"><h4>Technology transformation</h4><p>Migrate and modernize legacy infrastructure, applications, and data and analytics platforms. <a class="ref" href="#ref-3">[3]</a></p></div>
+    <div class="card b"><h4>Process transformation</h4><p>Digitize, automate and optimize business operations, for example with new analytics platforms or machine learning for customer service, forecasting and fraud detection. <a class="ref" href="#ref-3">[3]</a></p></div>
+    <div class="card b"><h4>Organizational transformation</h4><p>Reimagine the operating model: organize teams around products and value streams, and use agile methods to iterate. <a class="ref" href="#ref-3">[3]</a></p></div>
+    <div class="card b"><h4>Product transformation</h4><p>Reimagine the business model with new value propositions (products, services) and revenue models to reach new customers and markets. <a class="ref" href="#ref-3">[3]</a></p></div>
+  </div>
+
+  <h3>What the numbers say</h3>
+  <p>The whitepaper quotes AWS Cloud Value Benchmarking results for two of the domains: <a class="ref" href="#ref-3">[3]</a></p>
+  <figure>
+    <div class="bars">
+      <div class="grp">Technology transformation: migrating from on-premises to AWS</div>
+      <div class="lbl">Cost per user</div><div class="trk"><div class="fill" style="width:27%;--c:#3f7a24">−27%</div></div>
+      <div class="lbl">VMs managed per admin</div><div class="trk"><div class="fill" style="width:58%;--c:#1468b8">+58%</div></div>
+      <div class="lbl">Downtime</div><div class="trk"><div class="fill" style="width:57%;--c:#3f7a24">−57%</div></div>
+      <div class="lbl">Security events</div><div class="trk"><div class="fill" style="width:34%;--c:#3f7a24">−34%</div></div>
+      <div class="grp">Product transformation: adopting AWS</div>
+      <div class="lbl">Time-to-market for new features</div><div class="trk"><div class="fill" style="width:37%;--c:#3f7a24">−37%</div></div>
+      <div class="lbl">Code deployment frequency</div><div class="trk"><div class="fill" style="width:100%;--c:#1468b8">+342%</div></div>
+      <div class="lbl">Time to deploy new code</div><div class="trk"><div class="fill" style="width:38%;--c:#3f7a24">−38%</div></div>
+    </div>
+    <figcaption>Figure 3. Cloud Value Benchmarking results quoted in the whitepaper. Green = reduction, blue = increase. The +342% bar is capped at full width. Source: <a class="ref" href="#ref-3">[3]</a>.</figcaption>
+  </figure>
+</section>
+
+<section id="caps">
+  <h2>Foundational capabilities and the six perspectives</h2>
+  <p class="lede">A <b>capability</b> is an organizational ability to use processes to deploy resources (people, technology, and other assets) to achieve an outcome. AWS CAF groups 47 capabilities into six <b>perspectives</b>. Each perspective's capabilities are owned by a functionally related group of stakeholders. <a class="ref" href="#ref-4">[4]</a></p>
+
+  <figure>
+    <div class="capmap">
+      <div class="col"><h4 style="background:var(--pB)">Business · 8</h4><div class="c b1">Strategy Management</div><div class="c b1">Portfolio Management</div><div class="c b1">Innovation Management</div><div class="c b1">Product Management</div><div class="c b1">Strategic Partnership</div><div class="c b1">Data Monetization</div><div class="c b1">Business Insights</div><div class="c b1">Data Science</div></div>
+      <div class="col"><h4 style="background:var(--pP)">People · 7</h4><div class="c b2">Culture Evolution</div><div class="c b2">Transformational Leadership</div><div class="c b2">Cloud Fluency</div><div class="c b2">Workforce Transformation</div><div class="c b2">Change Acceleration</div><div class="c b2">Organization Design</div><div class="c b2">Organizational Alignment</div></div>
+      <div class="col"><h4 style="background:var(--pG)">Governance · 7</h4><div class="c b3">Program &amp; Project Mgmt</div><div class="c b3">Benefits Management</div><div class="c b3">Risk Management</div><div class="c b3">Cloud Financial Mgmt</div><div class="c b3">Application Portfolio Mgmt</div><div class="c b3">Data Governance</div><div class="c b3">Data Curation</div></div>
+      <div class="col"><h4 style="background:var(--pL);color:#3a2b00">Platform · 7</h4><div class="c b4">Platform Architecture</div><div class="c b4">Data Architecture</div><div class="c b4">Platform Engineering</div><div class="c b4">Data Engineering</div><div class="c b4">Provisioning &amp; Orchestration</div><div class="c b4">Modern App Development</div><div class="c b4">CI/CD</div></div>
+      <div class="col"><h4 style="background:var(--pS)">Security · 9</h4><div class="c b5">Security Governance</div><div class="c b5">Security Assurance</div><div class="c b5">Identity &amp; Access Mgmt</div><div class="c b5">Threat Detection</div><div class="c b5">Vulnerability Mgmt</div><div class="c b5">Infrastructure Protection</div><div class="c b5">Data Protection</div><div class="c b5">Application Security</div><div class="c b5">Incident Response</div></div>
+      <div class="col"><h4 style="background:var(--pO)">Operations · 9</h4><div class="c b6">Observability</div><div class="c b6">Event Mgmt (AIOps)</div><div class="c b6">Incident &amp; Problem Mgmt</div><div class="c b6">Change &amp; Release Mgmt</div><div class="c b6">Performance &amp; Capacity</div><div class="c b6">Configuration Mgmt</div><div class="c b6">Patch Mgmt</div><div class="c b6">Availability &amp; Continuity</div><div class="c b6">Application Mgmt</div></div>
+    </div>
+    <figcaption>Figure 4. All 47 AWS CAF foundational capabilities (from the whitepaper's capabilities poster). Sources: <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-12">[12]</a>.</figcaption>
+  </figure>
+
+  <h3>What each perspective is for, and who owns it</h3>
+  <table>
+    <tr><th style="width:15%">Perspective</th><th>Focus</th><th style="width:32%">Common stakeholders</th></tr>
+    <tr><td><b>Business</b><br><small>strategy &amp; outcomes</small></td><td>Make sure cloud investments accelerate your digital transformation ambitions and business outcomes.</td><td>CEO, CFO, COO, CIO, CTO <a class="ref" href="#ref-4">[4]</a></td></tr>
+    <tr><td><b>People</b><br><small>culture &amp; change</small></td><td>Bridge technology and business. Evolve toward a culture of continuous growth and learning, where change is business as normal.</td><td>CIO, COO, CTO, cloud director, cross-functional leaders <a class="ref" href="#ref-4">[4]</a></td></tr>
+    <tr><td><b>Governance</b><br><small>control &amp; oversight</small></td><td>Orchestrate cloud initiatives while maximizing organizational benefits and minimizing transformation risk.</td><td>Chief transformation officer, CIO, CTO, CFO, CDO, CRO <a class="ref" href="#ref-4">[4]</a></td></tr>
+    <tr><td><b>Platform</b><br><small>infrastructure &amp; applications</small></td><td>Build an enterprise-grade, scalable, hybrid cloud platform. Modernize existing workloads and build new cloud-native ones.</td><td>CTO, technology leaders, architects, engineers <a class="ref" href="#ref-4">[4]</a></td></tr>
+    <tr><td><b>Security</b><br><small>compliance &amp; assurance</small></td><td>Achieve confidentiality, integrity and availability of data and cloud workloads.</td><td>CISO, CCO, internal audit leaders, security architects and engineers <a class="ref" href="#ref-4">[4]</a></td></tr>
+    <tr><td><b>Operations</b><br><small>health &amp; availability</small></td><td>Deliver cloud services at the level the business needs.</td><td>Infrastructure &amp; operations leaders, SREs, IT service managers <a class="ref" href="#ref-4">[4]</a></td></tr>
+  </table>
+  <div class="callout"><b>One way to read the six</b>Business, People and Governance are mostly about how the organization decides and changes; Platform, Security and Operations are mostly about the technology. This grouping is our reading of the stakeholder lists above, not a split the whitepaper makes. <a class="ref" href="#ref-4">[4]</a></div>
+</section>
+
+<section id="journey">
+  <h2>Your cloud transformation journey</h2>
+  <p class="lede">Every journey is unique, but the recipe is the same: envision a target state, understand your cloud readiness, and close the gaps with an agile approach. Transforming in increments shows value early and avoids far-reaching predictions. <a class="ref" href="#ref-5">[5]</a></p>
+
+  <figure>
+    <svg viewBox="0 0 960 360" role="img" aria-label="Four iterative phases: Envision, Align, Launch, Scale">
+      <defs><marker id="jA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#124a86"/></marker></defs>
+      <rect x="90" y="40" width="780" height="280" rx="140" fill="none" stroke="#c6dcf3" stroke-width="22"/>
+      <g stroke="#124a86" stroke-width="3" fill="none" marker-end="url(#jA)">
+        <path d="M330 320 L620 320"/><path d="M630 40 L340 40"/>
+        <path d="M870 215 L870 145"/>
+        <path d="M90 145 L90 215"/>
+      </g>
+      <g font-size="16" font-weight="800" fill="#fff" text-anchor="middle">
+        <rect x="160" y="18" width="160" height="44" rx="22" fill="#124a86"/><text x="240" y="46">① Envision</text>
+        <rect x="160" y="298" width="160" height="44" rx="22" fill="#124a86"/><text x="240" y="326">② Align</text>
+        <rect x="640" y="298" width="160" height="44" rx="22" fill="#124a86"/><text x="720" y="326">③ Launch</text>
+        <rect x="640" y="18" width="160" height="44" rx="22" fill="#124a86"/><text x="720" y="46">④ Scale</text>
+      </g>
+      <g font-size="13.5">
+        <rect x="160" y="84" width="300" height="96" rx="10" fill="#e3effa"/>
+        <text x="175" y="106" font-weight="800" fill="#124a86">Envision: show how cloud helps</text>
+        <text x="175" y="126">Find and prioritize opportunities in all</text>
+        <text x="175" y="144">four domains, tied to strategic goals,</text>
+        <text x="175" y="162">key stakeholders and measurable outcomes</text>
+        <rect x="160" y="188" width="300" height="96" rx="10" fill="#e3effa"/>
+        <text x="175" y="210" font-weight="800" fill="#124a86">Align: find the capability gaps</text>
+        <text x="175" y="230">Across all six perspectives; surface</text>
+        <text x="175" y="248">dependencies and stakeholder concerns;</text>
+        <text x="175" y="266">plan readiness and change management</text>
+        <rect x="500" y="188" width="300" height="96" rx="10" fill="#e3effa"/>
+        <text x="515" y="210" font-weight="800" fill="#124a86">Launch: deliver pilots in production</text>
+        <text x="515" y="230">Pick highly impactful pilots and show</text>
+        <text x="515" y="248">incremental value; learn from them</text>
+        <text x="515" y="266">before scaling to full production</text>
+        <rect x="500" y="84" width="300" height="96" rx="10" fill="#e3effa"/>
+        <text x="515" y="106" font-weight="800" fill="#124a86">Scale: expand to the desired scale</text>
+        <text x="515" y="126">Grow production pilots and value; make</text>
+        <text x="515" y="144">sure the business benefits of cloud</text>
+        <text x="515" y="162">investments are realized and sustained</text>
+      </g>
+    </svg>
+    <figcaption>Figure 5. The four iterative, incremental phases. Each loop builds momentum and updates the roadmap with what you learned. Source: <a class="ref" href="#ref-5">[5]</a>.</figcaption>
+  </figure>
+
+  <h3>Typical order of capability evolution</h3>
+  <p>You don't need every capability at once. The whitepaper suggests a sequence, shown below: capabilities further left typically come earlier as cloud readiness grows. Tailor it to your needs. <a class="ref" href="#ref-5">[5]</a></p>
+  <figure>
+    <div class="legend"><span style="margin-left:auto;font-weight:700">Earlier → Later: cloud readiness</span></div>
+    <div class="mat">
+      <div class="row"><div class="lbl" style="color:var(--pB)">Business</div><div class="lanes">
+        <div class="lane"><div class="bar b1" style="left:0;width:30%">Strategy Management</div><div class="bar b1" style="left:35%;width:30%">Product Management</div><div class="bar b1" style="left:69%;width:30%">Strategic Partnership</div></div>
+        <div class="lane"><div class="bar b1" style="left:6%;width:30%">Portfolio Management</div><div class="bar b1" style="left:45%;width:30%">Business Insights</div></div>
+        <div class="lane"><div class="bar b1" style="left:12%;width:30%">Data Monetization</div><div class="bar b1" style="left:60%;width:30%">Data Science</div></div>
+        <div class="lane"><div class="bar b1" style="left:25%;width:30%">Innovation Management</div></div>
+      </div></div>
+      <div class="row"><div class="lbl" style="color:var(--pP)">People</div><div class="lanes">
+        <div class="lane"><div class="bar b2" style="left:0;width:30%">Transformational Leadership</div><div class="bar b2" style="left:32%;width:30%">Change Acceleration</div></div>
+        <div class="lane"><div class="bar b2" style="left:6%;width:30%">Cloud Fluency</div><div class="bar b2" style="left:38%;width:30%">Culture Evolution</div></div>
+        <div class="lane"><div class="bar b2" style="left:12%;width:30%">Workforce Transformation</div><div class="bar b2" style="left:54%;width:30%">Organization Design</div></div>
+        <div class="lane"><div class="bar b2" style="left:19%;width:30%">Organizational Alignment</div></div>
+      </div></div>
+      <div class="row"><div class="lbl" style="color:var(--pG)">Governance</div><div class="lanes">
+        <div class="lane"><div class="bar b3" style="left:0;width:30%">Risk Management</div><div class="bar b3" style="left:32%;width:30%">Data Governance</div></div>
+        <div class="lane"><div class="bar b3" style="left:13%;width:30%">Program &amp; Project Mgmt</div></div>
+        <div class="lane"><div class="bar b3" style="left:0;width:30%">Application Portfolio Mgmt</div><div class="bar b3" style="left:34%;width:30%">Data Curation</div></div>
+        <div class="lane"><div class="bar b3" style="left:8%;width:30%">Cloud Financial Management</div><div class="bar b3" style="left:40%;width:30%">Benefits Management</div></div>
+      </div></div>
+      <div class="row"><div class="lbl" style="color:#7a5a00">Platform</div><div class="lanes">
+        <div class="lane"><div class="bar b4" style="left:5%;width:30%">Platform Architecture</div><div class="bar b4" style="left:37%;width:30%">Provisioning &amp; Orchestration</div><div class="bar b4" style="left:69%;width:30%">CI/CD</div></div>
+        <div class="lane"><div class="bar b4" style="left:17%;width:30%">Platform Engineering</div><div class="bar b4" style="left:57%;width:30%">Modern App Development</div></div>
+        <div class="lane"><div class="bar b4" style="left:28%;width:30%">Data Architecture</div></div>
+        <div class="lane"><div class="bar b4" style="left:37%;width:30%">Data Engineering</div></div>
+      </div></div>
+      <div class="row"><div class="lbl" style="color:var(--pS)">Security</div><div class="lanes">
+        <div class="lane"><div class="bar b5" style="left:0;width:30%">Security Governance</div><div class="bar b5" style="left:32%;width:30%">Threat Detection</div><div class="bar b5" style="left:64%;width:30%">Application Security</div></div>
+        <div class="lane"><div class="bar b5" style="left:6%;width:30%">Identity &amp; Access Mgmt</div><div class="bar b5" style="left:38%;width:30%">Incident Response</div></div>
+        <div class="lane"><div class="bar b5" style="left:12%;width:30%">Infrastructure Protection</div><div class="bar b5" style="left:45%;width:30%">Vulnerability Management</div></div>
+        <div class="lane"><div class="bar b5" style="left:19%;width:30%">Data Protection</div><div class="bar b5" style="left:51%;width:30%">Security Assurance</div></div>
+      </div></div>
+      <div class="row" style="border-bottom:none"><div class="lbl" style="color:var(--pO)">Operations</div><div class="lanes">
+        <div class="lane"><div class="bar b6" style="left:6%;width:30%">Change &amp; Release Mgmt</div><div class="bar b6" style="left:38%;width:30%">Configuration Mgmt</div><div class="bar b6" style="left:70%;width:30%">Event Mgmt (AIOps)</div></div>
+        <div class="lane"><div class="bar b6" style="left:14%;width:30%">Observability</div><div class="bar b6" style="left:50%;width:30%">Performance &amp; Capacity</div></div>
+        <div class="lane"><div class="bar b6" style="left:20%;width:30%">Incident &amp; Problem Mgmt</div><div class="bar b6" style="left:65%;width:30%">Application Mgmt</div></div>
+        <div class="lane"><div class="bar b6" style="left:25%;width:30%">Patch Mgmt</div><div class="bar b6" style="left:57%;width:30%">Availability &amp; Continuity</div></div>
+      </div></div>
+    </div>
+    <figcaption>Figure 6. Suggested evolution of capabilities (redrawn from the whitepaper; bar positions are approximate). Source: <a class="ref" href="#ref-5">[5]</a>.</figcaption>
+  </figure>
+</section>
+
+<section id="business">
+  <div class="persp-banner" style="--c:var(--pB)"><div><h2 style="margin:0">Business perspective</h2><div class="tagline" style="margin:0">Strategy and outcomes · 8 capabilities</div></div></div>
+  <p class="lede">Make sure your cloud investments accelerate your digital transformation and business outcomes. <a class="ref" href="#ref-6">[6]</a></p>
+  <div class="stake"><b>Stakeholders:</b> CEO, CFO, COO, CIO, CTO <a class="ref" href="#ref-6">[6]</a></div>
+
+  <h3>Strategy, portfolio and innovation</h3>
+  <div class="capbox" style="--c:var(--pB)"><h4>Strategy management</h4><p class="tagline">Use cloud to accelerate business outcomes.</p>
+    <ul><li>Ask how cloud supports and shapes long-term goals.</li><li>Find chances to retire technical debt and optimize technology and business operations.</li><li>Explore new cloud-enabled value propositions, revenue models, customers and market segments.</li><li>Prioritize objectives and evolve the strategy as technology and the business change. <a class="ref" href="#ref-6">[6]</a></li></ul></div>
+
+  <div class="capbox" style="--c:var(--pB)"><h4>Portfolio management</h4><p class="tagline">Prioritize cloud products and initiatives by strategic intent, operational efficiency and capacity to deliver.</p>
+    <p>Use automated discovery tools and the <b>7 Rs</b> (the seven common migration strategies) to rationalize the application portfolio and build a data-driven business case. Then balance the portfolio along two axes: <a class="ref" href="#ref-6">[6]</a></p></div>
+  <figure>
+    <div class="quad">
+      <div></div><div class="ax">Short-term outcomes</div><div class="ax">Long-term outcomes</div>
+      <div class="ax v">Low risk (proven)</div>
+      <div class="q" style="background:var(--pBl)"><b>Migration</b>Move existing workloads for quick, proven savings</div>
+      <div class="q" style="background:var(--pBl)"><b>Modernization</b>Re-platform and refactor for lasting efficiency</div>
+      <div class="ax v">Higher risk (experimental)</div>
+      <div class="q" style="background:var(--pBx)"><b>Quick experiments</b>Small bets that test new ideas fast</div>
+      <div class="q" style="background:var(--pBx)"><b>Innovation</b>New products, services and business models</div>
+    </div>
+    <figcaption>Figure 7. Balancing the cloud portfolio. Weigh financial benefits (lower cost, more revenue) and non-financial ones (customer and employee experience). The placement of initiative types in the grid is our illustration. Source: <a class="ref" href="#ref-6">[6]</a>.</figcaption>
+  </figure>
+  <p>To shorten time-to-value, plan more often, or move to continuous planning. <a class="ref" href="#ref-6">[6]</a></p>
+
+  <div class="capbox" style="--c:var(--pB)"><h4>Innovation management</h4><p class="tagline">Develop new, and improve existing, processes, products and experiences.</p>
+    <p>Cloud lets you provision and shut down resources instantly, which cuts the time, cost and risk of innovation. Mix two kinds of initiative: <a class="ref" href="#ref-6">[6]</a></p></div>
+  <div class="vs">
+    <div style="background:var(--pBl)"><b>Incremental innovation</b><br>Optimize existing products, processes and experiences.</div>
+    <div class="mid">+</div>
+    <div style="background:var(--pBx)"><b>Disruptive innovation</b><br>Enable new business models.</div>
+  </div>
+  <div class="flow" style="--c:var(--pB);margin-top:12px">
+    <div class="st"><b>Solicit ideas</b>mechanisms aligned with strategic priorities</div><div class="ar">→</div>
+    <div class="st"><b>Select</b>pick ideas that fit those priorities</div><div class="ar">→</div>
+    <div class="st"><b>Pilot</b>try them cheaply in the cloud</div><div class="ar">→</div>
+    <div class="st"><b>Scale</b>an end-to-end process for scaling successful pilots</div>
+  </div>
+
+  <h3>Products and partnerships</h3>
+  <div class="grid g2">
+    <div class="capbox" style="--c:var(--pB);margin:0"><h4>Product management</h4><p class="tagline">Manage data- and cloud-enabled offerings as products through their lifecycles.</p>
+      <ul><li>Balanced product portfolio supporting the strategy</li><li>Small, enduring, empowered cross-functional teams</li><li>Product owners, customer journeys, roadmaps and value streams</li><li>Use the cloud platform and agile methods to iterate fast</li><li>Fewer dependencies between teams, via well-defined interfaces <a class="ref" href="#ref-6">[6]</a></li></ul></div>
+    <div class="capbox" style="--c:var(--pB);margin:0"><h4>Strategic partnership</h4><p class="tagline">Build or grow your business with your cloud provider.</p>
+      <p>For companies that sell cloud-hosted software, cloud-integrated products, or cloud services: <a class="ref" href="#ref-6">[6]</a></p>
+      <ul><li>Promotional credits, funding benefits, co-selling</li><li>Marketplace channel to expand reach</li><li>Technical resources to mature offerings</li><li>Joint case studies <a class="ref" href="#ref-6">[6]</a></li></ul></div>
+  </div>
+
+  <h3>The data capabilities</h3>
+  <p>Three Business capabilities work together to turn data into value: <a class="ref" href="#ref-6">[6]</a></p>
+  <figure>
+    <svg viewBox="0 0 960 300" role="img" aria-label="Data monetization strategy completed by business insights and data science">
+      <rect x="20" y="20" width="920" height="80" rx="12" fill="#3f7a24"/>
+      <text x="40" y="50" font-size="17" font-weight="800" fill="#fff">Data monetization</text>
+      <text x="40" y="76" font-size="13.5" fill="#e8f3e1">A long-term strategy for obtaining measurable business benefit from data. Monetize internally first, then consider external (for example, a marketplace).</text>
+      <g font-size="13.5" text-anchor="middle">
+        <rect x="20" y="112" width="296" height="70" rx="10" fill="#e8f3e1"/><text x="168" y="140" font-weight="800">Transactional value</text><text x="168" y="160" font-size="12.5">understand &amp; complete transactions</text>
+        <rect x="332" y="112" width="296" height="70" rx="10" fill="#e8f3e1"/><text x="480" y="140" font-weight="800">Informational value</text><text x="480" y="160" font-size="12.5">describe past performance, infer conclusions</text>
+        <rect x="644" y="112" width="296" height="70" rx="10" fill="#e8f3e1"/><text x="792" y="140" font-weight="800">Analytical value</text><text x="792" y="160" font-size="12.5">automate, guide decisions, predict</text>
+      </g>
+      <rect x="20" y="196" width="450" height="90" rx="12" fill="#fff" stroke="#3f7a24" stroke-width="2"/>
+      <text x="40" y="224" font-size="15" font-weight="800" fill="#2d5418">Business insights</text>
+      <text x="40" y="246" font-size="13">Near real-time <tspan font-weight="700">descriptive</tspan> insights; cross-functional</text>
+      <text x="40" y="264" font-size="13">analytics teams; KPIs; Data Catalog; big picture first</text>
+      <rect x="490" y="196" width="450" height="90" rx="12" fill="#fff" stroke="#3f7a24" stroke-width="2"/>
+      <text x="510" y="224" font-size="15" font-weight="800" fill="#2d5418">Data science</text>
+      <text x="510" y="246" font-size="13"><tspan font-weight="700">Predictive &amp; prescriptive</tspan> analytics and ML; CI/CD for</text>
+      <text x="510" y="264" font-size="13">ML; explain predictions, find bias; humans review low confidence</text>
+    </svg>
+    <figcaption>Figure 8. Business insights and data science both "complete" the data monetization strategy, from looking back to predicting ahead. Source: <a class="ref" href="#ref-6">[6]</a>.</figcaption>
+  </figure>
+  <div class="callout"><b>Example from the paper</b>Customer behavior insights can drive hyper-personalization and localization, micro-segmentation, subscriber retention, and loyalty and rewards programs. <a class="ref" href="#ref-6">[6]</a></div>
+</section>
+
+<section id="people">
+  <div class="persp-banner" style="--c:var(--pP)"><div><h2 style="margin:0">People perspective</h2><div class="tagline" style="margin:0">Culture and change · 7 capabilities</div></div></div>
+  <p class="lede">The bridge between technology and business. The goal is a culture of continuous growth and learning, where change becomes business as normal. The focus areas are culture, organizational structure, leadership and workforce. <a class="ref" href="#ref-7">[7]</a></p>
+  <div class="stake"><b>Stakeholders:</b> CIO, COO, CTO, cloud director, cross-functional and enterprise-wide leaders <a class="ref" href="#ref-7">[7]</a></div>
+
+  <figure>
+    <div class="hub" style="--c:var(--pP)">
+      <div class="side">
+        <div><b>Culture evolution</b><br>Keep heritage and core values; add behaviors for agility, autonomy, clarity and scalability</div>
+        <div><b>Transformational leadership</b><br>Leaders focus on the people side as much as the technology</div>
+        <div><b>Cloud fluency</b><br>Build digital acumen through targeted training</div>
+      </div>
+      <div class="core" style="background:var(--pP)">A culture where change is business as normal</div>
+      <div class="side">
+        <div><b>Workforce transformation</b><br>Modernize roles; attract, develop and retain digital talent</div>
+        <div><b>Change acceleration</b><br>A programmatic framework for moving to new ways of working</div>
+        <div><b>Organization design</b> &amp; <b>Organizational alignment</b><br>Structures and shared goals that support the cloud operating model</div>
+      </div>
+    </div>
+    <figcaption>Figure 9. The seven People capabilities. Source: <a class="ref" href="#ref-7">[7]</a>.</figcaption>
+  </figure>
+
+  <h3>Culture and leadership</h3>
+  <div class="grid g2">
+    <div class="capbox" style="--c:var(--pP);margin:0"><h4>Culture evolution</h4>
+      <ul><li>Long-term focus, customer obsession, bold innovation</li><li>Recognize behaviors that shape the desired culture, for every role</li><li>Rapid experimentation, agile methods and cross-functional teams for ownership and fast decisions</li><li>Minimize excessive approvals and bureaucracy <a class="ref" href="#ref-7">[7]</a></li></ul></div>
+    <div class="capbox" style="--c:var(--pP);margin:0"><h4>Transformational leadership</h4>
+      <ul><li>Active, visible executive sponsorship from <i>both</i> technology and business</li><li>Business and tech leaders co-develop, co-lead and co-deliver culture change</li><li>Clear, consistent messages from each management layer</li><li>Evolve a transformation office and/or Cloud Center of Excellence (CCoE) <a class="ref" href="#ref-7">[7]</a></li></ul></div>
+  </div>
+
+  <h3>Skills and talent</h3>
+  <div class="capbox" style="--c:var(--pP)"><h4>Cloud fluency</h4><p>The paper says the greatest challenge isn't the technology. It's hiring, developing, retaining and motivating a high-performing workforce. Assess current skills, then build a targeted training strategy: <a class="ref" href="#ref-7">[7]</a></p></div>
+  <figure>
+    <div class="tiles" style="--cl:var(--pPl)">
+      <div><b>Training mix</b>Virtual, classroom, experiential, just-in-time, immersion days</div>
+      <div><b>Certifications</b>Validate skills formally</div>
+      <div><b>Mentoring</b>Coaching, shadowing, job rotation</div>
+      <div><b>Skills guild</b>Build excitement and momentum</div>
+      <div><b>Communities of practice</b>Own specific domains of interest</div>
+      <div><b>Knowledge sharing</b>Reward it; formalize elicitation, peer review, curation</div>
+      <div><b>Data literacy</b>Advance skills in data analytics</div>
+    </div>
+    <figcaption>Figure 10. Cloud fluency building blocks named in the whitepaper. Source: <a class="ref" href="#ref-7">[7]</a>.</figcaption>
+  </figure>
+  <div class="capbox" style="--c:var(--pP)"><h4>Workforce transformation</h4>
+    <ul><li>Plan talent enablement beyond HR, including the C-suite.</li><li>Modernize leadership, learning, rewards, inclusion, performance management, career mobility and hiring.</li><li>Find role and skill gaps across the whole organization; build a diverse workforce with technical and non-technical skills.</li><li>Use partners and managed service providers to augment the workforce, temporarily or permanently.</li><li>Promote your digital vision publicly to build an employer brand. <a class="ref" href="#ref-7">[7]</a></li></ul></div>
+
+  <h3>Making change stick</h3>
+  <div class="capbox" style="--c:var(--pP)"><h4>Change acceleration</h4><p>Organizations that use a structured, integrated, transparent, end-to-end change process succeed more often at realizing value. The paper's guidance follows this arc: <a class="ref" href="#ref-7">[7]</a></p></div>
+  <div class="flow" style="--c:var(--pP)">
+    <div class="st"><b>1 · Align</b>Mobilize cross-functional leadership; define success early</div><div class="ar">→</div>
+    <div class="st"><b>2 · Envision</b>Readiness and impact assessments; stakeholders, risks, barriers</div><div class="ar">→</div>
+    <div class="st"><b>3 · Plan</b>Strategy &amp; roadmap: leader action plans, communications, training, risk mitigation</div><div class="ar">→</div>
+    <div class="st"><b>4 · Engage</b>Enable new skills; track metrics; celebrate early wins; change coalition</div><div class="ar">→</div>
+    <div class="st"><b>5 · Sustain</b>Feedback loops, rewards and recognition</div>
+  </div>
+  <p class="tagline">The whitepaper describes these steps in prose; the five stage names are ours. <a class="ref" href="#ref-7">[7]</a></p>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="capbox" style="--c:var(--pP);margin:0"><h4>Organization design</h4><p>Check whether team formations, shift patterns, reporting lines, decision procedures and communication channels still support your outcomes. Weigh <b>centralized vs. decentralized vs. distributed</b> structures. Consider a central team, built to evolve, that guides the transition to a cloud operating model. Clarify relationships with managed service providers. <a class="ref" href="#ref-7">[7]</a></p></div>
+    <div class="capbox" style="--c:var(--pP);margin:0"><h4>Organizational alignment</h4><p>An ongoing partnership between structures, operations, processes, talent and culture, so business units embrace technology change. Set measurable targets and joint goals, set skill expectations per role, break down silos, tie innovation to customer experience, and reward people who keep adopting and innovating. <a class="ref" href="#ref-7">[7]</a></p></div>
+  </div>
+</section>
+
+<section id="governance">
+  <div class="persp-banner" style="--c:var(--pG)"><div><h2 style="margin:0">Governance perspective</h2><div class="tagline" style="margin:0">Control and oversight · 7 capabilities</div></div></div>
+  <p class="lede">Orchestrate cloud initiatives while maximizing organizational benefits and minimizing transformation-related risks. <a class="ref" href="#ref-8">[8]</a></p>
+  <div class="stake"><b>Stakeholders:</b> Chief transformation officer, CIO, CTO, CFO, CDO, CRO <a class="ref" href="#ref-8">[8]</a></div>
+
+  <h3>Delivering and proving value</h3>
+  <div class="grid g2">
+    <div class="capbox" style="--c:var(--pG);margin:0"><h4>Program &amp; project management</h4><p class="tagline">Deliver interdependent cloud initiatives in a flexible, coordinated way.</p>
+      <ul><li>Many dependencies only appear during delivery, so program management matters most here</li><li>Align initiatives for cost, schedule, effort and benefits</li><li>Validate the roadmap with sponsors; escalate early</li><li>Agile: prioritized backlogs, epics and stories <a class="ref" href="#ref-8">[8]</a></li></ul></div>
+    <div class="capbox" style="--c:var(--pG);margin:0"><h4>Benefits management</h4><p class="tagline">Make sure cloud benefits are realized and sustained.</p>
+      <p>Success is judged by the business benefits that result. Define them up front, then run a loop: <a class="ref" href="#ref-8">[8]</a></p></div>
+  </div>
+  <figure>
+    <svg viewBox="0 0 960 230" role="img" aria-label="Benefits realization loop">
+      <defs><marker id="gA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2a67a8"/></marker></defs>
+      <g font-size="13.5" text-anchor="middle">
+        <rect x="10" y="60" width="170" height="80" rx="12" fill="#2a67a8"/><text x="95" y="96" fill="#fff" font-weight="800">Identify metrics</text><text x="95" y="116" fill="#e3effa">&amp; quantify benefits</text>
+        <rect x="200" y="60" width="170" height="80" rx="12" fill="#2a67a8"/><text x="285" y="96" fill="#fff" font-weight="800">Communicate</text><text x="285" y="116" fill="#e3effa">to stakeholders</text>
+        <rect x="390" y="60" width="170" height="80" rx="12" fill="#2a67a8"/><text x="475" y="96" fill="#fff" font-weight="800">Roadmap</text><text x="475" y="116" fill="#e3effa">align timing &amp; life-span</text>
+        <rect x="580" y="60" width="170" height="80" rx="12" fill="#2a67a8"/><text x="665" y="96" fill="#fff" font-weight="800">Measure</text><text x="665" y="116" fill="#e3effa">realized benefits</text>
+        <rect x="770" y="60" width="180" height="80" rx="12" fill="#2a67a8"/><text x="860" y="96" fill="#fff" font-weight="800">Evaluate &amp; adjust</text><text x="860" y="116" fill="#e3effa">expected benefits</text>
+      </g>
+      <g stroke="#2a67a8" stroke-width="2.5" marker-end="url(#gA)"><path d="M180 100 L198 100"/><path d="M370 100 L388 100"/><path d="M560 100 L578 100"/><path d="M750 100 L768 100"/></g>
+      <path d="M860 145 L860 190 L665 190 L665 145" fill="none" stroke="#2a67a8" stroke-width="2.5" stroke-dasharray="6 5" marker-end="url(#gA)"/>
+      <text x="762" y="212" text-anchor="middle" font-size="12.5" fill="#5a6573">repeat regularly</text>
+    </svg>
+    <figcaption>Figure 11. The benefits realization loop. Source: <a class="ref" href="#ref-8">[8]</a>.</figcaption>
+  </figure>
+
+  <h3>Risk and money</h3>
+  <div class="capbox" style="--c:var(--pG)"><h4>Risk management</h4><p class="tagline">Use cloud to lower your risk profile. <a class="ref" href="#ref-8">[8]</a></p></div>
+  <div class="vs">
+    <div style="background:var(--pGl)"><b>Operational risks</b><br>Infrastructure availability, reliability, performance, security</div>
+    <div class="mid">+</div>
+    <div style="background:var(--pGl)"><b>Business risks</b><br>Reputation, business continuity, responding quickly to market change</div>
+  </div>
+  <p>The cloud helps by lowering the risk of infrastructure operation and failure, removing big upfront purchases (and assets you may stop needing), and cutting procurement delays through instant provisioning. Keep identifying risk as part of your agile cadence. <a class="ref" href="#ref-8">[8]</a></p>
+
+  <div class="capbox" style="--c:var(--pG)"><h4>Cloud financial management (CFM)</h4><p class="tagline">Plan, measure, and optimize cloud spend.</p><p>Combine the agility of easy provisioning with financial accountability for what teams spend. <a class="ref" href="#ref-8">[8]</a></p></div>
+  <figure>
+    <div class="layers">
+      <div class="ly" style="--c:#173f6b"><b>Roles &amp; shared language</b>Clear financial roles; finance, business and tech share an understanding of cloud costs</div>
+      <div class="ly" style="--c:#235d98"><b>Structure &amp; attribution</b>Accounts and cost-allocation tags mapped to teams, projects, initiatives · cost categories for showback/chargeback · consolidated billing for volume discounts</div>
+      <div class="ly" style="--c:#2a67a8"><b>Forecast &amp; guardrails</b>Dynamic forecasting and budgeting · faster detection of variances and anomalies · guardrails with minimal impact on agility</div>
+      <div class="ly" style="--c:#2f6db0"><b>Optimize</b>Well-Architected workloads · demand- and time-based provisioning · remove idle and underused resources</div>
+      <div class="ly" style="--c:#97bfe8;color:#0d2340"><b>Licenses</b>Centralize on-prem and cloud licenses · included vs. owned · rule-based hard/soft limits · dashboards and real-time non-compliance alerts</div>
+    </div>
+    <figcaption>Figure 12. Layers of cloud financial management, from people to optimization. Source: <a class="ref" href="#ref-8">[8]</a>.</figcaption>
+  </figure>
+
+  <h3>Applications and data</h3>
+  <div class="capbox" style="--c:var(--pG)"><h4>Application portfolio management</h4><p>An accurate inventory reveals what to rationalize, migrate and modernize, and limits sprawl. <a class="ref" href="#ref-8">[8]</a></p></div>
+  <div class="flow" style="--c:var(--pG)">
+    <div class="st"><b>Start critical</b>Begin with your most critical applications</div><div class="ar">→</div>
+    <div class="st"><b>Map</b>business capability → application → software products → resources</div><div class="ar">→</div>
+    <div class="st"><b>Enrich</b>Pull data from enterprise architecture, ITSM, portfolio tools; owners validate metadata</div><div class="ar">→</div>
+    <div class="st"><b>Assess</b>Review portfolio health regularly to maximize value</div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="capbox" style="--c:var(--pG);margin:0"><h4>Data governance</h4><p class="tagline">Exercise authority and control over your data.</p>
+      <ul><li>Roles: data <b>owners</b>, <b>stewards</b> and <b>custodians</b></li><li>Consider a federated (data mesh) approach</li><li>Standards: dictionaries, taxonomies, business glossaries; model reference data</li><li>Lifecycle policies and continuous compliance monitoring</li><li>Quality standards (attributes, rules, metrics, targets); monitor at every step; fix root causes at the source; dashboards for critical data products <a class="ref" href="#ref-8">[8]</a></li></ul></div>
+    <div class="capbox" style="--c:var(--pG);margin:0"><h4>Data curation</h4><p class="tagline">Use metadata to build an inventory of data products in a Data Catalog.</p>
+      <ul><li>Lead curators moderate the catalog</li><li>Catalog structured and unstructured data products, with technical and business metadata and lineage</li><li>Ontologies, glossaries and ML to tag and classify; manual tags where needed; handle PII properly</li><li>Social curation: let consumers rate, review and annotate data products <a class="ref" href="#ref-8">[8]</a></li></ul></div>
+  </div>
+</section>
+
+<section id="platform">
+  <div class="persp-banner" style="--c:var(--pL)"><div><h2 style="margin:0">Platform perspective</h2><div class="tagline" style="margin:0">Infrastructure and applications · 7 capabilities</div></div></div>
+  <p class="lede">Accelerate delivery of cloud workloads with an enterprise-grade, scalable, hybrid cloud environment. <a class="ref" href="#ref-9">[9]</a></p>
+  <div class="stake"><b>Stakeholders:</b> CTO, technology leaders, architects, engineers <a class="ref" href="#ref-9">[9]</a></div>
+
+  <figure>
+    <svg viewBox="0 0 960 330" role="img" aria-label="How the platform capabilities fit together">
+      <defs><marker id="pA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5e4500"/></marker></defs>
+      <rect x="20" y="20" width="920" height="60" rx="12" fill="#e0a800"/>
+      <text x="40" y="47" font-size="16" font-weight="800" fill="#3a2b00">Platform architecture</text>
+      <text x="40" y="68" font-size="13" fill="#3a2b00">Guidelines, principles, patterns and guardrails: blueprints for authentication, security, networking, logging and monitoring</text>
+      <rect x="20" y="95" width="450" height="100" rx="12" fill="#fdf4d6" stroke="#e0a800" stroke-width="2"/>
+      <text x="40" y="122" font-size="15" font-weight="800">Platform engineering</text>
+      <text x="40" y="144" font-size="13">Compliant multi-account environment, reusable</text>
+      <text x="40" y="162" font-size="13">cloud products, IdP federation, central logging,</text>
+      <text x="40" y="180" font-size="13">connectivity, DNS resolvers, IaC</text>
+      <rect x="490" y="95" width="450" height="100" rx="12" fill="#fdf4d6" stroke="#e0a800" stroke-width="2"/>
+      <text x="510" y="122" font-size="15" font-weight="800">Data architecture → Data engineering</text>
+      <text x="510" y="144" font-size="13">Layered, modular design (ingest, store, catalog,</text>
+      <text x="510" y="162" font-size="13">process, consume); automated, metadata-driven</text>
+      <text x="510" y="180" font-size="13">pipelines with reusable blueprints</text>
+      <rect x="20" y="210" width="450" height="100" rx="12" fill="#fdf4d6" stroke="#e0a800" stroke-width="2"/>
+      <text x="40" y="237" font-size="15" font-weight="800">Provisioning &amp; orchestration</text>
+      <text x="40" y="259" font-size="13">Self-service portal and APIs for approved cloud</text>
+      <text x="40" y="277" font-size="13">products; integrated with ITSM; CMDB updated</text>
+      <text x="40" y="295" font-size="13">automatically</text>
+      <rect x="490" y="210" width="450" height="100" rx="12" fill="#fdf4d6" stroke="#e0a800" stroke-width="2"/>
+      <text x="510" y="237" font-size="15" font-weight="800">Modern app development → CI/CD</text>
+      <text x="510" y="259" font-size="13">Containers, serverless, microservices, event-driven;</text>
+      <text x="510" y="277" font-size="13">replatform or refactor; pipelines from minimum</text>
+      <text x="510" y="295" font-size="13">viable CI to full continuous delivery</text>
+    </svg>
+    <figcaption>Figure 13. Platform architecture sets the guardrails. The other six capabilities build environments, data platforms and applications within them. Source: <a class="ref" href="#ref-9">[9]</a>.</figcaption>
+  </figure>
+
+  <h3>Architecture</h3>
+  <div class="grid g2">
+    <div class="capbox" style="--c:var(--pL);margin:0"><h4>Platform architecture</h4><p>Build consensus on enterprise standards. Decide which workloads stay on-premises (latency, data processing, data residency). Evaluate hybrid use cases: <a class="ref" href="#ref-9">[9]</a></p>
+      <div class="chips"><span>Cloud bursting</span><span>Backup &amp; DR to the cloud</span><span>Distributed data processing</span><span>Edge computing</span></div></div>
+    <div class="capbox" style="--c:var(--pL);margin:0"><h4>Data architecture</h4><p>A layered, modular architecture lets you use the right tool for each job and evolve incrementally. Consider serverless to simplify management, support real-time processing, and a <b>Lake House</b> architecture to move data between data lakes and purpose-built stores. <a class="ref" href="#ref-9">[9]</a></p></div>
+  </div>
+  <figure>
+    <div class="flow" style="--c:#8a6500">
+      <div class="st"><b>Ingestion</b></div><div class="ar">→</div>
+      <div class="st"><b>Storage</b></div><div class="ar">→</div>
+      <div class="st"><b>Catalog</b></div><div class="ar">→</div>
+      <div class="st"><b>Processing</b></div><div class="ar">→</div>
+      <div class="st"><b>Consumption</b></div>
+    </div>
+    <figcaption>Figure 14. The data architecture layers. Select key technologies for each layer based on your requirements. Source: <a class="ref" href="#ref-9">[9]</a>.</figcaption>
+  </figure>
+
+  <h3>Engineering the environment</h3>
+  <div class="capbox" style="--c:var(--pL)"><h4>Platform engineering</h4><p>Teams should be able to provision new accounts easily, with every account conforming to policy. A curated set of cloud products codifies best practices. <a class="ref" href="#ref-9">[9]</a></p>
+    <div class="chips"><span>Automated account provisioning</span><span>Multiple accounts for security &amp; governance</span><span>On-prem ↔ cloud &amp; cross-account connectivity</span><span>Federate existing IdP</span><span>Centralized logging</span><span>Cross-account security audits</span><span>Inbound/outbound DNS resolvers</span><span>Account &amp; guardrail dashboards</span><span>Certify services for use</span><span>Self-service products</span><span>Declarative IaC</span></div></div>
+  <div class="grid g2">
+    <div class="capbox" style="--c:var(--pL);margin:0"><h4>Data engineering</h4><ul><li>Cross-functional teams: infrastructure &amp; operations, software engineering, data management</li><li>Metadata-driven pipelines from raw to optimized data</li><li>Guardrails, security controls, monitoring and alerts for pipeline failures</li><li>Reusable blueprints for common integration patterns, shared with analysts and data scientists for self-service <a class="ref" href="#ref-9">[9]</a></li></ul></div>
+    <div class="capbox" style="--c:var(--pL);margin:0"><h4>Provisioning &amp; orchestration</h4><ul><li>A centrally managed self-service portal to publish, distribute, browse and consume approved products</li><li>Products available through APIs and personalized portals</li><li>Integrated with IT service management (ITSM)</li><li>Automated updates to the configuration management database (CMDB) <a class="ref" href="#ref-9">[9]</a></li></ul></div>
+  </div>
+
+  <h3>Building and shipping applications</h3>
+  <div class="capbox" style="--c:var(--pL)"><h4>Modern application development</h4><p>Containers and serverless improve utilization and scale from zero to peak. Decouple apps into microservices with event-driven architectures, and build security into every layer and stage. Account for service quotas and physical resources. To modernize existing apps: <a class="ref" href="#ref-9">[9]</a></p></div>
+  <div class="vs">
+    <div style="background:var(--pLl)"><b>Replatform</b><br>Move your own containers, databases or message brokers to managed cloud services.</div>
+    <div class="mid">or</div>
+    <div style="background:var(--pLx)"><b>Refactor</b><br>Rewrite legacy applications to a cloud-native architecture.</div>
+  </div>
+  <div class="capbox" style="--c:var(--pL)"><h4>Continuous integration &amp; continuous delivery</h4><p>DevOps practices let you innovate faster and adapt to markets better. Grow the pipeline in steps: <a class="ref" href="#ref-9">[9]</a></p></div>
+  <figure>
+    <div class="flow" style="--c:#8a6500">
+      <div class="st"><b>Unit tests early</b>Developers run them before pushing to the central repo</div><div class="ar">→</div>
+      <div class="st"><b>Minimum viable CI</b>Start small</div><div class="ar">→</div>
+      <div class="st"><b>Continuous delivery</b>More components and stages</div><div class="ar">→</div>
+      <div class="st"><b>Staging → production</b>Consider manual approval for production deploys</div>
+    </div>
+    <figcaption>Figure 15. Growing a CI/CD pipeline. Source: <a class="ref" href="#ref-9">[9]</a>.</figcaption>
+  </figure>
+  <figure>
+    <svg viewBox="0 0 960 230" role="img" aria-label="Four deployment strategies">
+      <g font-size="13" text-anchor="middle">
+        <text x="120" y="24" font-weight="800" font-size="15">In-place</text>
+        <text x="360" y="24" font-weight="800" font-size="15">Rolling</text>
+        <text x="600" y="24" font-weight="800" font-size="15">Immutable</text>
+        <text x="840" y="24" font-weight="800" font-size="15">Blue/green</text>
+      </g>
+      <!-- in-place -->
+      <g><rect x="40" y="40" width="50" height="50" rx="6" fill="#e0a800"/><rect x="95" y="40" width="50" height="50" rx="6" fill="#e0a800"/><rect x="150" y="40" width="50" height="50" rx="6" fill="#e0a800"/>
+      <text x="120" y="115" text-anchor="middle" font-size="12">all servers updated</text><text x="120" y="131" text-anchor="middle" font-size="12">where they run</text></g>
+      <!-- rolling -->
+      <g><rect x="280" y="40" width="50" height="50" rx="6" fill="#e0a800"/><rect x="335" y="40" width="50" height="50" rx="6" fill="#f7e3a1"/><rect x="390" y="40" width="50" height="50" rx="6" fill="#f7e3a1"/>
+      <text x="360" y="115" text-anchor="middle" font-size="12">update in batches,</text><text x="360" y="131" text-anchor="middle" font-size="12">a few at a time</text></g>
+      <!-- immutable -->
+      <g><rect x="520" y="40" width="50" height="50" rx="6" fill="#dcdfe4"/><rect x="575" y="40" width="50" height="50" rx="6" fill="#dcdfe4"/><rect x="630" y="40" width="50" height="50" rx="6" fill="#dcdfe4"/>
+      <rect x="520" y="96" width="50" height="30" rx="6" fill="#e0a800"/><rect x="575" y="96" width="50" height="30" rx="6" fill="#e0a800"/><rect x="630" y="96" width="50" height="30" rx="6" fill="#e0a800"/>
+      <text x="600" y="150" text-anchor="middle" font-size="12">launch fresh servers,</text><text x="600" y="166" text-anchor="middle" font-size="12">then retire old ones</text></g>
+      <!-- blue green -->
+      <g><rect x="760" y="40" width="70" height="50" rx="6" fill="#2a67a8"/><text x="795" y="70" text-anchor="middle" fill="#fff" font-weight="800" font-size="12">blue</text>
+      <rect x="850" y="40" width="70" height="50" rx="6" fill="#3f7a24"/><text x="885" y="70" text-anchor="middle" fill="#fff" font-weight="800" font-size="12">green</text>
+      <path d="M840 100 L840 125" stroke="#232f3e" stroke-width="2"/><path d="M820 130 L860 130" stroke="#232f3e" stroke-width="2"/>
+      <text x="840" y="150" text-anchor="middle" font-size="12">two environments;</text><text x="840" y="166" text-anchor="middle" font-size="12">switch traffic at once</text></g>
+      <text x="480" y="210" text-anchor="middle" font-size="12.5" fill="#5a6573">Dark = new version. The whitepaper names these four strategies; the illustrations and descriptions are ours.</text>
+    </svg>
+    <figcaption>Figure 16. The four deployment strategies the whitepaper lists. Source: <a class="ref" href="#ref-9">[9]</a>.</figcaption>
+  </figure>
+</section>
+
+<section id="security">
+  <div class="persp-banner" style="--c:var(--pS)"><div><h2 style="margin:0">Security perspective</h2><div class="tagline" style="margin:0">Compliance and assurance · 9 capabilities</div></div></div>
+  <p class="lede">Achieve the confidentiality, integrity and availability of your data and cloud workloads. <a class="ref" href="#ref-10">[10]</a></p>
+  <div class="stake"><b>Stakeholders:</b> CISO, CCO, internal audit leaders, security architects and engineers <a class="ref" href="#ref-10">[10]</a></div>
+
+  <figure>
+    <svg viewBox="0 0 960 300" role="img" aria-label="Security capabilities grouped into direct, protect, detect and respond">
+      <g text-anchor="middle">
+        <rect x="10" y="20" width="225" height="50" rx="10" fill="#34465e"/><text x="122" y="51" fill="#fff" font-weight="800" font-size="15">Direct &amp; assure</text>
+        <rect x="245" y="20" width="225" height="50" rx="10" fill="#5d6670"/><text x="357" y="51" fill="#fff" font-weight="800" font-size="15">Protect</text>
+        <rect x="480" y="20" width="225" height="50" rx="10" fill="#5f656d"/><text x="592" y="51" fill="#fff" font-weight="800" font-size="15">Detect</text>
+        <rect x="715" y="20" width="235" height="50" rx="10" fill="#646a72"/><text x="832" y="51" fill="#fff" font-weight="800" font-size="15">Respond</text>
+      </g>
+      <g font-size="13.5" font-weight="700" text-anchor="middle">
+        <rect x="10" y="82" width="225" height="44" rx="8" fill="#eef0f2"/><text x="122" y="109">Security governance</text>
+        <rect x="10" y="132" width="225" height="44" rx="8" fill="#eef0f2"/><text x="122" y="159">Security assurance</text>
+        <rect x="245" y="82" width="225" height="44" rx="8" fill="#eef0f2"/><text x="357" y="109">Identity &amp; access mgmt</text>
+        <rect x="245" y="132" width="225" height="44" rx="8" fill="#eef0f2"/><text x="357" y="159">Infrastructure protection</text>
+        <rect x="245" y="182" width="225" height="44" rx="8" fill="#eef0f2"/><text x="357" y="209">Data protection</text>
+        <rect x="245" y="232" width="225" height="44" rx="8" fill="#eef0f2"/><text x="357" y="259">Application security</text>
+        <rect x="480" y="82" width="225" height="44" rx="8" fill="#eef0f2"/><text x="592" y="109">Threat detection</text>
+        <rect x="480" y="132" width="225" height="44" rx="8" fill="#eef0f2"/><text x="592" y="159">Vulnerability mgmt</text>
+        <rect x="715" y="82" width="235" height="44" rx="8" fill="#eef0f2"/><text x="832" y="109">Incident response</text>
+      </g>
+    </svg>
+    <figcaption>Figure 17. The nine Security capabilities. The four-column grouping is our way of reading them, not the whitepaper's. Source: <a class="ref" href="#ref-10">[10]</a>.</figcaption>
+  </figure>
+
+  <h3>Direct and assure</h3>
+  <div class="grid g2">
+    <div class="capbox" style="--c:var(--pS);margin:0"><h4>Security governance</h4><p class="tagline">Define and communicate security roles, policies, processes and procedures.</p>
+      <ul><li>Understand your share of responsibility for security in the cloud</li><li>Inventory and prioritize stakeholders, assets and information exchanges</li><li>Identify applicable laws, regulations and frameworks</li><li>Annual risk assessment (likelihood and impact)</li><li>Resource the security roles; keep policies current with evolving risk <a class="ref" href="#ref-10">[10]</a></li></ul></div>
+    <div class="capbox" style="--c:var(--pS);margin:0"><h4>Security assurance</h4><p class="tagline">Continuously monitor, evaluate and improve your security and privacy programs.</p>
+      <ul><li>A comprehensive, documented control framework</li><li>Review your cloud vendor's audit reports, certifications and attestations</li><li>Continuously verify that controls work and that you're compliant</li><li>Review policies and records; interview key people <a class="ref" href="#ref-10">[10]</a></li></ul></div>
+  </div>
+
+  <h3>Identity and access management</h3>
+  <p>Make sure the right people and machines have access to the right resources under the right conditions. The whitepaper points to these Well-Architected practices: <a class="ref" href="#ref-10">[10]</a></p>
+  <figure>
+    <div class="tiles" style="--cl:var(--pSl)">
+      <div><b>Centralized IdP</b>One identity provider</div>
+      <div><b>Groups &amp; attributes</b>Fine-grained access at scale</div>
+      <div><b>Temporary credentials</b>Credentials that expire</div>
+      <div><b>Strong sign-in</b>Multi-factor authentication</div>
+      <div><b>Least privilege</b>Specific actions, resources, conditions</div>
+      <div><b>Boundaries &amp; SCPs</b>Permissions boundaries, service control policies</div>
+      <div><b>ABAC</b>Attribute-based permissions that scale</div>
+      <div><b>Continuous validation</b>Policies keep protecting you</div>
+    </div>
+    <figcaption>Figure 18. Identity practices the whitepaper takes from the AWS Well-Architected Framework. Source: <a class="ref" href="#ref-10">[10]</a>.</figcaption>
+  </figure>
+
+  <h3>Protect</h3>
+  <div class="capbox" style="--c:var(--pS)"><h4>Infrastructure protection: defense in depth</h4><p>Layer defensive mechanisms so one failure doesn't expose everything. <a class="ref" href="#ref-10">[10]</a></p></div>
+  <figure>
+    <div class="layers">
+      <div class="ly" style="--c:#34465e"><b>Traffic inspection</b>Inspect and filter at each layer: web application firewall and/or network firewall</div>
+      <div class="ly" style="--c:#4b5a6e"><b>Network layers</b>Private subnets for workloads that don't need internet · security groups, network ACLs, network firewalls · VPC endpoints</div>
+      <div class="ly" style="--c:#535e6b"><b>Zero Trust</b>Applied to systems and data in line with their value</div>
+      <div class="ly" style="--c:#5f656d"><b>Hosts</b>Hardened OS images · physically secure hybrid infrastructure on-premises and at the edge</div>
+    </div>
+    <figcaption>Figure 19. Infrastructure protection layers named in the whitepaper. Source: <a class="ref" href="#ref-10">[10]</a>.</figcaption>
+  </figure>
+  <div class="grid g2">
+    <div class="capbox" style="--c:var(--pS);margin:0"><h4>Data protection</h4><ul><li>Classify data by criticality and sensitivity (for example, PII)</li><li>Define protection controls and lifecycle policies</li><li><b>Encrypt all data at rest and in transit</b></li><li>Keep sensitive data in separate accounts</li><li>Use ML to discover, classify and protect sensitive data <a class="ref" href="#ref-10">[10]</a></li></ul></div>
+    <div class="capbox" style="--c:var(--pS);margin:0"><h4>Application security</h4><ul><li>Find and fix flaws during coding: cheaper, and more confidence at launch</li><li>Scan and patch code and dependencies</li><li>Automate security tasks in dev and ops tools</li><li>Use static code analysis <a class="ref" href="#ref-10">[10]</a></li></ul></div>
+  </div>
+
+  <h3>Detect and respond</h3>
+  <div class="grid g2">
+    <div class="capbox" style="--c:var(--pS);margin:0"><h4>Threat detection</h4><ul><li>Agree on tactical, operational and strategic intelligence goals</li><li>Monitor everywhere, plus ad hoc points for specific transactions</li><li>Correlate network, OS, application, database and endpoint events</li><li>Consider deception technology to learn attacker behavior <a class="ref" href="#ref-10">[10]</a></li></ul></div>
+    <div class="capbox" style="--c:var(--pS);margin:0"><h4>Vulnerability management</h4><ul><li>Scan regularly; changes and new systems add vulnerabilities</li><li>Scanners and endpoint agents map systems to known vulnerabilities</li><li>Prioritize remediation by risk; report to stakeholders</li><li>Red teaming and penetration testing (get provider authorization where required) <a class="ref" href="#ref-10">[10]</a></li></ul></div>
+  </div>
+  <figure>
+    <svg viewBox="0 0 960 250" role="img" aria-label="Incident response cycle">
+      <defs><marker id="sA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5d6670"/></marker></defs>
+      <circle cx="480" cy="125" r="62" fill="#5d6670"/><text x="480" y="120" text-anchor="middle" fill="#fff" font-weight="800" font-size="14">Incident</text><text x="480" y="138" text-anchor="middle" fill="#fff" font-weight="800" font-size="14">response</text>
+      <g font-size="13" text-anchor="middle">
+        <rect x="60" y="20" width="260" height="70" rx="10" fill="#eef0f2"/><text x="190" y="48" font-weight="800">① Educate</text><text x="190" y="68">teams on cloud and your usage</text>
+        <rect x="640" y="20" width="260" height="70" rx="10" fill="#eef0f2"/><text x="770" y="48" font-weight="800">② Prepare</text><text x="770" y="68">runbooks and a mechanism library</text>
+        <rect x="640" y="160" width="260" height="70" rx="10" fill="#eef0f2"/><text x="770" y="188" font-weight="800">③ Simulate</text><text x="770" y="208">tabletop exercises and game days</text>
+        <rect x="60" y="160" width="260" height="70" rx="10" fill="#eef0f2"/><text x="190" y="188" font-weight="800">④ Learn</text><text x="190" y="208">standard post-incident root-cause analysis</text>
+      </g>
+      <g stroke="#5d6670" stroke-width="2.5" fill="none" marker-end="url(#sA)"><path d="M325 55 L635 55"/><path d="M770 95 L770 155"/><path d="M635 195 L325 195"/><path d="M190 155 L190 95"/></g>
+    </svg>
+    <figcaption>Figure 20. Incident response as a practice loop. Include key stakeholders so you understand the broader impact of response choices. Source: <a class="ref" href="#ref-10">[10]</a>.</figcaption>
+  </figure>
+</section>
+
+<section id="operations">
+  <div class="persp-banner" style="--c:var(--pO)"><div><h2 style="margin:0">Operations perspective</h2><div class="tagline" style="margin:0">Health and availability · 9 capabilities</div></div></div>
+  <p class="lede">Deliver cloud services at the level agreed with business stakeholders. Automating and optimizing operations lets you scale while improving reliability. <a class="ref" href="#ref-11">[11]</a></p>
+  <div class="stake"><b>Stakeholders:</b> Infrastructure and operations leaders, site reliability engineers, IT service managers <a class="ref" href="#ref-11">[11]</a></div>
+
+  <h3>Seeing what's happening</h3>
+  <figure>
+    <svg viewBox="0 0 960 300" role="img" aria-label="Observability to event management to incident and problem management">
+      <defs><marker id="oA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#34465e"/></marker></defs>
+      <g font-size="13" font-weight="700" text-anchor="middle">
+        <rect x="20" y="30" width="120" height="44" rx="8" fill="#e3e8ef"/><text x="80" y="57">Logs</text>
+        <rect x="20" y="84" width="120" height="44" rx="8" fill="#e3e8ef"/><text x="80" y="111">Metrics</text>
+        <rect x="20" y="138" width="120" height="44" rx="8" fill="#e3e8ef"/><text x="80" y="165">Traces</text>
+        <rect x="20" y="192" width="120" height="44" rx="8" fill="#e3e8ef"/><text x="80" y="219">Canaries</text>
+      </g>
+      <g stroke="#34465e" stroke-width="2" marker-end="url(#oA)"><path d="M140 52 L190 120"/><path d="M140 106 L190 128"/><path d="M140 160 L190 136"/><path d="M140 214 L190 144"/></g>
+      <rect x="195" y="70" width="210" height="130" rx="12" fill="#34465e"/>
+      <text x="300" y="105" text-anchor="middle" fill="#fff" font-weight="800" font-size="15">Observability</text>
+      <text x="300" y="128" text-anchor="middle" fill="#c9d2de" font-size="12.5">single dashboard;</text>
+      <text x="300" y="146" text-anchor="middle" fill="#c9d2de" font-size="12.5">alert on thresholds;</text>
+      <text x="300" y="164" text-anchor="middle" fill="#c9d2de" font-size="12.5">real-time time-series</text>
+      <text x="300" y="182" text-anchor="middle" fill="#c9d2de" font-size="12.5">analysis</text>
+      <path d="M405 135 L445 135" stroke="#34465e" stroke-width="2.5" marker-end="url(#oA)"/>
+      <rect x="450" y="70" width="220" height="130" rx="12" fill="#4b5a6e"/>
+      <text x="560" y="105" text-anchor="middle" fill="#fff" font-weight="800" font-size="15">Event mgmt (AIOps)</text>
+      <text x="560" y="128" text-anchor="middle" fill="#c9d2de" font-size="12.5">event store; ML for</text>
+      <text x="560" y="146" text-anchor="middle" fill="#c9d2de" font-size="12.5">correlation, anomaly,</text>
+      <text x="560" y="164" text-anchor="middle" fill="#c9d2de" font-size="12.5">causality; predict exhaustion;</text>
+      <text x="560" y="182" text-anchor="middle" fill="#c9d2de" font-size="12.5">automate responses</text>
+      <path d="M670 135 L710 135" stroke="#34465e" stroke-width="2.5" marker-end="url(#oA)"/>
+      <rect x="715" y="70" width="225" height="130" rx="12" fill="#535e6b"/>
+      <text x="827" y="100" text-anchor="middle" fill="#fff" font-weight="800" font-size="15">Incident &amp;</text>
+      <text x="827" y="118" text-anchor="middle" fill="#fff" font-weight="800" font-size="15">problem mgmt</text>
+      <text x="827" y="140" text-anchor="middle" fill="#e3e8ef" font-size="12.5">escalation paths in runbooks;</text>
+      <text x="827" y="158" text-anchor="middle" fill="#e3e8ef" font-size="12.5">game days; chatbots;</text>
+      <text x="827" y="176" text-anchor="middle" fill="#e3e8ef" font-size="12.5">blameless post-incident analysis</text>
+      <path d="M827 205 L827 255 L560 255" fill="none" stroke="#34465e" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#oA)"/>
+      <text x="700" y="280" text-anchor="middle" font-size="12.5" fill="#5a6573">incident patterns reveal problems and corrective measures</text>
+    </svg>
+    <figcaption>Figure 21. From raw telemetry to resolved incidents. The aim is to spot problems before they disrupt customers. Source: <a class="ref" href="#ref-11">[11]</a>.</figcaption>
+  </figure>
+
+  <h3>Changing things safely</h3>
+  <div class="grid g2">
+    <div class="capbox" style="--c:var(--pO);margin:0"><h4>Change &amp; release management</h4><ul><li>Automated approval workflows that match cloud agility</li><li>Deployment management systems to track changes</li><li><b>Frequent, small, reversible changes</b></li><li>Test and validate at every lifecycle stage</li><li>Automatic rollback to the last known good state <a class="ref" href="#ref-11">[11]</a></li></ul></div>
+    <div class="capbox" style="--c:var(--pO);margin:0"><h4>Configuration management</h4><ul><li>Accurate record of workloads, relationships and changes, to prevent configuration drift</li><li>A tagging schema overlaying business attributes; mandatory tags enforced by policy</li><li>IaC and config tools for provisioning and lifecycle</li><li>Baselines under version control <a class="ref" href="#ref-11">[11]</a></li></ul></div>
+    <div class="capbox" style="--c:var(--pO);margin:0"><h4>Patch management</h4><ul><li>Important updates in the maintenance window; critical security updates ASAP</li><li>Notify users; allow deferral when other mitigations exist</li><li>Update machine images; test before production</li><li>Separate windows per Availability Zone and environment</li><li>Review compliance; alert non-compliant teams <a class="ref" href="#ref-11">[11]</a></li></ul></div>
+    <div class="capbox" style="--c:var(--pO);margin:0"><h4>Application management</h4><p>Investigate and fix application issues in a single pane of glass. Integrate with application portfolio management and the CMDB, auto-discover components, separate dev/staging/prod, and automate runbooks. <a class="ref" href="#ref-11">[11]</a></p></div>
+  </div>
+
+  <h3>Capacity and continuity</h3>
+  <div class="capbox" style="--c:var(--pO)"><h4>Performance &amp; capacity management</h4><p>Cloud capacity is virtually unlimited, but service quotas, capacity reservations and resource constraints limit your workloads. Agree on objectives and metrics, report against targets, and evaluate new technologies. <a class="ref" href="#ref-11">[11]</a></p></div>
+  <figure>
+    <svg viewBox="0 0 960 250" role="img" aria-label="Utilization against baseline and expansion threshold over time">
+      <line x1="60" y1="210" x2="930" y2="210" stroke="#232f3e" stroke-width="2"/>
+      <line x1="60" y1="20" x2="60" y2="210" stroke="#232f3e" stroke-width="2"/>
+      <text x="44" y="115" font-size="12.5" font-weight="700" transform="rotate(-90 44 115)" text-anchor="middle">Utilization</text>
+      <text x="495" y="236" font-size="12.5" font-weight="700" text-anchor="middle">Time → (seasonal trends)</text>
+      <line x1="60" y1="70" x2="930" y2="70" stroke="#b52d45" stroke-width="2" stroke-dasharray="7 5"/><text x="70" y="62" font-size="12" font-weight="700" fill="#b52d45">expand-capacity threshold</text>
+      <line x1="60" y1="140" x2="930" y2="140" stroke="#0b7566" stroke-width="2" stroke-dasharray="7 5"/><text x="925" y="160" text-anchor="end" font-size="12" font-weight="700" fill="#0b7566">baseline for comparison</text>
+      <path d="M60 160 C130 150 170 120 230 130 C290 140 320 100 380 90 C430 82 450 60 480 64 C520 70 560 130 620 145 C680 160 700 120 760 100 C800 88 830 66 860 60 C890 56 910 80 930 90" fill="none" stroke="#34465e" stroke-width="3.5"/>
+      <circle cx="480" cy="64" r="7" fill="#b52d45"/><circle cx="860" cy="60" r="7" fill="#b52d45"/>
+      <text x="480" y="46" text-anchor="middle" font-size="12" font-weight="700">peak → scale out</text>
+    </svg>
+    <figcaption>Figure 22. Monitor utilization, set a baseline, and expand capacity at agreed thresholds. The curve is schematic. Source: <a class="ref" href="#ref-11">[11]</a>.</figcaption>
+  </figure>
+
+  <div class="capbox" style="--c:var(--pO)"><h4>Availability &amp; continuity management</h4><p>Keep business-critical information, applications and services available. Back up data and documentation on a schedule. Make disaster recovery (DR) part of the business continuity plan. For each workload, weigh the threat, risk, impact and cost of each disaster scenario to set: <a class="ref" href="#ref-11">[11]</a></p></div>
+  <figure>
+    <svg viewBox="0 0 960 180" role="img" aria-label="RPO and RTO around a disaster">
+      <line x1="40" y1="90" x2="920" y2="90" stroke="#232f3e" stroke-width="3"/>
+      <circle cx="200" cy="90" r="9" fill="#0b7566"/><text x="200" y="66" text-anchor="middle" font-size="13" font-weight="700">last recovery point</text>
+      <circle cx="480" cy="90" r="11" fill="#b52d45"/><text x="480" y="66" text-anchor="middle" font-size="13" font-weight="800" fill="#b52d45">disaster</text>
+      <circle cx="760" cy="90" r="9" fill="#2457b8"/><text x="760" y="66" text-anchor="middle" font-size="13" font-weight="700">service restored</text>
+      <rect x="200" y="105" width="280" height="30" rx="6" fill="#e0f5f1"/><text x="340" y="125" text-anchor="middle" font-size="13" font-weight="800" fill="#0b7566">RPO: data you can afford to lose</text>
+      <rect x="480" y="105" width="280" height="30" rx="6" fill="#e5eefc"/><text x="620" y="125" text-anchor="middle" font-size="13" font-weight="800" fill="#2457b8">RTO: downtime you can accept</text>
+      <text x="480" y="165" text-anchor="middle" font-size="12.5" fill="#5a6573">Implement with multi-AZ or multi-Region architecture · test plans regularly · consider chaos engineering</text>
+    </svg>
+    <figcaption>Figure 23. Recovery Point Objective (RPO) and Recovery Time Objective (RTO). Source: <a class="ref" href="#ref-11">[11]</a>.</figcaption>
+  </figure>
+</section>
+
+<section id="summary">
+  <h2>Cheat sheet</h2>
+  <p class="lede">AWS CAF on one page: outcomes come from transformation, transformation needs capabilities, and you build capabilities in iterative phases. <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a></p>
+  <figure>
+    <div class="layers">
+      <div class="ly" style="--c:#0d5aa7"><b>Outcomes</b>Reduce business risk · improve ESG · grow revenue · increase operational efficiency</div>
+      <div class="ly" style="--c:#1468b8"><b>Transformation</b>Technology → Process → Organization → Product</div>
+      <div class="ly" style="--c:#3f7a24"><b>Business · 8</b>Strategy, portfolio (7 Rs), innovation, product, partnership, data monetization, insights, data science</div>
+      <div class="ly" style="--c:#b8501a"><b>People · 7</b>Culture, leadership (CCoE), cloud fluency, workforce, change acceleration, org design, alignment</div>
+      <div class="ly" style="--c:#2a67a8"><b>Governance · 7</b>Program mgmt, benefits, risk, cloud financial mgmt, app portfolio, data governance, data curation</div>
+      <div class="ly" style="--c:#e0a800;color:#3a2b00"><b>Platform · 7</b>Platform architecture &amp; engineering, data architecture &amp; engineering, provisioning, modern apps, CI/CD</div>
+      <div class="ly" style="--c:#5f656d"><b>Security · 9</b>Governance, assurance, IAM, threat detection, vulnerabilities, infrastructure, data, app security, incident response</div>
+      <div class="ly" style="--c:#34465e"><b>Operations · 9</b>Observability, AIOps, incidents, change, capacity, configuration, patching, continuity, app management</div>
+      <div class="ly lt" style="--cl:#e3effa"><b>Journey ↺</b>Envision → Align → Launch → Scale, repeated</div>
+    </div>
+    <figcaption>Figure 24. The whole framework, top to bottom. Sources: <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a>.</figcaption>
+  </figure>
+  <h3>Eight takeaways</h3>
+  <table>
+    <tr><th style="width:4%">#</th><th>Takeaway</th></tr>
+    <tr><td>1</td><td>Start from business outcomes, and tie every initiative to a senior stakeholder and a measurable result. <a class="ref" href="#ref-5">[5]</a></td></tr>
+    <tr><td>2</td><td>Technology change is only the first link. Value grows as it enables process, organization and product change. <a class="ref" href="#ref-3">[3]</a></td></tr>
+    <tr><td>3</td><td>Cloud readiness is organizational, not just technical: Business, People and Governance capabilities count as much as Platform, Security and Operations. <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-4">[4]</a></td></tr>
+    <tr><td>4</td><td>Don't tackle all 47 capabilities at once. Evolve them as you progress, following a sequence you tailor. <a class="ref" href="#ref-5">[5]</a></td></tr>
+    <tr><td>5</td><td>Work in iterations, Envision → Align → Launch → Scale, so you show value early and avoid far-reaching predictions. <a class="ref" href="#ref-5">[5]</a></td></tr>
+    <tr><td>6</td><td>Leaders must put as much focus on the people side of change as on technology. <a class="ref" href="#ref-7">[7]</a></td></tr>
+    <tr><td>7</td><td>Pair cloud agility with financial accountability, using accounts, tags and guardrails. <a class="ref" href="#ref-8">[8]</a></td></tr>
+    <tr><td>8</td><td>Automate operations, and make changes frequent, small and reversible. <a class="ref" href="#ref-11">[11]</a></td></tr>
+  </table>
+  <h3>Further reading named in the paper</h3>
+  <p>The whitepaper's further reading list includes these: <a class="ref" href="#ref-13">[13]</a></p>
+  <div class="pill-row"><span class="pill">AWS Well-Architected</span><span class="pill">AWS Architecture Center</span><span class="pill">AWS Prescriptive Guidance</span><span class="pill">AWS Solutions Library</span><span class="pill">AWS Security Documentation</span><span class="pill">AWS Training and Certification</span><span class="pill">AWS Whitepapers &amp; Guides</span><span class="pill">AWS Knowledge Center</span></div>
+</section>
+
+<section id="learn-more">
+  <h2>Learn more</h2>
+  <ul>
+    <li>Read the whitepaper itself, on the web <a class="ref" href="#ref-1">[1]</a> or as a PDF <a class="ref" href="#ref-15">[15]</a>. It's short: the six perspective chapters are the bulk of it.</li>
+    <li>AWS's CAF home page collects the current guidance and related offerings <a class="ref" href="#ref-16">[16]</a>.</li>
+    <li>For the workload-level counterpart, start at AWS Well-Architected <a class="ref" href="#ref-17">[17]</a>, the next stop in this series.</li>
+  </ul>
+</section>
+
+<section id="references">
+  <h2>References</h2>
+  <ol class="refs">
+    <li id="ref-1">AWS, <i>An Overview of the AWS Cloud Adoption Framework</i> (whitepaper), "Abstract." <a href="https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/welcome.html">https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/welcome.html</a></li>
+    <li id="ref-2">AWS, <i>An Overview of the AWS Cloud Adoption Framework</i> (whitepaper), "Introduction." <a href="https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/introduction.html">https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/introduction.html</a></li>
+    <li id="ref-3">AWS, <i>An Overview of the AWS Cloud Adoption Framework</i> (whitepaper), "Accelerating business outcomes with cloud powered digital transformation." <a href="https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/accelerating-business-outcomes.html">https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/accelerating-business-outcomes.html</a></li>
+    <li id="ref-4">AWS, <i>An Overview of the AWS Cloud Adoption Framework</i> (whitepaper), "Foundational capabilities." <a href="https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/foundational-capabilities.html">https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/foundational-capabilities.html</a></li>
+    <li id="ref-5">AWS, <i>An Overview of the AWS Cloud Adoption Framework</i> (whitepaper), "Your cloud transformation journey." <a href="https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/your-cloud-transformation-journey.html">https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/your-cloud-transformation-journey.html</a></li>
+    <li id="ref-6">AWS, <i>An Overview of the AWS Cloud Adoption Framework</i> (whitepaper), "Business perspective: strategy and outcomes." <a href="https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/business-perspective.html">https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/business-perspective.html</a></li>
+    <li id="ref-7">AWS, <i>An Overview of the AWS Cloud Adoption Framework</i> (whitepaper), "People perspective: culture and change." <a href="https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/people-perspective.html">https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/people-perspective.html</a></li>
+    <li id="ref-8">AWS, <i>An Overview of the AWS Cloud Adoption Framework</i> (whitepaper), "Governance perspective: control and oversight." <a href="https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/governance-perspective.html">https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/governance-perspective.html</a></li>
+    <li id="ref-9">AWS, <i>An Overview of the AWS Cloud Adoption Framework</i> (whitepaper), "Platform perspective: infrastructure and applications." <a href="https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/platform-perspective.html">https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/platform-perspective.html</a></li>
+    <li id="ref-10">AWS, <i>An Overview of the AWS Cloud Adoption Framework</i> (whitepaper), "Security perspective: compliance and assurance." <a href="https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/security-perspective.html">https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/security-perspective.html</a></li>
+    <li id="ref-11">AWS, <i>An Overview of the AWS Cloud Adoption Framework</i> (whitepaper), "Operations perspective: health and availability." <a href="https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/operations-perspective.html">https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/operations-perspective.html</a></li>
+    <li id="ref-12">AWS, <i>An Overview of the AWS Cloud Adoption Framework</i> (whitepaper), "Appendix: AWS CAF capabilities poster." <a href="https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/appendix.html">https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/appendix.html</a></li>
+    <li id="ref-13">AWS, <i>An Overview of the AWS Cloud Adoption Framework</i> (whitepaper), "Further reading." <a href="https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/further-reading.html">https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/further-reading.html</a></li>
+    <li id="ref-14">AWS, <i>An Overview of the AWS Cloud Adoption Framework</i> (whitepaper), "Document revisions." <a href="https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/document-revisions.html">https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/document-revisions.html</a></li>
+    <li id="ref-15">AWS, <i>An Overview of the AWS Cloud Adoption Framework</i>, PDF edition (42 pages). <a href="https://docs.aws.amazon.com/pdfs/whitepapers/latest/overview-aws-cloud-adoption-framework/overview-aws-cloud-adoption-framework.pdf">https://docs.aws.amazon.com/pdfs/whitepapers/latest/overview-aws-cloud-adoption-framework/overview-aws-cloud-adoption-framework.pdf</a>. Checked on 2026-12-09: the PDF text matches the web pages cited above; the figures in this explainer were redrawn from the PDF's figures on pages 4, 6, 8, 10 and 34.</li>
+    <li id="ref-16">AWS, "AWS Cloud Adoption Framework (AWS CAF)." <a href="https://aws.amazon.com/cloud-adoption-framework/">https://aws.amazon.com/cloud-adoption-framework/</a></li>
+    <li id="ref-17">AWS, "AWS Well-Architected." <a href="https://aws.amazon.com/architecture/well-architected/">https://aws.amazon.com/architecture/well-architected/</a></li>
+  </ol>
+</section>
+
+</main>
+
+<footer><p>Sources: <a href="https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/welcome.html">An Overview of the AWS Cloud Adoption Framework</a> (AWS whitepaper, web and <a href="https://docs.aws.amazon.com/pdfs/whitepapers/latest/overview-aws-cloud-adoption-framework/overview-aws-cloud-adoption-framework.pdf">PDF</a>) · <a href="https://aws.amazon.com/cloud-adoption-framework/">AWS CAF</a> · <a href="https://aws.amazon.com/architecture/well-architected/">AWS Well-Architected</a> · full list in <a href="#references">References</a>. Diagrams are redrawn from the whitepaper or drawn from its text; schematic charts are illustrative, not measured data.</p></footer>
+
+</body>
+</html>
