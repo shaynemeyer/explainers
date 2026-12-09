@@ -101,7 +101,7 @@ footer{font-size:14px;color:var(--mute)}
 <div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
 <button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
 <button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
-</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/infrastructure/">Infrastructure</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/observability/">Observability</a><i aria-hidden="true">›</i><span aria-current="page">Build it: a self-hosted observability stack with Podman Compose</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">Build it: a self-hosted observability stack with Podman Compose</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#the-files">The files and the compose.yaml</a></li><li><a href="#collector">The Collector: one receiver, three exporters</a></li><li><a href="#prometheus-and-alertmanager">Prometheus and Alertmanager</a></li><li><a href="#loki-and-tempo">Loki and Tempo in single-process mode</a></li><li><a href="#grafana">Grafana: data sources, links and one dashboard</a></li><li><a href="#compose-on-podman">Running it with Podman Compose</a></li><li><a href="#send-data">Send data and follow a log to its trace</a></li><li><a href="#alert-end-to-end">Fire an alert end to end</a></li><li><a href="#resources-and-limits">How much it uses, and what it isn&#x27;t</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/infrastructure/">Infrastructure</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/observability/">Observability</a><i aria-hidden="true">›</i><span aria-current="page">Build it: a self-hosted observability stack with Podman Compose</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">Build it: a self-hosted observability stack with Podman Compose</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#stand-it-up">Stand it up from scratch</a></li><li><a href="#the-files">The files and the compose.yaml</a></li><li><a href="#collector">The Collector: one receiver, three exporters</a></li><li><a href="#prometheus-and-alertmanager">Prometheus and Alertmanager</a></li><li><a href="#loki-and-tempo">Loki and Tempo in single-process mode</a></li><li><a href="#grafana">Grafana: data sources, links and one dashboard</a></li><li><a href="#compose-on-podman">Running it with Podman Compose</a></li><li><a href="#send-data">Send data and follow a log to its trace</a></li><li><a href="#alert-end-to-end">Fire an alert end to end</a></li><li><a href="#resources-and-limits">How much it uses, and what it isn&#x27;t</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
 
 <header class="band hero">
  <div class="wrap">
@@ -215,7 +215,82 @@ http://webhook:8080/"| Hook["webhook"]</pre></div>
  </div>
 </div></section>
 
-<section class="band alt" id="the-files"><div class="wrap">
+<section class="band alt" id="stand-it-up"><div class="wrap">
+ <h2>Stand it up from scratch</h2>
+ <p>These steps use only the files on this page. They were tested that way: all 10 files copied out of this page into an empty folder matched the tested files exactly, and following the steps below brought the stack up and passed the smoke test <a class="ref" href="#ref-18">[18]</a>. You need Podman with a compose provider; this run used podman-compose 1.6.0, and the running stack used 861 MB of the 2 GiB Podman machine's memory <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-18">[18]</a>.</p>
+
+ <div class="diag">
+  <div class="bar"><b>From an empty folder to a working stack</b><button class="btn" data-copy="m5">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m5">flowchart LR
+  A["(1) Make folders"] --> B["(2) Copy 10 files
+from this page"]
+  B --> C["(3) Check Loki and
+Tempo configs"]
+  C --> D["(4) podman compose up -d"]
+  D --> E["(5) Wait for
+5 ready checks"]
+  E --> F["(6) Send test data,
+open the dashboard"]
+  F --> G["(7) podman compose
+down -v"]</pre></div>
+  <p class="cap">Source: <a class="ref" href="#ref-18">[18]</a>. In the test run, steps 3 to 5 took 19 seconds.</p>
+ </div>
+
+ <h3>1. Make the folders</h3>
+ <div class="sh"><pre>mkdir obs-stack &amp;&amp; cd obs-stack
+mkdir -p otelcol prometheus alertmanager loki tempo \
+  grafana/provisioning/datasources grafana/provisioning/dashboards/json</pre><button>Copy</button></div>
+
+ <h3>2. Copy in the files</h3>
+ <p>Each code block's first line names the file it belongs in. The Copy button leaves that line out.</p>
+ <table class="cmp">
+  <thead><tr><th>Section</th><th>Files it shows</th></tr></thead>
+  <tbody>
+   <tr><td><a href="#the-files">The files and the compose.yaml</a></td><td data-h="Files"><code>compose.yaml</code></td></tr>
+   <tr><td><a href="#collector">The Collector</a></td><td data-h="Files"><code>otelcol/config.yaml</code></td></tr>
+   <tr><td><a href="#prometheus-and-alertmanager">Prometheus and Alertmanager</a></td><td data-h="Files"><code>prometheus/prometheus.yml</code>, <code>prometheus/rules.yml</code>, <code>alertmanager/alertmanager.yml</code></td></tr>
+   <tr><td><a href="#loki-and-tempo">Loki and Tempo</a></td><td data-h="Files"><code>loki/config.yaml</code>, <code>tempo/config.yaml</code></td></tr>
+   <tr><td><a href="#grafana">Grafana</a></td><td data-h="Files"><code>grafana/provisioning/datasources/datasources.yaml</code>, <code>grafana/provisioning/dashboards/dashboards.yaml</code>, <code>grafana/provisioning/dashboards/json/stack-overview.json</code></td></tr>
+  </tbody>
+ </table>
+
+ <h3>3 to 5. Check, start, and wait until ready</h3>
+ <div class="sh"><pre><span class="c"># Check the two configs that have a check command</span>
+podman run --rm -v "$PWD/loki/config.yaml:/etc/loki/config.yaml:ro,Z" \
+  docker.io/grafana/loki:3.7.11 -config.file=/etc/loki/config.yaml -verify-config
+podman run --rm -v "$PWD/tempo/config.yaml:/etc/tempo/config.yaml:ro,Z" \
+  docker.io/grafana/tempo:3.1.1 -config.file=/etc/tempo/config.yaml -config.verify=true
+
+<span class="c"># Start all seven containers</span>
+podman compose up -d
+
+<span class="c"># Wait for each service's ready check to return a 2xx status</span>
+for url in localhost:9090/-/ready localhost:9093/-/ready localhost:3100/ready localhost:3200/ready localhost:3000/api/health; do
+  until curl -sf "$url" >/dev/null; do sleep 2; done
+  echo "ready: $url"
+done</pre><button>Copy</button></div>
+ <div class="out">level=info ... caller=main.go:109 msg="config is valid"
+ready: localhost:9090/-/ready
+ready: localhost:9093/-/ready
+ready: localhost:3100/ready
+ready: localhost:3200/ready
+ready: localhost:3000/api/health</div>
+ <p>The loop works because Loki's <code>/ready</code> answers HTTP 503 with <code>Ingester not ready: waiting for 15s after being ready</code> until it's ready, and <code>curl -f</code> treats that as a failure <a class="ref" href="#ref-18">[18]</a>.</p>
+
+ <h3>6. Send test data and look at it</h3>
+ <div class="sh"><pre>TG=ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.166.0
+podman run --rm --network obs_default $TG metrics --otlp-endpoint otelcol:4317 --otlp-insecure --service checkout --metrics 5
+podman run --rm --network obs_default $TG logs    --otlp-endpoint otelcol:4317 --otlp-insecure --service checkout --logs 3
+podman run --rm --network obs_default $TG traces  --otlp-endpoint otelcol:4317 --otlp-insecure --service checkout --traces 2</pre><button>Copy</button></div>
+ <p>Wait about 30 seconds for Tempo's search, then open <code>http://localhost:3000/d/stack-overview</code>. In the test run, the data read back as 1 Prometheus series (<code>gen{job="checkout"}</code>), 3 Loki lines and 2 Tempo traces <a class="ref" href="#ref-18">[18]</a>. To link a log to a trace, follow <a href="#send-data">Send data and follow a log to its trace</a>.</p>
+
+ <h3>7. Tear it down</h3>
+ <div class="sh"><pre><span class="c"># Removes the containers, network, pod and all four data volumes; your files stay</span>
+podman compose down -v</pre><button>Copy</button></div>
+ <p>Leave out <code>-v</code> to keep the data volumes for next time <a class="ref" href="#ref-18">[18]</a>.</p>
+</div></section>
+
+<section class="band" id="the-files"><div class="wrap">
  <h2>The files and the compose.yaml</h2>
  <p>One folder per service, each mounted read-only into its container. Data goes in named volumes, so <code>podman compose down -v</code> removes it and the config files stay <a class="ref" href="#ref-18">[18]</a>.</p>
 
@@ -350,7 +425,7 @@ volumes:
  <p>Tempo publishes only <code>3200</code>, because the Collector already holds <code>4317</code> and <code>4318</code> on the host. Inside the network the Collector reaches Tempo at <code>tempo:4317</code>, and no host port is needed for that <a class="ref" href="#ref-18">[18]</a>.</p>
 </div></section>
 
-<section class="band" id="collector"><div class="wrap">
+<section class="band alt" id="collector"><div class="wrap">
  <h2>The Collector: one receiver, three exporters</h2>
  <p>The Collector takes OTLP in on both ports and splits it by signal: metrics to Prometheus's OTLP receiver, logs to Loki's OTLP endpoint, traces to Tempo over gRPC. The <code>otlp_http</code> exporter treats <code>endpoint</code> as a base URL and appends the signal path, so <code>http://loki:3100/otlp</code> becomes <code>/otlp/v1/logs</code> <a class="ref" href="#ref-3">[3]</a>. Prometheus serves OTLP on <code>/api/v1/otlp/v1/metrics</code> once <code>--web.enable-otlp-receiver</code> is set, which is why its base URL ends in <code>/api/v1/otlp</code> <a class="ref" href="#ref-5">[5]</a>.</p>
 
@@ -432,7 +507,7 @@ pull reader on 0.0.0.0:8888"] -.->|"scraped by"| P["Prometheus job otelcol"]</pr
  <p>Exporters also retry and queue by default: <code>retry_on_failure</code> and <code>sending_queue</code> are both enabled, retries start after 5s, back off to at most 30s and stop after 300s <a class="ref" href="#ref-2">[2]</a>. That gives a backend a few minutes to come back before data is dropped.</p>
 </div></section>
 
-<section class="band alt" id="prometheus-and-alertmanager"><div class="wrap">
+<section class="band" id="prometheus-and-alertmanager"><div class="wrap">
  <h2>Prometheus and Alertmanager</h2>
  <p>Prometheus does two jobs here: it receives OTLP metrics pushed by the Collector, and it scrapes itself and the Collector's own metrics. One rule fires when any scrape target is down, and Alertmanager routes that alert to the webhook <a class="ref" href="#ref-18">[18]</a>.</p>
 
@@ -509,7 +584,7 @@ receivers:
  <p>One thing to know before changing these flags: <code>podman compose up -d</code> recreated not only Prometheus and Alertmanager but also the Collector and Grafana, which list Prometheus under <code>depends_on</code> <a class="ref" href="#ref-18">[18]</a>.</p>
 </div></section>
 
-<section class="band" id="loki-and-tempo"><div class="wrap">
+<section class="band alt" id="loki-and-tempo"><div class="wrap">
  <h2>Loki and Tempo in single-process mode</h2>
  <p>Both run as one process with local disk storage in a named volume. The Loki file is the one tested in part 5; the Tempo file is a minimal monolithic config written for this page <a class="ref" href="#ref-18">[18]</a>. Check each before starting the stack: Loki's <code>-verify-config</code> printed <code>config is valid</code>, and Tempo needs <code>-config.verify=true</code> <a class="ref" href="#ref-18">[18]</a>.</p>
 
@@ -619,7 +694,7 @@ failed parsing config: failed to parse configFile /etc/tempo/config.yaml: yaml: 
  <p>Tempo also needs a moment before a trace is searchable. Tempo counted all 6 spans as received right away, but <code>/api/search</code> returned 0 traces at about 8 seconds and both traces at about 30 seconds. Fetching a trace by ID with <code>/api/v2/traces/&lt;id&gt;</code> returned all 3 of its spans <a class="ref" href="#ref-18">[18]</a>.</p>
 </div></section>
 
-<section class="band alt" id="grafana"><div class="wrap">
+<section class="band" id="grafana"><div class="wrap">
  <h2>Grafana: data sources, links and one dashboard</h2>
  <p>Grafana gets everything from files: four data sources with fixed <code>uid</code>s so they can refer to each other, a dashboard provider, and one dashboard. Provisioned data sources can't be edited in the UI, which keeps the files as the one place to change them <a class="ref" href="#ref-11">[11]</a>; the API listed all four with <code>readOnly: true</code> <a class="ref" href="#ref-18">[18]</a>.</p>
 
@@ -750,7 +825,7 @@ providers:
  <p>The <code>schemaVersion</code> of 41 was chosen for this page, not taken from the docs; Grafana 13.4.0 loaded the file with it and reported the dashboard as provisioned with 3 panels <a class="ref" href="#ref-18">[18]</a>.</p>
 </div></section>
 
-<section class="band" id="compose-on-podman"><div class="wrap">
+<section class="band alt" id="compose-on-podman"><div class="wrap">
  <h2>Running it with Podman Compose</h2>
  <p><code>podman compose</code> is "a thin wrapper around an external compose provider such as docker-compose or podman-compose," and if both are installed, docker-compose takes precedence <a class="ref" href="#ref-13">[13]</a>. This run used podman-compose 1.6.0, and every <code>podman compose</code> command printed <code>Executing external compose provider "/opt/homebrew/bin/podman-compose"</code> first <a class="ref" href="#ref-18">[18]</a>. Setting <code>compose_warning_logs</code> to false in <code>containers.conf</code>, or <code>PODMAN_COMPOSE_WARNING_LOGS=false</code>, turns that message off <a class="ref" href="#ref-13">[13]</a>.</p>
 
@@ -822,7 +897,7 @@ podman compose down -v</pre><button>Copy</button></div>
  <p>A log sent 3 seconds in, while Loki's <code>/ready</code> still said <code>Ingester not ready: waiting for 15s after being ready</code>, arrived anyway, and the Collector's counter showed it sent on the first try with no failures <a class="ref" href="#ref-18">[18]</a>. If a push had failed, the exporter's default retry would have tried again for up to 300 seconds <a class="ref" href="#ref-2">[2]</a>. That's one run, not a guarantee; add health checks if you need one.</p>
 </div></section>
 
-<section class="band alt" id="send-data"><div class="wrap">
+<section class="band" id="send-data"><div class="wrap">
  <h2>Send data and follow a log to its trace</h2>
  <p><code>telemetrygen</code> from the Collector project sends test metrics, logs and traces. Run it on the stack's network so it can reach <code>otelcol:4317</code>. Give it a count: without one it exits with <code>Error: either `logs` or `duration` must be greater than 0</code> <a class="ref" href="#ref-18">[18]</a>.</p>
 
@@ -878,7 +953,7 @@ charge failed for order 1042
  </div>
 </div></section>
 
-<section class="band" id="alert-end-to-end"><div class="wrap">
+<section class="band alt" id="alert-end-to-end"><div class="wrap">
  <h2>Fire an alert end to end</h2>
  <p>The easiest way to make <code>TargetDown</code> fire is to stop something Prometheus scrapes. Stopping the Collector makes <code>up{job="otelcol"}</code> drop to 0; starting it again clears the alert <a class="ref" href="#ref-18">[18]</a>.</p>
 
@@ -942,7 +1017,7 @@ podman start obs_otelcol_1</pre><button>Copy</button></div>
  <p class="cap">The <code>generatorURL</code> and <code>externalURL</code> shown are from the second test, after setting <code>--web.external-url</code>; the other fields are from the first test. Only the URLs were checked in the second payload <a class="ref" href="#ref-18">[18]</a>.</p>
 </div></section>
 
-<section class="band alt" id="resources-and-limits"><div class="wrap">
+<section class="band" id="resources-and-limits"><div class="wrap">
  <h2>How much it uses, and what it isn't</h2>
  <p>The whole stack fit in the default 2 GiB Podman machine. With all seven containers running, <code>free -m</code> inside the VM showed 861 MB used and 1,083 MB available out of 1,944 MB <a class="ref" href="#ref-18">[18]</a>.</p>
 
@@ -984,7 +1059,7 @@ podman start obs_otelcol_1</pre><button>Copy</button></div>
  </div>
 </div></section>
 
-<section class="band" id="learn-more"><div class="wrap">
+<section class="band alt" id="learn-more"><div class="wrap">
  <h2>Learn more</h2>
  <ul class="links">
   <li><a href="https://opentelemetry.io/docs/collector/internal-telemetry/">Collector internal telemetry</a><span>Where the Collector serves its own metrics, and the pull reader settings.</span></li>
@@ -998,7 +1073,7 @@ podman start obs_otelcol_1</pre><button>Copy</button></div>
  </ul>
 </div></section>
 
-<section class="band alt" id="references"><div class="wrap">
+<section class="band" id="references"><div class="wrap">
  <h2>References</h2>
  <ol class="refs">
   <li id="ref-1">OpenTelemetry, "Internal telemetry" (default metrics endpoint <code>http://127.0.0.1:8888/metrics</code>, pull reader <code>host</code>/<code>port</code> example). https://opentelemetry.io/docs/collector/internal-telemetry/</li>
@@ -1018,11 +1093,11 @@ podman start obs_otelcol_1</pre><button>Copy</button></div>
   <li id="ref-15">Docker, Compose file reference, <code>depends_on</code> (short syntax starts dependencies first; long syntax <code>condition: service_healthy</code>). https://docs.docker.com/reference/compose-file/workload-spec/#depends_on</li>
   <li id="ref-16">Compose Specification, top-level <code>name</code> (project name). https://github.com/compose-spec/compose-spec/blob/main/spec.md</li>
   <li id="ref-17">Podman, <code>podman-run(1)</code>, "Labeling Volume Mounts" (<code>:z</code> shared, <code>:Z</code> private). https://docs.podman.io/en/latest/markdown/podman-run.1.html</li>
-  <li id="ref-18">Checked on Apple Silicon macOS (arm64), December 9, 2026, with Podman 6.2.0 and podman-compose 1.6.0 on a Podman machine with 2 GiB memory and 7 CPUs. Images: <code>otel/opentelemetry-collector-contrib:0.166.0</code>, <code>prom/prometheus:v3.16.0</code>, <code>prom/alertmanager:v0.35.1</code>, <code>grafana/loki:3.7.11</code>, <code>grafana/tempo:3.1.1</code>, <code>grafana/grafana:13.4.0</code> (commit <code>e360c799</code>), <code>mendhak/http-https-echo:43</code> and <code>telemetrygen:v0.166.0</code>; the three Prometheus/Alertmanager/Grafana tags matched the image IDs of <code>latest</code> that day. Built the stack one service at a time, then cold-started it from nothing twice. Checked: Collector scrape refused on <code>:8888</code> until <code>host: 0.0.0.0</code>; deprecation warnings for <code>otlphttp</code> and <code>otlp</code>, gone after renaming; OTLP metrics, logs and traces read back from Prometheus, Loki and Tempo, with Collector <code>otelcol_exporter_sent_*</code> counters; Loki <code>-verify-config</code> and Tempo <code>-config.verify=true</code> (and a bad-key failure); Loki labels vs. structured metadata; Tempo search delay (0 traces at ~8s, 2 at ~30s); Grafana <code>/api/health</code>, <code>/api/datasources</code> (all 4 <code>readOnly</code>, <code>$$</code> stored as <code>$</code>), data source health, Alertmanager proxy status, <code>/api/ds/query</code> for every panel; Grafana UI in Chrome (dashboard, log-to-trace button, trace view, Logs for this trace with the generated query) and the same log line with <code>derivedFields</code> removed; <code>--help</code> text for <code>--web.external-url</code> in Prometheus and Alertmanager and <code>-config.verify</code> in Tempo; alert timeline twice (webhook at +60s and +58s, resolved 5m after the first post) and payload URLs before and after <code>--web.external-url</code>; <code>podman compose up -d</code> recreating dependents; <code>--network container:</code> failing for pod members; cold-start readiness and a log accepted while Loki reported not ready; <code>podman stats</code> and VM <code>free -m</code>; <code>podman compose down -v</code> removing 7 containers, 4 volumes, the network and the pod. Not checked: SELinux on a Linux host, docker-compose as provider, exemplars, Tempo service map, retention, TLS or authentication, and long-running behavior.</li>
+  <li id="ref-18">Checked on Apple Silicon macOS (arm64), December 9, 2026, with Podman 6.2.0 and podman-compose 1.6.0 on a Podman machine with 2 GiB memory and 7 CPUs. Images: <code>otel/opentelemetry-collector-contrib:0.166.0</code>, <code>prom/prometheus:v3.16.0</code>, <code>prom/alertmanager:v0.35.1</code>, <code>grafana/loki:3.7.11</code>, <code>grafana/tempo:3.1.1</code>, <code>grafana/grafana:13.4.0</code> (commit <code>e360c799</code>), <code>mendhak/http-https-echo:43</code> and <code>telemetrygen:v0.166.0</code>; the three Prometheus/Alertmanager/Grafana tags matched the image IDs of <code>latest</code> that day. Built the stack one service at a time, then cold-started it from nothing twice. Checked: Collector scrape refused on <code>:8888</code> until <code>host: 0.0.0.0</code>; deprecation warnings for <code>otlphttp</code> and <code>otlp</code>, gone after renaming; OTLP metrics, logs and traces read back from Prometheus, Loki and Tempo, with Collector <code>otelcol_exporter_sent_*</code> counters; Loki <code>-verify-config</code> and Tempo <code>-config.verify=true</code> (and a bad-key failure); Loki labels vs. structured metadata; Tempo search delay (0 traces at ~8s, 2 at ~30s); Grafana <code>/api/health</code>, <code>/api/datasources</code> (all 4 <code>readOnly</code>, <code>$$</code> stored as <code>$</code>), data source health, Alertmanager proxy status, <code>/api/ds/query</code> for every panel; Grafana UI in Chrome (dashboard, log-to-trace button, trace view, Logs for this trace with the generated query) and the same log line with <code>derivedFields</code> removed; <code>--help</code> text for <code>--web.external-url</code> in Prometheus and Alertmanager and <code>-config.verify</code> in Tempo; alert timeline twice (webhook at +60s and +58s, resolved 5m after the first post) and payload URLs before and after <code>--web.external-url</code>; <code>podman compose up -d</code> recreating dependents; <code>--network container:</code> failing for pod members; cold-start readiness and a log accepted while Loki reported not ready; <code>podman stats</code> and VM <code>free -m</code>; <code>podman compose down -v</code> removing 7 containers, 4 volumes, the network and the pod, and plain <code>down</code> keeping the 4 volumes. Stand-up from the published page: all 10 files copied out of this page into an empty folder were identical to the tested files; the config checks, <code>up -d</code> and the <code>curl -sf</code> ready loop finished in 19 seconds (Loki <code>/ready</code> returns HTTP 503 until ready); the smoke test read back 1 Prometheus series, 3 Loki lines and 2 Tempo traces. Not checked: SELinux on a Linux host, docker-compose as provider, exemplars, Tempo service map, retention, TLS or authentication, and long-running behavior.</li>
  </ol>
 </div></section>
 
-<footer class="band"><div class="wrap">
+<footer class="band alt"><div class="wrap">
  <p>Sources: <a href="https://opentelemetry.io/docs/collector/internal-telemetry/">Collector internal telemetry</a> · <a href="https://prometheus.io/docs/guides/opentelemetry/">Prometheus OTLP</a> · <a href="https://github.com/prometheus/alertmanager/blob/v0.35.1/docs/configuration.md">Alertmanager configuration</a> · <a href="https://grafana.com/docs/grafana/latest/administration/provisioning/">Grafana provisioning</a> · <a href="https://grafana.com/docs/grafana/latest/datasources/loki/configure/">Loki data source</a> · <a href="https://docs.podman.io/en/latest/markdown/podman-compose.1.html">podman-compose(1)</a> · <a href="https://docs.docker.com/reference/compose-file/workload-spec/#depends_on">Compose depends_on</a> · a local run on Podman 6.2.0 · full list in <a href="#references">References</a>.</p>
 </div></footer>
 
