@@ -1,0 +1,28 @@
+{
+  "title": "OpenObserve: logs, metrics and traces in one binary",
+  "summary": "OpenObserve keeps logs, metrics and traces as Parquet columns and queries them with SQL and PromQL: the AGPL and Enterprise builds, the WAL-to-Parquet write path, OpenTelemetry in through the Collector, and retention, run in Podman.",
+  "category": "infrastructure/observability",
+  "also_in": [
+    "infrastructure/containers/podman"
+  ],
+  "tags": [
+    "observability",
+    "logging",
+    "metrics",
+    "tracing",
+    "self-hosted",
+    "licensing",
+    "storage",
+    "containers"
+  ],
+  "related": [
+    "opensearch-explained",
+    "loki-explained",
+    "self-hosted-observability-with-podman-compose",
+    "metrics-logs-and-traces"
+  ],
+  "sequence": 11,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-10"
+}
