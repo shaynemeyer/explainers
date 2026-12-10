@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenSearch: search engine, log store, and why it forked from Elasticsearch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: hands-on and evidence-first; every claim cites the OpenSearch docs, the fork announcements, or the local run
+   LAYOUT: hero, short answer, fork, storage, analysis, vs Loki, ingest, lifecycle, querying, Podman, limits, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(32px,4.4vw,48px);max-width:22ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:12px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh .hl{color:#ffd08a;font-weight:500}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.alt .out{background:var(--bg)}
+
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:22%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+
+.vis svg{width:100%;height:auto;display:block}
+.vis{--box-bg:light-dark(#ffffff,#102238);--box-alt:light-dark(#e3f3fc,#163554);--accent-bg:light-dark(#1c6eb8,#4fb3e8);--accent-ink:light-dark(#ffffff,#0b1726);--warn-bg:light-dark(#c94a00,#ff7a1a);--warn-ink:light-dark(#ffffff,#0b1726);--good-bg:light-dark(#0f766e,#2dd4bf);--good-ink:light-dark(#ffffff,#0b1726);--root-bg:light-dark(#2c5282,#6cb2ff);--root-ink:light-dark(#ffffff,#0b1726);--soft-warn:light-dark(#fff1e6,#3b1f0e);--soft-good:light-dark(#e6f7f5,#0d2e2c);--soft-acc:light-dark(#e8f2fc,#132c47)}
+.vis .t{font-family:Inter,sans-serif;fill:var(--ink)}
+.vis .m{font-family:Inter,sans-serif;fill:var(--mute)}
+.vis .mono{font-family:"JetBrains Mono",monospace;fill:var(--ink)}
+.vis .mono-m{font-family:"JetBrains Mono",monospace;fill:var(--mute)}
+.vis .b{fill:var(--box-bg);stroke:var(--line);stroke-width:1.2}
+.vis .ba{fill:var(--box-alt);stroke:var(--line);stroke-width:1.2}
+.vis .ln{stroke:var(--mute);stroke-width:1.6;fill:none}
+.vis .dash{stroke:var(--line);stroke-width:1.1;stroke-dasharray:4 4;fill:none}
+.vis .acc{fill:var(--accent-bg)}.vis .acc-t{fill:var(--accent-ink);font-family:Inter,sans-serif}
+.vis .warn{fill:var(--warn-bg)}.vis .warn-t{fill:var(--warn-ink);font-family:Inter,sans-serif}
+.vis .good{fill:var(--good-bg)}.vis .good-t{fill:var(--good-ink);font-family:Inter,sans-serif}
+.vis .sw{fill:var(--soft-warn);stroke:var(--line)}.vis .sg{fill:var(--soft-good);stroke:var(--line)}.vis .sa{fill:var(--soft-acc);stroke:var(--line)}
+.vis .ah{fill:var(--mute)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/infrastructure/">Infrastructure</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/observability/">Observability</a><i aria-hidden="true">›</i><span aria-current="page">OpenSearch: search engine, log store, and why it forked from Elasticsearch</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">OpenSearch: search engine, log store, and why it forked from Elasticsearch</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#fork">Why it forked from Elasticsearch</a></li><li><a href="#storage">How it stores data: cluster, index, shard, segment</a></li><li><a href="#analysis">Text analysis: why &quot;TIMEOUT&quot; matches and &quot;timed out&quot; doesn&#x27;t</a></li><li><a href="#vs-loki">OpenSearch versus Loki: index the words, or only the labels</a></li><li><a href="#ingest">Getting OpenTelemetry logs in</a></li><li><a href="#lifecycle">Keeping it affordable: templates, rollover and ISM</a></li><li><a href="#querying">Querying: Query DSL, PPL and SQL</a></li><li><a href="#podman">Getting it up and running: a tested checklist</a></li><li><a href="#limits">Limits, and what this run didn&#x27;t check</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>OpenSearch: search engine, log store, and why it forked from Elasticsearch</h1>
+   <p><b>OpenSearch</b> is an Apache-2.0 search and analytics engine. Its docs call it a "scalable, open-source search and analytics suite" <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a>. It began in 2021 as a fork of Elasticsearch 7.10.2, after Elastic moved Elasticsearch off the Apache license <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-8">[8]</a>.</p>
+   <p>In this series it sits beside Loki as another place to keep logs. Loki indexes only labels. OpenSearch indexes the words inside every log line <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-20">[20]</a>. This page covers the fork, how OpenSearch stores and searches text, getting OpenTelemetry logs in, and expiring old data. It targets <b>3.10.1</b>, the latest release <a class="ref" href="#ref-2">[2]</a>. The outputs below come from a local run in Podman <a class="ref" href="#ref-34">[34]</a>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 380" role="img" aria-label="An OpenSearch setup. Logs come in from the OpenTelemetry Collector through its opensearch exporter, or from Data Prepper. They land in an OpenSearch cluster that stores indexes as shards, each a Lucene index, and runs plugins such as security, index management and SQL/PPL. People query it with Query DSL, PPL or SQL, or through the OpenSearch Dashboards web UI.">
+    <defs>
+     <marker id="hero-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter,sans-serif" font-size="12.5" text-anchor="middle">
+     <rect x="10" y="10" width="200" height="50" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="110" y="31" fill="#10223a" font-weight="700">OTel Collector</text>
+     <text x="110" y="48" fill="#10223a" font-size="11">opensearch exporter</text>
+     <rect x="250" y="10" width="200" height="50" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2" stroke-dasharray="5 4"/>
+     <text x="350" y="31" fill="#10223a" font-weight="700">Data Prepper</text>
+     <text x="350" y="48" fill="#10223a" font-size="11">OTel sources, not run here</text>
+     <path d="M110 62 L170 104" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M350 62 L290 104" stroke="#10223a" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#hero-ah)"/>
+
+     <rect x="30" y="108" width="400" height="150" rx="14" fill="#10223a"/>
+     <text x="230" y="134" fill="#ffffff" font-family="Outfit,sans-serif" font-weight="700" font-size="17">OpenSearch 3.10.1 · :9200</text>
+     <rect x="50" y="148" width="170" height="92" rx="10" fill="#e3f3fc"/>
+     <text x="135" y="170" fill="#10223a" font-weight="700">index → shards</text>
+     <text x="135" y="190" fill="#10223a" font-size="11">each shard is a</text>
+     <text x="135" y="206" fill="#10223a" font-size="11">full Lucene index</text>
+     <text x="135" y="226" fill="#10223a" font-size="11">inverted index of words</text>
+     <rect x="240" y="148" width="170" height="92" rx="10" fill="#e3f3fc"/>
+     <text x="325" y="170" fill="#10223a" font-weight="700">plugins</text>
+     <text x="325" y="190" fill="#10223a" font-size="11">security · index mgmt</text>
+     <text x="325" y="206" fill="#10223a" font-size="11">SQL/PPL · alerting</text>
+     <text x="325" y="226" fill="#10223a" font-size="11">26 in the image</text>
+
+     <path d="M120 260 L90 296" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)" marker-start="url(#hero-ah)"/>
+     <path d="M340 260 L370 296" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)" marker-start="url(#hero-ah)"/>
+     <rect x="10" y="300" width="200" height="64" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="110" y="324" fill="#10223a" font-weight="700">REST queries</text>
+     <text x="110" y="344" fill="#10223a" font-size="11">Query DSL · PPL · SQL</text>
+     <rect x="250" y="300" width="200" height="64" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="350" y="324" fill="#10223a" font-weight="700">OpenSearch Dashboards</text>
+     <text x="350" y="344" fill="#10223a" font-size="11">web UI · :5601 · 3.10.0</text>
+    </g>
+   </svg>
+   <figcaption>Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-30">[30]</a>, <a class="ref" href="#ref-31">[31]</a>, <a class="ref" href="#ref-34">[34]</a>. Solid paths were run locally. Data Prepper (dashed) was not.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>OpenSearch stores JSON <b>documents</b> in <b>indexes</b>. Each index is split into <b>shards</b>, and "each shard is actually a full Lucene index." Lucene keeps an <b>inverted index</b>, which "maps words to the documents in which they occur" <a class="ref" href="#ref-4">[4]</a>. That's what makes full-text search fast, and it's also what makes OpenSearch heavier than a label-only store like Loki <a class="ref" href="#ref-20">[20]</a>.</p>
+ <div class="grid">
+  <div class="card">
+   <span class="tag">Where it came from</span>
+   <h3>A fork of Elasticsearch 7.10.2</h3>
+   <p>Elastic moved Elasticsearch to SSPL and the Elastic License starting with 7.11. AWS forked the last Apache-licensed code. The fork became OpenSearch and now belongs to a Linux Foundation project <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-10">[10]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">What it's good at</span>
+   <h3>Finding words in text</h3>
+   <p>Every word of a <code>text</code> field is indexed, so a search for <code>timeout gateway</code> finds lines containing either word, with no label to pick first. In the local run, it found both matching log lines and ranked them by score <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-34">[34]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">How old data goes</span>
+   <h3>Index State Management</h3>
+   <p>An ISM policy rolls a write alias over to a new index and deletes old indexes on a schedule. In the run, a policy rolled <code>app-logs-000002</code> over to <code>-000003</code> once it held 3 documents <a class="ref" href="#ref-22">[22]</a> <a class="ref" href="#ref-23">[23]</a> <a class="ref" href="#ref-34">[34]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag rec">Gotchas</span>
+   <h3>Four things that cost time</h3>
+   <p>Since 2.12, the container exits unless you set <code>OPENSEARCH_INITIAL_ADMIN_PASSWORD</code>. A single node stays <b>yellow</b> if an index asks for replicas. An ISM template only applies to indexes created after it. And the Collector exporter is still alpha for logs <a class="ref" href="#ref-19">[19]</a> <a class="ref" href="#ref-22">[22]</a> <a class="ref" href="#ref-27">[27]</a> <a class="ref" href="#ref-30">[30]</a> <a class="ref" href="#ref-34">[34]</a>.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band alt" id="fork"><div class="wrap">
+ <h2>Why it forked from Elasticsearch</h2>
+ <p>On January 14, 2021, Elastic said that "Starting with the upcoming Elastic 7.11 release," Elasticsearch and Kibana would move from Apache 2.0 to a dual license: the Server Side Public License (SSPL) and the Elastic License. Its stated aim was "restricting cloud service providers from offering Elasticsearch and Kibana as a service without contributing back" <a class="ref" href="#ref-5">[5]</a>. The Elastic License v2, published on February 2, 2021, says you cannot "Provide the products to others as a managed service" <a class="ref" href="#ref-6">[6]</a>.</p>
+ <p>A week later, on January 21, 2021, AWS replied that Elasticsearch "will no longer be open source software." It said it would "create and maintain a ALv2-licensed fork," based on "the latest ALv2-licensed codebases, version 7.10" <a class="ref" href="#ref-7">[7]</a>. On April 12, 2021, AWS named it the <b>OpenSearch project</b>: OpenSearch "derived from Elasticsearch 7.10.2" and OpenSearch Dashboards "derived from Kibana 7.10.2." The project also took over the plugins from AWS's earlier Open Distro for Elasticsearch, including security, alerting, SQL and index state management <a class="ref" href="#ref-8">[8]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>From one project to two</b></div>
+  <svg viewBox="0 0 780 330" role="img" aria-label="Timeline from 2019 to 2026. Upper track, Elasticsearch: January 14, 2021, Elastic announces that 7.11 moves to SSPL and the Elastic License; February 2, 2021, Elastic License v2; August 29, 2024, Elastic adds AGPL as another license option. Lower track, OpenSearch: 2019, AWS launches Open Distro for Elasticsearch; January 21, 2021, AWS announces an Apache 2.0 fork of 7.10; April 12, 2021, the OpenSearch project is introduced, derived from Elasticsearch 7.10.2 and Kibana 7.10.2; July 13, 2021, OpenSearch 1.0.0; September 16, 2024, the OpenSearch Software Foundation launches under the Linux Foundation; May 6, 2025, OpenSearch 3.0.0; November 24, 2026, OpenSearch 3.10.1.">
+   <rect x="10" y="10" width="760" height="120" rx="14" class="sw"/>
+   <text x="24" y="34" class="t" font-weight="700" font-size="14">Elasticsearch (Elastic)</text>
+   <rect x="10" y="150" width="760" height="170" rx="14" class="sa"/>
+   <text x="24" y="174" class="t" font-weight="700" font-size="14">OpenSearch (AWS, then the Linux Foundation)</text>
+   <line x1="30" y1="140" x2="760" y2="140" class="ln"/>
+   <g font-size="11" text-anchor="middle">
+    <text x="60" y="137" class="m">2019</text>
+    <text x="200" y="137" class="m">2021</text>
+    <text x="520" y="137" class="m">2024</text>
+    <text x="620" y="137" class="m">2025</text>
+    <text x="720" y="137" class="m">2026</text>
+   </g>
+   <g font-size="11.5">
+    <circle cx="170" cy="62" r="6" class="warn"/><text x="182" y="58" class="t" font-weight="600">Jan 14, 2021</text><text x="182" y="74" class="t">7.11 moves to SSPL + Elastic License</text>
+    <circle cx="210" cy="104" r="6" class="warn"/><text x="222" y="100" class="t" font-weight="600">Feb 2, 2021</text><text x="222" y="116" class="t">Elastic License v2</text>
+    <circle cx="520" cy="62" r="6" class="good"/><text x="532" y="58" class="t" font-weight="600">Aug 29, 2024</text><text x="532" y="74" class="t">AGPL added as an option</text>
+
+    <circle cx="60" cy="200" r="6" class="acc"/><text x="72" y="196" class="t" font-weight="600">2019</text><text x="72" y="212" class="t">Open Distro</text>
+    <circle cx="180" cy="200" r="6" class="acc"/><text x="192" y="196" class="t" font-weight="600">Jan 21, 2021</text><text x="192" y="212" class="t">AWS: Apache 2.0 fork of 7.10</text>
+    <circle cx="220" cy="244" r="6" class="acc"/><text x="232" y="240" class="t" font-weight="600">Apr 12, 2021</text><text x="232" y="256" class="t">OpenSearch from ES/Kibana 7.10.2</text>
+    <circle cx="260" cy="288" r="6" class="acc"/><text x="272" y="284" class="t" font-weight="600">Jul 13, 2021</text><text x="272" y="300" class="t">1.0.0</text>
+    <circle cx="520" cy="200" r="6" class="good"/><text x="532" y="196" class="t" font-weight="600">Sep 16, 2024</text><text x="532" y="212" class="t">Linux Foundation project</text>
+    <circle cx="620" cy="244" r="6" class="acc"/><text x="632" y="240" class="t" font-weight="600">May 6, 2025</text><text x="632" y="256" class="t">3.0.0</text>
+    <circle cx="700" cy="288" r="6" class="acc"/><text x="592" y="284" class="t" font-weight="600">Nov 24, 2026</text><text x="592" y="300" class="t">3.10.1 (this page)</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-11">[11]</a>. The 1.0.0, 3.0.0 and 3.10.1 dates are GitHub release dates. The 1.0 announcement post doesn't show a date <a class="ref" href="#ref-9">[9]</a>. The horizontal spacing isn't to scale.</p>
+ </div>
+ <p>Two later events changed the picture. On September 16, 2024, AWS "transitioned OpenSearch under the Linux Foundation" as the OpenSearch Software Foundation, with AWS, SAP and Uber as premier members <a class="ref" href="#ref-10">[10]</a>. Two weeks before that, on August 29, 2024, Elastic said it would be "adding AGPL as another license option next to ELv2 and SSPL" <a class="ref" href="#ref-11">[11]</a>. So "Elasticsearch isn't open source" is no longer the whole story. The two projects have now been developed separately for five years. Which one to pick is a question of features, governance and license terms, not of which one is open source. This page doesn't compare them feature by feature.</p>
+ <div class="callout"><b>3.x isn't 1.x.</b> OpenSearch 3.0 is built on Apache Lucene 10, needs JDK 21 or later, and can't open indexes "created in versions earlier than 2.x.x"; they "must be reindexed before upgrading" <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-13">[13]</a>. The 3.10.1 node in this run reported <code>"lucene_version" : "10.6.0"</code> and <code>"minimum_index_compatibility_version" : "2.0.0"</code> <a class="ref" href="#ref-34">[34]</a>.</div>
+</div></section>
+
+<section class="band" id="storage"><div class="wrap">
+ <h2>How it stores data: cluster, index, shard, segment</h2>
+ <p>A <b>cluster</b> is "a collection of nodes." One node is the elected <b>cluster manager</b>, which "orchestrates cluster-level operations, such as creating an index." An <b>index</b> is "a collection of documents," split into shards. A <b>primary</b> shard is "the original copy of the data," and a <b>replica</b> is "a copy of a primary shard" kept on another node. The docs' "rule of thumb is to limit shard size to 10–50 GB" <a class="ref" href="#ref-4">[4]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>From cluster to Lucene segment</b></div>
+  <svg viewBox="0 0 780 300" role="img" aria-label="Storage layers. A cluster contains nodes; one node is the elected cluster manager. Each node holds shards. An index such as app-logs-000001 is split into primary shards, and each primary can have replicas on other nodes. Each shard is a full Lucene index made of searchable segments on disk, each with an inverted index that maps words such as gateway, payment and timeout to the documents that contain them. In the local run, app-logs-000001 had one primary shard holding 3 documents in one segment named _0.">
+   <defs><marker id="st-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L8 4 L0 8 z"/></marker></defs>
+   <rect x="10" y="10" width="250" height="280" rx="14" class="sa"/>
+   <text x="135" y="36" text-anchor="middle" class="t" font-weight="700" font-size="15">cluster</text>
+   <rect x="28" y="52" width="214" height="104" rx="10" class="b"/>
+   <text x="135" y="74" text-anchor="middle" class="t" font-weight="600" font-size="13">node 1 · cluster manager</text>
+   <rect x="44" y="88" width="84" height="54" rx="8" class="acc"/><text x="86" y="112" text-anchor="middle" class="acc-t" font-size="12" font-weight="600">shard 0</text><text x="86" y="128" text-anchor="middle" class="acc-t" font-size="11">primary</text>
+   <rect x="142" y="88" width="84" height="54" rx="8" class="ba"/><text x="184" y="112" text-anchor="middle" class="t" font-size="12" font-weight="600">shard 1</text><text x="184" y="128" text-anchor="middle" class="m" font-size="11">replica</text>
+   <rect x="28" y="170" width="214" height="104" rx="10" class="b"/>
+   <text x="135" y="192" text-anchor="middle" class="t" font-weight="600" font-size="13">node 2</text>
+   <rect x="44" y="206" width="84" height="54" rx="8" class="ba"/><text x="86" y="230" text-anchor="middle" class="t" font-size="12" font-weight="600">shard 0</text><text x="86" y="246" text-anchor="middle" class="m" font-size="11">replica</text>
+   <rect x="142" y="206" width="84" height="54" rx="8" class="acc"/><text x="184" y="230" text-anchor="middle" class="acc-t" font-size="12" font-weight="600">shard 1</text><text x="184" y="246" text-anchor="middle" class="acc-t" font-size="11">primary</text>
+
+   <path d="M244 104 C 272 104, 272 80, 300 80" class="ln" marker-end="url(#st-ah)"/>
+   <rect x="304" y="10" width="200" height="280" rx="14" class="sg"/>
+   <text x="404" y="36" text-anchor="middle" class="t" font-weight="700" font-size="15">one shard = Lucene index</text>
+   <rect x="322" y="54" width="164" height="50" rx="8" class="b"/><text x="404" y="76" text-anchor="middle" class="mono" font-size="12">segment _0</text><text x="404" y="94" text-anchor="middle" class="m" font-size="11">searchable, on disk</text>
+   <rect x="322" y="114" width="164" height="50" rx="8" class="b"/><text x="404" y="136" text-anchor="middle" class="mono" font-size="12">segment _1</text><text x="404" y="154" text-anchor="middle" class="m" font-size="11">from the next refresh</text>
+   <rect x="322" y="174" width="164" height="50" rx="8" class="b" stroke-dasharray="4 4"/><text x="404" y="196" text-anchor="middle" class="m" font-size="12">in-memory buffer</text><text x="404" y="214" text-anchor="middle" class="m" font-size="11">+ translog</text>
+   <text x="404" y="250" text-anchor="middle" class="t" font-size="11.5">refresh turns the buffer</text>
+   <text x="404" y="268" text-anchor="middle" class="t" font-size="11.5">into a searchable segment</text>
+
+   <path d="M488 79 H540" class="ln" marker-end="url(#st-ah)"/>
+   <rect x="544" y="10" width="226" height="280" rx="14" class="sa"/>
+   <text x="657" y="36" text-anchor="middle" class="t" font-weight="700" font-size="15">inverted index</text>
+   <text x="562" y="66" class="mono-m" font-size="11.5">term      → documents</text>
+   <text x="562" y="92" class="mono" font-size="12">gateway   → 1, 3</text>
+   <text x="562" y="116" class="mono" font-size="12">payment   → 1, 3</text>
+   <text x="562" y="140" class="mono" font-size="12">timeout   → 3</text>
+   <text x="562" y="164" class="mono" font-size="12">timed     → 1</text>
+   <text x="562" y="188" class="mono" font-size="12">paid      → 2</text>
+   <text x="562" y="228" class="m" font-size="11.5">Search looks up the word,</text>
+   <text x="562" y="246" class="m" font-size="11.5">not every line. Built for</text>
+   <text x="562" y="264" class="m" font-size="11.5">each text field.</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-18">[18]</a>, <a class="ref" href="#ref-34">[34]</a>. The two-node layout is an illustration. The run had one node. The terms are from the three log lines indexed in the run. The term list is drawn by hand, not dumped from Lucene.</p>
+ </div>
+ <p>New documents aren't searchable right away. A document "is first written to a translog and added to in-memory buffers," and "is not searchable until a refresh operation converts these in-memory structures into searchable segments on disk." If <code>index.refresh_interval</code> isn't set, "refreshes occur every second" while the shard is getting searches <a class="ref" href="#ref-18">[18]</a>. The run used <code>?refresh=true</code> on the bulk request so the search right after it would see the documents. <code>_cat/segments</code> then showed one segment, <code>_0</code>, with 3 documents <a class="ref" href="#ref-34">[34]</a>.</p>
+ <div class="diag">
+  <div class="bar"><b>The write path for one document</b><button class="btn" data-copy="m1">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m1">sequenceDiagram
+  participant C as client
+  participant P as primary shard
+  participant R as replica shard
+  C->>P: POST /_bulk (index docs)
+  P->>P: write to translog + in-memory buffer
+  P->>R: forward the operation
+  R-->>P: ok
+  P-->>C: 201 created
+  Note over P,R: not searchable yet
+  P->>P: refresh (about every 1 s, or ?refresh=true)
+  Note over P: buffer becomes a segment, now searchable</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-18">[18]</a>, <a class="ref" href="#ref-34">[34]</a>. That the primary forwards writes to its replicas is <b>Unverified</b> on this page. The docs read for it describe replicas as copies but not how writes reach them. The run had no replicas.</p>
+ </div>
+ <p>Replicas are why a single node shows <b>yellow</b>. Yellow means "All primary shards are allocated, but some replica shards are unassigned" <a class="ref" href="#ref-19">[19]</a>. In the run, an index created with 2 shards and 1 replica on the single node left both replicas unassigned:</p>
+ <pre class="out">GET _cat/shards/replica-demo?v
+index        shard prirep state      docs store
+replica-demo 0     p      STARTED       0    0b
+replica-demo 0     r      UNASSIGNED
+replica-demo 1     p      STARTED       0  208b
+replica-demo 1     r      UNASSIGNED
+
+GET _cluster/health  →  {"status":"yellow","unassigned_shards":2}</pre>
+ <p>That's why the index template below sets <code>number_of_replicas</code> to 0 for a one-node lab. The likely reason is that a replica isn't placed on the same node as its own primary. That matches the run, but no doc read for this page says it, so treat it as <b>Unverified</b>.</p>
+</div></section>
+
+<section class="band alt" id="analysis"><div class="wrap">
+ <h2>Text analysis: why "TIMEOUT" matches and "timed out" doesn't</h2>
+ <p>Before text goes into the inverted index, an <b>analyzer</b> turns it into terms. An analyzer has zero or more character filters, exactly one tokenizer, and zero or more token filters <a class="ref" href="#ref-14">[14]</a>. The <code>standard</code> analyzer is "the built-in default analyzer." Its docs list two steps: the <code>standard</code> tokenizer, which splits on Unicode word rules, and the <code>lowercase</code> token filter <a class="ref" href="#ref-15">[15]</a>. It doesn't stem words.</p>
+ <div class="diag vis">
+  <div class="bar"><b>The standard analyzer, run on a real log line</b></div>
+  <svg viewBox="0 0 780 290" role="img" aria-label="The standard analyzer on the text Payment gateway timed out after 30s. Step one, the standard tokenizer splits it into Payment, gateway, timed, out, after, 30s. Step two, the lowercase filter produces payment, gateway, timed, out, after, 30s. No stemming happens, so timed stays timed and never becomes timeout.">
+   <defs><marker id="an-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L8 4 L0 8 z"/></marker></defs>
+   <rect x="10" y="10" width="760" height="44" rx="10" class="b"/>
+   <text x="30" y="37" class="m" font-size="12">input text</text>
+   <text x="200" y="37" class="mono" font-size="13">Payment gateway timed out after 30s</text>
+   <path d="M390 56 V70" class="ln" marker-end="url(#an-ah)"/>
+   <rect x="10" y="74" width="760" height="44" rx="10" class="sa"/>
+   <text x="30" y="101" class="t" font-weight="600" font-size="12.5">standard tokenizer</text>
+   <text x="200" y="101" class="mono" font-size="13">Payment | gateway | timed | out | after | 30s</text>
+   <path d="M390 120 V134" class="ln" marker-end="url(#an-ah)"/>
+   <rect x="10" y="138" width="760" height="44" rx="10" class="sg"/>
+   <text x="30" y="165" class="t" font-weight="600" font-size="12.5">lowercase filter</text>
+   <text x="200" y="165" class="mono" font-size="13">payment | gateway | timed | out | after | 30s</text>
+   <rect x="10" y="200" width="760" height="76" rx="10" class="sw"/>
+   <text x="30" y="226" class="t" font-size="13"><tspan font-weight="700">Matches:</tspan> a search for <tspan class="mono">timeout</tspan> finds <tspan class="mono">gateway TIMEOUT</tspan>, because both sides are lowercased.</text>
+   <text x="30" y="254" class="t" font-size="13"><tspan font-weight="700">Misses:</tspan> it doesn't find <tspan class="mono">timed out</tspan>, because no filter turns <tspan class="mono">timed</tspan> into <tspan class="mono">timeout</tspan>.</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-14">[14]</a>, <a class="ref" href="#ref-15">[15]</a>, <a class="ref" href="#ref-34">[34]</a>. The tokens are the output of <code>POST app-logs-000001/_analyze</code> in the run.</p>
+ </div>
+ <p>The <code>match</code> query runs your search text through the same analyzer, and its "default operator is <code>OR</code>" <a class="ref" href="#ref-16">[16]</a>. In the run, <code>{"match":{"message":"timeout gateway"}}</code> returned two hits. The <code>cart</code> line, which had both words, scored 0.69. The <code>checkout</code> line, which matched only <code>gateway</code>, scored 0.17 <a class="ref" href="#ref-34">[34]</a>.</p>
+ <p>A <code>keyword</code> field isn't analyzed, and "The <code>term</code> query does not analyze the search term." Case matters: in the run, a <code>term</code> query for <code>"ERROR"</code> on the <code>level</code> keyword field found 0 hits, and <code>"error"</code> found 1 <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-34">[34]</a>. Map free text as <code>text</code> and fields you filter or group by (service, level, trace ID) as <code>keyword</code>.</p>
+</div></section>
+
+<section class="band" id="vs-loki"><div class="wrap">
+ <h2>OpenSearch versus Loki: index the words, or only the labels</h2>
+ <p>Part 5 of this series covered Loki, which "does not index the contents of the logs, but only indexes metadata about your logs as a set of labels for each log stream" <a class="ref" href="#ref-20">[20]</a>. OpenSearch does the opposite. Each word of each <code>text</code> field goes into the inverted index <a class="ref" href="#ref-4">[4]</a>. That's a trade between query speed and what you pay to store and index.</p>
+ <div class="diag vis">
+  <div class="bar"><b>Same log line, two ways to index it</b></div>
+  <svg viewBox="0 0 780 290" role="img" aria-label="Comparison. A log line with service checkout, level error and message Payment gateway timed out after 30s. Loki indexes only the labels service and level; the message is stored compressed in chunks, and a search for a word first selects streams by label and then scans those chunks. OpenSearch indexes every word of the message in an inverted index plus keyword fields; a search for a word is a lookup in that index, with no label to pick first, but every word is indexed at write time and stored in the index.">
+   <rect x="10" y="10" width="760" height="54" rx="10" class="b"/>
+   <text x="390" y="34" text-anchor="middle" class="mono" font-size="12">{service="checkout", level="error"}</text>
+   <text x="390" y="52" text-anchor="middle" class="mono" font-size="12">Payment gateway timed out after 30s for order 1042</text>
+   <rect x="10" y="80" width="375" height="200" rx="14" class="sa"/>
+   <text x="197" y="106" text-anchor="middle" class="t" font-weight="700" font-size="15">Loki (part 5)</text>
+   <text x="28" y="134" class="t" font-size="12.5"><tspan font-weight="700">Indexed:</tspan> <tspan class="mono">service</tspan>, <tspan class="mono">level</tspan> labels</text>
+   <text x="28" y="158" class="t" font-size="12.5"><tspan font-weight="700">Stored:</tspan> message, compressed in chunks</text>
+   <text x="28" y="182" class="t" font-size="12.5"><tspan font-weight="700">A word search:</tspan> pick streams by label,</text>
+   <text x="28" y="202" class="t" font-size="12.5">then scan their chunks for the word</text>
+   <text x="28" y="234" class="m" font-size="12">Small index; queries need a label</text>
+   <text x="28" y="254" class="m" font-size="12">selector to stay fast.</text>
+   <rect x="395" y="80" width="375" height="200" rx="14" class="sg"/>
+   <text x="582" y="106" text-anchor="middle" class="t" font-weight="700" font-size="15">OpenSearch (this page)</text>
+   <text x="413" y="134" class="t" font-size="12.5"><tspan font-weight="700">Indexed:</tspan> every word of <tspan class="mono">message</tspan></text>
+   <text x="413" y="158" class="t" font-size="12.5">+ <tspan class="mono">service</tspan>, <tspan class="mono">level</tspan> as keywords</text>
+   <text x="413" y="182" class="t" font-size="12.5"><tspan font-weight="700">A word search:</tspan> look the word up</text>
+   <text x="413" y="202" class="t" font-size="12.5">in the inverted index, ranked by score</text>
+   <text x="413" y="234" class="m" font-size="12">Any word is fast to find; every</text>
+   <text x="413" y="254" class="m" font-size="12">word is indexed at write time.</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-20">[20]</a>, <a class="ref" href="#ref-34">[34]</a>. This page doesn't measure storage size or query speed for either system. Which one is cheaper for your logs is <b>Unverified</b> here. The series' planned "Choosing a log backend" page is where that comparison belongs.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="ingest"><div class="wrap">
+ <h2>Getting OpenTelemetry logs in</h2>
+ <p>OpenSearch's docs call <b>Data Prepper</b> "the preferred data ingestion tool for OpenSearch": a server that reads from a source, runs processors and writes to sinks <a class="ref" href="#ref-31">[31]</a>. It has OpenTelemetry sources such as <code>otel_logs_source</code>, which "receives logs from the OTel Collector" over OTLP/gRPC <a class="ref" href="#ref-32">[32]</a>. That's one more service to run.</p>
+ <p>The shorter path for this series is the Collector from part 2. Collector contrib has an <code>opensearch</code> exporter. Its README marks it <b>alpha</b> for traces and logs and <b>development</b> for metrics <a class="ref" href="#ref-30">[30]</a>. By default it writes logs to <code>ss4o_logs-{dataset}-{namespace}</code> <a class="ref" href="#ref-30">[30]</a>.</p>
+ <div class="diag">
+  <div class="bar"><b>Two ways from OTLP to an index</b><button class="btn" data-copy="m2">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m2">flowchart LR
+  app["app with
+OTel SDK"] -- "OTLP/HTTP :4318" --> col["OTel Collector
+contrib 0.166.0"]
+  col -- "opensearch exporter
+basicauth + HTTPS" --> idx[("ss4o_logs-default-namespace")]
+  col -. "OTLP/gRPC" .-> dp["Data Prepper
+otel_logs_source"]
+  dp -. "opensearch sink" .-> idx2[("index you choose")]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-30">[30]</a>, <a class="ref" href="#ref-31">[31]</a>, <a class="ref" href="#ref-32">[32]</a>, <a class="ref" href="#ref-34">[34]</a>. The solid path was run. The dotted Data Prepper path is from the docs and wasn't run.</p>
+ </div>
+ <p>The Collector config used in the run. The password is in plain text here only because this is a throwaway lab:</p>
+ <div class="sh"><pre>receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+exporters:
+  opensearch:
+    http:
+      endpoint: https://os1:9200
+      auth:
+        authenticator: basicauth
+      tls:
+        insecure_skip_verify: true   # demo certificates only
+extensions:
+  basicauth:
+    client_auth:
+      username: admin
+      password: Explainer-Test-2026!
+service:
+  extensions: [basicauth]
+  pipelines:
+    logs:
+      receivers: [otlp]
+      exporters: [opensearch]</pre><button>Copy</button></div>
+ <p>One OTLP/HTTP log record sent with <code>curl</code> came back from <code>ss4o_logs-default-namespace</code> like this. The body, severity, resource attributes and trace ID all survived as fields <a class="ref" href="#ref-34">[34]</a>:</p>
+ <pre class="out">{"attributes":{"data_stream":{"dataset":"default","namespace":"namespace","type":"record"}},
+ "body":"Payment gateway timed out after 30s for order 1044",
+ "resource":{"service.name":"checkout"},
+ "severity":{"text":"ERROR","number":17},
+ "spanId":"00f067aa0ba902b7","traceId":"4bf92f3577b34da6a3ce929d0e0e4736",
+ "@timestamp":"2026-12-10T00:46:46.514376Z", ...}</pre>
+ <p>The README describes the index pattern in terms of data streams <a class="ref" href="#ref-30">[30]</a>. In this run, though, <code>GET _data_stream</code> returned <code>{"data_streams":[]}</code>. The exporter had created a plain index, so you'd still need your own template and ISM policy for it <a class="ref" href="#ref-34">[34]</a>.</p>
+</div></section>
+
+<section class="band" id="lifecycle"><div class="wrap">
+ <h2>Keeping it affordable: templates, rollover and ISM</h2>
+ <p>Logs pile up, so old indexes need to go. Two features handle that. An <b>index template</b> "applies mappings, settings, and aliases to every new index" whose name matches, and "OpenSearch applies the template with the highest priority" <a class="ref" href="#ref-21">[21]</a>. <b>Index State Management</b> (ISM) "creates a job that runs every 5 minutes by default." Each run does the current state's actions and checks whether to move to the next state <a class="ref" href="#ref-22">[22]</a>.</p>
+ <div class="diag">
+  <div class="bar"><b>The ISM policy used in the run</b><button class="btn" data-copy="m3">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m3">stateDiagram-v2
+  direction LR
+  [*] --> hot: new index matches app-logs-*
+  hot --> hot: rollover when min_doc_count 3
+  hot --> delete: min_index_age 7d
+  delete --> [*]: index deleted</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-22">[22]</a>, <a class="ref" href="#ref-23">[23]</a>, <a class="ref" href="#ref-34">[34]</a>. A 3-document rollover is only for a demo. Real policies use <code>min_size</code>, <code>min_primary_shard_size</code> or <code>min_index_age</code>. The 7-day delete wasn't waited for.</p>
+ </div>
+ <p>Rollover needs a <b>write alias</b>. The rollover action "Rolls an alias over to a new index," and you name that alias in the index setting <code>plugins.index_state_management.rollover_alias</code> <a class="ref" href="#ref-23">[23]</a>. Apps write to the alias <code>app-logs</code>, never to a dated index name.</p>
+ <div class="diag vis">
+  <div class="bar"><b>What rollover did in the run</b></div>
+  <svg viewBox="0 0 780 220" role="img" aria-label="Rollover in the local run. Before: the alias app-logs points to app-logs-000002 as the write index, which holds 3 documents. ISM checks min_doc_count 3, current 3, and rolls over. After: app-logs-000003 is created with 0 documents and becomes the write index; app-logs-000002 stays readable through the alias but is no longer written to. app-logs-000001, created before the policy existed, was never managed.">
+   <defs><marker id="ro-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L8 4 L0 8 z"/></marker></defs>
+   <rect x="10" y="10" width="330" height="200" rx="14" class="sa"/>
+   <text x="175" y="36" text-anchor="middle" class="t" font-weight="700" font-size="14">before</text>
+   <rect x="110" y="52" width="130" height="36" rx="8" class="acc"/><text x="175" y="75" text-anchor="middle" class="acc-t" font-size="12.5" font-weight="600">alias app-logs</text>
+   <path d="M175 90 V118" class="ln" marker-end="url(#ro-ah)"/>
+   <rect x="80" y="122" width="190" height="52" rx="8" class="b"/><text x="175" y="144" text-anchor="middle" class="mono" font-size="12">app-logs-000002</text><text x="175" y="162" text-anchor="middle" class="m" font-size="11">write index · 3 docs</text>
+
+   <path d="M344 110 H434" class="ln" marker-end="url(#ro-ah)"/>
+   <text x="389" y="96" text-anchor="middle" class="m" font-size="11">ISM job</text>
+   <text x="389" y="132" text-anchor="middle" class="mono-m" font-size="10">3 ≥ 3</text>
+
+   <rect x="440" y="10" width="330" height="200" rx="14" class="sg"/>
+   <text x="605" y="36" text-anchor="middle" class="t" font-weight="700" font-size="14">after</text>
+   <rect x="540" y="52" width="130" height="36" rx="8" class="acc"/><text x="605" y="75" text-anchor="middle" class="acc-t" font-size="12.5" font-weight="600">alias app-logs</text>
+   <path d="M580 90 L530 118" class="ln" stroke-dasharray="5 4" marker-end="url(#ro-ah)"/>
+   <path d="M630 90 L680 118" class="ln" marker-end="url(#ro-ah)"/>
+   <rect x="452" y="122" width="150" height="52" rx="8" class="b"/><text x="527" y="144" text-anchor="middle" class="mono" font-size="11.5">app-logs-000002</text><text x="527" y="162" text-anchor="middle" class="m" font-size="11">read only via alias</text>
+   <rect x="610" y="122" width="150" height="52" rx="8" class="b"/><text x="685" y="144" text-anchor="middle" class="mono" font-size="11.5">app-logs-000003</text><text x="685" y="162" text-anchor="middle" class="m" font-size="11">new write index</text>
+   <text x="605" y="198" text-anchor="middle" class="m" font-size="11">app-logs-000001 (older than the policy): never managed</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-22">[22]</a>, <a class="ref" href="#ref-23">[23]</a>, <a class="ref" href="#ref-34">[34]</a>. Names and counts are from <code>_cat/aliases</code>, <code>_cat/indices</code> and <code>_plugins/_ism/explain</code> in the run.</p>
+ </div>
+ <p>The setup, in order. The template carries the rollover alias, and the first index is created with the alias as its write index:</p>
+ <div class="sh"><pre># 1. template: mappings + the alias ISM should roll over
+PUT _index_template/app-logs
+{"index_patterns":["app-logs-*"],
+ "template":{"settings":{"number_of_shards":1,"number_of_replicas":0,
+   "plugins.index_state_management.rollover_alias":"app-logs"},
+  "mappings":{"properties":{"@timestamp":{"type":"date"},"service":{"type":"keyword"},
+   "level":{"type":"keyword"},"message":{"type":"text"},"trace_id":{"type":"keyword"}}}}}
+
+# 2. policy, attached to new app-logs-* indexes by ism_template
+PUT _plugins/_ism/policies/app-logs-policy
+{"policy":{"default_state":"hot","states":[
+  {"name":"hot","actions":[{"rollover":{"min_doc_count":3}}],
+   "transitions":[{"state_name":"delete","conditions":{"min_index_age":"7d"}}]},
+  {"name":"delete","actions":[{"delete":{}}],"transitions":[]}],
+ "ism_template":{"index_patterns":["app-logs-*"],"priority":100}}}
+
+# 3. first managed index, with the write alias
+PUT app-logs-000002
+{"aliases":{"app-logs":{"is_write_index":true}}}</pre><button>Copy</button></div>
+ <p>About a minute after the third document, <code>_plugins/_ism/explain/app-logs-000002</code> reported <code>"rolled_over": true</code>, <code>"rolled_over_index_name": "app-logs-000003"</code> and <code>"Successfully rolled over index"</code>. To get there in minutes instead of 5-minute steps, the run set <code>plugins.index_state_management.job_interval</code> (default 5, in minutes) to 1 <a class="ref" href="#ref-24">[24]</a> <a class="ref" href="#ref-34">[34]</a>.</p>
+ <div class="callout"><b>Old indexes aren't picked up.</b> "An <code>ism_template</code> applies only to indexes created after it" <a class="ref" href="#ref-22">[22]</a>. In the run, <code>app-logs-000001</code> existed before the policy and stayed unmanaged. Attach a policy to existing indexes yourself <a class="ref" href="#ref-22">[22]</a> <a class="ref" href="#ref-34">[34]</a>.</div>
+</div></section>
+
+<section class="band alt" id="querying"><div class="wrap">
+ <h2>Querying: Query DSL, PPL and SQL</h2>
+ <p>There are three ways to ask the same question. <b>Query DSL</b> is the JSON body of <code>_search</code>, used above. <b>PPL</b> (Piped Processing Language) "focuses on processing data in a sequential, step-by-step manner," with commands joined by <code>|</code> <a class="ref" href="#ref-25">[25]</a>. <b>SQL</b> goes to <code>_plugins/_sql</code> <a class="ref" href="#ref-26">[26]</a>. Both PPL and SQL come from the SQL plugin, which was in the image <a class="ref" href="#ref-34">[34]</a>.</p>
+ <div class="diag">
+  <div class="bar"><b>Three front doors, one index</b><button class="btn" data-copy="m4">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m4">flowchart LR
+  dsl["Query DSL
+POST app-logs-*/_search"] --> os[("app-logs-* indexes")]
+  ppl["PPL
+POST _plugins/_ppl"] --> sqlp["SQL plugin"]
+  sql["SQL
+POST _plugins/_sql"] --> sqlp
+  sqlp --> os
+  osd["OpenSearch Dashboards
+Discover, query workbench"] --> dsl
+  osd --> sqlp</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-25">[25]</a>, <a class="ref" href="#ref-26">[26]</a>, <a class="ref" href="#ref-34">[34]</a>. The three REST paths were run. The Dashboards edges show which API each UI page uses. That mapping is <b>Unverified</b>: the run only checked that Dashboards started.</p>
+ </div>
+ <p>The run's PPL query, counting errors and warnings per service:</p>
+ <div class="sh"><pre>POST _plugins/_ppl
+{"query":"source=app-logs-* | where level = \"error\" or level = \"warn\" | stats count() by service"}</pre><button>Copy</button></div>
+ <pre class="out">"datarows": [ [1, "cart"], [1, "checkout"] ]</pre>
+ <p>And SQL, using the <code>MATCH</code> full-text function:</p>
+ <div class="sh"><pre>POST _plugins/_sql?format=jdbc
+{"query":"SELECT service, level FROM app-logs-* WHERE MATCH(message, 'gateway')"}</pre><button>Copy</button></div>
+ <pre class="out">"datarows": [ ["checkout", "error"], ["cart", "warn"] ]</pre>
+ <p>The docs list the response formats as "JDBC, CSV, or raw" <a class="ref" href="#ref-26">[26]</a>. In the run, <code>?format=txt</code> failed with <code>Failed to create executor due to unknown response format: txt</code> <a class="ref" href="#ref-34">[34]</a>.</p>
+</div></section>
+
+<section class="band" id="podman"><div class="wrap">
+ <h2>Getting it up and running: a tested checklist</h2>
+ <p>This checklist goes from nothing to a log line you can search in Dashboards. It uses one Compose file for OpenSearch, Dashboards and the Collector, run with <code>podman-compose</code> <a class="ref" href="#ref-35">[35]</a>. Every step and output below is from a fresh run of exactly these files <a class="ref" href="#ref-38">[38]</a>.</p>
+
+ <h3>1. Check the machine</h3>
+ <p>The run used a Podman machine with 2 GiB of memory and kept the OpenSearch heap at 512 MiB. That's the Docker page's development example <a class="ref" href="#ref-27">[27]</a>. The general advice is a heap of "half of the system RAM," with <code>-Xms</code> and <code>-Xmx</code> equal <a class="ref" href="#ref-28">[28]</a>. For production hosts, the docs also say to set <code>vm.max_map_count</code> to 262144 <a class="ref" href="#ref-27">[27]</a>. The run didn't change it.</p>
+ <div class="sh"><pre>podman machine inspect --format '{{.Resources.Memory}}'   # 2048 in the run</pre><button>Copy</button></div>
+
+ <h3>2. Write three files</h3>
+ <p>Put the admin password in <code>.env</code> so it stays out of <code>compose.yaml</code>. Since 2.12 the container won't start without one <a class="ref" href="#ref-27">[27]</a>.</p>
+ <div class="sh"><pre># .env  (keep it out of Git)
+OPENSEARCH_INITIAL_ADMIN_PASSWORD=Explainer-Test-2026!</pre><button>Copy</button></div>
+ <div class="sh"><pre># compose.yaml
+services:
+  opensearch:
+    image: docker.io/opensearchproject/opensearch:3.10.1
+    environment:
+      discovery.type: single-node
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+      OPENSEARCH_INITIAL_ADMIN_PASSWORD: ${OPENSEARCH_INITIAL_ADMIN_PASSWORD}
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - os-data:/usr/share/opensearch/data
+
+  dashboards:
+    image: docker.io/opensearchproject/opensearch-dashboards:3.10.0
+    environment:
+      OPENSEARCH_HOSTS: '["https://opensearch:9200"]'
+    ports:
+      - "127.0.0.1:5601:5601"
+    depends_on:
+      - opensearch
+
+  collector:
+    image: docker.io/otel/opentelemetry-collector-contrib:0.166.0
+    environment:
+      OPENSEARCH_PASSWORD: ${OPENSEARCH_INITIAL_ADMIN_PASSWORD}
+    volumes:
+      - ./otelcol.yaml:/etc/otelcol-contrib/config.yaml:ro,Z
+    ports:
+      - "127.0.0.1:4318:4318"
+    depends_on:
+      - opensearch
+
+volumes:
+  os-data:</pre><button>Copy</button></div>
+ <p>The Collector config sends logs to the <code>app-logs</code> write alias from the lifecycle section, using the exporter's <code>logs_index</code> option <a class="ref" href="#ref-30">[30]</a>. That way ISM rolls over and deletes the Collector's data too. The password comes from the environment, not the file.</p>
+ <div class="sh"><pre># otelcol.yaml
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+exporters:
+  opensearch:
+    logs_index: app-logs
+    http:
+      endpoint: https://opensearch:9200
+      auth:
+        authenticator: basicauth
+      tls:
+        insecure_skip_verify: true   # demo certificates only
+extensions:
+  basicauth:
+    client_auth:
+      username: admin
+      password: ${env:OPENSEARCH_PASSWORD}
+service:
+  extensions: [basicauth]
+  pipelines:
+    logs:
+      receivers: [otlp]
+      exporters: [opensearch]</pre><button>Copy</button></div>
+ <p>Dashboards has no 3.10.1 image. Its latest release is 3.10.0, so the file pairs Dashboards 3.10.0 with OpenSearch 3.10.1 <a class="ref" href="#ref-33">[33]</a>.</p>
+
+ <h3>3. Start it and wait for green</h3>
+ <div class="sh"><pre>podman-compose up -d
+curl -sk -u 'admin:Explainer-Test-2026!' https://localhost:9200/_cluster/health
+curl -s  -u 'admin:Explainer-Test-2026!' http://localhost:5601/api/status</pre><button>Copy</button></div>
+ <p>In the run, OpenSearch reported <code>{"status":"green","number_of_nodes":1}</code> about 13 seconds after <code>up</code>. Dashboards' <code>/api/status</code> reported <code>3.10.0 green</code> by about 19 seconds. The Collector logged <code>Everything is ready.</code> <a class="ref" href="#ref-38">[38]</a>. Wait for green before step 4. The run checked health by polling and didn't rely on start order.</p>
+ <div class="diag">
+  <div class="bar"><b>What the OpenSearch container does at startup</b><button class="btn" data-copy="m5">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m5">flowchart TD
+  start["podman-compose up -d"] --> dis{"DISABLE_SECURITY_PLUGIN=true?"}
+  dis -- "yes" --> plain["plain HTTP on :9200, no auth"]
+  dis -- "no" --> demo["run install_demo_configuration.sh"]
+  demo --> pw{"OPENSEARCH_INITIAL_ADMIN_PASSWORD set?"}
+  pw -- "no" --> exit1["prints No custom admin password found
+container exits, code 1"]
+  pw -- "yes" --> tls["HTTPS on :9200 with demo certs
+admin user, basic auth"]
+  tls --> green["cluster green, about 13 s in the run"]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-27">[27]</a>, <a class="ref" href="#ref-29">[29]</a>, <a class="ref" href="#ref-34">[34]</a>, <a class="ref" href="#ref-38">[38]</a>. The "no" branch was run in the first run, and the "yes" branch in both runs. The <code>DISABLE_SECURITY_PLUGIN</code> branch is from the docs and wasn't run. Startup time comes from a 3-second polling loop, so it's rough.</p>
+ </div>
+
+ <h3>4. Create the template, the policy and the first index</h3>
+ <p>Same order as the lifecycle section: template, then policy, then index. These are the exact requests from the run. The template has settings only, so the exporter's fields are mapped dynamically. The policy is meant for real use: roll over at 1 day or 5 GB, delete after 7 days <a class="ref" href="#ref-21">[21]</a> <a class="ref" href="#ref-23">[23]</a> <a class="ref" href="#ref-38">[38]</a>.</p>
+ <div class="sh"><pre>PUT _index_template/app-logs
+{"index_patterns":["app-logs-*"],
+ "template":{"settings":{"number_of_shards":1,"number_of_replicas":0,
+   "plugins.index_state_management.rollover_alias":"app-logs"}}}
+
+PUT _plugins/_ism/policies/app-logs-policy
+{"policy":{"default_state":"hot","states":[
+  {"name":"hot","actions":[{"rollover":{"min_index_age":"1d","min_primary_shard_size":"5gb"}}],
+   "transitions":[{"state_name":"delete","conditions":{"min_index_age":"7d"}}]},
+  {"name":"delete","actions":[{"delete":{}}],"transitions":[]}],
+ "ism_template":{"index_patterns":["app-logs-*"],"priority":100}}}
+
+PUT app-logs-000001
+{"aliases":{"app-logs":{"is_write_index":true}}}</pre><button>Copy</button></div>
+ <p>Check: <code>_cat/aliases/app-logs</code> showed <code>app-logs-000001</code> as the write index. Five seconds later, <code>_plugins/_ism/explain/app-logs-000001</code> showed <code>"policy_id":"app-logs-policy"</code> <a class="ref" href="#ref-38">[38]</a>.</p>
+
+ <h3>5. Send a log and search for it</h3>
+ <div class="sh"><pre>NOW=$(python3 -c 'import time;print(time.time_ns())')
+curl -s -X POST localhost:4318/v1/logs -H 'Content-Type: application/json' -d '{
+ "resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}}]},
+ "scopeLogs":[{"logRecords":[{"timeUnixNano":"'$NOW'","severityText":"ERROR","severityNumber":17,
+ "body":{"stringValue":"Payment gateway timed out after 30s for order 1045"}}]}]}]}'
+
+curl -sk -u 'admin:Explainer-Test-2026!' -H 'Content-Type: application/json' \
+  https://localhost:9200/app-logs/_search -d '{"query":{"match":{"body":"gateway"}}}'</pre><button>Copy</button></div>
+ <p>The Collector answered <code>{"partialSuccess":{}}</code> with HTTP 200. The search found the record in <code>app-logs-000001</code>, with <code>body</code> and <code>severity</code> as fields <a class="ref" href="#ref-38">[38]</a>. <code>timeUnixNano</code> becomes <code>@timestamp</code> (seen in the first run), which is what Discover filters on. A record without it wasn't tried.</p>
+
+ <h3>6. Find it in Dashboards</h3>
+ <p>Open <code>http://localhost:5601</code> and sign in as <code>admin</code>. The first sign-in asks you to pick a <b>tenant</b>. Tenants are "spaces for saving index patterns, visualizations, dashboards", and the <b>Private</b> one "is exclusive to each user" <a class="ref" href="#ref-36">[36]</a>. The run kept Private. Then create an <b>index pattern</b>, which "references one or more indexes, data streams, or index aliases," because Discover needs one <a class="ref" href="#ref-37">[37]</a>:</p>
+ <div class="diag vis">
+  <div class="bar"><b>From sign-in to the log line</b></div>
+  <svg viewBox="0 0 780 150" role="img" aria-label="Four steps in OpenSearch Dashboards. One, sign in as admin. Two, pick a tenant; the run kept Private. Three, in Dashboards Management, Index patterns, create app-logs* with @timestamp as the time field. Four, open Discover; the log line from step 5 appears within the default last 15 minutes.">
+   <defs><marker id="ds-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L8 4 L0 8 z"/></marker></defs>
+   <rect x="10" y="20" width="170" height="110" rx="12" class="b"/>
+   <text x="95" y="50" text-anchor="middle" class="t" font-weight="700" font-size="14">(1) sign in</text>
+   <text x="95" y="76" text-anchor="middle" class="mono" font-size="12">admin</text>
+   <text x="95" y="98" text-anchor="middle" class="m" font-size="11.5">password from .env</text>
+   <path d="M182 75 H204" class="ln" marker-end="url(#ds-ah)"/>
+   <rect x="208" y="20" width="170" height="110" rx="12" class="sa"/>
+   <text x="293" y="50" text-anchor="middle" class="t" font-weight="700" font-size="14">(2) pick a tenant</text>
+   <text x="293" y="76" text-anchor="middle" class="t" font-size="12.5">Private</text>
+   <text x="293" y="98" text-anchor="middle" class="m" font-size="11.5">asked once per user</text>
+   <path d="M380 75 H402" class="ln" marker-end="url(#ds-ah)"/>
+   <rect x="406" y="20" width="170" height="110" rx="12" class="sa"/>
+   <text x="491" y="50" text-anchor="middle" class="t" font-weight="700" font-size="14">(3) index pattern</text>
+   <text x="491" y="76" text-anchor="middle" class="mono" font-size="12">app-logs*</text>
+   <text x="491" y="98" text-anchor="middle" class="m" font-size="11.5">time field @timestamp</text>
+   <path d="M578 75 H600" class="ln" marker-end="url(#ds-ah)"/>
+   <rect x="604" y="20" width="166" height="110" rx="12" class="sg"/>
+   <text x="687" y="50" text-anchor="middle" class="t" font-weight="700" font-size="14">(4) Discover</text>
+   <text x="687" y="76" text-anchor="middle" class="t" font-size="12.5">Result (1/1)</text>
+   <text x="687" y="98" text-anchor="middle" class="m" font-size="11.5">last 15 minutes</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-36">[36]</a>, <a class="ref" href="#ref-37">[37]</a>, <a class="ref" href="#ref-38">[38]</a>. The labels are the ones on screen in Dashboards 3.10.0. "Asked once per user" is <b>Unverified</b>: the run only signed in once.</p>
+ </div>
+ <p>In the run, the pattern matched the <code>app-logs</code> alias and <code>app-logs-000001</code>. The time-field list offered <code>@timestamp</code> and <code>observedTimestamp</code>. Discover showed <code>Result (1/1)</code> with the order 1045 line <a class="ref" href="#ref-38">[38]</a>. One snag: typing into the pattern field added a <code>*</code> after the first character, so the pattern became <code>a*pp-logs*</code>. Check the field before clicking Next step.</p>
+
+ <h3>7. Common failures, with the errors you'll see</h3>
+ <table class="cmp">
+  <thead><tr><th>Symptom</th><th>Cause and fix</th></tr></thead>
+  <tbody>
+   <tr><td>Container exits with code 1</td><td data-h="Cause and fix">Log ends with <code>No custom admin password found. Please provide a password via the environment variable OPENSEARCH_INITIAL_ADMIN_PASSWORD.</code> Set it in <code>.env</code> <a class="ref" href="#ref-27">[27]</a> <a class="ref" href="#ref-34">[34]</a></td></tr>
+   <tr><td><code>curl: (60) SSL certificate problem: unable to get local issuer certificate</code></td><td data-h="Cause and fix">The demo certificates aren't trusted. Use <code>-k</code> in a lab, and real certificates anywhere else <a class="ref" href="#ref-29">[29]</a> <a class="ref" href="#ref-38">[38]</a></td></tr>
+   <tr><td><code>Unauthorized</code>, HTTP 401</td><td data-h="Cause and fix">A missing or wrong password. Both OpenSearch and Dashboards returned 401 <a class="ref" href="#ref-34">[34]</a> <a class="ref" href="#ref-38">[38]</a></td></tr>
+   <tr><td>Health stays <code>yellow</code></td><td data-h="Cause and fix">An index asks for replicas on a single node. Set <code>number_of_replicas</code> to 0 in the template <a class="ref" href="#ref-19">[19]</a> <a class="ref" href="#ref-34">[34]</a></td></tr>
+   <tr><td>Index not rolling over</td><td data-h="Cause and fix">It was created before the policy, or it has no <code>rollover_alias</code>. Check <code>_plugins/_ism/explain/&lt;index&gt;</code> <a class="ref" href="#ref-22">[22]</a> <a class="ref" href="#ref-23">[23]</a> <a class="ref" href="#ref-34">[34]</a></td></tr>
+  </tbody>
+ </table>
+
+ <h3>Memory, and tearing it down</h3>
+ <table class="cmp">
+  <thead><tr><th>Container</th><th>Measured in the stand-up run</th></tr></thead>
+  <tbody>
+   <tr><td>OpenSearch</td><td data-h="Measured">About 1.0 GB with a 512 MiB heap. The first run measured 1.04 to 1.07 GB, heap 68% used. Bundled JDK <code>25.0.5.1</code>, matching the docs' table for 3.7.0 to 3.10.x <a class="ref" href="#ref-28">[28]</a> <a class="ref" href="#ref-34">[34]</a> <a class="ref" href="#ref-38">[38]</a></td></tr>
+   <tr><td>Dashboards</td><td data-h="Measured">About 262 MB <a class="ref" href="#ref-38">[38]</a></td></tr>
+   <tr><td>Collector</td><td data-h="Measured">About 41 MB <a class="ref" href="#ref-38">[38]</a></td></tr>
+  </tbody>
+ </table>
+ <div class="sh"><pre># removes the containers, the network and the os-data volume (all indexed data)
+podman-compose down -v</pre><button>Copy</button></div>
+ <p>After <code>down -v</code>, <code>podman ps -a</code> listed none of the stack's containers, and the <code>stack_os-data</code> volume was gone <a class="ref" href="#ref-38">[38]</a>. Leave off <code>-v</code> to keep the data.</p>
+ <div class="callout"><b>Lab only.</b> This setup uses the demo certificates, the built-in <code>admin</code> user for everything (including the Collector) and <code>insecure_skip_verify</code>. The docs say "do not use the demo configuration in production" <a class="ref" href="#ref-29">[29]</a>.</div>
+</div></section>
+
+<section class="band alt" id="limits"><div class="wrap">
+ <h2>Limits, and what this run didn't check</h2>
+ <div class="grid">
+  <div class="card">
+   <span class="tag">One node</span>
+   <h3>No cluster behavior</h3>
+   <p>Everything here ran on one node. Shard allocation across nodes, cluster manager election, replica recovery and rolling upgrades weren't tested. The two-node drawing above is from the docs' concepts, not a run <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-34">[34]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Security</span>
+   <h3>Demo configuration only</h3>
+   <p>The run used the demo certificates and the built-in <code>admin</code> user. Real certificates, roles and a non-admin user for the Collector weren't set up. Don't copy the lab's <code>insecure_skip_verify</code> or plain-text password <a class="ref" href="#ref-29">[29]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Size and speed</span>
+   <h3>No benchmarks</h3>
+   <p>Seven log lines say nothing about disk use, indexing rate or query latency, or about how OpenSearch compares with Loki on cost. Those claims are left out on purpose <a class="ref" href="#ref-34">[34]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag rec">Not tested</span>
+   <h3>What this run didn't check</h3>
+   <p>Data Prepper; traces and metrics through the exporter; the 7-day delete; snapshots; Dashboards beyond Discover; the alerting, anomaly detection and security analytics plugins; vector search; <code>DISABLE_SECURITY_PLUGIN</code>; and Elasticsearch itself <a class="ref" href="#ref-34">[34]</a>.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://docs.opensearch.org/latest/getting-started/intro/">Intro to OpenSearch</a><span>Documents, indexes, shards, replicas and the inverted index.</span></li>
+  <li><a href="https://docs.opensearch.org/latest/install-and-configure/install-opensearch/docker/">Docker install</a><span>The admin password, heap settings and a two-node Compose file.</span></li>
+  <li><a href="https://docs.opensearch.org/latest/im-plugin/ism/index/">Index State Management</a><span>Policies, states, transitions and attaching them to indexes.</span></li>
+  <li><a href="https://docs.opensearch.org/latest/im-plugin/ism/policies-operations/">ISM operations</a><span>Rollover, delete and every other action's parameters.</span></li>
+  <li><a href="https://docs.opensearch.org/latest/sql-and-ppl/ppl/index/">PPL</a><span>The piped query language and its commands.</span></li>
+  <li><a href="https://docs.opensearch.org/latest/breaking-changes/">Breaking changes</a><span>What 3.0 removed and which indexes need reindexing.</span></li>
+  <li><a href="https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/v0.166.0/exporter/opensearchexporter">Collector opensearch exporter</a><span>Index naming, auth and stability levels.</span></li>
+  <li><a href="https://aws.amazon.com/blogs/opensource/introducing-opensearch/">Introducing OpenSearch</a> &amp; <a href="https://www.elastic.co/blog/licensing-change">Elastic's license change</a><span>The fork, from both sides.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">OpenSearch, GitHub repository (Apache-2.0 license, confirmed with <code>gh api repos/opensearch-project/OpenSearch</code> on 2026-12-09). https://github.com/opensearch-project/OpenSearch</li>
+  <li id="ref-2">OpenSearch, GitHub releases (<code>3.10.1</code> published 2026-11-24 and the latest release; <code>3.0.0</code> published 2025-05-06; <code>1.0.0</code> published 2021-07-13). https://github.com/opensearch-project/OpenSearch/releases</li>
+  <li id="ref-3">OpenSearch docs, "About OpenSearch" ("scalable, open-source search and analytics suite"; OpenSearch and OpenSearch Dashboards; Apache License 2.0). https://docs.opensearch.org/latest/about/</li>
+  <li id="ref-4">OpenSearch docs, "Intro to OpenSearch" (document, index, cluster, node, cluster manager, shards, "each shard is actually a full Lucene index," primary and replica shards, 10–50 GB rule of thumb, inverted index). https://docs.opensearch.org/latest/getting-started/intro/</li>
+  <li id="ref-5">Elastic, "Doubling down on open, Part II," January 14, 2021 (7.11 moves Apache 2.0 code of Elasticsearch and Kibana to SSPL and the Elastic License; aim of restricting cloud service providers). https://www.elastic.co/blog/licensing-change</li>
+  <li id="ref-6">Elastic, "Introducing Elastic License v2, simplified and more permissive; SSPL remains an option," February 2, 2021 ("Provide the products to others as a managed service" limitation). https://www.elastic.co/blog/elastic-license-v2</li>
+  <li id="ref-7">AWS Open Source Blog, "Stepping up for a truly open source Elasticsearch," January 21, 2021 (ALv2-licensed fork; based on "version 7.10"; Open Distro launched in 2019). https://aws.amazon.com/blogs/opensource/stepping-up-for-a-truly-open-source-elasticsearch/</li>
+  <li id="ref-8">AWS Open Source Blog, "Introducing OpenSearch," April 12, 2021 (OpenSearch "derived from Elasticsearch 7.10.2," Dashboards "derived from Kibana 7.10.2," new home for Open Distro features). https://aws.amazon.com/blogs/opensource/introducing-opensearch/</li>
+  <li id="ref-9">OpenSearch blog, OpenSearch 1.0 general availability announcement (first GA release; built from Apache 2.0 Elasticsearch 7.10.2 and Kibana 7.10.2; no publication date shown on the page). https://opensearch.org/blog/opensearch-general-availability-announcement/</li>
+  <li id="ref-10">Linux Foundation, press release announcing the OpenSearch Software Foundation, September 16, 2024 ("AWS has transitioned OpenSearch under the Linux Foundation"; premier members AWS, SAP and Uber). https://www.linuxfoundation.org/press/linux-foundation-announces-opensearch-software-foundation-to-foster-open-collaboration-in-search-and-analytics</li>
+  <li id="ref-11">Elastic, "Elasticsearch is Open Source, Again," August 29, 2024 ("adding AGPL as another license option next to ELv2 and SSPL"). https://www.elastic.co/blog/elasticsearch-is-open-source-again</li>
+  <li id="ref-12">OpenSearch blog, "Unveiling OpenSearch 3.0" (built on Apache Lucene 10; experimental gRPC transport and pull-based ingestion). https://opensearch.org/blog/unveiling-opensearch-3-0/</li>
+  <li id="ref-13">OpenSearch docs, "Breaking changes," 3.0.0 ("The minimum supported JDK version is JDK 21"; indexes created before 2.x must be reindexed before upgrading). https://docs.opensearch.org/latest/breaking-changes/</li>
+  <li id="ref-14">OpenSearch docs, "Text analysis" / "Analyzers" (character filters, one tokenizer, token filters). https://docs.opensearch.org/latest/analyzers/</li>
+  <li id="ref-15">OpenSearch docs, "Standard analyzer" ("the built-in default analyzer"; <code>standard</code> tokenizer and <code>lowercase</code> token filter). https://docs.opensearch.org/latest/analyzers/supported-analyzers/standard/</li>
+  <li id="ref-16">OpenSearch docs, "Match query" (analyzes the search string; "The default operator is <code>OR</code>"). https://docs.opensearch.org/latest/query-dsl/full-text/match/</li>
+  <li id="ref-17">OpenSearch docs, "Term query" ("The <code>term</code> query does not analyze the search term"; use <code>match</code> for <code>text</code> fields). https://docs.opensearch.org/latest/query-dsl/term/term/</li>
+  <li id="ref-18">OpenSearch docs, "Refresh index" API (translog and in-memory buffers; not searchable until a refresh creates segments; refreshes every second when <code>index.refresh_interval</code> isn't set, until the shard is search-idle). https://docs.opensearch.org/latest/api-reference/index-apis/refresh/</li>
+  <li id="ref-19">OpenSearch docs, "Cluster health" API (green, yellow and red definitions). https://docs.opensearch.org/latest/api-reference/cluster-api/cluster-health/</li>
+  <li id="ref-20">Grafana Loki docs, "Loki overview" (Loki "does not index the contents of the logs, but only indexes metadata about your logs as a set of labels"). https://grafana.com/docs/loki/latest/get-started/overview/</li>
+  <li id="ref-21">OpenSearch docs, "Index templates" (applies mappings, settings and aliases to new indexes; highest priority wins; component templates via <code>composed_of</code>). https://docs.opensearch.org/latest/im-plugin/index-templates/</li>
+  <li id="ref-22">OpenSearch docs, "Index State Management" (job runs every 5 minutes by default; <code>ism_template</code> attaches a policy to new matching indexes and "applies only to indexes created after it"). https://docs.opensearch.org/latest/im-plugin/ism/index/</li>
+  <li id="ref-23">OpenSearch docs, "Policy operations," Rollover ("Rolls an alias over to a new index"; <code>index.plugins.index_state_management.rollover_alias</code>; <code>min_size</code>, <code>min_primary_shard_size</code>, <code>min_doc_count</code>, <code>min_index_age</code>). https://docs.opensearch.org/latest/im-plugin/ism/policies-operations/</li>
+  <li id="ref-24">OpenSearch docs, "ISM settings" (<code>plugins.index_state_management.job_interval</code>, default 5, in minutes). https://docs.opensearch.org/latest/im-plugin/ism/settings/</li>
+  <li id="ref-25">OpenSearch docs, "PPL" (sequential, step-by-step processing; <code>source=&lt;index&gt; | &lt;command&gt; | …</code>). https://docs.opensearch.org/latest/sql-and-ppl/ppl/index/</li>
+  <li id="ref-26">OpenSearch docs, "SQL" (<code>_plugins/_sql</code>; response formats "JDBC, CSV, or raw"; JDBC by default). https://docs.opensearch.org/latest/sql-and-ppl/sql/index/</li>
+  <li id="ref-27">OpenSearch docs, "Docker" install ("OpenSearch 2.12 or later requires that you set a custom admin password"; <code>discovery.type=single-node</code>; <code>OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m</code> example; <code>vm.max_map_count</code> 262144; <code>DISABLE_SECURITY_PLUGIN</code>; <code>OPENSEARCH_HOSTS</code> for Dashboards). https://docs.opensearch.org/latest/install-and-configure/install-opensearch/docker/</li>
+  <li id="ref-28">OpenSearch docs, "Installing OpenSearch" (heap "to half of the system RAM"; equal <code>-Xms</code>/<code>-Xmx</code>; bundled JDK 25.0.5.1+2 for 3.7.0 to 3.10.x). https://docs.opensearch.org/latest/install-and-configure/install-opensearch/index/</li>
+  <li id="ref-29">OpenSearch docs, "Setting up a demo configuration" (demo certificates and security settings; needs <code>OPENSEARCH_INITIAL_ADMIN_PASSWORD</code>; "do not use the demo configuration in production"). https://docs.opensearch.org/latest/security/configuration/demo-configuration/</li>
+  <li id="ref-30">OpenTelemetry Collector contrib, <code>exporter/opensearchexporter</code> README at v0.166.0 (stability alpha for traces and logs, development for metrics; default index <code>ss4o_logs-{dataset}-{namespace}</code>; dynamic index names). https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/v0.166.0/exporter/opensearchexporter</li>
+  <li id="ref-31">OpenSearch docs, "Data Prepper" ("the preferred data ingestion tool for OpenSearch"; sources, processors, sinks). https://docs.opensearch.org/latest/data-prepper/</li>
+  <li id="ref-32">OpenSearch docs, Data Prepper "OTel logs source" (<code>otel_logs_source</code> receives logs from the OTel Collector; OTLP/gRPC, OTLP/HTTP with <code>http_path</code>). https://docs.opensearch.org/latest/data-prepper/pipelines/configuration/sources/otel-logs-source/</li>
+  <li id="ref-33">OpenSearch Dashboards, GitHub releases (<code>3.10.0</code>, published 2026-11-27, is the latest; no 3.10.1 image tag on Docker Hub on 2026-12-09). https://github.com/opensearch-project/OpenSearch-Dashboards/releases</li>
+  <li id="ref-34">Checked on Apple Silicon macOS (arm64), December 9, 2026, with Podman client 6.2.0 (machine engine 5.7.1, 2 GiB memory, 7 CPUs). Images: <code>opensearchproject/opensearch:3.10.1</code> (arm64, <code>sha256:0e48d603…</code>, Lucene 10.6.0, bundled JDK 25.0.5.1), <code>opensearchproject/opensearch-dashboards:3.10.0</code> (<code>sha256:33cec52f…</code>), <code>otel/opentelemetry-collector-contrib:0.166.0</code> (<code>sha256:0af31200…</code>). Checked: exit code 1 and log text without <code>OPENSEARCH_INITIAL_ADMIN_PASSWORD</code>; root endpoint and green health with a 512 MiB heap; HTTP 401 without credentials; the 26 plugins in <code>_cat/plugins</code>; index template, <code>_bulk</code> of 3 log lines, <code>match</code> scores, <code>_analyze</code> tokens, <code>term</code> on a keyword (0 versus 1 hit), <code>_cat/shards</code> and <code>_cat/segments</code>; a 2-shard, 1-replica index going yellow; PPL and SQL (<code>format=jdbc</code>, and the <code>format=txt</code> error); ISM policy, <code>job_interval</code> 1, rollover of <code>app-logs-000002</code> to <code>-000003</code> and the unmanaged <code>-000001</code>; an OTLP/HTTP log record through the Collector's <code>opensearch</code> exporter into <code>ss4o_logs-default-namespace</code>, and an empty <code>_data_stream</code>; Dashboards <code>/api/status</code> green and 401; <code>podman stats</code> memory. Not checked: see "What this run didn't check" above.</li>
+  <li id="ref-35">Podman, <code>podman-compose(1)</code> (runs Compose files with Podman). https://docs.podman.io/en/latest/markdown/podman-compose.1.html</li>
+  <li id="ref-36">OpenSearch docs, "OpenSearch Dashboards multi-tenancy" (tenants are "spaces for saving index patterns, visualizations, dashboards"; global and private tenants; the private tenant "is exclusive to each user"). https://docs.opensearch.org/latest/security/multi-tenancy/tenant-index/</li>
+  <li id="ref-37">OpenSearch docs, "Index patterns" (an index pattern "references one or more indexes, data streams, or index aliases"; Discover, Visualize and Dashboards require one). https://docs.opensearch.org/latest/dashboards/management/index-patterns/</li>
+  <li id="ref-38">Stand-up run, December 9, 2026, on the same machine as [34], with podman-compose 1.6.0 and the exact <code>.env</code>, <code>compose.yaml</code> and <code>otelcol.yaml</code> shown in the checklist. Checked: <code>podman-compose up -d</code>; cluster green (about 13 s) and Dashboards <code>/api/status</code> <code>3.10.0 green</code> (about 19 s), timed from container <code>StartedAt</code> and a 3-second polling loop; Collector <code>Everything is ready.</code>; template, ISM policy and <code>app-logs-000001</code> with its write alias, and <code>_plugins/_ism/explain</code> showing the policy attached; Collector restarted with <code>logs_index: app-logs</code>, an OTLP/HTTP record returning HTTP 200 and <code>{"partialSuccess":{}}</code>, found by a <code>match</code> on <code>body</code> in <code>app-logs-000001</code>; in Chrome, Dashboards sign-in, the tenant prompt (Private kept), index pattern <code>app-logs*</code> with <code>@timestamp</code> (and the auto-inserted <code>*</code> while typing), and Discover <code>Result (1/1)</code>; <code>curl</code> exit 60 without <code>-k</code> and 401 with a wrong password; <code>podman stats</code>; <code>podman-compose down -v</code> removing the containers and the <code>stack_os-data</code> volume. Not checked: restarting with data kept, a rollover under the 1-day/5 GB policy, and anything over hours or days.</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://docs.opensearch.org/latest/getting-started/intro/">Intro to OpenSearch</a> · <a href="https://docs.opensearch.org/latest/install-and-configure/install-opensearch/docker/">Docker install</a> · <a href="https://docs.opensearch.org/latest/im-plugin/ism/index/">ISM</a> · <a href="https://docs.opensearch.org/latest/breaking-changes/">Breaking changes</a> · <a href="https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/v0.166.0/exporter/opensearchexporter">Collector opensearch exporter</a> · <a href="https://aws.amazon.com/blogs/opensource/introducing-opensearch/">Introducing OpenSearch</a> · <a href="https://www.elastic.co/blog/licensing-change">Elastic license change</a>. Tested locally on December 9, 2026.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').filter(l => !l.trimStart().startsWith('#')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../loki-explained/"><small>Infrastructure › Observability</small><b>Loki: logs indexed by labels, not by content</b><span>How Grafana Loki keeps log storage small and queries fast without full-text indexing: low-cardinality stream labels vs. structured metadata, OTLP and Grafana Alloy ingestion, the TSDB v13 index and compressed object-store chunks, parallel read fan-out, LogQL pipelines and metric queries, Ruler alerts to Alertmanager, and monolithic vs. microservices deployment modes.</span></a><a class="xp-card" href="../metrics-logs-and-traces/"><small>Infrastructure › Observability</small><b>Metrics, logs and traces: what each signal is and which tool stores which</b><span>Observability starts with three signals—metrics, logs and traces—each shaped for a different debugging question and storage pattern. How one failing request produces all three, how trace IDs and exemplars tie them together, and which open-source self-hosted tool stores each one.</span></a><a class="xp-card" href="../opentelemetry-sdks-otlp-collector/"><small>Infrastructure › Observability</small><b>OpenTelemetry explained: SDKs, OTLP and the Collector</b><span>How telemetry gets from your code to a backend: the OpenTelemetry API and SDK, the OTEL_* environment variables, OTLP over gRPC and HTTP, and Collector pipelines and deployment patterns. Ends with a real Collector v0.166.0 run in Podman, fed a span by curl.</span></a><a class="xp-card" href="../grafana-explained/"><small>Infrastructure › Observability</small><b>Grafana: one UI over many data sources</b><span>How Grafana unifies metrics, logs, traces, and SQL databases in one browser UI without storing telemetry itself: server-side data source proxying and columnar Data Frames, dashboards, Mixed queries and template variables, Explore, Drilldown and Correlations, Grafana-managed alerting vs. Prometheus/Loki Rulers, file provisioning and Git Sync, the AGPL-3.0 OSS vs. Enterprise boundary, and high-availability self-hosting.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/infrastructure/observability/">Infrastructure › Observability</a><a href="../topics/infrastructure/containers/podman/">Infrastructure › Containers › Podman</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/observability/">observability</a><a href="../tags/logging/">logging</a><a href="../tags/self-hosted/">self-hosted</a><a href="../tags/licensing/">licensing</a><a href="../tags/storage/">storage</a><a href="../tags/containers/">containers</a></p></div>
+<div><h2>About</h2><p>Writer: Claude Opus 5.5 · Editor: Shayne Meyer · Updated December 9, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>

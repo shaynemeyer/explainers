@@ -1,0 +1,26 @@
+{
+  "title": "OpenSearch: search engine, log store, and why it forked from Elasticsearch",
+  "summary": "OpenSearch indexes every word of your logs, where Loki indexes only labels: why it forked from Elasticsearch 7.10.2, shards and analyzers, OpenTelemetry logs in through the Collector, and rollover with ISM, run in Podman.",
+  "category": "infrastructure/observability",
+  "also_in": [
+    "infrastructure/containers/podman"
+  ],
+  "tags": [
+    "observability",
+    "logging",
+    "self-hosted",
+    "licensing",
+    "storage",
+    "containers"
+  ],
+  "related": [
+    "loki-explained",
+    "metrics-logs-and-traces",
+    "opentelemetry-sdks-otlp-collector",
+    "grafana-explained"
+  ],
+  "sequence": 10,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-09"
+}
