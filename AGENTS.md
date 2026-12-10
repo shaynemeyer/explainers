@@ -43,6 +43,7 @@ Follow the same standard as the books repo: nothing is made up.
 - Run commands yourself where possible and cite that as its own reference, saying what was checked, on what version and platform, and what was not checked.
 - If a claim can't be backed by a reliable source, remove it or mark it **Unverified** on the page. Never present opinion or memory as fact.
 - Before handing over: check every `[n]` resolves and every reference is cited, every link returns 200, and contrast passes WCAG 2.1 AA in light and dark themes.
+- Run `python3 tools/check_quotes.py <slug>` to confirm every quoted phrase appears in a source it cites. It fetches the sources, so it runs by hand, not in the build or hook. Use quotation marks only for real quotes.
 - `build.py --strict` enforces the first of these: it fails if a citation has no reference, a reference is never cited, references aren't numbered 1..n, or a page has no References list. Links and contrast still need checking by hand.
 
 ## Workflow for a New Explainer

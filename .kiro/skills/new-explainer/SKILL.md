@@ -12,4 +12,5 @@ Write a new explainer for: $ARGUMENTS
 4. Write `src/<slug>/page.html` by copying the structure and CSS of the newest explainer in the same series. Use plenty of visuals: an SVG or Mermaid diagram in most sections, each Mermaid one with a "Copy Mermaid" button and each caption citing its sources. Mark any claim you can't source as **Unverified**.
 5. A hook runs `tools/check_pages.py` after every page save. If it prints a warning, fix it before you go on.
 6. Rebuild with `python3 tools/build.py --strict` and fix every warning. Check every link returns 200 and that contrast passes WCAG 2.1 AA in both themes.
+   Run `python3 tools/check_quotes.py <slug>`: every "quoted phrase" must appear in a source it cites. Fix the quote or the citation. Don't put quotation marks around words that aren't a quote; reword them or use `<i>`.
 7. Mark the idea **Draft** in the backlog and hand the page to the editor. Leave `"draft": true` until the editor approves.

@@ -220,7 +220,7 @@ footer{font-size:14px;color:var(--mute)}
   </svg>
   <p class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-11">[11]</a>. The 1.0.0, 3.0.0 and 3.10.1 dates are GitHub release dates. The 1.0 announcement post doesn't show a date <a class="ref" href="#ref-9">[9]</a>. The horizontal spacing isn't to scale.</p>
  </div>
- <p>Two later events changed the picture. On September 16, 2024, AWS "transitioned OpenSearch under the Linux Foundation" as the OpenSearch Software Foundation, with AWS, SAP and Uber as premier members <a class="ref" href="#ref-10">[10]</a>. Two weeks before that, on August 29, 2024, Elastic said it would be "adding AGPL as another license option next to ELv2 and SSPL" <a class="ref" href="#ref-11">[11]</a>. So "Elasticsearch isn't open source" is no longer the whole story. The two projects have now been developed separately for five years. Which one to pick is a question of features, governance and license terms, not of which one is open source. This page doesn't compare them feature by feature.</p>
+ <p>Two later events changed the picture. On September 16, 2024, AWS "transitioned OpenSearch under the Linux Foundation" as the OpenSearch Software Foundation, with AWS, SAP and Uber as premier members <a class="ref" href="#ref-10">[10]</a>. Two weeks before that, on August 29, 2024, Elastic said it would be "adding AGPL as another license option next to ELv2 and SSPL" <a class="ref" href="#ref-11">[11]</a>. So saying Elasticsearch isn't open source is no longer the whole story. The two projects have now been developed separately for five years. Which one to pick is a question of features, governance and license terms, not of which one is open source. This page doesn't compare them feature by feature.</p>
  <div class="callout"><b>3.x isn't 1.x.</b> OpenSearch 3.0 is built on Apache Lucene 10, needs JDK 21 or later, and can't open indexes "created in versions earlier than 2.x.x"; they "must be reindexed before upgrading" <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-13">[13]</a>. The 3.10.1 node in this run reported <code>"lucene_version" : "10.6.0"</code> and <code>"minimum_index_compatibility_version" : "2.0.0"</code> <a class="ref" href="#ref-34">[34]</a>.</div>
 </div></section>
 
@@ -349,7 +349,7 @@ GET _cluster/health  →  {"status":"yellow","unassigned_shards":2}</pre>
    <text x="413" y="234" class="m" font-size="12">Any word is fast to find; every</text>
    <text x="413" y="254" class="m" font-size="12">word is indexed at write time.</text>
   </svg>
-  <p class="cap">Sources: <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-20">[20]</a>, <a class="ref" href="#ref-34">[34]</a>. This page doesn't measure storage size or query speed for either system. Which one is cheaper for your logs is <b>Unverified</b> here. The series' planned "Choosing a log backend" page is where that comparison belongs.</p>
+  <p class="cap">Sources: <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-20">[20]</a>, <a class="ref" href="#ref-34">[34]</a>. This page doesn't measure storage size or query speed for either system. Which one is cheaper for your logs is <b>Unverified</b> here. The series' planned <i>Choosing a log backend</i> page is where that comparison belongs.</p>
  </div>
 </div></section>
 
@@ -648,7 +648,7 @@ curl -sk -u 'admin:Explainer-Test-2026!' -H 'Content-Type: application/json' \
    <text x="687" y="76" text-anchor="middle" class="t" font-size="12.5">Result (1/1)</text>
    <text x="687" y="98" text-anchor="middle" class="m" font-size="11.5">last 15 minutes</text>
   </svg>
-  <p class="cap">Sources: <a class="ref" href="#ref-36">[36]</a>, <a class="ref" href="#ref-37">[37]</a>, <a class="ref" href="#ref-38">[38]</a>. The labels are the ones on screen in Dashboards 3.10.0. "Asked once per user" is <b>Unverified</b>: the run only signed in once.</p>
+  <p class="cap">Sources: <a class="ref" href="#ref-36">[36]</a>, <a class="ref" href="#ref-37">[37]</a>, <a class="ref" href="#ref-38">[38]</a>. The labels are the ones on screen in Dashboards 3.10.0. <i>Asked once per user</i> is <b>Unverified</b>: the run only signed in once.</p>
  </div>
  <p>In the run, the pattern matched the <code>app-logs</code> alias and <code>app-logs-000001</code>. The time-field list offered <code>@timestamp</code> and <code>observedTimestamp</code>. Discover showed <code>Result (1/1)</code> with the order 1045 line <a class="ref" href="#ref-38">[38]</a>. One snag: typing into the pattern field added a <code>*</code> after the first character, so the pattern became <code>a*pp-logs*</code>. Check the field before clicking Next step.</p>
 

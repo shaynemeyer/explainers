@@ -175,7 +175,7 @@ footer{font-size:14px;color:var(--mute)}
   <div class="card">
    <span class="tag">What it answers</span>
    <h3>"Can a user reach it right now?"</h3>
-   <p>That's different from "how is it doing inside?" A service can export healthy metrics while users can't reach it because of DNS, a proxy or a firewall. An outside check sees the same thing a user sees <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-26">[26]</a>.</p>
+   <p>That's different from asking how it's doing inside. A service can export healthy metrics while users can't reach it because of DNS, a proxy or a firewall. An outside check sees the same thing a user sees <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-26">[26]</a>.</p>
   </div>
   <div class="card">
    <span class="tag">How it decides</span>
@@ -233,7 +233,7 @@ footer{font-size:14px;color:var(--mute)}
    <text x="420" y="202" class="t" font-size="13"><tspan font-weight="700">Blind spot:</tspan> it sees the symptom,</text>
    <text x="420" y="224" class="t" font-size="13">not why the request was slow inside.</text>
   </svg>
-  <p class="cap">Sources: <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-26">[26]</a>. The "blind spot" lines describe what each kind of data can contain. They are not measurements.</p>
+  <p class="cap">Sources: <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-26">[26]</a>. The <i>blind spot</i> lines describe what each kind of data can contain. They are not measurements.</p>
  </div>
 </div></section>
 
@@ -489,7 +489,7 @@ at /var/run/docker.sock"]
 until label=disable"]
   H -->|"no"| F
   I --> F</pre></div>
-  <p class="cap">Sources: <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-19">[19]</a>, <a class="ref" href="#ref-22">[22]</a>, <a class="ref" href="#ref-23">[23]</a>, <a class="ref" href="#ref-26">[26]</a>. Every branch except "SELinux not enforcing" was run. The Podman machine's Fedora CoreOS VM reported <code>Enforcing</code>.</p>
+  <p class="cap">Sources: <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-19">[19]</a>, <a class="ref" href="#ref-22">[22]</a>, <a class="ref" href="#ref-23">[23]</a>, <a class="ref" href="#ref-26">[26]</a>. Every branch except <i>SELinux not enforcing</i> was run. The Podman machine's Fedora CoreOS VM reported <code>Enforcing</code>.</p>
  </div>
  <h3>(1) Skip the database picker</h3>
  <p>Without <code>UPTIME_KUMA_DB_TYPE</code>, a fresh 2.5.13 container logs <code>db-config.json is not found or invalid</code>, then <code>Waiting for user action...</code>, and <code>/</code> redirects to <code>/setup-database</code>. With <code>UPTIME_KUMA_DB_TYPE=sqlite</code>, it goes straight to migrations and the admin-user setup page <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-26">[26]</a>.</p>
