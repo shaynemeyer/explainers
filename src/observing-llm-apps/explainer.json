@@ -1,0 +1,27 @@
+{
+  "title": "What's different about observing LLM apps: prompts, tokens, cost, and evals",
+  "summary": "An LLM call can return HTTP 200 with zero exceptions and still hallucinate, leak PII, or cost 7x more than expected. How prompts, token subsets, streaming latency, agent loops, and evals reshape observability, how OpenTelemetry's GenAI semantic conventions model them, and where Prometheus, Loki, and Tempo hand off to Langfuse or Opik.",
+  "category": "ai/generative-ai/llm-observability",
+  "also_in": [
+    "infrastructure/observability"
+  ],
+  "tags": [
+    "observability",
+    "llm",
+    "tracing",
+    "metrics",
+    "logging",
+    "self-hosted",
+    "beginner"
+  ],
+  "related": [
+    "metrics-logs-and-traces",
+    "opentelemetry-sdks-otlp-collector",
+    "context-windows-and-prompt-caching",
+    "what-an-agent-harness-does"
+  ],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Gemini 4 Neon",
+  "date": "2026-12-10"
+}

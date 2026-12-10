@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What's Different About Observing LLM Apps: Prompts, Tokens, Cost, and Evals</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites a numbered primary source or the local Collector run
+   LAYOUT: hero, short answer, trace anatomy, prompts & privacy, tokens & cost, streaming latency, evals, OTel GenAI conventions, where tools fit, local Collector run, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(32px,4.4vw,48px);max-width:22ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:12px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh .hl{color:#ffd08a;font-weight:500}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.alt .out{background:var(--bg)}
+
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:22%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+
+.wf svg{width:100%;height:auto;display:block}
+.wf{--ok:light-dark(#1c6eb8,#4fb3e8);--root:light-dark(#2c5282,#6cb2ff);--err:light-dark(#c94a00,#ff7a1a);--sub:light-dark(#0f766e,#2dd4bf);--bar-ink:light-dark(#ffffff,#0b1726)}
+.wf .gridline{stroke:var(--line);stroke-width:1;stroke-dasharray:3 3}
+.wf .axis{font:12px "JetBrains Mono",monospace;fill:var(--mute)}
+.wf .lbl{font:600 13px Inter,sans-serif;fill:var(--ink)}
+.wf .sublbl{font:11.5px "JetBrains Mono",monospace;fill:var(--mute)}
+.wf .dur{font:600 12px "JetBrains Mono",monospace;fill:var(--ink)}
+.wf .err-txt{font:600 12px "JetBrains Mono",monospace;fill:var(--err)}
+
+.vis svg{width:100%;height:auto;display:block}
+.vis{--box-bg:light-dark(#ffffff,#102238);--box-alt:light-dark(#e3f3fc,#163554);--accent-bg:light-dark(#1c6eb8,#4fb3e8);--accent-ink:light-dark(#ffffff,#0b1726);--warn-bg:light-dark(#c94a00,#ff7a1a);--warn-ink:light-dark(#ffffff,#0b1726);--good-bg:light-dark(#0f766e,#2dd4bf);--good-ink:light-dark(#ffffff,#0b1726);--root-bg:light-dark(#2c5282,#6cb2ff);--root-ink:light-dark(#ffffff,#0b1726);--soft-warn:light-dark(#fff1e6,#3b1f0e);--soft-good:light-dark(#e6f7f5,#0d2e2c);--soft-acc:light-dark(#e8f2fc,#132c47)}
+.vis .t{font-family:Inter,sans-serif;fill:var(--ink)}
+.vis .m{font-family:Inter,sans-serif;fill:var(--mute)}
+.vis .mono{font-family:"JetBrains Mono",monospace;fill:var(--ink)}
+.vis .mono-m{font-family:"JetBrains Mono",monospace;fill:var(--mute)}
+.vis .b{fill:var(--box-bg);stroke:var(--line);stroke-width:1.2}
+.vis .ba{fill:var(--box-alt);stroke:var(--line);stroke-width:1.2}
+.vis .ln{stroke:var(--mute);stroke-width:1.6;fill:none}
+.vis .dash{stroke:var(--line);stroke-width:1.1;stroke-dasharray:4 4;fill:none}
+.vis .acc{fill:var(--accent-bg)}.vis .acc-t{fill:var(--accent-ink);font-family:Inter,sans-serif}
+.vis .warn{fill:var(--warn-bg)}.vis .warn-t{fill:var(--warn-ink);font-family:Inter,sans-serif}
+.vis .good{fill:var(--good-bg)}.vis .good-t{fill:var(--good-ink);font-family:Inter,sans-serif}
+.vis .sw{fill:var(--soft-warn);stroke:var(--line)}.vis .sg{fill:var(--soft-good);stroke:var(--line)}.vis .sa{fill:var(--soft-acc);stroke:var(--line)}
+.vis .ah{fill:var(--mute)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>What's different about observing LLM apps</h1>
+   <p>In a web service, an HTTP <code>200</code> with low latency and no stack trace usually means the request succeeded. In an LLM app, a request can return <code>200</code> in under three seconds, throw zero exceptions, and still promise a customer a 30-day refund when policy allows 14, leak personal data into logs, or cost seven times more than the previous turn because a prompt cache missed <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-19">[19]</a>.</p>
+   <p>You still start with OpenTelemetry—spans, metrics, and events—because the wire protocol and Collector pipeline stay the same <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-18">[18]</a>. What changes is <b>what you have to capture</b> (multi-step agent trees, opt-in prompt payloads, token subsets, streaming chunk timing, and evaluation scores) and <b>where you send it</b> once it leaves the Collector <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-17">[17]</a>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 408" role="img" aria-label="One HTTP 200 LLM request hides five blind spots that traditional APM misses: prompts and retrieved documents, token and prompt-cache cost swings, streaming time to first chunk versus decode speed, multi-step agent and tool loops, and silent wrong answers that only evaluations catch.">
+    <defs>
+     <marker id="hero-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter,sans-serif" font-size="12" text-anchor="middle">
+     <rect x="70" y="6" width="320" height="44" rx="22" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="230" y="25" fill="#10223a" font-weight="700" font-size="13">POST /api/support-chat → HTTP 200</text>
+     <text x="230" y="41" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="11">2.85 s · 0 exceptions · APM dashboard green</text>
+
+     <path d="M230 52 V74" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+
+     <rect x="8" y="78" width="444" height="270" rx="16" fill="#10223a"/>
+     <text x="24" y="102" fill="#ffffff" text-anchor="start" font-family="Outfit,sans-serif" font-weight="700" font-size="15.5">Five things APM alone can't tell you</text>
+
+     <rect x="20" y="114" width="420" height="40" rx="9" fill="#e3f3fc"/>
+     <rect x="28" y="121" width="90" height="26" rx="7" fill="#10223a"/>
+     <text x="73" y="138" fill="#ffffff" font-weight="700" font-size="11">1. Prompts</text>
+     <text x="128" y="138" fill="#10223a" text-anchor="start" font-size="11.5">What instructions, docs, and PII went in?</text>
+
+     <rect x="20" y="160" width="420" height="40" rx="9" fill="#e3f3fc"/>
+     <rect x="28" y="167" width="90" height="26" rx="7" fill="#10223a"/>
+     <text x="73" y="184" fill="#ffffff" font-weight="700" font-size="11">2. Cost</text>
+     <text x="128" y="184" fill="#10223a" text-anchor="start" font-size="11.5">Same 50k input tokens: $0.019 hit vs. $0.135 miss</text>
+
+     <rect x="20" y="206" width="420" height="40" rx="9" fill="#e3f3fc"/>
+     <rect x="28" y="213" width="90" height="26" rx="7" fill="#10223a"/>
+     <text x="73" y="230" fill="#ffffff" font-weight="700" font-size="11">3. Streaming</text>
+     <text x="128" y="230" fill="#10223a" text-anchor="start" font-size="11.5">Was it slow to start (TTFT) or slow to decode?</text>
+
+     <rect x="20" y="252" width="420" height="40" rx="9" fill="#e3f3fc"/>
+     <rect x="28" y="259" width="90" height="26" rx="7" fill="#10223a"/>
+     <text x="73" y="276" fill="#ffffff" font-weight="700" font-size="11">4. Agent loop</text>
+     <text x="128" y="276" fill="#10223a" text-anchor="start" font-size="11.5">How many model &amp; tool calls ran inside one turn?</text>
+
+     <rect x="20" y="298" width="420" height="40" rx="9" fill="#e3f3fc"/>
+     <rect x="28" y="305" width="90" height="26" rx="7" fill="#ff7a1a"/>
+     <text x="73" y="322" fill="#10223a" font-weight="700" font-size="11">5. Quality</text>
+     <text x="128" y="322" fill="#10223a" text-anchor="start" font-size="11.5">Answer violated policy — only an eval catches it</text>
+
+     <path d="M230 350 V366" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <rect x="34" y="370" width="392" height="32" rx="10" fill="#ff7a1a"/>
+     <text x="230" y="390" fill="#10223a" font-weight="700" font-size="12">HTTP 200 measures transport health, not model correctness</text>
+    </g>
+   </svg>
+   <figcaption>Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-12">[12]</a>, <a class="ref" href="#ref-19">[19]</a>. Illustrative support-agent turn showing the five gaps between standard APM and LLM observability.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>LLM apps don't replace metrics, logs, and traces—they stretch all three in places traditional application monitoring wasn't built for <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-17">[17]</a>. Here is where the two worlds diverge.</p>
+ <table class="cmp">
+  <thead>
+   <tr><th>Dimension</th><th>Traditional web service</th><th>LLM app or agent</th><th>What you need in telemetry</th></tr>
+  </thead>
+  <tbody>
+   <tr>
+    <td>What <i>failed</i> means</td>
+    <td data-h="Web service">Non-2xx status code, timeout, or uncaught exception.</td>
+    <td data-h="LLM app">HTTP 200 with a hallucinated fact, ignored policy, or wrong tool call <a class="ref" href="#ref-19">[19]</a>.</td>
+    <td data-h="Telemetry">Evaluation scores (<code>gen_ai.evaluation.result</code>) and datasets tied back to traces <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-15">[15]</a>.</td>
+   </tr>
+   <tr>
+    <td>Request shape</td>
+    <td data-h="Web service">Predictable call graph per endpoint; one request maps cleanly to one trace.</td>
+    <td data-h="LLM app">Multi-turn conversations where one turn loops across retrieval, model calls, and tools <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-13">[13]</a>.</td>
+    <td data-h="Telemetry">Session grouping (<code>gen_ai.conversation.id</code>) and typed child spans (<code>retrieval</code>, <code>chat</code>, <code>execute_tool</code>) <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-7">[7]</a>.</td>
+   </tr>
+   <tr>
+    <td>Payload size &amp; risk</td>
+    <td data-h="Web service">Error strings and IDs are small and cheap to log.</td>
+    <td data-h="LLM app">Debugging needs full prompts, tool I/O, and retrieved chunks—often kilobytes of text carrying PII <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a>.</td>
+    <td data-h="Telemetry">Opt-in content capture (<code>NO_CONTENT</code> by default), external URI pointers (<code>*_ref</code>), or Collector stripping <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-20">[20]</a> <a class="ref" href="#ref-21">[21]</a>.</td>
+   </tr>
+   <tr>
+    <td>Unit of cost</td>
+    <td data-h="Web service">Request count, CPU, and memory.</td>
+    <td data-h="LLM app">Tokens split by input, output, reasoning, and cache read/write, multiplied by a model's price table <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-14">[14]</a>.</td>
+    <td data-h="Telemetry">Unsampled token usage counters plus model/tier tags and an LLM backend's price definitions <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-14">[14]</a>.</td>
+   </tr>
+   <tr>
+    <td>Latency shape</td>
+    <td data-h="Web service">One end-to-end duration histogram per route.</td>
+    <td data-h="LLM app">Streaming responses have a prefill wait before the first chunk, then per-chunk decode speed, multiplied across tool hops <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-9">[9]</a>.</td>
+    <td data-h="Telemetry">Time to first chunk/token, time per output chunk/token, and per-invocation tool/inference call counts <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-9">[9]</a>.</td>
+   </tr>
+  </tbody>
+ </table>
+</div></section>
+
+<section class="band alt" id="anatomy-of-an-llm-trace"><div class="wrap">
+ <h2>Inside an LLM trace: sessions, traces, generations, and tool loops</h2>
+ <p>A traditional microservice trace follows one request across fixed RPC hops. An LLM agent decides its own next hop at runtime: it may retrieve documents, call a model, run a tool, read the tool's output, and call the model again—all inside a single user turn <a class="ref" href="#ref-5">[5]</a>. Worse, a chat app spans multiple user turns where a mistake on turn 4 only makes sense if you can see turns 1 through 3 <a class="ref" href="#ref-13">[13]</a>.</p>
+ <p>To make that readable, LLM observability stacks add a grouping level above traces and specialize the spans inside each trace <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-18">[18]</a>:</p>
+ <ul>
+  <li><b>Conversation / Session / Thread:</b> Groups multiple traces belonging to one multi-turn conversation. OpenTelemetry names this attribute <code>gen_ai.conversation.id</code>; Langfuse maps it to <code>sessionId</code> and Opik maps it to <code>thread_id</code> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-18">[18]</a>.</li>
+  <li><b>Trace:</b> One logical turn or workflow run—for example, a single user question through to the final answer <a class="ref" href="#ref-13">[13]</a>. OpenTelemetry's agent conventions wrap this in an <code>invoke_agent</code> span <a class="ref" href="#ref-5">[5]</a>.</li>
+  <li><b>Typed child spans (observations):</b> Individual operations inside the turn—<code>retrieval</code> for document lookup, <code>chat</code> (or <code>generate_content</code>) for each model call, and <code>execute_tool</code> for each tool run <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-7">[7]</a>. Langfuse calls these <i>observations</i> (with types such as <code>generation</code>, <code>tool</code>, <code>retriever</code>, <code>agent</code>) <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-16">[16]</a>; Opik infers <code>llm</code> and <code>tool</code> span types from the same GenAI attributes <a class="ref" href="#ref-18">[18]</a>.</li>
+  <li><b>Evaluation scores:</b> Quality judgments attached to a trace or to a specific generation span, often arriving seconds or hours later from an automated judge or a human reviewer <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-15">[15]</a>.</li>
+ </ul>
+
+ <div class="diag wf">
+  <div class="bar"><b>Trace waterfall: one agent turn with retrieval, two model calls, a tool call, and an async eval</b></div>
+  <svg viewBox="0 0 760 288" role="img" aria-label="Trace waterfall for one 2.85 second support-assistant turn (trace_id 4bf92f35). Root span invoke_agent support-assistant spans 0 to 2.85 s. Child spans are retrieval (0.02 to 0.18 s), first chat claude-sonnet-5-5 (0.19 to 1.34 s with 0.42 s time to first chunk, 50,000 input tokens, 180 output tokens, finish reason tool_calls), execute_tool lookup_order (1.35 to 1.61 s), and second chat claude-sonnet-5-5 (1.62 to 2.84 s with 0.39 s time to first chunk, 50,260 input tokens, 95 output tokens, finish reason stop). Below the waterfall, an asynchronous gen_ai.evaluation.result event at +4.10 s flags the second chat span as Faithfulness fail.">
+   <line class="gridline" x1="250" y1="26" x2="250" y2="232"/>
+   <line class="gridline" x1="400" y1="26" x2="400" y2="232"/>
+   <line class="gridline" x1="550" y1="26" x2="550" y2="232"/>
+   <line class="gridline" x1="700" y1="26" x2="700" y2="232"/>
+   <text class="axis" x="250" y="18" text-anchor="middle">0.0 s</text>
+   <text class="axis" x="400" y="18" text-anchor="middle">1.0 s</text>
+   <text class="axis" x="550" y="18" text-anchor="middle">2.0 s</text>
+   <text class="axis" x="700" y="18" text-anchor="middle">3.0 s</text>
+
+   <!-- Row 1: Root invoke_agent -->
+   <text class="lbl" x="12" y="46">invoke_agent support-assistant</text>
+   <text class="sublbl" x="12" y="61">conv_9f2a1b · span 00f067aa…</text>
+   <rect x="250" y="34" width="427" height="24" rx="5" fill="var(--root)"/>
+   <text x="260" y="50" fill="var(--bar-ink)" font-family="JetBrains Mono,monospace" font-size="11.5" font-weight="600">2.85 s · HTTP 200 · 2 model calls, 1 tool call</text>
+
+   <!-- Row 2: retrieval -->
+   <text class="lbl" x="24" y="88">├─ retrieval</text>
+   <text class="sublbl" x="36" y="103">top_k=3 · policy docs</text>
+   <rect x="253" y="76" width="24" height="22" rx="4" fill="var(--sub)"/>
+   <text class="dur" x="284" y="91">0.16 s</text>
+
+   <!-- Row 3: chat #1 -->
+   <text class="lbl" x="24" y="128">├─ chat claude-sonnet-5-5</text>
+   <text class="sublbl" x="36" y="143">50,000 in (48k cache) / 180 out</text>
+   <rect x="278" y="116" width="63" height="22" rx="4" fill="var(--err)" opacity="0.28"/>
+   <rect x="278" y="116" width="173" height="22" rx="4" fill="none" stroke="var(--ok)" stroke-width="1.5"/>
+   <rect x="341" y="116" width="110" height="22" rx="4" fill="var(--ok)"/>
+   <text class="dur" x="458" y="131">1.15 s · TTFT 0.42 s · tool_calls</text>
+
+   <!-- Row 4: execute_tool -->
+   <text class="lbl" x="24" y="168">├─ execute_tool lookup_order</text>
+   <text class="sublbl" x="36" y="183">call_01 · delivered 21d ago</text>
+   <rect x="452" y="156" width="39" height="22" rx="4" fill="var(--sub)"/>
+   <text class="dur" x="498" y="171">0.26 s</text>
+
+   <!-- Row 5: chat #2 -->
+   <text class="lbl" x="24" y="208">└─ chat claude-sonnet-5-5</text>
+   <text class="sublbl" x="36" y="223">50,260 in (50k cache) / 95 out</text>
+   <rect x="493" y="196" width="58" height="22" rx="4" fill="var(--err)" opacity="0.28"/>
+   <rect x="493" y="196" width="183" height="22" rx="4" fill="none" stroke="var(--ok)" stroke-width="1.5"/>
+   <rect x="551" y="196" width="125" height="22" rx="4" fill="var(--ok)"/>
+   <text class="dur" x="683" y="211">1.22 s · stop</text>
+
+   <!-- Eval row -->
+   <rect x="12" y="244" width="736" height="36" rx="8" fill="var(--bg)" stroke="var(--err)" stroke-width="1.5"/>
+   <text class="err-txt" x="24" y="266">+4.10 s · event gen_ai.evaluation.result → span 44444444… : Faithfulness = 0.0 (fail) · "30-day return" vs. 14-day policy</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-21">[21]</a>. Span IDs, timestamps, token counts, and the linked evaluation event match the OTLP payloads run through the local Collector below.</p>
+ </div>
+
+ <div class="diag">
+  <div class="bar"><b>Data model: how OTel, Langfuse, and Opik name the same four layers</b><button class="btn" data-copy="m1">Copy Mermaid</button></div>
+  <div class="mm">
+   <pre class="mermaid" id="m1">flowchart LR
+  S["Conversation / Session
+OTel: gen_ai.conversation.id
+Langfuse: sessionId
+Opik: thread_id"]
+  T["Trace (one turn or run)
+OTel: trace_id + root invoke_agent
+Langfuse: Trace
+Opik: Trace (requires root span)"]
+  O["Child Spans / Observations
+OTel: retrieval, chat, execute_tool
+Langfuse: retriever, generation, tool
+Opik: general, llm, tool"]
+  E["Evaluations / Scores
+OTel: gen_ai.evaluation.result event
+Langfuse: Scores (online &amp; offline)
+Opik: Feedback scores &amp; Test Suites"]
+  S -- "groups 1..N turns" --> T
+  T -- "contains nested steps" --> O
+  E -- "links by trace_id / span_id" --> O</pre>
+  </div>
+  <p class="cap">Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-13">[13]</a>, <a class="ref" href="#ref-15">[15]</a>, <a class="ref" href="#ref-16">[16]</a>, <a class="ref" href="#ref-18">[18]</a>, <a class="ref" href="#ref-19">[19]</a>.</p>
+ </div>
+
+ <div class="callout">
+  <b>Watch for root spans and propagation.</b> Opik creates a trace from the root span (a span with an empty <code>parentSpanId</code> or one equal to its <code>traceId</code>); if every span has a parent, Opik stores the spans but leaves the Traces tab empty <a class="ref" href="#ref-18">[18]</a>. Langfuse v4 requires trace-level attributes like <code>gen_ai.conversation.id</code> or <code>user.id</code> to be propagated onto <b>all spans</b> in the trace for reliable observation-level filtering <a class="ref" href="#ref-16">[16]</a>.
+ </div>
+</div></section>
+
+<section class="band" id="prompts-and-privacy"><div class="wrap">
+ <h2>Prompts, outputs, and the privacy problem</h2>
+ <p>In a regular service, you can debug a slow database query from its parameterized SQL template without logging customer rows. In an LLM app, the exact text of the system instructions, user messages, retrieved documents, and tool responses <i>is</i> the program state—a two-word phrasing change or an unexpected retrieved chunk can flip the output <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-7">[7]</a>.</p>
+ <p>That creates an immediate collision with privacy and storage. OpenTelemetry's GenAI span documentation warns directly that <code>gen_ai.input.messages</code> and <code>gen_ai.output.messages</code> are "likely to contain sensitive information including user/PII data" <a class="ref" href="#ref-3">[3]</a>, and full chat histories with tool definitions can easily run tens of kilobytes per span.</p>
+ <p>To keep metadata safe by default while still letting teams debug prompts, OpenTelemetry defines two separate controls <a class="ref" href="#ref-4">[4]</a>:</p>
+ <ol>
+  <li><b>Explicit opt-in content capture:</b> Content attributes (<code>gen_ai.input.messages</code>, <code>gen_ai.output.messages</code>, <code>gen_ai.system_instructions</code>, <code>gen_ai.tool.definitions</code>, <code>gen_ai.tool.call.arguments</code>, <code>gen_ai.tool.call.result</code>, <code>gen_ai.retrieval.query.text</code>, <code>gen_ai.prompt.variables</code>, and memory records) are disabled by default <a class="ref" href="#ref-4">[4]</a>. When configured by environment variable, instrumentations must use <code>OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT</code> with four modes: <code>NO_CONTENT</code> (the default), <code>SPAN_ONLY</code>, <code>EVENT_ONLY</code> (emitting a <code>gen_ai.client.inference.operation.details</code> log event independently from traces), or <code>SPAN_AND_EVENT</code> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a>.</li>
+  <li><b>External storage pointers:</b> Instead of stuffing large or sensitive transcripts into every OTLP span, an instrumentation hook (<code>OTEL_INSTRUMENTATION_GENAI_CONTENT_HOOK</code> with <code>OTEL_INSTRUMENTATION_GENAI_UPLOAD_BASE_PATH</code>) can upload the payloads to object storage or a local directory and record only URI references—<code>gen_ai.input.messages_ref</code>, <code>gen_ai.output.messages_ref</code>, <code>gen_ai.system_instructions_ref</code>, and <code>gen_ai.tool.definitions_ref</code>—with access controlled by the storage layer <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a>.</li>
+ </ol>
+ <p>Even when content capture is off, OpenTelemetry recommends recording <code>gen_ai.prompt.name</code> and <code>gen_ai.prompt.version</code> whenever a named prompt template is used, so you can correlate regressions with a prompt release without logging user messages <a class="ref" href="#ref-3">[3]</a>. And if your app emits content on spans for an access-controlled LLM backend, an OpenTelemetry Collector <code>transform</code> processor can strip those exact attributes before a copy goes to a shared trace store <a class="ref" href="#ref-20">[20]</a> <a class="ref" href="#ref-21">[21]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Privacy boundary: default span metadata vs. opt-in prompt content</b></div>
+  <svg viewBox="0 0 760 258" role="img" aria-label="Diagram of an inference span split across a privacy boundary. On the left, default safe metadata attributes include operation name, provider name, request and response model, conversation id, prompt name and version, token usage counts, time to first chunk, and finish reasons. In the center, the opt-in gate OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT defaults to NO_CONTENT, with SPAN_ONLY, EVENT_ONLY, SPAN_AND_EVENT, or external upload hook ref URIs. On the right, opt-in content attributes carry sensitive PII and large payloads: system instructions, input messages, output messages, tool definitions, tool call arguments and results, and retrieval queries.">
+   <defs>
+    <marker id="v3-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z" class="ah"/></marker>
+   </defs>
+   <!-- Left box: default metadata -->
+   <rect x="10" y="14" width="236" height="230" rx="12" class="sg"/>
+   <rect x="22" y="26" width="132" height="24" rx="12" class="good"/>
+   <text x="88" y="42" text-anchor="middle" font-size="11.5" font-weight="700" class="good-t">Always-on metadata</text>
+   <text x="22" y="68" font-size="12" font-weight="600" class="t">Safe for general trace stores</text>
+   <text x="22" y="92" font-size="11.5" class="mono">gen_ai.operation.name</text>
+   <text x="22" y="111" font-size="11.5" class="mono">gen_ai.provider.name</text>
+   <text x="22" y="130" font-size="11.5" class="mono">gen_ai.request.model</text>
+   <text x="22" y="149" font-size="11.5" class="mono">gen_ai.prompt.name / version</text>
+   <text x="22" y="168" font-size="11.5" class="mono">gen_ai.usage.*_tokens</text>
+   <text x="22" y="187" font-size="11.5" class="mono">gen_ai.response.finish_reasons</text>
+   <text x="22" y="206" font-size="11.5" class="mono">gen_ai.conversation.id</text>
+   <text x="22" y="230" font-size="11.5" class="m">Small, low-risk, queryable</text>
+
+   <!-- Middle gate -->
+   <rect x="266" y="14" width="228" height="230" rx="12" class="b"/>
+   <text x="380" y="38" text-anchor="middle" font-size="13" font-weight="700" class="t">Opt-in content gate</text>
+   <text x="380" y="56" text-anchor="middle" font-size="10.5" class="mono-m">OTEL_INSTRUMENTATION_GENAI_</text>
+   <text x="380" y="70" text-anchor="middle" font-size="10.5" class="mono-m">CAPTURE_CONTENT</text>
+
+   <rect x="282" y="84" width="196" height="28" rx="6" class="ba"/>
+   <text x="380" y="102" text-anchor="middle" font-size="11.5" font-weight="600" class="mono">NO_CONTENT (default)</text>
+
+   <rect x="282" y="120" width="196" height="54" rx="6" class="sa"/>
+   <text x="380" y="138" text-anchor="middle" font-size="11" class="mono">SPAN_ONLY · EVENT_ONLY</text>
+   <text x="380" y="154" text-anchor="middle" font-size="11" class="mono">SPAN_AND_EVENT</text>
+   <text x="380" y="168" text-anchor="middle" font-size="10.5" class="m">or Collector strip on general copy</text>
+
+   <rect x="282" y="182" width="196" height="48" rx="6" class="b"/>
+   <text x="380" y="200" text-anchor="middle" font-size="11" font-weight="600" class="t">External upload hook</text>
+   <text x="380" y="216" text-anchor="middle" font-size="10.5" class="mono-m">*_ref → s3://bucket/…json</text>
+
+   <!-- Arrows -->
+   <path d="M246 129 H264" class="ln" marker-end="url(#v3-ah)"/>
+   <path d="M494 129 H512" class="ln" marker-end="url(#v3-ah)"/>
+
+   <!-- Right box: opt-in content -->
+   <rect x="514" y="14" width="236" height="230" rx="12" class="sw"/>
+   <rect x="526" y="26" width="146" height="24" rx="12" class="warn"/>
+   <text x="599" y="42" text-anchor="middle" font-size="11.5" font-weight="700" class="warn-t">Opt-in content (PII)</text>
+   <text x="526" y="68" font-size="12" font-weight="600" class="t">Sensitive &amp; high-volume text</text>
+   <text x="526" y="92" font-size="11.5" class="mono">gen_ai.system_instructions</text>
+   <text x="526" y="111" font-size="11.5" class="mono">gen_ai.input.messages</text>
+   <text x="526" y="130" font-size="11.5" class="mono">gen_ai.output.messages</text>
+   <text x="526" y="149" font-size="11.5" class="mono">gen_ai.tool.definitions</text>
+   <text x="526" y="168" font-size="11.5" class="mono">gen_ai.tool.call.arguments</text>
+   <text x="526" y="187" font-size="11.5" class="mono">gen_ai.tool.call.result</text>
+   <text x="526" y="206" font-size="11.5" class="mono">gen_ai.retrieval.query.text</text>
+   <text x="526" y="230" font-size="11.5" class="m">Needs access control &amp; retention</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-7">[7]</a>.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="tokens-and-cost"><div class="wrap">
+ <h2>Tokens, prompt caching, and why cost isn't a raw counter</h2>
+ <p>In a standard API, request rate tracks infrastructure load closely enough to estimate spend. With LLMs, one agent turn might spend 500 tokens and the next might spend 150,000—and even two calls with the exact same input and output token counts can have wildly different bills depending on whether prompt caching hit or missed <a class="ref" href="#ref-12">[12]</a>.</p>
+ <p>Take a single call with <b>50,000 input tokens</b> and <b>1,000 output tokens</b> on Claude Sonnet 5.5, whose published prices are $2 / MTok for base input, $2.50 / MTok for 5-minute cache writes (1.25×), $0.10 / MTok for cache hits and refreshes (0.05×), and $10 / MTok for output <a class="ref" href="#ref-12">[12]</a>:</p>
+ <ul>
+  <li><b>Warm cache</b> (48,000 cache-read + 2,000 fresh input + 1,000 output): $0.0048 + $0.0040 + $0.0100 = <b>$0.0188</b> <a class="ref" href="#ref-12">[12]</a>.</li>
+  <li><b>Busted cache</b> (50,000 5-minute cache-write + 1,000 output): $0.1250 + $0.0100 = <b>$0.1350</b>—more than <b>7×</b> the cost for the exact same total token counts <a class="ref" href="#ref-12">[12]</a>.</li>
+ </ul>
+
+ <div class="diag vis">
+  <div class="bar"><b>Same 50,000 input + 1,000 output tokens, 7.2× price difference (Claude Sonnet 5.5)</b></div>
+  <svg viewBox="0 0 760 248" role="img" aria-label="Horizontal cost comparison chart for two calls on Claude Sonnet 5.5 with identical total tokens (50,000 input and 1,000 output). Call A with a warm cache (48,000 cache read at $0.10 per million, 2,000 fresh input at $2.00 per million, 1,000 output at $10.00 per million) costs $0.0188. Call B with a busted 5-minute cache write (50,000 cache write at $2.50 per million, 1,000 output at $10.00 per million) costs $0.1350, 7.2 times higher.">
+   <!-- Legend -->
+   <rect x="16" y="10" width="12" height="12" rx="3" class="good"/>
+   <text x="34" y="21" font-size="12" class="t">Cache read ($0.10/MTok)</text>
+   <rect x="200" y="10" width="12" height="12" rx="3" class="acc"/>
+   <text x="218" y="21" font-size="12" class="t">Fresh input ($2/MTok)</text>
+   <rect x="374" y="10" width="12" height="12" rx="3" class="warn"/>
+   <text x="392" y="21" font-size="12" class="t">5m cache write ($2.50/MTok)</text>
+   <rect x="590" y="10" width="12" height="12" rx="3" fill="var(--root-bg)"/>
+   <text x="608" y="21" font-size="12" class="t">Output ($10/MTok)</text>
+
+   <!-- Case A -->
+   <rect x="16" y="38" width="728" height="82" rx="10" class="b"/>
+   <text x="30" y="61" font-size="13.5" font-weight="700" class="t">Call A — Warm cache (96% cache hit)</text>
+   <text x="730" y="61" text-anchor="end" font-size="14" font-weight="700" class="mono">$0.0188</text>
+   <text x="30" y="79" font-size="11.5" class="mono-m">input_tokens=50000 (cache_read=48000, fresh=2000) · output_tokens=1000</text>
+   <!-- Scale: $0.14 = 660 px -> 1 cent = 47.14 px -->
+   <rect x="30" y="90" width="23" height="18" rx="3" class="good"/>
+   <rect x="54" y="90" width="19" height="18" rx="3" class="acc"/>
+   <rect x="74" y="90" width="47" height="18" rx="3" fill="var(--root-bg)"/>
+   <text x="130" y="103" font-size="11.5" class="m">$0.0048 read + $0.0040 fresh + $0.0100 output</text>
+
+   <!-- Case B -->
+   <rect x="16" y="132" width="728" height="92" rx="10" class="sw"/>
+   <text x="30" y="155" font-size="13.5" font-weight="700" class="t">Call B — Cache invalidated (5m cache write)</text>
+   <text x="730" y="155" text-anchor="end" font-size="14" font-weight="700" class="mono">$0.1350 (7.2×)</text>
+   <text x="30" y="173" font-size="11.5" class="mono-m">input_tokens=50000 (cache_write=50000) · output_tokens=1000</text>
+   <rect x="30" y="184" width="589" height="18" rx="3" class="warn"/>
+   <rect x="620" y="184" width="47" height="18" rx="3" fill="var(--root-bg)"/>
+   <text x="30" y="216" font-size="11.5" class="t">$0.1250 cache write + $0.0100 output — invisible if you only track total input_tokens</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-12">[12]</a>. Prices are Anthropic's published Claude Sonnet 5.5 rates as of December 2026; exact dollar amounts vary by model, TTL, and service tier.</p>
+ </div>
+
+ <p>Three subtleties trip teams up the first time they build token and cost dashboards:</p>
+ <div class="grid">
+  <div class="card">
+   <span class="tag">Subsets, not extras</span>
+   <h3>Don't double-count cache or reasoning tokens</h3>
+   <p>In OpenTelemetry's GenAI conventions, <code>cache_read</code>, <code>cache_write</code>, and <code>reasoning</code> are <b>subsets</b> of <code>input_tokens</code> and <code>output_tokens</code>—not separate buckets to add on top <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-8">[8]</a>. To price fresh input tokens, subtract cached subsets from total input tokens.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Counters vs. traces</span>
+   <h3>Sampling distorts trace-based billing</h3>
+   <p>If you head-sample traces at 10%, summing span token attributes under-reports spend. OpenTelemetry defines monotonic <b>usage counters</b> (<code>gen_ai.client.inference.usage.*</code>) specifically because they aren't affected by trace sampling, and warns not to sum <code>gen_ai.usage.*</code> across all spans without filtering by <code>gen_ai.operation.name</code> (otherwise agent and gateway spans double-count the same call) <a class="ref" href="#ref-8">[8]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">No currency in OTel</span>
+   <h3>Cost needs a price table</h3>
+   <p>OpenTelemetry's GenAI conventions record token counts, models, and <code>gen_ai.response.service_tier</code>, not dollars <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-8">[8]</a>. Backends like Langfuse either ingest a caller-supplied cost or infer USD at ingestion time by matching the model name and usage keys against a maintained price table—and self-hosted instances only update built-in prices when upgraded unless you add custom definitions <a class="ref" href="#ref-14">[14]</a>. (Langfuse and Opik both also recognize the non-standard <code>gen_ai.usage.cost</code> attribute when callers pre-calculate cost <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-18">[18]</a>.)</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="latency-shapes"><div class="wrap">
+ <h2>Streaming latency: TTFT, TPOT, and agent tail latency</h2>
+ <p>A 12-second HTTP response usually looks broken in an APM alert. For a streaming LLM writing a 600-token explanation, 12 seconds total can feel fast if the first words appear in 0.4 seconds—whereas a 4-second call that sits blank for 3.8 seconds feels frozen. End-to-end duration conflates two completely different phases: <b>prefill/queue wait</b> (which scales with prompt length and provider congestion) and <b>decode throughput</b> (which scales with how many output tokens the model generates) <a class="ref" href="#ref-9">[9]</a>.</p>
+ <p>OpenTelemetry splits streaming latency into client-side and server-side histograms because the two sides don't observe the same boundaries <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-9">[9]</a>:</p>
+ <ul>
+  <li><b>On the model server</b> (e.g., vLLM or an inference gateway that sees individual tokens): <code>gen_ai.server.time_to_first_token</code> measures queue time plus the prefill phase, and <code>gen_ai.server.time_per_output_token</code> reflects decode-phase performance as <code>(request duration - time to first token) / number of output tokens after the first</code> <a class="ref" href="#ref-9">[9]</a>.</li>
+  <li><b>On the client SDK</b> (reading SSE/HTTP stream events): <code>gen_ai.client.inference.time_to_first_chunk</code> (and span attribute <code>gen_ai.response.time_to_first_chunk</code>) measures from the start of the logical inference call—including authentication, failed attempts, and retry backoff—until the first decoded provider event carrying new, non-empty output arrives <a class="ref" href="#ref-3">[3]</a>. <code>gen_ai.client.inference.time_per_output_chunk</code> records the elapsed time between consecutive chunks after the first <a class="ref" href="#ref-3">[3]</a>.</li>
+ </ul>
+ <p>One subtle detail in the spec: client instrumentations must <b>not</b> count empty start events, keep-alives, progress markers, or usage-only frames as output chunks, or your time-to-first-chunk dashboard will report network handshake speed instead of when the user actually saw text <a class="ref" href="#ref-3">[3]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Anatomy of a streaming inference call: prefill wait vs. decode pace</b></div>
+  <svg viewBox="0 0 760 226" role="img" aria-label="Timeline of one streaming LLM inference call lasting 1.22 seconds. From 0.00 to 0.39 s is auth, retry backoff, queue, and prompt prefill, ending at the first non-empty output chunk (time_to_first_chunk on client, time_to_first_token on server). Empty start markers and keep-alive frames before it do not count. From 0.39 to 1.22 s, decode emits chunks separated by time_per_output_chunk intervals until the finish_reason stop event and usage summary arrive. The entire bar equals gen_ai.client.inference.duration.">
+   <defs>
+    <marker id="v5-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z" class="ah"/></marker>
+   </defs>
+   <!-- Overall bracket -->
+   <line x1="36" y1="24" x2="724" y2="24" class="ln"/>
+   <line x1="36" y1="18" x2="36" y2="30" class="ln"/>
+   <line x1="724" y1="18" x2="724" y2="30" class="ln"/>
+   <rect x="260" y="12" width="240" height="22" rx="6" class="b"/>
+   <text x="380" y="27" text-anchor="middle" font-size="11.5" font-weight="600" class="mono">gen_ai.client.inference.duration</text>
+
+   <!-- Main timeline bar -->
+   <rect x="36" y="54" width="214" height="44" rx="8" class="sw"/>
+   <text x="143" y="73" text-anchor="middle" font-size="12" font-weight="700" class="t">Queue + Prefill (+ retries)</text>
+   <text x="143" y="90" text-anchor="middle" font-size="11" class="m">blank screen for user · 0.39 s</text>
+
+   <!-- Ignored empty frame tick -->
+   <line x1="112" y1="98" x2="112" y2="122" class="dash"/>
+   <text x="112" y="136" text-anchor="middle" font-size="10.5" class="m">empty start / keep-alive</text>
+   <text x="112" y="150" text-anchor="middle" font-size="10.5" class="m">(ignored by spec)</text>
+
+   <!-- First chunk marker -->
+   <line x1="250" y1="46" x2="250" y2="116" stroke="var(--warn-bg)" stroke-width="2.5"/>
+   <circle cx="250" cy="76" r="5" class="warn"/>
+   <rect x="190" y="162" width="206" height="48" rx="8" class="ba"/>
+   <text x="293" y="181" text-anchor="middle" font-size="11" font-weight="700" class="t">First non-empty chunk</text>
+   <text x="293" y="198" text-anchor="middle" font-size="10.5" class="mono">time_to_first_chunk / TTFT</text>
+   <path d="M250 116 V160" class="ln" marker-end="url(#v5-ah)"/>
+
+   <!-- Decode stream chunks -->
+   <rect x="256" y="54" width="468" height="44" rx="8" class="sa"/>
+   <text x="490" y="73" text-anchor="middle" font-size="12" font-weight="700" class="t">Decode stream (output chunks arriving)</text>
+   <g>
+    <rect x="272" y="81" width="38" height="10" rx="3" class="acc"/>
+    <rect x="320" y="81" width="38" height="10" rx="3" class="acc"/>
+    <rect x="368" y="81" width="38" height="10" rx="3" class="acc"/>
+    <rect x="416" y="81" width="38" height="10" rx="3" class="acc"/>
+    <rect x="464" y="81" width="38" height="10" rx="3" class="acc"/>
+    <rect x="512" y="81" width="38" height="10" rx="3" class="acc"/>
+    <rect x="560" y="81" width="38" height="10" rx="3" class="acc"/>
+    <rect x="608" y="81" width="38" height="10" rx="3" class="acc"/>
+    <rect x="656" y="81" width="52" height="10" rx="3" class="good"/>
+   </g>
+   <text x="682" y="114" text-anchor="middle" font-size="10.5" class="m">stop + usage</text>
+
+   <!-- Inter-chunk annotation -->
+   <path d="M454 98 V160" class="ln" marker-end="url(#v5-ah)"/>
+   <rect x="414" y="162" width="310" height="48" rx="8" class="b"/>
+   <text x="569" y="181" text-anchor="middle" font-size="11" font-weight="700" class="t">Pace between consecutive chunks / tokens</text>
+   <text x="569" y="198" text-anchor="middle" font-size="10.5" class="mono">time_per_output_chunk / TPOT</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-9">[9]</a>.</p>
+ </div>
+
+ <p>In agents, total wait time also compounds across loops. OpenTelemetry adds three agent-level histograms specifically to spot runaway loops: <code>gen_ai.invoke_agent.duration</code>, <code>gen_ai.invoke_agent.inference_calls</code> (model calls per invocation), and <code>gen_ai.invoke_agent.tool_calls</code> (client-side tool calls per invocation, with bucket boundaries up to 128) <a class="ref" href="#ref-9">[9]</a>. A sudden jump in p95 agent latency is often a prompt regression causing 6 tool retries rather than a slow model endpoint.</p>
+</div></section>
+
+<section class="band alt" id="evals"><div class="wrap">
+ <h2>Evals: checking whether the HTTP 200 answer was actually right</h2>
+ <p>Because LLM outputs are non-deterministic, unit tests alone cannot cover every way a prompt can fail in production. As Opik's evaluation docs put it, "LLM agents fail in production in ways you can't predict upfront" <a class="ref" href="#ref-19">[19]</a>. Langfuse describes evaluations as giving you "a repeatable check of your LLM application's behavior" across both <b>online</b> production traces and <b>offline</b> pre-release datasets <a class="ref" href="#ref-15">[15]</a>.</p>
+ <p>In practice, teams combine three kinds of evaluators—each trading speed and cost against nuance <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-19">[19]</a>:</p>
+ <div class="grid">
+  <div class="card">
+   <span class="tag">Fast &amp; cheap</span>
+   <h3>Deterministic (code / heuristic) checks</h3>
+   <p>Pure code assertions: valid JSON schema, regex match, expected tool name called, citation present, or length bounds <a class="ref" href="#ref-15">[15]</a>. Zero model cost and 100% repeatable—always run these first.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Scalable semantics</span>
+   <h3>LLM-as-a-Judge</h3>
+   <p>A second model grades production traces or dataset runs against a rubric or natural-language assertion (faithfulness to retrieved docs, relevance, hallucination, tone) <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-19">[19]</a>. Powerful, but it adds its own token bill and needs periodic calibration against human labels so you know the judge agrees with your team <a class="ref" href="#ref-15">[15]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Ground truth</span>
+   <h3>Human annotation &amp; user feedback</h3>
+   <p>Thumbs up/down from end users and <b>annotation queues</b> where engineers or domain reviewers inspect sampled or flagged traces <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-19">[19]</a>. Too slow for every request, but essential for building golden datasets and calibrating LLM judges.</p>
+  </div>
+ </div>
+
+ <div class="diag">
+  <div class="bar"><b>The closed evaluation loop: turning production failures into regression guards</b><button class="btn" data-copy="m2">Copy Mermaid</button></div>
+  <div class="mm">
+   <pre class="mermaid" id="m2">flowchart LR
+  P["Production traces
+real prompts, tools, outputs"]
+  ON["Online monitoring
+code checks, LLM judge, user feedback"]
+  F["Flagged failures
+low score or bad answer"]
+  DS["Dataset / Test Suite
+real failure + expected behavior"]
+  CH["Change prompt, model,
+retrieval, or tool"]
+  OFF["Offline experiment / CI
+re-run suite before merge"]
+  P --> ON
+  ON --> F
+  F -- "promote real edge cases" --> DS
+  DS --> OFF
+  CH --> OFF
+  OFF -- "passes threshold, deploy" --> P</pre>
+  </div>
+  <p class="cap">Sources: <a class="ref" href="#ref-15">[15]</a>, <a class="ref" href="#ref-19">[19]</a>.</p>
+ </div>
+
+ <p>OpenTelemetry connects evaluations back to traces through the <code>gen_ai.evaluation.result</code> event (an OTel log record carrying <code>gen_ai.evaluation.name</code>, numeric <code>gen_ai.evaluation.score.value</code>, low-cardinality <code>gen_ai.evaluation.score.label</code> such as <code>pass</code> or <code>fail</code>, and <code>gen_ai.evaluation.explanation</code>) <a class="ref" href="#ref-10">[10]</a>. It should be parented to the evaluated GenAI span via <code>traceId</code> and <code>spanId</code>, or carry <code>gen_ai.response.id</code> when the span ID isn't available <a class="ref" href="#ref-10">[10]</a>.</p>
+</div></section>
+
+<section class="band" id="otel-genai"><div class="wrap">
+ <h2>OpenTelemetry's GenAI semantic conventions (and why they're still moving)</h2>
+ <p>OpenTelemetry's GenAI semantic conventions moved out of the main semantic conventions repository into a dedicated repository—<code>open-telemetry/semantic-conventions-genai</code>—and the old pages on <code>opentelemetry.io</code> now carry a moved notice <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-11">[11]</a>. Every document in the GenAI spec carries <b>Status: Development</b> <a class="ref" href="#ref-2">[2]</a>.</p>
+ <p>That development status matters in practice because older SDKs and blog posts still emit superseded names:</p>
+ <table class="cmp">
+  <thead>
+   <tr><th>Older name still seen in the wild</th><th>Current GenAI convention</th><th>Why it matters</th></tr>
+  </thead>
+  <tbody>
+   <tr>
+    <td><code>gen_ai.system</code> <a class="ref" href="#ref-11">[11]</a></td>
+    <td data-h="Current"><code>gen_ai.provider.name</code> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-11">[11]</a></td>
+    <td data-h="Impact">Deprecated in core semconv v1.45.0; backends like Opik accept both, while strict queries or filters on one key miss the other <a class="ref" href="#ref-11">[11]</a> <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-18">[18]</a>.</td>
+   </tr>
+   <tr>
+    <td><code>gen_ai.usage.prompt_tokens</code> / <code>completion_tokens</code> <a class="ref" href="#ref-11">[11]</a></td>
+    <td data-h="Current"><code>gen_ai.usage.input_tokens</code> / <code>output_tokens</code> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-11">[11]</a></td>
+    <td data-h="Impact">Unified across text, image, and audio modalities, with cache and reasoning subsets underneath <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-8">[8]</a>.</td>
+   </tr>
+   <tr>
+    <td>Single <code>gen_ai.client.operation.duration</code> for everything <a class="ref" href="#ref-9">[9]</a></td>
+    <td data-h="Current">Operation-specific histograms (<code>gen_ai.client.inference.duration</code>, <code>gen_ai.retrieval.duration</code>, <code>gen_ai.execute_tool.duration</code>) <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-9">[9]</a></td>
+    <td data-h="Impact"><code>gen_ai.client.operation.duration</code> explicitly says it should not be reported for inference, embeddings, tool execution, retrieval, or invoke-agent operations <a class="ref" href="#ref-9">[9]</a>.</td>
+   </tr>
+   <tr>
+    <td>One token histogram for both totals and outliers</td>
+    <td data-h="Current">Usage counters (<code>gen_ai.client.inference.usage.*</code>) + separate per-operation histograms (<code>gen_ai.client.inference.operation.*</code>) <a class="ref" href="#ref-8">[8]</a></td>
+    <td data-h="Impact">Counters break down by <code>gen_ai.token.modality</code> for spend; histograms omit modality because percentiles across modalities don't add up <a class="ref" href="#ref-8">[8]</a>.</td>
+   </tr>
+  </tbody>
+ </table>
+
+ <div class="diag">
+  <div class="bar"><b>Signal map: what open-telemetry/semantic-conventions-genai defines</b><button class="btn" data-copy="m3">Copy Mermaid</button></div>
+  <div class="mm">
+   <pre class="mermaid" id="m3">flowchart TD
+  ROOT["open-telemetry/semantic-conventions-genai
+Status: Development"]
+  SP["Spans (Traces)
+gen_ai.client.inference (chat / generate_content)
+gen_ai.retrieval · gen_ai.execute_tool
+invoke_agent / create_agent / plan"]
+  EV["Events (Logs)
+gen_ai.client.inference.operation.details
+gen_ai.evaluation.result
+gen_ai.*.exception"]
+  MT["Metrics
+Usage counters: client.inference.usage.*
+Latency: time_to_first_chunk, time_per_output_chunk
+Server: server.time_to_first_token, time_per_output_token
+Agent: invoke_agent.duration, inference_calls, tool_calls"]
+  ROOT --> SP
+  ROOT --> EV
+  ROOT --> MT</pre>
+  </div>
+  <p class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-10">[10]</a>.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="where-llm-tools-fit"><div class="wrap">
+ <h2>Where Prometheus, Loki, Tempo, Langfuse, and Opik fit together</h2>
+ <p>If you already run a self-hosted OpenTelemetry stack (Collector, Prometheus, Loki, Tempo, and Grafana), you don't throw it away when you ship an LLM app—and you can't replace it with an LLM platform alone.</p>
+ <p>Look at what the two open-source LLM observability platforms in this series actually accept over OTLP:</p>
+ <ul>
+  <li><b>Langfuse</b> ingests <b>traces only</b> at <code>/api/public/otel/v1/traces</code> over OTLP/HTTP (protobuf or JSON; gRPC is not supported) <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-17">[17]</a>. Its <code>/api/public/otel/v1/metrics</code> endpoint accepts requests so exporters don't fail, "but the data is discarded," and there is no logs endpoint <a class="ref" href="#ref-17">[17]</a>.</li>
+  <li><b>Opik</b> likewise ingests OTLP <b>spans only</b> over HTTP at <code>/api/v1/private/otel/v1/traces</code> (using the gRPC exporter fails) <a class="ref" href="#ref-18">[18]</a>.</li>
+ </ul>
+ <p>That makes the architecture clean: one OpenTelemetry Collector receives every signal from your application and fans it out. Unsampled GenAI metrics go to Prometheus for SLOs and budget alerts; OTel events (like <code>gen_ai.evaluation.result</code> or exceptions) go to Loki; redacted traces go to Tempo so infrastructure teams can follow a request from ingress through the database; and full OTLP/HTTP traces go to Langfuse or Opik for conversation playback, prompt management, price tables, datasets, and evals <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-18">[18]</a> <a class="ref" href="#ref-19">[19]</a>.</p>
+
+ <div class="diag">
+  <div class="bar"><b>Fan-out pipeline: one OTel Collector feeding both your infra stack and an LLM platform</b><button class="btn" data-copy="m4">Copy Mermaid</button></div>
+  <div class="mm">
+   <pre class="mermaid" id="m4">flowchart LR
+  APP["LLM App / Agent
+OTel SDK + GenAI instrumentation"]
+  COL["OTel Collector
+transform: normalize keys
+strip prompts on general copy"]
+  PROM["Prometheus
+unsampled token &amp; TTFT metrics"]
+  LOKI["Loki
+eval events &amp; app logs"]
+  TEMPO["Tempo
+redacted service traces"]
+  GRAF["Grafana
+infra SLOs &amp; alerts"]
+  LLM["Langfuse or Opik
+OTLP/HTTP spans only
+chat UI, price tables, datasets, evals"]
+  APP -- "OTLP traces, metrics, logs" --> COL
+  COL -- "metrics" --> PROM
+  COL -- "log events" --> LOKI
+  COL -- "redacted spans" --> TEMPO
+  COL -- "full OTLP/HTTP spans" --> LLM
+  PROM --> GRAF
+  LOKI --> GRAF
+  TEMPO --> GRAF</pre>
+  </div>
+  <p class="cap">Sources: <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-16">[16]</a>, <a class="ref" href="#ref-17">[17]</a>, <a class="ref" href="#ref-18">[18]</a>, <a class="ref" href="#ref-20">[20]</a>, <a class="ref" href="#ref-21">[21]</a>.</p>
+ </div>
+
+ <div class="diag vis">
+  <div class="bar"><b>Division of labor: general OTel stack vs. LLM-specific platforms (Langfuse &amp; Opik)</b></div>
+  <svg viewBox="0 0 760 258" role="img" aria-label="Capability matrix comparing a general OpenTelemetry stack (Prometheus, Loki, Tempo, Grafana) against LLM-specific platforms (Langfuse and Opik) across six rows. General OTel stack natively handles unsampled OTel metrics and infra alerts, OTel log events, and cross-service distributed traces. LLM platforms natively handle readable multi-turn chat and prompt rendering, built-in model price tables for USD cost inference, and datasets, experiments, annotation queues, and online or offline evaluations.">
+   <!-- Header row -->
+   <rect x="10" y="10" width="330" height="32" rx="6" class="ba"/>
+   <rect x="348" y="10" width="198" height="32" rx="6" class="ba"/>
+   <rect x="554" y="10" width="196" height="32" rx="6" class="ba"/>
+   <text x="24" y="30" font-size="12.5" font-weight="700" class="t">Job</text>
+   <text x="447" y="30" text-anchor="middle" font-size="12.5" font-weight="700" class="t">Prometheus / Loki / Tempo</text>
+   <text x="652" y="30" text-anchor="middle" font-size="12.5" font-weight="700" class="t">Langfuse / Opik</text>
+
+   <!-- Row 1 -->
+   <rect x="10" y="48" width="330" height="30" rx="5" class="b"/>
+   <text x="24" y="67" font-size="12" class="t">Unsampled OTel metrics &amp; SLO alerts</text>
+   <rect x="348" y="48" width="198" height="30" rx="5" class="sg"/>
+   <text x="447" y="67" text-anchor="middle" font-size="11.5" font-weight="700" class="t">Native (Prometheus)</text>
+   <rect x="554" y="48" width="196" height="30" rx="5" class="sw"/>
+   <text x="652" y="67" text-anchor="middle" font-size="11.5" class="t">Not via OTLP (spans only)</text>
+
+   <!-- Row 2 -->
+   <rect x="10" y="82" width="330" height="30" rx="5" class="b"/>
+   <text x="24" y="101" font-size="12" class="t">OTel log events &amp; service logs</text>
+   <rect x="348" y="82" width="198" height="30" rx="5" class="sg"/>
+   <text x="447" y="101" text-anchor="middle" font-size="11.5" font-weight="700" class="t">Native (Loki)</text>
+   <rect x="554" y="82" width="196" height="30" rx="5" class="sw"/>
+   <text x="652" y="101" text-anchor="middle" font-size="11.5" class="t">No OTLP logs endpoint</text>
+
+   <!-- Row 3 -->
+   <rect x="10" y="116" width="330" height="30" rx="5" class="b"/>
+   <text x="24" y="135" font-size="12" class="t">Full-stack RPC, DB, and proxy traces</text>
+   <rect x="348" y="116" width="198" height="30" rx="5" class="sg"/>
+   <text x="447" y="135" text-anchor="middle" font-size="11.5" font-weight="700" class="t">Native (Tempo + Grafana)</text>
+   <rect x="554" y="116" width="196" height="30" rx="5" class="sa"/>
+   <text x="652" y="135" text-anchor="middle" font-size="11.5" class="t">Basic spans (AI-focused UI)</text>
+
+   <!-- Row 4 -->
+   <rect x="10" y="150" width="330" height="30" rx="5" class="b"/>
+   <text x="24" y="169" font-size="12" class="t">Multi-turn chat &amp; prompt version UI</text>
+   <rect x="348" y="150" width="198" height="30" rx="5" class="sw"/>
+   <text x="447" y="169" text-anchor="middle" font-size="11.5" class="t">Raw JSON attributes only</text>
+   <rect x="554" y="150" width="196" height="30" rx="5" class="sg"/>
+   <text x="652" y="169" text-anchor="middle" font-size="11.5" font-weight="700" class="t">Built-in</text>
+
+   <!-- Row 5 -->
+   <rect x="10" y="184" width="330" height="30" rx="5" class="b"/>
+   <text x="24" y="203" font-size="12" class="t">Model price tables &amp; USD cost inference</text>
+   <rect x="348" y="184" width="198" height="30" rx="5" class="sw"/>
+   <text x="447" y="203" text-anchor="middle" font-size="11.5" class="t">DIY PromQL math</text>
+   <rect x="554" y="184" width="196" height="30" rx="5" class="sg"/>
+   <text x="652" y="203" text-anchor="middle" font-size="11.5" font-weight="700" class="t">Built-in</text>
+
+   <!-- Row 6 -->
+   <rect x="10" y="218" width="330" height="30" rx="5" class="b"/>
+   <text x="24" y="237" font-size="12" class="t">Datasets, experiments, judges &amp; queues</text>
+   <rect x="348" y="218" width="198" height="30" rx="5" class="sw"/>
+   <text x="447" y="237" text-anchor="middle" font-size="11.5" class="t">Not built for this</text>
+   <rect x="554" y="218" width="196" height="30" rx="5" class="sg"/>
+   <text x="652" y="237" text-anchor="middle" font-size="11.5" font-weight="700" class="t">Built-in</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-13">[13]</a>, <a class="ref" href="#ref-14">[14]</a>, <a class="ref" href="#ref-15">[15]</a>, <a class="ref" href="#ref-17">[17]</a>, <a class="ref" href="#ref-18">[18]</a>, <a class="ref" href="#ref-19">[19]</a>.</p>
+ </div>
+</div></section>
+
+<section class="band" id="try-it"><div class="wrap">
+ <h2>Checking a GenAI trace through the Collector locally</h2>
+ <p>In real application code, GenAI telemetry is emitted in-process—either automatically by an OpenTelemetry instrumentation library wrapping your model client (such as OpenLIT, OpenLLMetry, or <code>opentelemetry-instrumentation-openai</code>) or manually with the OpenTelemetry SDK for agent loops and custom tools that auto-instrumentations don't cover <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-18">[18]</a>. Both paths emit standard OTLP spans over HTTP to the Collector.</p>
+
+ <h3>1. Emit a nested GenAI trace from Python</h3>
+ <p>Here is the exact vendor-neutral Python script we ran locally with <code>opentelemetry-sdk</code> and <code>opentelemetry-exporter-otlp-proto-http</code> (v1.46.1) <a class="ref" href="#ref-21">[21]</a>. Nesting <code>start_as_current_span</code> automatically links the child <code>chat</code> and <code>execute_tool</code> spans to the root <code>invoke_agent</code> span, and calling <code>force_flush()</code> before exit ensures short-lived scripts don't drop buffered batches <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-21">[21]</a>. The <code>chat</code> span deliberately sends the legacy <code>gen_ai.system</code> attribute alongside opt-in prompt text so the Collector pipelines below can normalize and strip them:</p>
+
+ <div class="sh"><pre><span class="c"># emit_genai_trace.py — run with: uv run --with opentelemetry-sdk --with opentelemetry-exporter-otlp-proto-http python emit_genai_trace.py</span>
+import json, os
+from opentelemetry import trace
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
+
+endpoint = os.getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "http://127.0.0.1:14318/v1/traces")
+provider = TracerProvider(resource=Resource.create({"service.name": "support-agent"}))
+provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=endpoint)))
+trace.set_tracer_provider(provider)
+tracer = trace.get_tracer("demo.genai", "0.1.0")
+
+with tracer.start_as_current_span("invoke_agent support-assistant") as root:
+    root.set_attributes({
+        "gen_ai.operation.name": "invoke_agent",
+        "gen_ai.agent.name": "support-assistant",
+        "gen_ai.conversation.id": "conv_9f2a1b",
+    })
+    with tracer.start_as_current_span("chat claude-sonnet-5-5", kind=trace.SpanKind.CLIENT) as llm:
+        llm.set_attributes({
+            "gen_ai.operation.name": "chat",
+            <span class="hl">"gen_ai.system": "anthropic",</span>  <span class="c"># legacy key normalized by the Collector</span>
+            "gen_ai.request.model": "claude-sonnet-5-5",
+            "gen_ai.response.model": "claude-sonnet-5-5",
+            "gen_ai.conversation.id": "conv_9f2a1b",
+            "gen_ai.prompt.name": "support-triage",
+            "gen_ai.prompt.version": "2.1.0",
+            "gen_ai.response.time_to_first_chunk": 0.42,
+            "gen_ai.usage.input_tokens": 50000,
+            "gen_ai.usage.cache_read.input_tokens": 48000,
+            "gen_ai.usage.output_tokens": 180,
+            "gen_ai.response.finish_reasons": ["tool_calls"],
+            <span class="hl">"gen_ai.system_instructions": json.dumps([{"type": "text", "content": "Refund window is 14 days."}]),</span>
+            <span class="hl">"gen_ai.input.messages": json.dumps([{"role": "user", "parts": [{"type": "text", "content": "Can I return order 8421? My email is alice@example.com"}]}]),</span>
+            <span class="hl">"gen_ai.output.messages": json.dumps([{"role": "assistant", "parts": [{"type": "tool_call", "id": "call_01", "name": "lookup_order"}]}]),</span>
+        })
+    with tracer.start_as_current_span("execute_tool lookup_order") as tool:
+        tool.set_attributes({
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "lookup_order",
+            "gen_ai.tool.call.id": "call_01",
+            "gen_ai.tool.call.arguments": json.dumps({"order_id": "8421"}),
+            "gen_ai.tool.call.result": json.dumps({"delivered_days_ago": 21, "customer": "alice@example.com"}),
+        })
+
+provider.force_flush()
+provider.shutdown()</pre><button>Copy</button></div>
+
+ <h3>2. Normalize schema drift and strip prompts in the Collector</h3>
+ <p>Next, we ran <code>otel/opentelemetry-collector-contrib:0.166.0</code> in Podman with two trace pipelines sharing one OTLP/HTTP receiver, plus separate pipelines for evaluation log events and GenAI token/latency metrics <a class="ref" href="#ref-20">[20]</a> <a class="ref" href="#ref-21">[21]</a>. One trace pipeline normalized the legacy <code>gen_ai.system</code> key and kept full payloads (simulating Langfuse or Opik); the second normalized the key and stripped all five content attributes (simulating Tempo) <a class="ref" href="#ref-21">[21]</a>.</p>
+
+ <div class="sh"><pre><span class="c"># otelcol.yaml — normalize legacy gen_ai.system and strip prompt content on the general trace copy</span>
+processors:
+  transform/normalize:
+    error_mode: ignore
+    trace_statements:
+      - <span class="hl">set(span.attributes["gen_ai.provider.name"], span.attributes["gen_ai.system"]) where span.attributes["gen_ai.provider.name"] == nil and span.attributes["gen_ai.system"] != nil</span>
+      - delete_key(span.attributes, "gen_ai.system")
+
+  transform/strip_content:
+    error_mode: ignore
+    trace_statements:
+      - delete_key(span.attributes, "gen_ai.input.messages")
+      - delete_key(span.attributes, "gen_ai.output.messages")
+      - delete_key(span.attributes, "gen_ai.system_instructions")
+      - delete_key(span.attributes, "gen_ai.tool.call.arguments")
+      - delete_key(span.attributes, "gen_ai.tool.call.result")
+
+service:
+  pipelines:
+    traces/llm:
+      receivers: [otlp]
+      processors: [transform/normalize]
+      exporters: [file/llm, debug]
+    traces/general:
+      receivers: [otlp]
+      processors: [transform/normalize, transform/strip_content]
+      exporters: [file/general]</pre><button>Copy</button></div>
+
+ <div class="diag vis">
+  <div class="bar"><b>Observed output from the local Collector v0.166.0 run (same incoming trace, two outputs)</b></div>
+  <svg viewBox="0 0 760 250" role="img" aria-label="Before and after diagram from the local OpenTelemetry Collector v0.166.0 run. One incoming OTLP HTTP JSON trace with 5 spans enters the Collector. Span 2222222222222222 arrives with legacy gen_ai.system=anthropic and 3 content attributes (16 keys total). Pipeline traces/llm runs transform/normalize, renaming gen_ai.system to gen_ai.provider.name=anthropic and keeping all 16 attributes (and all 5 attributes on execute_tool). Pipeline traces/general runs both transform/normalize and transform/strip_content, dropping the 3 content attributes on chat (16 to 13 keys) and 2 payload attributes on execute_tool (5 to 3 keys) while preserving token counts, time to first chunk, prompt version, and conversation id.">
+   <defs>
+    <marker id="v7-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z" class="ah"/></marker>
+   </defs>
+   <!-- Input -->
+   <rect x="10" y="54" width="212" height="142" rx="12" class="b"/>
+   <text x="24" y="78" font-size="12.5" font-weight="700" class="t">Incoming OTLP/HTTP</text>
+   <text x="24" y="96" font-size="11" class="mono-m">POST /v1/traces → 200 OK</text>
+   <text x="24" y="118" font-size="11" class="mono">chat (16 attrs):</text>
+   <text x="24" y="134" font-size="10.5" class="mono-m">· gen_ai.system=anthropic</text>
+   <text x="24" y="150" font-size="10.5" class="mono-m">· input/output/system text</text>
+   <text x="24" y="170" font-size="11" class="mono">execute_tool (5 attrs):</text>
+   <text x="24" y="186" font-size="10.5" class="mono-m">· arguments + result (email)</text>
+
+   <!-- Split arrows -->
+   <path d="M222 104 L268 68" class="ln" marker-end="url(#v7-ah)"/>
+   <path d="M222 146 L268 182" class="ln" marker-end="url(#v7-ah)"/>
+
+   <!-- Top output: traces/llm -->
+   <rect x="270" y="14" width="480" height="104" rx="12" class="sa"/>
+   <rect x="284" y="24" width="166" height="22" rx="11" class="acc"/>
+   <text x="367" y="39" text-anchor="middle" font-size="11" font-weight="700" class="acc-t">traces/llm (normalized)</text>
+   <text x="462" y="39" font-size="11.5" class="mono-m">→ llm-traces.json</text>
+   <text x="284" y="64" font-size="11.5" class="mono">chat: 16 attrs · gen_ai.provider.name=anthropic (gen_ai.system removed)</text>
+   <text x="284" y="83" font-size="11.5" class="mono">execute_tool: 5 attrs · arguments &amp; result preserved for LLM debugging</text>
+   <text x="284" y="103" font-size="11.5" class="m">Ready for an access-controlled LLM backend (Langfuse or Opik)</text>
+
+   <!-- Bottom output: traces/general -->
+   <rect x="270" y="132" width="480" height="104" rx="12" class="sg"/>
+   <rect x="284" y="142" width="214" height="22" rx="11" class="good"/>
+   <text x="391" y="157" text-anchor="middle" font-size="11" font-weight="700" class="good-t">traces/general (normalized + stripped)</text>
+   <text x="510" y="157" font-size="11.5" class="mono-m">→ general-traces.json</text>
+   <text x="284" y="182" font-size="11.5" class="mono">chat: 16 → 13 attrs · prompt, output &amp; system_instructions deleted</text>
+   <text x="284" y="201" font-size="11.5" class="mono">execute_tool: 5 → 3 attrs · arguments &amp; result deleted (no PII)</text>
+   <text x="284" y="221" font-size="11.5" class="m">Kept: provider, model, token counts, TTFT (0.42 s), prompt version, conversation ID</text>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-20">[20]</a>, <a class="ref" href="#ref-21">[21]</a>.</p>
+ </div>
+
+ <div class="out">=== Local run summary (otelcol-contrib 0.166.0, Podman 6.2.0 on macOS arm64) ===
+Python SDK 1.46.1 → trace_id=53fbc907... (3 nested spans):
+  traces/llm     : chat 15 attrs (gen_ai.provider.name=anthropic), execute_tool 5 attrs
+  traces/general : chat 15 → 12 attrs (3 prompt/output keys stripped), execute_tool 5 → 3 attrs
+curl OTLP/HTTP JSON (full 5-span trace + eval event + metrics):
+  POST /v1/traces  → HTTP 200 {"partialSuccess":{}} (5 spans; traces/general 16 → 13 attrs on chat)
+  POST /v1/logs    → HTTP 200 {"partialSuccess":{}} (1 gen_ai.evaluation.result event, traceId=4bf92f35..., spanId=44444444...)
+  POST /v1/metrics → HTTP 200 {"partialSuccess":{}} (usage.input_tokens=100260, cache_read=98000, time_to_first_chunk count=2 sum=0.81)</div>
+
+ <p><b>What this local run did not check:</b> live inference calls against a paid model API, running self-hosted Langfuse or Opik containers (covered hands-on in the next explainers in this series), external object-storage content upload hooks, or live LLM-as-a-Judge scoring runs <a class="ref" href="#ref-21">[21]</a>.</p>
+</div></section>
+
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://github.com/open-telemetry/semantic-conventions-genai">OpenTelemetry GenAI Semantic Conventions</a><span>The active repository for GenAI spans, events, metrics, and attribute definitions.</span></li>
+  <li><a href="https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md">OTel Client Inference Conventions</a><span>Inference span attributes, chunk latency histograms, and the <code>operation.details</code> event.</span></li>
+  <li><a href="https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-token-metrics.md">OTel Inference Token Metrics</a><span>Usage counters vs. per-operation histograms, and how to aggregate tokens without double-counting.</span></li>
+  <li><a href="https://langfuse.com/docs/observability/data-model">Langfuse Observability Data Model</a><span>Sessions, traces, observations, and how Langfuse builds on OpenTelemetry.</span></li>
+  <li><a href="https://www.comet.com/docs/opik/integrations/opentelemetry">Opik OpenTelemetry Integration</a><span>OTLP/HTTP ingestion, root-span requirements, and GenAI attribute mapping.</span></li>
+  <li><a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Anthropic Prompt Caching Pricing</a><span>Published base, cache-write, cache-read, and output token rates used in the cost breakdown.</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">OpenTelemetry docs, "Moved: Generative AI semantic conventions" (notice that GenAI semantic conventions moved to <code>open-telemetry/semantic-conventions-genai</code>). https://opentelemetry.io/docs/specs/semconv/gen-ai/</li>
+  <li id="ref-2">OpenTelemetry GenAI Semantic Conventions, <code>docs/gen-ai/README.md</code> (Status: Development; list of GenAI signals and cross-operation propagation of <code>gen_ai.agent.name</code> and <code>gen_ai.conversation.id</code>). https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/README.md</li>
+  <li id="ref-3">OpenTelemetry GenAI Semantic Conventions, <code>docs/gen-ai/client-inference.md</code> (<code>gen_ai.client.inference</code> span; <code>gen_ai.conversation.id</code>; <code>gen_ai.prompt.name</code> and <code>version</code>; <code>gen_ai.response.time_to_first_chunk</code> and chunk boundaries; <code>gen_ai.usage.*</code> cache and reasoning subsets; <code>gen_ai.client.inference.duration</code>, <code>time_to_first_chunk</code>, <code>time_per_output_chunk</code>; <code>gen_ai.client.inference.operation.details</code> event; PII warnings on input and output messages). https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md</li>
+  <li id="ref-4">OpenTelemetry GenAI Semantic Conventions, <code>docs/gen-ai/gen-ai-spans.md</code> (opt-in content capture configuration, <code>OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT</code> modes <code>NO_CONTENT</code>, <code>SPAN_ONLY</code>, <code>EVENT_ONLY</code>, <code>SPAN_AND_EVENT</code>, and external content upload hooks with <code>*_ref</code> URIs). https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-spans.md</li>
+  <li id="ref-5">OpenTelemetry GenAI Semantic Conventions, <code>docs/gen-ai/gen-ai-agent-spans.md</code> (agent spans including <code>create_agent</code>, <code>invoke_agent</code>, and <code>plan</code>). https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-agent-spans.md</li>
+  <li id="ref-6">OpenTelemetry GenAI Semantic Conventions, <code>docs/gen-ai/execute-tool.md</code> (<code>gen_ai.execute_tool</code> span, <code>gen_ai.tool.name</code>, <code>gen_ai.tool.call.id</code>, opt-in <code>gen_ai.tool.call.arguments</code> and <code>gen_ai.tool.call.result</code>, and <code>gen_ai.execute_tool.duration</code>). https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/execute-tool.md</li>
+  <li id="ref-7">OpenTelemetry GenAI Semantic Conventions, <code>docs/gen-ai/retrieval.md</code> (<code>gen_ai.retrieval</code> span, <code>gen_ai.retrieval.top_k</code>, opt-in <code>gen_ai.retrieval.documents</code> and <code>gen_ai.retrieval.query.text</code>, and <code>gen_ai.retrieval.duration</code>). https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/retrieval.md</li>
+  <li id="ref-8">OpenTelemetry GenAI Semantic Conventions, <code>docs/gen-ai/gen-ai-token-metrics.md</code> (inference token metrics unaffected by trace sampling; warning not to sum <code>gen_ai.usage.*</code> without filtering by <code>gen_ai.operation.name</code>; usage counters vs. per-operation histograms; cache and reasoning subsets). https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-token-metrics.md</li>
+  <li id="ref-9">OpenTelemetry GenAI Semantic Conventions, <code>docs/gen-ai/gen-ai-metrics.md</code> (<code>gen_ai.client.operation.duration</code> exclusions; server metrics <code>gen_ai.server.time_to_first_token</code> and <code>gen_ai.server.time_per_output_token</code>; agent metrics <code>gen_ai.invoke_agent.duration</code>, <code>gen_ai.invoke_agent.inference_calls</code>, and <code>gen_ai.invoke_agent.tool_calls</code>). https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-metrics.md</li>
+  <li id="ref-10">OpenTelemetry GenAI Semantic Conventions, <code>docs/gen-ai/gen-ai-events.md</code> (<code>gen_ai.evaluation.result</code> event, <code>gen_ai.evaluation.name</code>, <code>score.value</code>, <code>score.label</code>, <code>explanation</code>, span parenting and <code>gen_ai.response.id</code> correlation). https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-events.md</li>
+  <li id="ref-11">OpenTelemetry Semantic Conventions v1.45.0, <code>docs/registry/attributes/gen-ai.md</code> (deprecations: <code>gen_ai.system</code> replaced by <code>gen_ai.provider.name</code>, <code>gen_ai.usage.prompt_tokens</code> replaced by <code>gen_ai.usage.input_tokens</code>, <code>gen_ai.usage.completion_tokens</code> replaced by <code>gen_ai.usage.output_tokens</code>). https://github.com/open-telemetry/semantic-conventions/blob/v1.45.0/docs/registry/attributes/gen-ai.md</li>
+  <li id="ref-12">Anthropic docs, "Prompt caching" (Pricing table: Claude Sonnet 5.5 at $2 / MTok base input, $2.50 / MTok 5m cache write at 1.25x, $4 / MTok 1h cache write at 2x, $0.10 / MTok cache hits and refreshes at 0.05x, $10 / MTok output). https://platform.claude.com/docs/en/build-with-claude/prompt-caching</li>
+  <li id="ref-13">Langfuse docs, "Core Concepts" (Observability Data Model: observations, traces, and sessions; built on OpenTelemetry; background batching). https://langfuse.com/docs/observability/data-model</li>
+  <li id="ref-14">Langfuse docs, "Model Usage &amp; Cost Tracking" (usage details and cost details; ingested vs. inferred cost via model definitions; self-hosted deployments ship prices with their release version). https://langfuse.com/docs/observability/features/token-and-cost-tracking</li>
+  <li id="ref-15">Langfuse docs, "Evaluation Overview" (online evaluation on live traces and offline evaluation on datasets; Code Evaluators, LLM-as-a-Judge with human-vs-AI calibration, Annotation Queues, and CI/CD experiments). https://langfuse.com/docs/evaluation/overview</li>
+  <li id="ref-16">Langfuse docs, "OpenTelemetry (OTEL) for LLM Observability" (<code>/api/public/otel</code> OTLP/HTTP endpoint, no gRPC, v4 attribute propagation across all spans, <code>gen_ai.conversation.id</code> to <code>sessionId</code>, <code>gen_ai.usage.cost</code> mapping). https://langfuse.com/integrations/native/opentelemetry</li>
+  <li id="ref-17">Langfuse docs, "Does Langfuse support OpenTelemetry logs, metrics, or span links?" (traces only; <code>/api/public/otel/v1/metrics</code> accepts requests "but the data is discarded"; no logs endpoint). https://langfuse.com/faq/all/opentelemetry-logs-metrics-span-links</li>
+  <li id="ref-18">Opik docs, "Multi-Language OpenTelemetry" (<code>/api/v1/private/otel</code> HTTP transport only, spans only with required root span, mapping of <code>gen_ai.system</code> and <code>gen_ai.provider.name</code>, <code>gen_ai.conversation.id</code> to <code>thread_id</code>, <code>gen_ai.usage.cost</code>, and OpenInference). https://www.comet.com/docs/opik/integrations/opentelemetry</li>
+  <li id="ref-19">Opik docs, "Evaluation Overview" ("LLM agents fail in production in ways you can't predict upfront"; Test Suites built from real production failures with natural-language assertions; Datasets &amp; Metrics; Annotation Queues). https://www.comet.com/docs/opik/evaluation/overview</li>
+  <li id="ref-20">OpenTelemetry Collector Contrib v0.166.0, Transform Processor <code>README.md</code> (OTTL <code>trace_statements</code>, <code>metric_statements</code>, <code>log_statements</code>, and <code>error_mode: ignore</code>). https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.166.0/processor/transformprocessor/README.md</li>
+  <li id="ref-21">Checked locally on Apple Silicon macOS (arm64), December 10, 2026 (UTC), with Podman 6.2.0 and <code>docker.io/otel/opentelemetry-collector-contrib:0.166.0</code> bound to <code>127.0.0.1:14318</code>. Ran two tests against the same <code>otelcol.yaml</code>: (a) the Python snippet above via <code>uv run</code> with <code>opentelemetry-sdk</code> 1.46.1 and <code>opentelemetry-exporter-otlp-proto-http</code> 1.46.1 (emitting a 3-span nested trace <code>53fbc907...</code> where <code>traces/llm</code> promoted <code>gen_ai.system</code> to <code>gen_ai.provider.name="anthropic"</code> and kept 15 attrs on <code>chat</code> and 5 on <code>execute_tool</code>, while <code>traces/general</code> stripped the 5 content keys to 12 and 3 attrs); (b) three OTLP/HTTP JSON payloads via <code>curl</code>—all returned HTTP 200 with <code>{"partialSuccess":{}}</code>: a 5-span trace (<code>invoke_agent</code>, <code>retrieval</code>, two <code>chat</code> spans, and <code>execute_tool</code>, with <code>traces/general</code> reducing the first <code>chat</code> span from 16 to 13 attrs, <code>execute_tool</code> from 5 to 3, and the second <code>chat</code> span from 13 to 12), a <code>gen_ai.evaluation.result</code> log record correlated by <code>traceId</code> and <code>spanId</code>, and three GenAI metrics (<code>gen_ai.client.inference.usage.input_tokens</code>, <code>cache_read.input_tokens</code>, and <code>time_to_first_chunk</code>). Not checked: live paid LLM API inference, third-party auto-instrumentation wrappers (OpenLIT/OpenLLMetry), self-hosted Langfuse or Opik servers, external storage content upload hooks, or live LLM-as-a-Judge runs.</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://github.com/open-telemetry/semantic-conventions-genai">OTel GenAI Semantic Conventions</a> · <a href="https://langfuse.com/docs/observability/data-model">Langfuse Docs</a> · <a href="https://www.comet.com/docs/opik/integrations/opentelemetry">Opik Docs</a> · <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Anthropic Prompt Caching</a> · <a href="https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.166.0/processor/transformprocessor/README.md">OTel Collector Transform Processor</a>. Collector pipelines tested locally on December 10, 2026.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').filter(l => !l.trimStart().startsWith('#')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>
+</html>
