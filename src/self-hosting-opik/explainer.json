@@ -1,0 +1,29 @@
+{
+  "title": "Self-hosting Opik: architecture, tracing, and evaluations",
+  "summary": "Opik 2.4 runs an eight-service open-source stack (Java Dropwizard backend, Python evaluator backend, React/Nginx frontend, ClickHouse, ZooKeeper, MySQL, Redis, and MinIO) under a pure Apache-2.0 license with no built-in login. How its storage split, OTLP/HTTP trace ingestion, offline and online evaluations, annotation queues, and Podman Compose setup work.",
+  "category": "ai/generative-ai/llm-observability",
+  "also_in": [
+    "infrastructure/observability",
+    "infrastructure/containers/podman"
+  ],
+  "tags": [
+    "observability",
+    "llm",
+    "tracing",
+    "testing",
+    "self-hosted",
+    "licensing",
+    "architecture",
+    "compose"
+  ],
+  "related": [
+    "observing-llm-apps",
+    "self-hosting-langfuse",
+    "opentelemetry-sdks-otlp-collector",
+    "self-hosted-observability-with-podman-compose"
+  ],
+  "sequence": 3,
+  "author": "Shayne Meyer",
+  "written_with": "Gemini 4 Neon",
+  "date": "2026-12-11"
+}

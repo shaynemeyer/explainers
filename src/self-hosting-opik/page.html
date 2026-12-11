@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Self-Hosting Opik: Architecture, Tracing, and Evaluations</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites Opik 2.4.17 docs, source code, or the local Podman run
+   LAYOUT: hero, short answer, architecture & storage, tracing & OTLP, offline evaluations, online evals & annotation queues, license & auth, operations & sizing, tested stand-up checklist, limits, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(32px,4.4vw,48px);max-width:22ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:12px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh .hl{color:#ffd08a;font-weight:500}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.alt .out{background:var(--bg)}
+
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:24%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+
+.vis svg{width:100%;height:auto;display:block}
+.vis{--box-bg:light-dark(#ffffff,#102238);--box-alt:light-dark(#e3f3fc,#163554);--accent-bg:light-dark(#1c6eb8,#4fb3e8);--accent-ink:light-dark(#ffffff,#0b1726);--warn-bg:light-dark(#c94a00,#ff7a1a);--warn-ink:light-dark(#ffffff,#0b1726);--good-bg:light-dark(#0f766e,#2dd4bf);--good-ink:light-dark(#ffffff,#0b1726);--root-bg:light-dark(#2c5282,#6cb2ff);--root-ink:light-dark(#ffffff,#0b1726);--soft-warn:light-dark(#fff1e6,#3b1f0e);--soft-good:light-dark(#e6f7f5,#0d2e2c);--soft-acc:light-dark(#e8f2fc,#132c47)}
+.vis .t{font-family:Inter,sans-serif;fill:var(--ink)}
+.vis .m{font-family:Inter,sans-serif;fill:var(--mute)}
+.vis .mono{font-family:"JetBrains Mono",monospace;fill:var(--ink)}
+.vis .mono-m{font-family:"JetBrains Mono",monospace;fill:var(--mute)}
+.vis .b{fill:var(--box-bg);stroke:var(--line);stroke-width:1.2}
+.vis .ba{fill:var(--box-alt);stroke:var(--line);stroke-width:1.2}
+.vis .ln{stroke:var(--mute);stroke-width:1.6;fill:none}
+.vis .dash{stroke:var(--line);stroke-width:1.1;stroke-dasharray:4 4;fill:none}
+.vis .acc{fill:var(--accent-bg)}.vis .acc-t{fill:var(--accent-ink);font-family:Inter,sans-serif}
+.vis .warn{fill:var(--warn-bg)}.vis .warn-t{fill:var(--warn-ink);font-family:Inter,sans-serif}
+.vis .good{fill:var(--good-bg)}.vis .good-t{fill:var(--good-ink);font-family:Inter,sans-serif}
+.vis .sw{fill:var(--soft-warn);stroke:var(--line)}.vis .sg{fill:var(--soft-good);stroke:var(--line)}.vis .sa{fill:var(--soft-acc);stroke:var(--line)}
+.vis .ah{fill:var(--mute)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Self-hosting Opik: architecture, tracing, and evaluations</h1>
+   <p>Opik (by Comet) is an open-source LLM observability and evaluation platform built around <b>eight core services</b>: three application containers (<code>opik-frontend</code>, <code>opik-backend</code>, and <code>opik-python-backend</code>) sitting above five stateful dependencies (ClickHouse, ZooKeeper, MySQL, Redis, and MinIO) <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-19">[19]</a>.</p>
+   <p>Unlike open-core stacks that gate features behind in-repo commercial directories, the entire <code>comet-ml/opik</code> repository is Apache-2.0 licensed with full access to tracing, Test Suites, offline experiments, online evaluation rules, and annotation queues—while user authentication and multi-workspace RBAC stay outside the open-source stack <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-18">[18]</a> <a class="ref" href="#ref-20">[20]</a>. Everything verified here targets Opik <code>2.4.17</code> (released December 11, 2026) and was tested live in Podman Compose on Apple Silicon macOS <a class="ref" href="#ref-19">[19]</a> <a class="ref" href="#ref-22">[22]</a>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 416" role="img" aria-label="Opik 2.4.17 self-hosted stack overview showing three stateless application services (opik-frontend on Nginx, opik-backend on Java 25 Dropwizard, opik-python-backend on Flask and Gunicorn, plus optional guardrails-backend) above five stateful infrastructure containers: MySQL, ClickHouse, ZooKeeper, Redis, and MinIO.">
+    <defs>
+     <marker id="hero-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter,sans-serif" font-size="12" text-anchor="middle">
+     <rect x="44" y="6" width="372" height="40" rx="20" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="230" y="23" fill="#10223a" font-weight="700" font-size="12.5">OTel Collector · Opik SDKs · Browser UI</text>
+     <text x="230" y="38" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">POST /api/v1/private/otel/v1/traces (HTTP only)</text>
+
+     <path d="M230 48 V68" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+
+     <rect x="8" y="72" width="444" height="114" rx="14" fill="#10223a"/>
+     <text x="22" y="94" fill="#ffffff" text-anchor="start" font-family="Outfit,sans-serif" font-weight="700" font-size="14">Application services (Apache-2.0, no built-in OSS login)</text>
+
+     <rect x="18" y="106" width="102" height="66" rx="9" fill="#e3f3fc"/>
+     <text x="69" y="124" fill="#10223a" font-weight="700" font-size="11.5">frontend</text>
+     <text x="69" y="140" fill="#10223a" font-size="10">React + Nginx</text>
+     <text x="69" y="153" fill="#10223a" font-size="10">/api proxy</text>
+     <text x="69" y="166" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">:5173</text>
+
+     <rect x="128" y="106" width="102" height="66" rx="9" fill="#e3f3fc"/>
+     <text x="179" y="124" fill="#10223a" font-weight="700" font-size="11.5">backend</text>
+     <text x="179" y="140" fill="#10223a" font-size="10">Java 25 +</text>
+     <text x="179" y="153" fill="#10223a" font-size="10">Dropwizard</text>
+     <text x="179" y="166" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">:8080</text>
+
+     <rect x="238" y="106" width="102" height="66" rx="9" fill="#e3f3fc"/>
+     <text x="289" y="124" fill="#10223a" font-weight="700" font-size="11">python-backend</text>
+     <text x="289" y="140" fill="#10223a" font-size="10">Flask + RQ</text>
+     <text x="289" y="153" fill="#10223a" font-size="10">Code evals</text>
+     <text x="289" y="166" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">:8000</text>
+
+     <rect x="348" y="106" width="94" height="66" rx="9" fill="#ff7a1a"/>
+     <text x="395" y="124" fill="#10223a" font-weight="700" font-size="11">guardrails</text>
+     <text x="395" y="140" fill="#10223a" font-size="10">Optional ML</text>
+     <text x="395" y="153" fill="#10223a" font-size="10">profile only</text>
+     <text x="395" y="166" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">:5000</text>
+
+     <path d="M179 188 V210" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M289 188 V210" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+
+     <rect x="8" y="214" width="444" height="150" rx="14" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="22" y="236" fill="#10223a" text-anchor="start" font-family="Outfit,sans-serif" font-weight="700" font-size="14">Five required stateful containers (all open source)</text>
+
+     <rect x="20" y="248" width="204" height="46" rx="8" fill="#e3f3fc" stroke="#10223a" stroke-width="1"/>
+     <text x="122" y="266" fill="#10223a" font-weight="700" font-size="12">ClickHouse 26.3 + ZooKeeper</text>
+     <text x="122" y="282" fill="#10223a" font-size="10.5">Traces, spans, evals, queues</text>
+
+     <rect x="236" y="248" width="204" height="46" rx="8" fill="#e3f3fc" stroke="#10223a" stroke-width="1"/>
+     <text x="338" y="266" fill="#10223a" font-weight="700" font-size="12">MySQL 8.4</text>
+     <text x="338" y="282" fill="#10223a" font-size="10.5">Projects, datasets, prompts, rules</text>
+
+     <rect x="20" y="304" width="204" height="46" rx="8" fill="#e3f3fc" stroke="#10223a" stroke-width="1"/>
+     <text x="122" y="322" fill="#10223a" font-weight="700" font-size="12">Redis 7.2</text>
+     <text x="122" y="338" fill="#10223a" font-size="10.5">Streams, RQ jobs, locks, OTel IDs</text>
+
+     <rect x="236" y="304" width="204" height="46" rx="8" fill="#e3f3fc" stroke="#10223a" stroke-width="1"/>
+     <text x="338" y="322" fill="#10223a" font-weight="700" font-size="12">MinIO (S3-compatible)</text>
+     <text x="338" y="338" fill="#10223a" font-size="10.5">Attachments, CSV uploads, artifacts</text>
+
+     <rect x="24" y="376" width="412" height="32" rx="10" fill="#10223a"/>
+     <text x="230" y="396" fill="#ffffff" font-weight="700" font-size="11.5">Measured idle RAM in Podman: ~3.14 GB (8 core services) · Dev rec: 8+16 GB</text>
+    </g>
+   </svg>
+   <figcaption>Opik 2.4.17 separates static UI proxying, Java API serving, Python evaluator execution, OLAP telemetry, transactional metadata, Redis Streams/RQ, and object storage across eight core containers. Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-19">[19]</a>, <a class="ref" href="#ref-22">[22]</a>.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <div class="grid">
+  <div class="card">
+   <span class="tag">Architecture</span>
+   <h3>Eight core containers, two languages</h3>
+   <p>A working self-hosted Opik stack runs a React/Nginx frontend, a Java 25 Dropwizard API server, and a Flask/Gunicorn Python backend over ClickHouse, ZooKeeper, MySQL, Redis, and MinIO <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-19">[19]</a>. One-shot init helpers configure MinIO and ClickHouse, while Liquibase runs 333 schema migrations automatically on first boot <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-19">[19]</a> <a class="ref" href="#ref-22">[22]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Tracing</span>
+   <h3>Dual ingestion: SDK batches or OTLP/HTTP</h3>
+   <p>Opik's Python and TypeScript SDKs batch traces to <code>/api/v1/private/traces/batch</code>, while OpenTelemetry clients push spans over HTTP (protobuf or JSON; no gRPC) to <code>/api/v1/private/otel/v1/traces</code> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-21">[21]</a>. Built-in mappers understand GenAI semconv, OpenInference, and native <code>claude_code.*</code> spans <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-21">[21]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag rec">Evaluations</span>
+   <h3>Offline suites, online rules, human queues</h3>
+   <p>Evaluations are Opik's center of gravity: assertion-based <b>Test Suites</b> and metric-based <b>Experiments</b> run offline in CI, while <b>Online Evaluation Rules</b> score live traces, threads, or spans asynchronously via Agent-as-a-Judge, decision models, or sandboxed Python code—and <b>Annotation Queues</b> close the human review loop <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-15">[15]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">License &amp; Auth</span>
+   <h3>Pure Apache-2.0, zero built-in login</h3>
+   <p>Every file in <code>comet-ml/opik</code> ships under Apache-2.0 with no in-repo commercial feature gates <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-18">[18]</a>. The trade-off is authentication: open-source deployments default to <code>AUTH_ENABLED=false</code> and bind every request to one <code>default</code> workspace, so exposed servers need an authenticating reverse proxy (or Comet Enterprise) <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-20">[20]</a> <a class="ref" href="#ref-22">[22]</a>.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band alt" id="architecture"><div class="wrap">
+ <h2>Architecture: eight core services (and an optional ninth)</h2>
+ <p>Opik separates its web API from Python evaluation execution because user-written scoring code and prompt optimizers need Python runtimes and isolation boundaries that don't belong inside the high-throughput Java ingestion service <a class="ref" href="#ref-2">[2]</a>. Every external request enters through <code>opik-frontend</code> on port <code>5173</code>, where Nginx serves the Vite-built React SPA and strips the <code>/api</code> prefix before forwarding API and OTLP traffic to <code>opik-backend:8080</code> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-19">[19]</a>.</p>
+
+ <div class="diag">
+  <div class="bar"><b>Request, ingestion, and async evaluation flow in Opik 2.4.17</b><button class="btn" data-copy="m1">Copy Mermaid</button></div>
+  <div class="mm">
+<pre class="mermaid" id="m1">
+flowchart LR
+  CLI["Opik SDKs
+(Python / TS)"] -- "HTTP batch
+/api/v1/private/*" --> FE["opik-frontend
+Nginx + React :5173"]
+  COL["OTel Collector
+otlp_http"] -- "OTLP/HTTP spans
+/api/v1/private/otel/v1/traces" --> FE
+  BR["Browser UI"] -- "SPA + REST" --> FE
+
+  FE -- "strip /api -> :8080" --> BE["opik-backend
+Java 25 + Dropwizard"]
+
+  BE -- "R2DBC async inserts" --> CH["ClickHouse :8123"]
+  ZK["ZooKeeper :2181"] --- CH
+  BE -- "JDBI / JDBC" --> MY["MySQL 8.4 :3306"]
+  BE -- "S3v4 attachments" --> S3["MinIO :9000"]
+  BE -- "Streams, locks,
+OTel ID map" --> RD["Redis 7.2 :6379"]
+
+  RD -- "RQ jobs &amp; Streams" --> PY["opik-python-backend
+Flask + Gunicorn :8000"]
+  BE -- "HTTP /v1/private/
+evaluators/python" --> PY
+  PY -- "POST scores back" --> BE
+</pre>
+  </div>
+  <p class="cap">Nginx fronts both the SPA and REST/OTLP ingestion; the Java backend writes analytical telemetry to ClickHouse and transactional state to MySQL, while Redis Streams and RQ coordinate async online scoring and optimization jobs with <code>opik-python-backend</code>. Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-19">[19]</a>, <a class="ref" href="#ref-22">[22]</a>.</p>
+ </div>
+
+ <p>A ninth optional service, <code>opik-guardrails-backend</code> (Compose profile <code>guardrails</code>, port <code>5000</code>), serves self-hosted ML guardrail models (such as prompt-injection classifiers) and is not required for tracing, datasets, experiments, or even the Opik SDK's own guardrail checks <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-19">[19]</a>. Two helper containers in Compose run once and exit: <code>minio-init</code> repairs volume ownership to <code>1001:1001</code> for the hardened MinIO image, and <code>mc</code> creates the <code>public</code> bucket <a class="ref" href="#ref-19">[19]</a>. On startup, <code>opik-backend</code> runs Liquibase migrations against both databases before opening port <code>8080</code>—in our fresh <code>2.4.17</code> boot, that applied <b>145</b> MySQL migrations and <b>188</b> ClickHouse migrations automatically <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-22">[22]</a>.</p>
+
+ <h3>What each backing store actually owns</h3>
+ <p>Opik's architecture docs describe the high-level split cleanly, and inspecting the live <code>2.4.17</code> schemas reveals two Opik 2.x details worth knowing before you write backup scripts or direct SQL queries: <code>annotation_queues</code> and <code>annotation_queue_items</code> live in <b>ClickHouse</b> (not MySQL), and Opik 2.x writes feedback scores and dataset rows into versioned tables (<code>authored_feedback_scores</code> and <code>dataset_item_versions</code>) rather than the older <code>feedback_scores</code> and <code>dataset_items</code> tables <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-22">[22]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Storage ownership matrix across Opik's five stateful containers</b></div>
+  <svg viewBox="0 0 880 310" role="img" aria-label="Four-column storage matrix showing exact tables and keys verified live in Opik 2.4.17: ClickHouse plus ZooKeeper (188 migrations, traces, spans, authored_feedback_scores, experiments, dataset_item_versions, annotation_queues), MySQL (145 migrations, projects, datasets, prompts, automation_rules, feedback_definitions, alerts, model_prices), Redis (OTel trace ID map, six scoring Streams, RQ workers, locks), and MinIO (public bucket for attachments and CSV uploads).">
+   <rect x="8" y="10" width="210" height="290" rx="12" class="b"/>
+   <rect x="8" y="10" width="210" height="44" rx="12" class="acc"/>
+   <rect x="8" y="38" width="210" height="16" class="acc"/>
+   <text x="113" y="30" text-anchor="middle" font-size="13" font-weight="700" class="acc-t">ClickHouse + ZooKeeper</text>
+   <text x="113" y="46" text-anchor="middle" font-size="10.5" class="acc-t">OLAP · 188 Liquibase migrations</text>
+   <text x="20" y="76" font-size="11.5" font-weight="600" class="t">High-volume telemetry &amp; evals</text>
+   <text x="20" y="96" font-size="11" class="mono">traces / spans</text>
+   <text x="20" y="114" font-size="11" class="mono">trace_threads</text>
+   <text x="20" y="132" font-size="11" class="mono">authored_feedback_scores</text>
+   <text x="20" y="150" font-size="11" class="mono">experiments / exp_items</text>
+   <text x="20" y="168" font-size="11" class="mono">dataset_item_versions</text>
+   <text x="20" y="186" font-size="11" class="mono">annotation_queues / _items</text>
+   <text x="20" y="204" font-size="11" class="mono">assertion_results</text>
+   <text x="20" y="222" font-size="11" class="mono">automation_rule_evaluator_logs</text>
+   <rect x="18" y="242" width="190" height="46" rx="8" class="sa"/>
+   <text x="26" y="260" font-size="10.5" font-weight="600" class="t">Driver &amp; clock:</text>
+   <text x="26" y="276" font-size="10.5" class="m">HTTP :8123 (R2DBC) · UTC · async</text>
+
+   <rect x="228" y="10" width="210" height="290" rx="12" class="b"/>
+   <rect x="228" y="10" width="210" height="44" rx="12" class="good"/>
+   <rect x="228" y="38" width="210" height="16" class="good"/>
+   <text x="333" y="30" text-anchor="middle" font-size="13" font-weight="700" class="good-t">MySQL 8.4</text>
+   <text x="333" y="46" text-anchor="middle" font-size="10.5" class="good-t">ACID state · 145 migrations</text>
+   <text x="240" y="76" font-size="11.5" font-weight="600" class="t">Control plane &amp; definitions</text>
+   <text x="240" y="96" font-size="11" class="mono">workspaces / projects</text>
+   <text x="240" y="114" font-size="11" class="mono">datasets / dataset_versions</text>
+   <text x="240" y="132" font-size="11" class="mono">prompts / prompt_versions</text>
+   <text x="240" y="150" font-size="11" class="mono">feedback_definitions</text>
+   <text x="240" y="168" font-size="11" class="mono">automation_rules / _evaluators</text>
+   <text x="240" y="186" font-size="11" class="mono">alerts / webhooks</text>
+   <text x="240" y="204" font-size="11" class="mono">llm_provider_api_key</text>
+   <text x="240" y="222" font-size="11" class="mono">model_prices / retention_rules</text>
+   <rect x="238" y="242" width="190" height="46" rx="8" class="sg"/>
+   <text x="246" y="260" font-size="10.5" font-weight="600" class="t">Driver &amp; cloud:</text>
+   <text x="246" y="276" font-size="10.5" class="m">JDBC + JDBI · supports RDS IAM</text>
+
+   <rect x="448" y="10" width="210" height="290" rx="12" class="b"/>
+   <rect x="448" y="10" width="210" height="44" rx="12" class="warn"/>
+   <rect x="448" y="38" width="210" height="16" class="warn"/>
+   <text x="553" y="30" text-anchor="middle" font-size="13" font-weight="700" class="warn-t">Redis 7.2</text>
+   <text x="553" y="46" text-anchor="middle" font-size="10.5" class="warn-t">Streams, RQ, cache, locks</text>
+   <text x="460" y="76" font-size="11.5" font-weight="600" class="t">Coordination &amp; async queues</text>
+   <text x="460" y="96" font-size="11" class="mono">otelTraceId:* (3h TTL map)</text>
+   <text x="460" y="114" font-size="11" class="mono">stream_scoring_llm_as_judge</text>
+   <text x="460" y="132" font-size="11" class="mono">stream_scoring_*_python</text>
+   <text x="460" y="150" font-size="11" class="mono">experiment_denormalization_*</text>
+   <text x="460" y="168" font-size="11" class="mono">annotation-queue-routing</text>
+   <text x="460" y="186" font-size="11" class="mono">trace_thread_closing_stream</text>
+   <text x="460" y="204" font-size="11" class="mono">rq:worker:python-backend-*</text>
+   <text x="460" y="222" font-size="11" class="mono">project_metadata:* &amp; locks</text>
+   <rect x="458" y="242" width="190" height="46" rx="8" class="sw"/>
+   <text x="466" y="260" font-size="10.5" font-weight="600" class="t">Clients:</text>
+   <text x="466" y="276" font-size="10.5" class="m">Redisson (Java) + RQ (Python)</text>
+
+   <rect x="668" y="10" width="204" height="290" rx="12" class="b"/>
+   <rect x="668" y="10" width="204" height="44" rx="12" fill="#2c5282"/>
+   <rect x="668" y="38" width="204" height="16" fill="#2c5282"/>
+   <text x="770" y="30" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">MinIO / S3</text>
+   <text x="770" y="46" text-anchor="middle" font-size="10.5" fill="#ffffff">Object storage (S3v4)</text>
+   <text x="680" y="76" font-size="11.5" font-weight="600" class="t">Large binary payloads</text>
+   <text x="680" y="98" font-size="11" class="t">• Multimodal trace attachments</text>
+   <text x="680" y="118" font-size="11" class="m">  (stripped above 256 KB)</text>
+   <text x="680" y="140" font-size="11" class="t">• Dataset CSV uploads</text>
+   <text x="680" y="160" font-size="11" class="t">• Experiment artifacts</text>
+   <text x="680" y="180" font-size="11" class="t">• Custom evaluation code</text>
+   <text x="680" y="204" font-size="11" class="mono">s3/public/</text>
+   <rect x="678" y="242" width="184" height="46" rx="8" class="sa"/>
+   <text x="686" y="260" font-size="10.5" font-weight="600" class="t">Production swap:</text>
+   <text x="686" y="276" font-size="10.5" class="m">Any S3-compatible bucket (AWS/GCS)</text>
+  </svg>
+  <p class="cap">Exact table and key layout observed after booting Opik 2.4.17 and running OTLP traces, SDK experiments, an online code evaluator, and an annotation queue. Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-19">[19]</a>, <a class="ref" href="#ref-21">[21]</a>, <a class="ref" href="#ref-22">[22]</a>.</p>
+ </div>
+
+ <div class="callout">
+  <b>Opik 2.0 shift: everything is project-scoped.</b> Fresh Opik 2.x installs scope datasets, prompts, experiments, optimizations, automation rules, and alerts to a project automatically <a class="ref" href="#ref-6">[6]</a>. Upgrading from Opik 1.x requires running six background migration flags on <code>opik-backend</code> in a strict order—<b>Experiments first</b> (<code>EXPERIMENT_PROJECT_MIGRATION_ENABLED=true</code>), then Datasets and Prompts, then Optimizations—because starting Datasets or Prompts before Experiments finish permanently routes them to <code>Default Project</code> with no retry <a class="ref" href="#ref-6">[6]</a>.
+ </div>
+</div></section>
+
+<section class="band" id="tracing"><div class="wrap">
+ <h2>Tracing: Opik SDKs vs. native OpenTelemetry OTLP</h2>
+ <p>Opik supports two first-class ways to record traces: its native Python and TypeScript SDKs (which batch up to 1,000 items per HTTP request to <code>/v1/private/traces/batch</code> and <code>/v1/private/spans/batch</code>) and a native OpenTelemetry HTTP receiver at <code>/api/v1/private/otel/v1/traces</code> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-7">[7]</a>. In our local run, configuring the Python SDK with <code>OPIK_URL_OVERRIDE=http://127.0.0.1:5173/api</code> routed <code>@track</code> spans cleanly to self-hosted Opik, whereas leaving it unset caused <code>@track</code> to post to Opik Cloud and drop every batch with HTTP 401 <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-22">[22]</a>.</p>
+
+ <h3>The OTLP/HTTP contract, ID mapping, and dual token-cost math</h3>
+ <p>In <code>OpenTelemetryResource.java</code>, Opik accepts both <code>application/x-protobuf</code> and <code>application/json</code> on <code>POST /v1/private/otel/v1/traces</code>, and does not expose gRPC or non-trace signals: direct posts to <code>/api/v1/private/otel/v1/metrics</code> and <code>/api/v1/private/otel/v1/logs</code> return <code>HTTP 404</code> <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-21">[21]</a> <a class="ref" href="#ref-22">[22]</a>. Because Opik stores trace IDs as time-ordered UUIDv7 values in ClickHouse while OpenTelemetry emits 16-byte trace IDs, <code>OpenTelemetryService</code> keeps an <code>otelTraceId:*</code> map in Redis (default TTL <code>3h</code> via <code>OTEL_TTL_INTERVAL</code>) so spans arriving across separate batches stitch into the same Opik trace <a class="ref" href="#ref-20">[20]</a> <a class="ref" href="#ref-21">[21]</a> <a class="ref" href="#ref-22">[22]</a>.</p>
+
+ <p>Opik's attribute mapper goes beyond generic GenAI conventions: it natively recognizes OpenTelemetry GenAI (<code>gen_ai.*</code>), OpenInference (<code>input.value</code>, <code>llm.token_count.*</code>), Opik general keys (<code>opik.tags</code>, <code>opik.metadata.*</code>, <code>opik.span_type</code>), framework conventions (Logfire, Pydantic AI, LiteLLM, smolagents, LiveKit, Langfuse), and—notably for coding-agent telemetry—dedicated <code>claude_code.*</code> spans via <code>ClaudeCodeMappingRules.java</code> <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-21">[21]</a>. Testing both GenAI and Claude Code traces live revealed an important billing distinction:</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Verified OTLP attribute mapping and cache-aware cost math (Opik 2.4.17)</b></div>
+  <svg viewBox="0 0 880 300" role="img" aria-label="Side-by-side diagram comparing Opik 2.4.17 OTLP attribute mapping and USD cost calculation for standard OTel GenAI spans versus native Claude Code spans, plus the 5-level project routing precedence.">
+   <defs>
+    <marker id="tr-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" class="ah"/></marker>
+   </defs>
+   <rect x="10" y="10" width="420" height="180" rx="12" class="b"/>
+   <rect x="10" y="10" width="420" height="34" rx="12" class="acc"/>
+   <rect x="10" y="30" width="420" height="14" class="acc"/>
+   <text x="220" y="32" text-anchor="middle" font-size="12.5" font-weight="700" class="acc-t">Standard OTel GenAI spans (inclusive input_tokens)</text>
+   <text x="24" y="64" font-size="11" class="mono">gen_ai.conversation.id  -&gt; thread_id</text>
+   <text x="24" y="82" font-size="11" class="mono">gen_ai.operation.name   -&gt; general / tool / llm</text>
+   <text x="24" y="100" font-size="11" class="mono">gen_ai.response.time_to_first_chunk: 0.42s -&gt; 420 ms</text>
+   <text x="24" y="118" font-size="11" class="mono">gen_ai.usage.input_tokens = 50,000</text>
+   <text x="24" y="136" font-size="11" class="mono">gen_ai.usage.cache_read.input_tokens = 48,000</text>
+   <rect x="22" y="148" width="396" height="32" rx="7" class="sg"/>
+   <text x="32" y="168" font-size="11" font-weight="600" class="t">Subtracted once: 2k×$3 + 48k×$0.30 + 180×$15 / 1M = $0.0231</text>
+
+   <rect x="450" y="10" width="420" height="180" rx="12" class="b"/>
+   <rect x="450" y="10" width="420" height="34" rx="12" class="good"/>
+   <rect x="450" y="30" width="420" height="14" class="good"/>
+   <text x="660" y="32" text-anchor="middle" font-size="12.5" font-weight="700" class="good-t">Native claude_code.* spans (separate input_tokens)</text>
+   <text x="464" y="64" font-size="11" class="mono">session.id              -&gt; thread_id</text>
+   <text x="464" y="82" font-size="11" class="mono">provider                -&gt; forced "anthropic"</text>
+   <text x="464" y="100" font-size="11" class="mono">user_prompt / model / response.model_output</text>
+   <text x="464" y="118" font-size="11" class="mono">input_tokens = 12,000 (non-cached)</text>
+   <text x="464" y="136" font-size="11" class="mono">cache_read_tokens = 10,000 -&gt; cache_read_input_tokens</text>
+   <rect x="462" y="148" width="396" height="32" rx="7" class="sa"/>
+   <text x="472" y="168" font-size="11" font-weight="600" class="t">Billed additively: 12k×$3 + 10k×$0.30 + 250×$15 / 1M = $0.04275</text>
+
+   <rect x="10" y="206" width="860" height="84" rx="12" class="b"/>
+   <text x="24" y="228" font-size="12.5" font-weight="700" class="t">Project routing precedence (first match wins; values &gt;150 chars ignored)</text>
+   <rect x="24" y="240" width="154" height="36" rx="7" class="ba"/>
+   <text x="101" y="256" text-anchor="middle" font-size="10.5" font-weight="700" class="t">1. Span attr</text>
+   <text x="101" y="270" text-anchor="middle" font-size="9.5" class="mono">opik.project_name</text>
+   <path d="M180 258 H194" class="ln" marker-end="url(#tr-ah)"/>
+
+   <rect x="198" y="240" width="154" height="36" rx="7" class="ba"/>
+   <text x="275" y="256" text-anchor="middle" font-size="10.5" font-weight="700" class="t">2. Resource attr</text>
+   <text x="275" y="270" text-anchor="middle" font-size="9.5" class="mono">opik.project_name</text>
+   <path d="M354 258 H368" class="ln" marker-end="url(#tr-ah)"/>
+
+   <rect x="372" y="240" width="154" height="36" rx="7" class="ba"/>
+   <text x="449" y="256" text-anchor="middle" font-size="10.5" font-weight="700" class="t">3. Ancestor span</text>
+   <text x="449" y="270" text-anchor="middle" font-size="9.5" class="m">same export batch</text>
+   <path d="M528 258 H542" class="ln" marker-end="url(#tr-ah)"/>
+
+   <rect x="546" y="240" width="144" height="36" rx="7" class="ba"/>
+   <text x="618" y="256" text-anchor="middle" font-size="10.5" font-weight="700" class="t">4. HTTP header</text>
+   <text x="618" y="270" text-anchor="middle" font-size="9.5" class="mono">projectName</text>
+   <path d="M692 258 H706" class="ln" marker-end="url(#tr-ah)"/>
+
+   <rect x="710" y="240" width="146" height="36" rx="7" class="sw"/>
+   <text x="783" y="256" text-anchor="middle" font-size="10.5" font-weight="700" class="t">5. Fallback</text>
+   <text x="783" y="270" text-anchor="middle" font-size="9.5" class="mono">Default Project</text>
+  </svg>
+  <p class="cap">Both USD totals were calculated automatically from Opik's classpath pricing table for <code>claude-sonnet-4-5-20250929</code> without caller-supplied cost attributes. Sources: <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-21">[21]</a>, <a class="ref" href="#ref-22">[22]</a>.</p>
+ </div>
+
+ <p>Opik's classpath LLM model registry shipped <b>1,038 built-in models across 5 providers</b> (<code>openai</code>: 85, <code>anthropic</code>: 25, <code>gemini</code>: 46, <code>vertex-ai</code>: 32, <code>openrouter</code>: 850) in <code>2.4.17</code> with zero outbound traffic required; operators can optionally mount a local YAML override via <code>LLM_MODEL_REGISTRY_LOCAL_OVERRIDE_PATH</code> or opt into remote CDN refreshes <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-22">[22]</a>. Note also how Opik handles unrecognized attributes: on generic spans, unknown keys drop into <b>Input</b>, whereas on <code>claude_code.*</code> spans they fall through into <b>Metadata</b> so prompts and tool payloads stay readable <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-21">[21]</a>.</p>
+
+ <h3>Two OTLP traps to avoid when wiring up a Collector</h3>
+ <p>Plugging Opik into the OpenTelemetry Collector from part 1 takes one <code>otlp_http</code> exporter block—no API key header is needed on a self-hosted OSS instance—but two OTLP traps silently hide traces if you miss them <a class="ref" href="#ref-7">[7]</a>:</p>
+ <ul>
+  <li><b>The orphan-span trap:</b> Opik creates a trace row only when it sees a <b>root span</b> (empty <code>parentSpanId</code>, or <code>parentSpanId == traceId</code>) <a class="ref" href="#ref-7">[7]</a>. When we posted a single span with a non-empty <code>parentSpanId</code> and no root span, Opik returned <code>HTTP 200</code>, stored <code>1</code> row in <code>spans</code>, and left <code>traces</code> at <code>0</code> <a class="ref" href="#ref-22">[22]</a>. If your agent inherits an upstream gateway trace context that Opik never sees, start a fresh root span with an empty <code>Context()</code> and attach a Span Link back to the incoming trace <a class="ref" href="#ref-7">[7]</a>.</li>
+  <li><b>Split-project batches behind Collector processors:</b> Processors like <code>tail_sampling</code> drop incoming HTTP headers such as <code>projectName</code>, and setting <code>opik.project_name</code> only on the root span breaks multi-batch traces because ancestor inheritance works only inside one export request <a class="ref" href="#ref-7">[7]</a>. Set <code>opik.project_name</code> as a <b>resource attribute</b> (via <code>OTEL_RESOURCE_ATTRIBUTES</code> or a Collector <code>transform</code> processor) so every span in the trace lands in the same project <a class="ref" href="#ref-7">[7]</a>.</li>
+ </ul>
+
+ <div class="diag">
+  <div class="bar"><b>How Opik turns OTLP spans into traces—and how orphan spans lose their trace</b><button class="btn" data-copy="m2">Copy Mermaid</button></div>
+  <div class="mm">
+<pre class="mermaid" id="m2">
+flowchart TD
+  S["Incoming OTLP/HTTP span batch"] --> P{"Project resolved?
+(1) opik.project_name
+(2) projectName header
+(3) Default Project"}
+  P --> R["Map 16-byte OTel traceId
+to Opik UUIDv7 in Redis
+(OTEL_TTL_INTERVAL = 3h)"]
+  R --> ROOT{"Any span has empty
+parentSpanId or
+parentSpanId == traceId?"}
+  ROOT -- "Yes" --> OK["Write Trace row + Span rows
+in ClickHouse
+Traces tab + details work"]
+  ROOT -- "No (all spans have parent)" --> ORPHAN["HTTP 200 OK
+Write Span rows ONLY
+Traces tab stays EMPTY"]
+</pre>
+  </div>
+  <p class="cap">Every trace ingested over OTLP must include a root span in the same Opik project; otherwise HTTP 200 succeeds while the Traces list remains empty. Sources: <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-21">[21]</a>, <a class="ref" href="#ref-22">[22]</a>.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="evaluations"><div class="wrap">
+ <h2>Offline evaluations: Test Suites vs. Datasets &amp; Experiments</h2>
+ <p>Opik's evaluation docs summarize the core problem bluntly: "LLM agents fail in production in ways you can't predict upfront" <a class="ref" href="#ref-10">[10]</a>. Instead of forcing one workflow onto every team, Opik splits offline evaluation into two complementary models—both project-scoped in Opik 2.x <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-11">[11]</a>:</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Opik's two offline evaluation tracks</b></div>
+  <svg viewBox="0 0 880 280" role="img" aria-label="Comparison diagram of Opik Test Suites (assertion-based pass/fail testing with suite-level and item-level natural-language assertions and execution policies) versus Datasets and Metrics (quantitative Experiment scoring with heuristic, LLM-as-a-Judge, and custom Python BaseMetric scorers).">
+   <rect x="10" y="10" width="420" height="260" rx="12" class="b"/>
+   <rect x="10" y="10" width="420" height="44" rx="12" class="acc"/>
+   <rect x="10" y="38" width="420" height="16" class="acc"/>
+   <text x="220" y="30" text-anchor="middle" font-size="13.5" font-weight="700" class="acc-t">Track 1: Test Suites</text>
+   <text x="220" y="46" text-anchor="middle" font-size="10.5" class="acc-t">Pass/fail behavioral regression guard</text>
+
+   <text x="26" y="76" font-size="12" font-weight="700" class="t">Three building blocks</text>
+   <text x="26" y="96" font-size="11.5" class="t">1. Test items — inputs grown from real prod failures</text>
+   <text x="26" y="116" font-size="11.5" class="t">2. Assertions — plain-English rules (suite + item level)</text>
+   <text x="26" y="136" font-size="11.5" class="t">3. Execution policy — runs_per_item &amp; pass_threshold</text>
+
+   <rect x="26" y="152" width="388" height="50" rx="8" class="sa"/>
+   <text x="36" y="170" font-size="11" font-weight="600" class="t">Pass/fail math handles model randomness:</text>
+   <text x="36" y="188" font-size="10.5" class="m">Run passes if all assertions pass · Item passes if passed runs &gt;= threshold</text>
+
+   <text x="26" y="224" font-size="11" class="t">• Checked by an LLM judge; syncable from repo JSON/YAML files</text>
+   <text x="26" y="244" font-size="11" class="t">• Best for: prompt iteration and pre-merge behavioral gates</text>
+
+   <rect x="450" y="10" width="420" height="260" rx="12" class="b"/>
+   <rect x="450" y="10" width="420" height="44" rx="12" class="good"/>
+   <rect x="450" y="38" width="420" height="16" class="good"/>
+   <text x="660" y="30" text-anchor="middle" font-size="13.5" font-weight="700" class="good-t">Track 2: Datasets &amp; Metrics (Experiments)</text>
+   <text x="660" y="46" text-anchor="middle" font-size="10.5" class="good-t">Quantitative benchmarking across versions</text>
+
+   <text x="466" y="76" font-size="12" font-weight="700" class="t">Three building blocks</text>
+   <text x="466" y="96" font-size="11.5" class="t">1. Dataset — versioned test cases (MySQL + ClickHouse)</text>
+   <text x="466" y="116" font-size="11.5" class="t">2. Task — Python/TS function invoking your agent</text>
+   <text x="466" y="136" font-size="11.5" class="t">3. Metrics — deterministic, LLM judge, or BaseMetric</text>
+
+   <rect x="466" y="152" width="388" height="50" rx="8" class="sg"/>
+   <text x="476" y="170" font-size="11" font-weight="600" class="t">Verified live with zero LLM API keys:</text>
+   <text x="476" y="188" font-size="10.5" class="m">IsJson + Contains + custom BaseMetric -&gt; 1.0000 avg in &lt;1 s</text>
+
+   <text x="466" y="224" font-size="11" class="t">• 30+ built-in metrics (Hallucination, RAG precision/recall, ROUGE)</text>
+   <text x="466" y="244" font-size="11" class="t">• Best for: side-by-side model comparisons and CI score tracking</text>
+  </svg>
+  <p class="cap">Teams often pair both tracks: Test Suites during prompt iteration for crisp pass/fail checks, and Dataset Experiments in CI to chart quantitative quality metrics over time. Sources: <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-11">[11]</a>, <a class="ref" href="#ref-12">[12]</a>, <a class="ref" href="#ref-13">[13]</a>, <a class="ref" href="#ref-22">[22]</a>.</p>
+ </div>
+
+ <p>You do not need an LLM judge to get value out of Experiments. Opik ships deterministic heuristic metrics—including <code>ExactMatch</code>, <code>Contains</code>, <code>RegexMatch</code>, <code>IsJson</code>, and <code>LevenshteinRatio</code>—and lets you subclass <code>BaseMetric</code> for domain rules <a class="ref" href="#ref-13">[13]</a>. Running <code>evaluate()</code> locally against our self-hosted stack with <code>IsJson</code>, <code>Contains</code>, and a custom <code>PolicyWindowMetric</code> created dataset <code>return-policy-qa</code> in MySQL, wrote 2 rows to <code>dataset_item_versions</code> and <code>experiment_items</code> in ClickHouse, logged 6 scores to <code>authored_feedback_scores</code>, and completed in under a second with no external API call <a class="ref" href="#ref-22">[22]</a>. Note one Opik 2.x API change we saw in the SDK output: passing <code>project_name</code> to <code>evaluate()</code> now logs a deprecation warning because Opik inherits the project directly from the dataset <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-22">[22]</a>.</p>
+
+ <div class="diag">
+  <div class="bar"><b>The regression flywheel: turning production failures into CI checks</b><button class="btn" data-copy="m3">Copy Mermaid</button></div>
+  <div class="mm">
+<pre class="mermaid" id="m3">
+flowchart LR
+  P["Production trace fails
+or gets low score"] -- "(1) promote" --> TS["Test Suite or Dataset
+(versioned in Opik
+or synced from Git)"]
+  TS -- "(2) edit prompt / tools" --> FIX["Updated agent code"]
+  FIX -- "(3) run evaluate()
+in CI" --> EXP["New Experiment run
+(traces + metric scores)"]
+  EXP -- "(4) compare side by side" --> GATE{"Pass rate &amp;
+metric scores hold?"}
+  GATE -- "No" --> FIX
+  GATE -- "Yes" --> SHIP["Ship to production"]
+  SHIP --> P
+</pre>
+  </div>
+  <p class="cap">Opik treats test suites and datasets as living artifacts grown from observed failures rather than static fixtures written upfront. Sources: <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-11">[11]</a>, <a class="ref" href="#ref-12">[12]</a>.</p>
+ </div>
+ <div class="callout">
+  <b>Also on the same OSS stack:</b> Beyond tracing and evaluations, self-hosted Opik includes a versioned <b>Prompt Library</b> stored in MySQL, <b>Optimization Studio</b> running asynchronous prompt-optimization jobs on <code>opik-python-backend</code> RQ workers, and a local <b>Opik MCP server</b> (<code>opik mcp configure</code> via <code>uvx</code>) that connects coding assistants such as Claude Code or Cursor directly to your self-hosted instance with no browser login <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.
+ </div>
+</div></section>
+
+<section class="band" id="online-evals"><div class="wrap">
+ <h2>Production feedback: online rules, code sandboxing, and annotation queues</h2>
+ <p>Offline experiments catch regressions before deployment, but production traffic produces too many traces to read manually <a class="ref" href="#ref-14">[14]</a>. Opik closes the loop in production with three distinct mechanisms: asynchronous <b>Online Evaluation Rules</b>, human-in-the-loop <b>Annotation Queues</b>, and optional synchronous <b>Guardrails</b> <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-19">[19]</a>.</p>
+
+ <h3>Online Evaluation Rules: three scopes × three evaluator types</h3>
+ <p>An online rule watches newly arriving <b>Traces</b>, <b>Threads</b>, or <b>Spans</b>, filters and samples them (e.g., 10% of traces tagged <code>production</code>), evaluates them in the background via Redis Streams, and writes regular feedback scores back onto the item—where dashboards and Slack/PagerDuty/webhook alerts can act on them <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-14">[14]</a>. Thread rules wait for an inactivity cooldown (15 minutes by default, tuned via <code>OPIK_TRACE_THREAD_TIMEOUT_TO_MARK_AS_INACTIVE</code>) so the evaluator judges the whole conversation rather than turn one <a class="ref" href="#ref-14">[14]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Online Evaluation Rules matrix and Annotation Queue feedback loop</b></div>
+  <svg viewBox="0 0 880 286" role="img" aria-label="Grid showing Opik Online Evaluation Rules across three evaluator engines (Agent-as-a-Judge with exploration tools and USD cost cap, Decision Models like Jev and GPT 6 Luna, and Python Code Evaluators on opik-python-backend) across Traces, Threads, and Spans, feeding low scores into Annotation Queues.">
+   <rect x="10" y="10" width="276" height="176" rx="12" class="b"/>
+   <rect x="10" y="10" width="276" height="36" rx="12" class="acc"/>
+   <rect x="10" y="32" width="276" height="14" class="acc"/>
+   <text x="148" y="33" text-anchor="middle" font-size="12.5" font-weight="700" class="acc-t">LLM / Agent-as-a-Judge</text>
+   <text x="22" y="66" font-size="11" class="t">• Scopes: Traces, Threads, Spans</text>
+   <text x="22" y="84" font-size="11" class="t">• Adaptive truncation + tool calls:</text>
+   <text x="22" y="101" font-size="10.5" class="mono">  read, jq, search, get_attachment</text>
+   <text x="22" y="119" font-size="11" class="t">• Boolean, Integer, or Number scores</text>
+   <text x="22" y="137" font-size="11" class="t">• Per-eval USD Cost limit (trace/thread)</text>
+   <text x="22" y="155" font-size="11" class="m">Needs an external LLM provider key</text>
+
+   <rect x="302" y="10" width="276" height="176" rx="12" class="b"/>
+   <rect x="302" y="10" width="276" height="36" rx="12" fill="#2c5282"/>
+   <rect x="302" y="32" width="276" height="14" fill="#2c5282"/>
+   <text x="440" y="33" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">Decision Models</text>
+   <text x="314" y="66" font-size="11" class="t">• Scopes: Traces and Spans only</text>
+   <text x="314" y="84" font-size="11" class="t">• Fast yes/no probability classifiers</text>
+   <text x="314" y="102" font-size="10.5" class="mono">  Jev (OpenRouter) / GPT 6 Luna</text>
+   <text x="314" y="120" font-size="11" class="t">• Multiple Boolean questions in 1 call</text>
+   <text x="314" y="138" font-size="11" class="t">• Stores 1 if p &gt;= 0.5, else 0</text>
+   <text x="314" y="156" font-size="11" class="m">No thread scope, media, or cost cap</text>
+
+   <rect x="594" y="10" width="276" height="176" rx="12" class="b"/>
+   <rect x="594" y="10" width="276" height="36" rx="12" class="good"/>
+   <rect x="594" y="32" width="276" height="14" class="good"/>
+   <text x="732" y="33" text-anchor="middle" font-size="12.5" font-weight="700" class="good-t">Python Code Evaluators</text>
+   <text x="606" y="66" font-size="11" class="t">• Scopes: Traces, Threads, Spans</text>
+   <text x="606" y="84" font-size="11" class="t">• Runs BaseMetric in python-backend</text>
+   <text x="606" y="102" font-size="10.5" class="mono">  (input, output, metadata, spans)</text>
+   <text x="606" y="120" font-size="11" class="t">• Zero LLM token spend; sub-second</text>
+   <text x="606" y="138" font-size="11" class="t">• Verified live: score landed at +1 s</text>
+   <text x="606" y="156" font-size="11" class="m">Subject to executor sandbox choice</text>
+
+   <rect x="10" y="202" width="860" height="74" rx="12" class="sg"/>
+   <text x="24" y="224" font-size="12.5" font-weight="700" class="t">Closing the loop with Annotation Queues (human review &amp; judge alignment)</text>
+   <text x="24" y="244" font-size="11.5" class="t">Queue automation watches live scores (e.g., judge &lt; 0.5) -&gt; routes items to SME reviewers with lock timeouts &amp; optional custom HTML views</text>
+   <text x="24" y="262" font-size="11.5" class="m">-&gt; Human verdicts land in authored_feedback_scores (source: ui) alongside automated scores (source: online_scoring) to align judges and seed Test Suites</text>
+  </svg>
+  <p class="cap">All three online evaluator engines write standard feedback scores that can trigger alerts or automatically route low-scoring traces into Annotation Queues. Sources: <a class="ref" href="#ref-14">[14]</a>, <a class="ref" href="#ref-15">[15]</a>, <a class="ref" href="#ref-22">[22]</a>.</p>
+ </div>
+
+ <p>We verified the Python code-evaluator and Annotation Queue loop end to end in Podman without any external LLM API key: creating a <code>user_defined_metric_python</code> rule via <code>POST /api/v1/private/automations/evaluators</code> and emitting a matching trace triggered <code>opik-python-backend</code> over <code>stream_scoring_user_defined_metric_python</code>, landing <code>online_json_check = 1.0</code> (<code>source: online_scoring</code>) on the trace within <b>1 second</b> <a class="ref" href="#ref-22">[22]</a>. Adding that trace to a new <code>Policy SME Review</code> annotation queue and posting a categorical <code>human_policy_verdict</code> stored both scores side by side on the same trace in ClickHouse's <code>authored_feedback_scores</code> table <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-22">[22]</a>.</p>
+
+ <h3>The <code>opik-python-backend</code> sandbox trade-off: <code>process</code> vs. <code>docker</code></h3>
+ <p>Because custom Python evaluators and Optimization Studio metrics execute user-submitted code on the server, <code>PYTHON_CODE_EXECUTOR_STRATEGY</code> is the single sharpest security decision in a self-hosted Opik deployment <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-4">[4]</a>. Opik supports two strategies—and notice the inverted default: Docker Compose and the Helm chart default to <code>process</code>, whereas the raw <code>opik-python-backend</code> container image defaults to <code>docker</code> when the variable is unset <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-19">[19]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Python code execution boundary: unprivileged <code>process</code> vs. privileged <code>docker</code></b></div>
+  <svg viewBox="0 0 880 264" role="img" aria-label="Security comparison between Opik python-backend process strategy (unprivileged container, uid 65534 worker with stripped env and blocked sockets, but shared container namespace and not a security boundary for untrusted users) versus docker strategy (privileged Docker-in-Docker parent launching isolated non-root opik-sandbox-executor-python containers with 256m RAM and 64 PID limits).">
+   <rect x="10" y="10" width="420" height="244" rx="12" class="b"/>
+   <rect x="10" y="10" width="420" height="40" rx="12" class="warn"/>
+   <rect x="10" y="34" width="420" height="16" class="warn"/>
+   <text x="220" y="34" text-anchor="middle" font-size="13" font-weight="700" class="warn-t">process strategy (Compose &amp; Helm default)</text>
+   <text x="24" y="70" font-size="11.5" font-weight="700" class="t">Parent container: privileged: false</text>
+   <text x="24" y="90" font-size="11" class="t">• Runs user metric inside worker subprocesses</text>
+   <text x="24" y="108" font-size="11" class="t">• With PROCESS_NETWORK_ISOLATION=true (default):</text>
+   <rect x="24" y="118" width="392" height="58" rx="8" class="sg"/>
+   <text x="34" y="136" font-size="10.5" font-weight="700" class="t">Verified live in Podman (2.4.17):</text>
+   <text x="34" y="152" font-size="10" class="mono">uid=65534 · only 5 env keys (no REDIS_URL)</text>
+   <text x="34" y="167" font-size="10" class="mono">socket -&gt; PermissionError: Operation not permitted</text>
+   <rect x="24" y="186" width="392" height="54" rx="8" class="sw"/>
+   <text x="34" y="204" font-size="11" font-weight="700" class="t">Not a hard multi-tenant security boundary</text>
+   <text x="34" y="222" font-size="10.5" class="m">Still shares the python-backend container; use only when</text>
+   <text x="34" y="235" font-size="10.5" class="m">everyone who can author evaluators is trusted.</text>
+
+   <rect x="450" y="10" width="420" height="244" rx="12" class="b"/>
+   <rect x="450" y="10" width="420" height="40" rx="12" class="acc"/>
+   <rect x="450" y="34" width="420" height="16" class="acc"/>
+   <text x="660" y="34" text-anchor="middle" font-size="13" font-weight="700" class="acc-t">docker strategy (shared / untrusted authors)</text>
+   <text x="464" y="70" font-size="11.5" font-weight="700" class="t">Parent container: privileged: true (Docker-in-Docker)</text>
+   <text x="464" y="90" font-size="11" class="t">• Launches fresh opik-sandbox-executor-python container</text>
+   <text x="464" y="108" font-size="11" class="t">• Non-root sandbox, no network (ALLOW_NETWORK=false)</text>
+   <rect x="464" y="118" width="392" height="58" rx="8" class="sa"/>
+   <text x="474" y="136" font-size="11" font-weight="700" class="t">Compose defaults (2.4.17):</text>
+   <text x="474" y="152" font-size="10" class="mono">MEM_LIMIT=256m · PIDS_LIMIT=64 · TMPFS=16m</text>
+   <text x="474" y="167" font-size="10" class="mono">EXEC_TIMEOUT=3s · pool=5 (HTTP 503 if saturated)</text>
+   <rect x="464" y="186" width="392" height="54" rx="8" class="sw"/>
+   <text x="474" y="204" font-size="11" font-weight="700" class="t">Operational trade-off in Kubernetes / Podman</text>
+   <text x="474" y="222" font-size="10.5" class="m">Requires privileged DinD on python-backend pod; turning off</text>
+   <text x="474" y="235" font-size="10.5" class="m">Python evaluators does not stop Optimization Studio code.</text>
+  </svg>
+  <p class="cap">Hardened <code>process</code> isolation drops privileges to <code>uid=65534</code>, strips secrets from <code>os.environ</code>, and blocks outbound sockets, but Opik's docs warn that untrusted multi-user deployments require the <code>docker</code> strategy. Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-19">[19]</a>, <a class="ref" href="#ref-22">[22]</a>.</p>
+ </div>
+
+ <h3>Where synchronous Guardrails fit beside asynchronous Online Evals</h3>
+ <p>Online evaluation rules run <i>after</i> a trace is logged, so they never add latency to the user's answer—and they cannot block a bad answer from leaving your app <a class="ref" href="#ref-14">[14]</a>. When you need synchronous interception before returning text to a user, Opik separates that into inline guardrail checks (or an LLM gateway), with the standalone <code>opik-guardrails-backend</code> container available only as an optional Compose profile when self-hosting heavy ML guardrail models rather than SDK-side checks <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-19">[19]</a>.</p>
+
+ <div class="diag">
+  <div class="bar"><b>Synchronous Guardrails vs. Asynchronous Online Evals &amp; Annotation Queues</b><button class="btn" data-copy="m4">Copy Mermaid</button></div>
+  <div class="mm">
+<pre class="mermaid" id="m4">
+sequenceDiagram
+  participant U as User / App
+  participant G as Inline Guardrail
+  participant B as opik-backend
+  participant R as Redis Streams
+  participant P as python-backend / Judge
+  participant Q as Annotation Queue
+
+  U->>G: Draft LLM response (sync path)
+  G-->>U: Allow or block before response returns
+  U->>B: Log trace via SDK batch or OTLP/HTTP
+  B->>R: Publish trace event to scoring stream
+  Note over R,P: Asynchronous (zero user-facing latency)
+  R->>P: Consumer group executes rule
+  P->>B: Write feedback score (source: online_scoring)
+  B->>Q: Auto-route if score matches queue filter
+  Q-->>B: SME reviewer writes human score (source: ui)
+</pre>
+  </div>
+  <p class="cap">Guardrails sit on the critical request path; online evaluation rules and annotation-queue automation execute asynchronously via Redis Streams after the trace lands. Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-14">[14]</a>, <a class="ref" href="#ref-15">[15]</a>, <a class="ref" href="#ref-22">[22]</a>.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="license-auth"><div class="wrap">
+ <h2>License and authentication: pure Apache-2.0, no built-in login</h2>
+ <p>Checking the root <code>LICENSE</code> and full file tree of <code>comet-ml/opik</code> at tag <code>2.4.17</code> shows a clean licensing story: the entire repository—backend, Python backend, frontend, guardrails backend, Helm chart, and SDKs—is licensed under the <b>Apache License 2.0</b> (<code>Copyright (c) Comet ML, Inc</code>), with zero commercial <code>ee/</code> subdirectories inside the repo <a class="ref" href="#ref-18">[18]</a> <a class="ref" href="#ref-22">[22]</a>.</p>
+
+ <p>Instead of putting commercial feature gates inside the open-source codebase, Comet draws the line at <b>identity and multi-tenant user management</b> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-16">[16]</a>. As Opik's self-host overview states, "When choosing to self-host Opik, you get access to all Opik features including tracing, evaluation, etc but without user management features" <a class="ref" href="#ref-1">[1]</a>, and its authentication docs confirm: "Authentication features are available on Enterprise plans. These features are not available in open-source deployments" <a class="ref" href="#ref-16">[16]</a>.</p>
+
+ <p>Inspecting <code>apps/opik-backend/config.yml</code> and <code>AuthService.java</code> shows exactly how that works at runtime <a class="ref" href="#ref-20">[20]</a>:</p>
+ <ul>
+  <li><b>Open-source default (<code>AUTH_ENABLED=false</code>):</b> <code>AuthServiceImpl</code> performs no credential verification. Every request is assigned <code>userName = admin</code>, <code>workspaceName = default</code>, and <code>apiKey = default</code> <a class="ref" href="#ref-20">[20]</a> <a class="ref" href="#ref-22">[22]</a>. If a client sends a <code>Comet-Workspace</code> header other than <code>default</code>, <code>AuthServiceImpl</code> rejects it with <code>HTTP 404</code> (<code>Workspace not found</code>)—verified live in our Podman run <a class="ref" href="#ref-20">[20]</a> <a class="ref" href="#ref-22">[22]</a>.</li>
+  <li><b>Comet Enterprise (<code>AUTH_ENABLED=true</code>):</b> <code>opik-backend</code> delegates session cookies, API keys, SAML/OIDC SSO, LDAP, GitHub/Google OAuth, and programmatic JWT validation to Comet's closed-source external <code>react-svc</code> service (configured at <code>authentication.reactService.url</code>), which is not shipped in the open-source repo <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-20">[20]</a>.</li>
+ </ul>
+
+ <div class="diag">
+  <div class="bar"><b>How OSS open-access auth differs from Comet Enterprise (and how to front OSS safely)</b><button class="btn" data-copy="m5">Copy Mermaid</button></div>
+  <div class="mm">
+<pre class="mermaid" id="m5">
+flowchart LR
+  subgraph OSS["Self-hosted OSS (Apache-2.0, AUTH_ENABLED=false)"]
+    U1["Team browsers &amp;
+OTel Collector"] --> PROXY["Your auth layer
+(VPN / OAuth2 Proxy /
+Ingress mTLS / Basic Auth)"]
+    PROXY --> FE1["opik-frontend :5173"]
+    FE1 --> BE1["opik-backend
+AuthServiceImpl"]
+    BE1 -- "All callers -> workspace: default
+user: admin (404 on other workspace)" --> DB1["MySQL + ClickHouse"]
+  end
+
+  subgraph ENT["Comet Enterprise / Cloud (AUTH_ENABLED=true)"]
+    U2["Users &amp; SDKs
+(SSO / JWT / API Key)"] --> FE2["opik-frontend"]
+    FE2 --> BE2["opik-backend
+RemoteAuthService"]
+    BE2 -- "Validate token &amp;
+workspace RBAC" --> REACT["External react-svc
+(closed-source Comet
+identity service)"]
+    BE2 --> DB2["Multi-workspace
+MySQL + ClickHouse"]
+  end
+</pre>
+  </div>
+  <p class="cap">Never expose self-hosted OSS port <code>5173</code> directly to a shared network without putting a VPN, authenticating reverse proxy, or Kubernetes Ingress auth layer in front of it. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-16">[16]</a>, <a class="ref" href="#ref-20">[20]</a>, <a class="ref" href="#ref-22">[22]</a>.</p>
+ </div>
+
+ <table class="cmp">
+  <thead>
+   <tr><th>Capability</th><th>Self-hosted OSS (Apache-2.0)</th><th>Comet Enterprise / Cloud</th></tr>
+  </thead>
+  <tbody>
+   <tr><td>Tracing, OTLP/HTTP, cost tracking</td><td data-h="Self-hosted OSS">Included, no volume cap <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-7">[7]</a></td><td data-h="Comet Enterprise / Cloud">Included <a class="ref" href="#ref-1">[1]</a></td></tr>
+   <tr><td>Test Suites, Datasets, Experiments, Prompt Library</td><td data-h="Self-hosted OSS">Included (all project-scoped in 2.x) <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-6">[6]</a></td><td data-h="Comet Enterprise / Cloud">Included <a class="ref" href="#ref-1">[1]</a></td></tr>
+   <tr><td>Online evals (LLM judge, decision models, Python code), Annotation Queues, alerts</td><td data-h="Self-hosted OSS">Included <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-22">[22]</a></td><td data-h="Comet Enterprise / Cloud">Included <a class="ref" href="#ref-14">[14]</a></td></tr>
+   <tr><td>User login, SAML/OIDC SSO, LDAP, JWT auth, multi-workspace RBAC</td><td data-h="Self-hosted OSS">Not included; single <code>default</code> workspace, wrap in reverse proxy <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-20">[20]</a></td><td data-h="Comet Enterprise / Cloud">Included via external <code>react-svc</code> <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-20">[20]</a></td></tr>
+   <tr><td>Anonymous telemetry phone-home</td><td data-h="Self-hosted OSS">On by default (daily aggregate counts); disable with <code>OPIK_USAGE_REPORT_ENABLED=false</code> <a class="ref" href="#ref-17">[17]</a></td><td data-h="Comet Enterprise / Cloud">Managed per deployment <a class="ref" href="#ref-17">[17]</a></td></tr>
+  </tbody>
+ </table>
+</div></section>
+
+<section class="band" id="operations"><div class="wrap">
+ <h2>Operating it: Compose vs. Kubernetes, measured sizing, and traps</h2>
+ <p>Comet explicitly marks Docker Compose as a local evaluation setup ("not meant for production deployments") and points production operators to its official Kubernetes Helm chart, which deploys the Altinity ClickHouse Operator and supports external RDS MySQL, Redis Sentinel, and S3/GCS buckets <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a>. For small teams or laptops running Compose, measuring real container memory shows why a default 2 GiB macOS/Windows container VM is too tight.</p>
+
+ <h3>Measured local memory vs. official sizing</h3>
+ <p>After booting all eight core Opik <code>2.4.17</code> services plus <code>otelcol-contrib:0.166.0</code> in Podman on Apple Silicon macOS (8 GiB VM), idle memory totaled <b>~3.14 GB</b> for Opik's eight containers (<b>~3.20 GB</b> with the Collector), with unpacked images totaling <b>~3.96 GB</b> on disk <a class="ref" href="#ref-22">[22]</a>. A warm restart also booted cleanly inside a 4 GiB Podman VM, though 6–8 GiB leaves breathing room for ClickHouse query peaks and Java G1GC headroom <a class="ref" href="#ref-22">[22]</a>. For shared Kubernetes environments, Opik's scaling guide recommends 4 vCPU / 8 GB RAM for the services cluster plus 4 vCPU / 16 GiB RAM for ClickHouse in development (and 13 vCPU / 32 GB for services + 32 vCPU / 128 GiB for ClickHouse in production) <a class="ref" href="#ref-5">[5]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Measured idle container memory in Podman (Opik 2.4.17 + OTel Collector)</b></div>
+  <svg viewBox="0 0 880 302" role="img" aria-label="Horizontal bar chart of measured idle RAM in Podman for Opik 2.4.17: clickhouse 1092 MB, backend 678.9 MB, mysql 552.9 MB, python-backend 466.3 MB, zookeeper 238.7 MB, minio 92.8 MB, otel-collector 57.01 MB, frontend 18.14 MB, redis 5.03 MB; totaling 3.14 GB for the 8 core Opik services.">
+   <g font-size="11.5">
+    <text x="158" y="34" text-anchor="end" class="mono">clickhouse</text>
+    <rect x="168" y="20" width="546" height="20" rx="5" class="acc"/>
+    <text x="722" y="34" class="t" font-weight="600">1,092 MB (1.092 GB)</text>
+
+    <text x="158" y="64" text-anchor="end" class="mono">backend (Java 25)</text>
+    <rect x="168" y="50" width="339" height="20" rx="5" class="acc"/>
+    <text x="515" y="64" class="t" font-weight="600">678.9 MB</text>
+
+    <text x="158" y="94" text-anchor="end" class="mono">mysql 8.4</text>
+    <rect x="168" y="80" width="276" height="20" rx="5" class="good"/>
+    <text x="452" y="94" class="t" font-weight="600">552.9 MB</text>
+
+    <text x="158" y="124" text-anchor="end" class="mono">python-backend</text>
+    <rect x="168" y="110" width="233" height="20" rx="5" class="good"/>
+    <text x="409" y="124" class="t" font-weight="600">466.3 MB</text>
+
+    <text x="158" y="154" text-anchor="end" class="mono">zookeeper</text>
+    <rect x="168" y="140" width="119" height="20" rx="5" class="warn"/>
+    <text x="295" y="154" class="t" font-weight="600">238.7 MB (-Xmx512m)</text>
+
+    <text x="158" y="184" text-anchor="end" class="mono">minio</text>
+    <rect x="168" y="170" width="46" height="20" rx="5" class="warn"/>
+    <text x="222" y="184" class="t" font-weight="600">92.8 MB</text>
+
+    <text x="158" y="214" text-anchor="end" class="mono">otel-collector</text>
+    <rect x="168" y="200" width="29" height="20" rx="5" fill="#2c5282"/>
+    <text x="205" y="214" class="t" font-weight="600">57.0 MB (sidecar)</text>
+
+    <text x="158" y="244" text-anchor="end" class="mono">frontend (Nginx)</text>
+    <rect x="168" y="230" width="10" height="20" rx="5" class="ba"/>
+    <text x="186" y="244" class="t" font-weight="600">18.1 MB</text>
+
+    <text x="158" y="274" text-anchor="end" class="mono">redis 7.2</text>
+    <rect x="168" y="260" width="5" height="20" rx="5" class="ba"/>
+    <text x="181" y="274" class="t" font-weight="600">5.0 MB</text>
+   </g>
+   <line x1="168" y1="12" x2="168" y2="288" class="dash"/>
+   <line x1="418" y1="12" x2="418" y2="288" class="dash"/>
+   <line x1="668" y1="12" x2="668" y2="288" class="dash"/>
+   <text x="168" y="299" text-anchor="middle" font-size="10" class="m">0 MB</text>
+   <text x="418" y="299" text-anchor="middle" font-size="10" class="m">500 MB</text>
+   <text x="668" y="299" text-anchor="middle" font-size="10" class="m">1,000 MB</text>
+  </svg>
+  <p class="cap">Measured with <code>podman stats --no-stream</code> immediately after cold boot and schema migrations (before sending load) on Apple Silicon macOS with an 8 GiB Podman VM. Sources: <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-22">[22]</a>.</p>
+ </div>
+
+ <h3>Day-2 storage: backups, ClickHouse tiered TTL, and system tables</h3>
+ <p>Because Opik splits state across two databases, disaster recovery covers both: use <code>mysqldump</code> (or RDS snapshots) for MySQL metadata and ClickHouse backups for telemetry <a class="ref" href="#ref-6">[6]</a>. Opik's Helm chart ships two ClickHouse backup modes—native SQL <code>BACKUP ALL EXCEPT DATABASE system</code> pushed directly to S3 or MinIO on a CronJob schedule (default), or the dedicated <code>clickhouse-backup</code> tool for compressed incremental snapshots <a class="ref" href="#ref-23">[23]</a>. For long-lived clusters, the chart also supports ClickHouse hot-to-cold tiered storage (<code>clickhouse.tieredStorage.ttl</code>), attaching a move TTL (<code>id_at + INTERVAL &lt;moveAfterWeeks&gt; WEEK TO DISK 'cold'</code>) to shift aging parts from local SSD to S3—with an opt-in <code>MATERIALIZE TTL</code> backfill and a caveat that the chart's move TTL replaces the table's entire TTL clause, so it should not be applied to tables that already carry a delete TTL <a class="ref" href="#ref-24">[24]</a>. Finally, set a TTL or periodic prune on ClickHouse system tables such as <code>system.opentelemetry_span_log</code> so internal logs do not fill disk silently <a class="ref" href="#ref-5">[5]</a>.</p>
+
+ <h3>Six configuration traps to catch before deploying</h3>
+ <ol>
+  <li><b>Podman Nginx <code>502 Bad Gateway</code> on stock <code>nginx_default_local.conf</code>:</b> Upstream's Nginx template hardcodes Docker's embedded DNS server (<code>resolver 127.0.0.11</code>) with <code>server backend:8080 resolve;</code> <a class="ref" href="#ref-19">[19]</a>. In Podman, aardvark-dns listens on the container subnet gateway (e.g., <code>10.89.3.1</code> in <code>/etc/resolv.conf</code>), so mounting the stock file fails live with <code>send() failed (111: Connection refused) while resolving, resolver: 127.0.0.11:53</code> and returns <code>502 Bad Gateway</code> <a class="ref" href="#ref-22">[22]</a>. Drop the <code>resolver</code> directive and <code>resolve</code> keyword so Nginx resolves <code>backend:8080</code> through <code>/etc/resolv.conf</code> <a class="ref" href="#ref-22">[22]</a>.</li>
+  <li><b>ClickHouse requires three XML config files on fresh installs:</b> Skipping <code>additional_config.xml</code> (which defines the <code>shard</code>/<code>replica</code>/<code>cluster</code> macros, ZooKeeper, and <code>remote_servers</code> credentials) crashes Liquibase with <code>No macro 'shard' in config</code> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-19">[19]</a>. Skipping <code>users.d/enable_time_type.xml</code> breaks fresh installs on ClickHouse 25.8+ because early migration <code>000030</code> creates a <code>Time</code> column before migration <code>000036</code> drops it <a class="ref" href="#ref-19">[19]</a>.</li>
+  <li><b>Fresh multi-replica ClickHouse installs fail migrations in Kubernetes:</b> Opik's earliest ClickHouse migrations are not cluster-aware, so installing Helm directly with <code>clickhouse.replicasCount: 2</code> fails with <code>UNKNOWN_TABLE</code> or <code>UNKNOWN_DATABASE</code> <a class="ref" href="#ref-5">[5]</a>. Install with <code>replicasCount: 1</code>, wait for <code>opik-backend</code> to become <code>Ready</code>, then raise to <code>2</code> <a class="ref" href="#ref-5">[5]</a>.</li>
+  <li><b>Private LLM / Ollama / webhook endpoints are blocked by default:</b> Opik <code>2.4.17</code> sets <code>LLM_PROVIDER_DESTINATION_GUARD</code> and <code>WEBHOOK_DESTINATION_GUARD</code> to <code>strict</code> to block SSRF to private networks; set them to <code>relaxed</code> if your judge model (Ollama/vLLM) or alert webhook lives on a private host <a class="ref" href="#ref-19">[19]</a>.</li>
+  <li><b>Upstream <code>docker-compose.yaml</code> volume syntax and <code>extends</code> in Podman:</b> Upstream's Compose file uses <code>extends:</code> for <code>python-backend</code> and trailing volume hints (<code>mysql:/var/lib/mysql/:type=volume,source=~/opik/mysql</code>) that trip up <code>podman-compose</code> <a class="ref" href="#ref-19">[19]</a>. Use standard named volumes and inline <code>privileged: false</code> directly, as in the tested file below <a class="ref" href="#ref-22">[22]</a>.</li>
+  <li><b>Telemetry phone-home is enabled by default:</b> Opik sends one daily anonymous aggregate count report unless you set <code>OPIK_USAGE_REPORT_ENABLED=false</code> on <code>backend</code> <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-19">[19]</a>.</li>
+ </ol>
+</div></section>
+
+<section class="band alt" id="stand-up"><div class="wrap">
+ <h2>Getting it up and running: a tested Podman Compose checklist</h2>
+ <p>This six-step runbook stands up Opik <code>2.4.17</code> alongside the OpenTelemetry Collector (<code>0.166.0</code>), keeps every database port internal to the Compose network (publishing only <code>127.0.0.1:5173</code> and <code>127.0.0.1:14318</code>), disables usage telemetry, and fixes the Podman Nginx DNS resolver trap <a class="ref" href="#ref-19">[19]</a> <a class="ref" href="#ref-22">[22]</a>.</p>
+
+ <h3>1. Check and raise your Podman VM memory (macOS / Windows)</h3>
+ <p>With ~3.14 GB idle RAM across Opik's eight core containers, a 2 GiB default Podman VM will OOM during startup <a class="ref" href="#ref-22">[22]</a>. Give the VM 6–8 GiB first (Linux hosts run containers natively and skip this step):</p>
+ <div class="sh"><pre><span class="c"># Check current VM memory, then raise to 8 GiB</span>
+podman machine list
+podman machine stop
+podman machine set --memory 8192
+podman machine start</pre><button>Copy</button></div>
+
+ <h3>2. Create the ClickHouse, Podman Nginx, and Collector config files</h3>
+ <p>Create a working directory and fetch the three ClickHouse XML files plus the Nginx template pinned to tag <code>2.4.17</code>, then remove Docker's hardcoded <code>127.0.0.11</code> resolver from the Nginx template <a class="ref" href="#ref-19">[19]</a> <a class="ref" href="#ref-22">[22]</a>:</p>
+ <div class="sh"><pre>mkdir -p opik-lab/clickhouse_config/users.d &amp;&amp; cd opik-lab
+BASE=https://raw.githubusercontent.com/comet-ml/opik/2.4.17/deployment/docker-compose
+curl -fsSL "$BASE/clickhouse_config/additional_config.xml" -o clickhouse_config/additional_config.xml
+curl -fsSL "$BASE/clickhouse_config/users.d/enable_time_type.xml" -o clickhouse_config/users.d/enable_time_type.xml
+curl -fsSL "$BASE/clickhouse_config/users.d/distributed_insert_queue.xml" -o clickhouse_config/users.d/distributed_insert_queue.xml
+curl -fsSL "$BASE/nginx_default_local.conf" | sed -e '/^resolver /d' -e '/^resolver_timeout /d' -e 's/server backend:8080 resolve;/server backend:8080;/' &gt; nginx_podman.conf</pre><button>Copy</button></div>
+
+ <p>Write <code>otelcol.yaml</code> to receive OTLP/HTTP traces on port <code>4318</code>, normalize legacy <code>gen_ai.system</code> to <code>gen_ai.provider.name</code>, and forward spans to Opik's Nginx proxy <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-22">[22]</a>:</p>
+ <div class="sh"><pre>cat &lt;&lt;'EOF' &gt; otelcol.yaml
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  transform/normalize_genai:
+    trace_statements:
+      - context: span
+        statements:
+          - set(attributes["gen_ai.provider.name"], attributes["gen_ai.system"]) where attributes["gen_ai.provider.name"] == nil and attributes["gen_ai.system"] != nil
+
+exporters:
+  otlp_http/opik:
+    endpoint: http://frontend:5173/api/v1/private/otel
+    headers:
+      projectName: opik-demo
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [transform/normalize_genai]
+      exporters: [otlp_http/opik, debug]
+EOF</pre><button>Copy</button></div>
+
+ <h3>3. Write <code>compose.yaml</code></h3>
+ <p>This standalone Compose file uses pinned <code>2.4.17</code> images, standard named volumes, unprivileged <code>process</code> code execution with network isolation enabled, and loopback-only port binds <a class="ref" href="#ref-19">[19]</a> <a class="ref" href="#ref-22">[22]</a>:</p>
+ <div class="sh"><pre>cat &lt;&lt;'EOF' &gt; compose.yaml
+name: opik-lab
+
+services:
+  mysql:
+    image: docker.io/library/mysql:8.4.2
+    hostname: mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: opik
+      MYSQL_DATABASE: opik
+      MYSQL_USER: opik
+      MYSQL_PASSWORD: opik
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+  redis:
+    image: docker.io/library/redis:7.2.4-alpine3.19
+    hostname: redis
+    command: redis-server --requirepass opik
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "opik", "ping"]
+      interval: 2s
+      timeout: 4s
+      retries: 30
+    volumes:
+      - redis-data:/data
+
+  zookeeper:
+    image: docker.io/library/zookeeper:3.9.7
+    hostname: zookeeper
+    environment:
+      JVMFLAGS: "-Xmx512m"
+      ZOO_4LW_COMMANDS_WHITELIST: "srvr,ruok"
+    healthcheck:
+      test: ["CMD-SHELL", "echo ruok | nc localhost 2181 | grep -q imok"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
+    volumes:
+      - zookeeper-data:/data
+      - zookeeper-datalog:/datalog
+
+  clickhouse:
+    image: docker.io/clickhouse/clickhouse-server:26.3.62.3-alpine
+    hostname: clickhouse
+    environment:
+      CLICKHOUSE_DB: opik
+      CLICKHOUSE_USER: opik
+      CLICKHOUSE_PASSWORD: opik
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./clickhouse_config/additional_config.xml:/etc/clickhouse-server/config.d/additional_config.xml:ro
+      - ./clickhouse_config/users.d/enable_time_type.xml:/etc/clickhouse-server/users.d/enable_time_type.xml:ro
+      - ./clickhouse_config/users.d/distributed_insert_queue.xml:/etc/clickhouse-server/users.d/distributed_insert_queue.xml:ro
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:8123/ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+
+  minio-init:
+    image: docker.io/cloudpirates/image-minio:RELEASE.2025-10-15T17-29-55Z-hardened
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["chown -R --from=0 1001:1001 /data"]
+    restart: "no"
+    volumes:
+      - minio-data:/data
+
+  minio:
+    image: docker.io/cloudpirates/image-minio:RELEASE.2025-10-15T17-29-55Z-hardened
+    hostname: minio
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      MINIO_ROOT_USER: opikminioadmin
+      MINIO_ROOT_PASSWORD: opikminiopassword
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["mkdir -p /data &amp;&amp; exec minio server --console-address ':9090' /data"]
+    healthcheck:
+      test: ["CMD-SHELL", "MC_HOST_local=http://localhost:9000 mc ready local"]
+      interval: 2s
+      timeout: 10s
+      retries: 30
+    volumes:
+      - minio-data:/data
+
+  mc:
+    image: docker.io/cloudpirates/image-minio:RELEASE.2025-10-15T17-29-55Z-hardened
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MC_USER: opikminioadmin
+      MC_PASSWORD: opikminiopassword
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        /usr/bin/mc alias set s3 http://minio:9000 "$$MC_USER" "$$MC_PASSWORD" --api S3v4
+        /usr/bin/mc mb --ignore-existing s3/public
+        /usr/bin/mc anonymous set download s3/public/
+    restart: "no"
+
+  backend:
+    image: ghcr.io/comet-ml/opik/opik-backend:2.4.17
+    hostname: backend
+    command: ["bash", "-c", "./run_db_migrations.sh &amp;&amp; ./provision_agent_insights_readonly_user.sh &amp;&amp; ./entrypoint.sh"]
+    environment:
+      STATE_DB_PROTOCOL: "jdbc:mysql://"
+      STATE_DB_URL: "mysql:3306/opik?createDatabaseIfNotExist=true&amp;rewriteBatchedStatements=true&amp;connectionTimeZone=UTC&amp;forceConnectionTimeZoneToSession=true"
+      STATE_DB_DATABASE_NAME: opik
+      STATE_DB_USER: opik
+      STATE_DB_PASS: opik
+      ANALYTICS_DB_MIGRATIONS_URL: "jdbc:clickhouse://clickhouse:8123"
+      ANALYTICS_DB_MIGRATIONS_USER: opik
+      ANALYTICS_DB_MIGRATIONS_PASS: opik
+      ANALYTICS_DB_PROTOCOL: "HTTP"
+      ANALYTICS_DB_HOST: "clickhouse"
+      ANALYTICS_DB_PORT: "8123"
+      ANALYTICS_DB_DATABASE_NAME: opik
+      ANALYTICS_DB_USERNAME: opik
+      ANALYTICS_DB_PASS: opik
+      ANALYTICS_DB_HTTP_HEADERS_PROGRESS_INTERVAL_MS: "3000"
+      JAVA_OPTS: "-Dliquibase.propertySubstitutionEnabled=true -XX:+UseG1GC -XX:MaxRAMPercentage=80.0"
+      REDIS_URL: "redis://:opik@redis:6379/"
+      OPIK_OTEL_SDK_ENABLED: "false"
+      OPIK_USAGE_REPORT_ENABLED: "false"
+      AWS_ACCESS_KEY_ID: opikminioadmin
+      AWS_SECRET_ACCESS_KEY: opikminiopassword
+      IS_MINIO: "true"
+      S3_URL: "http://minio:9000"
+      PYTHON_EVALUATOR_URL: "http://python-backend:8000"
+      TOGGLE_ANNOTATION_QUEUE_AUTOMATION_ENABLED: "true"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health-check"]
+      interval: 2s
+      timeout: 10s
+      retries: 120
+    depends_on:
+      mysql:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    tmpfs:
+      - /tmp
+
+  python-backend:
+    image: ghcr.io/comet-ml/opik/opik-python-backend:2.4.17
+    hostname: python-backend
+    privileged: false
+    environment:
+      OPIK_OTEL_SDK_ENABLED: "false"
+      PYTHON_CODE_EXECUTOR_IMAGE_TAG: "2.4.17"
+      PYTHON_CODE_EXECUTOR_STRATEGY: "process"
+      PYTHON_CODE_EXECUTOR_CONTAINERS_NUM: "2"
+      PYTHON_CODE_EXECUTOR_EXEC_TIMEOUT_IN_SECS: "5"
+      PYTHON_CODE_EXECUTOR_ALLOW_NETWORK: "false"
+      PYTHON_CODE_EXECUTOR_PROCESS_NETWORK_ISOLATION: "true"
+      OPIK_VERSION: "2.4.17"
+      OPIK_REVERSE_PROXY_URL: "http://frontend:5173/api"
+      PYTHON_BACKEND_PORT: "8000"
+      REDIS_URL: "redis://:opik@redis:6379/0"
+      RQ_WORKER_ENABLED: "true"
+      OPIK_URL_OVERRIDE: "http://backend:8080"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "wget --spider --quiet http://127.0.0.1:8000/healthcheck"]
+      interval: 2s
+      timeout: 10s
+      retries: 30
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  frontend:
+    image: ghcr.io/comet-ml/opik/opik-frontend:2.4.17
+    hostname: frontend
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./nginx_podman.conf:/etc/nginx/templates/default.conf.template:ro
+    environment:
+      OPIK_VERSION: "2.4.17"
+      NGINX_PORT: "5173"
+      NGINX_CONF_SUFFIX: "local"
+      OTEL_TRACE: "off"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --fail-early http://localhost:5173/health"]
+      interval: 2s
+      timeout: 10s
+      retries: 20
+
+  otel-collector:
+    image: docker.io/otel/opentelemetry-collector-contrib:0.166.0
+    hostname: otel-collector
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    ports:
+      - "127.0.0.1:14318:4318"
+    volumes:
+      - ./otelcol.yaml:/etc/otelcol-contrib/config.yaml:ro
+    depends_on:
+      frontend:
+        condition: service_healthy
+
+volumes:
+  mysql-data:
+  redis-data:
+  zookeeper-data:
+  zookeeper-datalog:
+  clickhouse-data:
+  minio-data:
+EOF</pre><button>Copy</button></div>
+
+ <h3>4. Boot the stack and verify health</h3>
+ <div class="sh"><pre>podman-compose up -d
+<span class="c"># Verify Nginx frontend, Java backend health, and unauthenticated default workspace</span>
+curl -s http://127.0.0.1:5173/health
+curl -s http://127.0.0.1:5173/api/is-alive/ping
+curl -s http://127.0.0.1:5173/api/v1/private/projects</pre><button>Copy</button></div>
+ <div class="out">healthy
+{"message":"Healthy Server","healthy":true}
+{"page":1,"size":1,"total":1,"content":[{"id":"0190babc-...","name":"Default Project",...}]}</div>
+
+ <h3>5. Send an OTLP trace and run an offline heuristic experiment</h3>
+ <p>First, send a nested GenAI trace (root <code>invoke_agent</code> span plus a child <code>chat</code> span with cached tokens) to the OpenTelemetry Collector on <code>127.0.0.1:14318</code> and read the assembled trace and USD cost back from Opik <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-22">[22]</a>:</p>
+ <div class="sh"><pre>NOW_NS=$(python3 -c 'import time; print(int(time.time()*1e9))')
+START_NS=$((NOW_NS - 2000000000))
+curl -s -X POST http://127.0.0.1:14318/v1/traces -H 'Content-Type: application/json' -d "{
+  \"resourceSpans\": [{\"resource\": {\"attributes\": [{\"key\": \"service.name\", \"value\": {\"stringValue\": \"support-agent\"}}]},
+  \"scopeSpans\": [{\"spans\": [
+    {\"traceId\": \"aa11bb22cc33dd44ee55ff6677889901\", \"spanId\": \"1122334455667701\", \"name\": \"invoke_agent support\", \"kind\": 1,
+     \"startTimeUnixNano\": \"$START_NS\", \"endTimeUnixNano\": \"$NOW_NS\",
+     \"attributes\": [{\"key\": \"gen_ai.operation.name\", \"value\": {\"stringValue\": \"invoke_agent\"}}, {\"key\": \"gen_ai.conversation.id\", \"value\": {\"stringValue\": \"conv-opik-001\"}}]},
+    {\"traceId\": \"aa11bb22cc33dd44ee55ff6677889901\", \"spanId\": \"1122334455667702\", \"parentSpanId\": \"1122334455667701\", \"name\": \"chat claude-sonnet-4-5\", \"kind\": 3,
+     \"startTimeUnixNano\": \"$START_NS\", \"endTimeUnixNano\": \"$NOW_NS\",
+     \"attributes\": [{\"key\": \"gen_ai.operation.name\", \"value\": {\"stringValue\": \"chat\"}}, {\"key\": \"gen_ai.system\", \"value\": {\"stringValue\": \"anthropic\"}},
+       {\"key\": \"gen_ai.request.model\", \"value\": {\"stringValue\": \"claude-sonnet-4-5-20250929\"}},
+       {\"key\": \"gen_ai.usage.input_tokens\", \"value\": {\"intValue\": \"50000\"}},
+       {\"key\": \"gen_ai.usage.cache_read.input_tokens\", \"value\": {\"intValue\": \"48000\"}},
+       {\"key\": \"gen_ai.usage.output_tokens\", \"value\": {\"intValue\": \"180\"}},
+       {\"key\": \"gen_ai.response.time_to_first_chunk\", \"value\": {\"doubleValue\": 0.42}}]}
+  ]}]}]
+}"
+sleep 2
+curl -s 'http://127.0.0.1:5173/api/v1/private/traces?project_name=opik-demo'</pre><button>Copy</button></div>
+ <div class="out">{"partialSuccess":{}}
+{"page":1,"size":10,"total":1,"content":[{"name":"invoke_agent support","thread_id":"conv-opik-001","total_estimated_cost":0.0231,...}]}</div>
+
+ <p>Next, point the Opik Python SDK at <code>http://127.0.0.1:5173/api</code> with <code>OPIK_URL_OVERRIDE</code> to create a dataset and score an offline experiment with zero paid API keys <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-22">[22]</a>:</p>
+ <div class="sh"><pre>OPIK_URL_OVERRIDE=http://127.0.0.1:5173/api uv run --with opik python3 - &lt;&lt;'EOF'
+import json, opik
+from opik.evaluation import evaluate
+from opik.evaluation.metrics import Contains, IsJson
+
+client = opik.Opik(project_name="opik-eval-demo")
+ds = client.get_or_create_dataset(name="return-policy-qa")
+ds.insert([{"question": "Can I return a headlamp after 25 days?", "reference": "30 days"}])
+
+exp = evaluate(
+    dataset=ds,
+    task=lambda item: {"output": json.dumps({"eligible": True, "answer": "Covered for 30 days."})},
+    scoring_metrics=[IsJson(name="valid_json"), Contains(name="contains_window")],
+    experiment_name="policy-v1-heuristic",
+)
+print("Experiment:", exp.experiment_id, exp.experiment_name)
+EOF</pre><button>Copy</button></div>
+ <div class="out">valid_json: 1.0000 (avg)
+contains_window: 1.0000 (avg)
+Experiment: 01a2658e-9f00-7500-a8ce-db8d292ea66d policy-v1-heuristic</div>
+
+ <h3>6. Tear down cleanly (and restore Podman VM memory)</h3>
+ <div class="sh"><pre>podman-compose down -v
+<span class="c"># On macOS, optionally restore podman-machine-default back to 2 GiB</span>
+podman machine stop
+podman machine set --memory 2048
+podman machine start</pre><button>Copy</button></div>
+</div></section>
+
+<section class="band" id="limits"><div class="wrap">
+ <h2>Limits, and what this run didn't check</h2>
+ <ul>
+  <li><b>No paid LLM provider calls:</b> Offline and online evaluations were verified using deterministic heuristic metrics and server-side Python <code>BaseMetric</code> code evaluators; live LLM-as-a-Judge / Agent-as-a-Judge tool loops, decision models (Jev / GPT 6 Luna), Prompt Playground runs, and Optimization Studio jobs are cited from docs only <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-22">[22]</a>.</li>
+  <li><b>No standalone guardrails container or privileged <code>docker</code> executor:</b> We ran <code>opik-python-backend</code> in its unprivileged <code>process</code> strategy and did not pull <code>opik-guardrails-backend</code> or run Docker-in-Docker <code>opik-sandbox-executor-python</code> containers <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-19">[19]</a> <a class="ref" href="#ref-22">[22]</a>.</li>
+  <li><b>No Kubernetes, ClickHouse HA, or Opik 1.x-to-2.x migration run:</b> The Helm chart, Altinity ClickHouse Operator, two-phase multi-replica migration workaround, Redis Sentinel HA, and six ordered Opik 1.x-to-2.0 backfill jobs are cited from official docs rather than run live <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-22">[22]</a>.</li>
+  <li><b>No Comet Enterprise <code>react-svc</code> or browser UI walk-through:</b> SAML/OIDC SSO, JWT authentication, custom HTML annotator views, and sustained write/query load sizing were not tested live; our <code>podman stats</code> figures measure idle memory on a fresh single-node stack <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-22">[22]</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://www.comet.com/docs/opik/self-host/overview">Self-Hosting Opik Overview</a><span>Local Compose vs. Kubernetes deployment paths and SDK setup.</span></li>
+  <li><a href="https://www.comet.com/docs/opik/self-host/architecture">Platform Architecture</a><span>Java 25 backend, Python backend sandbox strategies, and backing stores.</span></li>
+  <li><a href="https://www.comet.com/docs/opik/integrations/opentelemetry">OpenTelemetry Integration</a><span>OTLP/HTTP contract, root-span requirement, attribute tables, and project routing.</span></li>
+  <li><a href="https://www.comet.com/docs/opik/evaluation/overview">Evaluation Overview</a><span>Test Suites vs. Datasets &amp; Metrics and turning production failures into regression tests.</span></li>
+  <li><a href="https://www.comet.com/docs/opik/production/online-evaluation/rules">Online Evaluation Rules</a><span>Agent-as-a-Judge, decision models, Python code evaluators, and thread cooldowns.</span></li>
+  <li><a href="https://www.comet.com/docs/opik/self-host/scaling">Scaling Opik</a><span>Production sizing reference, ClickHouse replication, and the fresh multi-replica migration rule.</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Opik docs, Self-Hosting Overview (full tracing and evaluation access without user management on self-hosted OSS, local vs. Kubernetes options, <code>OPIK_URL_OVERRIDE</code>, local Opik MCP server). https://www.comet.com/docs/opik/self-host/overview</li>
+  <li id="ref-2">Opik docs, Platform Architecture (Java 25 + Dropwizard backend, Flask + Gunicorn Python backend, Vite React SPA + Nginx reverse proxy, ClickHouse R2DBC + ZooKeeper + Altinity Operator, MySQL JDBI, Redis Streams/RQ/locks, MinIO S3, <code>process</code> vs. <code>docker</code> Python code execution security boundary). https://www.comet.com/docs/opik/self-host/architecture</li>
+  <li id="ref-3">Opik docs, Local Deployment (<code>opik.sh</code> options including <code>--guardrails</code> not used by SDK guardrails, Compose not for production, ClickHouse <code>No macro 'shard'</code> troubleshooting). https://www.comet.com/docs/opik/self-host/local_deployment</li>
+  <li id="ref-4">Opik docs, Kubernetes Deployment (Helm chart installation, Ingress setup, configuring <code>PYTHON_CODE_EXECUTOR_STRATEGY</code> and privileged mode). https://www.comet.com/docs/opik/self-host/kubernetes</li>
+  <li id="ref-5">Opik docs, Scaling Opik (reference production deployment, Dev/Prod sizing tables for services and ClickHouse, batch ingestion up to 1,000 items/request, and two-phase fresh multi-replica ClickHouse migration requirement). https://www.comet.com/docs/opik/self-host/scaling</li>
+  <li id="ref-6">Opik docs, Migrating to Opik 2.0 (project-scoped entities in Opik 2.0, six ordered background migration jobs starting with <code>EXPERIMENT_PROJECT_MIGRATION_ENABLED</code>, Default Project fallback with no retry). https://www.comet.com/docs/opik/self-host/v1-to-v2-migration</li>
+  <li id="ref-7">Opik docs, OpenTelemetry Integration (<code>/api/v1/private/otel/v1/traces</code> HTTP only, no gRPC, root-span requirement and empty Traces tab symptom, GenAI/OpenInference/framework attribute mapping, cache-token and reasoning pricing, 5-level project routing precedence, resource attribute guidance for Collector processors). https://www.comet.com/docs/opik/integrations/opentelemetry</li>
+  <li id="ref-8">Opik docs, Cost Tracking (span/trace/project USD cost estimation, manual provider/model/usage fields, custom cost overrides). https://www.comet.com/docs/opik/tracing/advanced/cost_tracking</li>
+  <li id="ref-9">Opik docs, LLM Model Registry Configuration (classpath <code>llm-models-default.yaml</code>, opt-in remote CDN YAML, local override YAML via <code>LLM_MODEL_REGISTRY_LOCAL_OVERRIDE_PATH</code>). https://www.comet.com/docs/opik/self-host/configure/llm-model-registry</li>
+  <li id="ref-10">Opik docs, Evaluation Overview (production failure loop, Test Suites vs. Datasets &amp; Metrics, 30+ built-in metrics, Annotation Queues). https://www.comet.com/docs/opik/evaluation/overview</li>
+  <li id="ref-11">Opik docs, Evaluation Concepts (Test Suite items, suite/item assertions, execution policy <code>pass_threshold</code> logic, Dataset/Task/Metrics Experiments comparison table). https://www.comet.com/docs/opik/evaluation/concepts</li>
+  <li id="ref-12">Opik docs, Building Test Suites (SDK <code>get_or_create_test_suite</code>, <code>global_assertions</code>, <code>runs_per_item</code> and <code>pass_threshold</code>, UI and Ollie workflows). https://www.comet.com/docs/opik/evaluation/advanced/building-test-suites</li>
+  <li id="ref-13">Opik docs, Heuristic Metrics (deterministic metrics including <code>ExactMatch</code>, <code>Contains</code>, <code>RegexMatch</code>, <code>IsJson</code>, and <code>LevenshteinRatio</code>). https://www.comet.com/docs/opik/evaluation/metrics/heuristic_metrics</li>
+  <li id="ref-14">Opik docs, Online Evaluation Rules (Traces/Threads/Spans scopes, Agent-as-a-Judge adaptive truncation + exploration tools + USD cost limit, Decision Models Jev and GPT 6 Luna, Python code evaluators with standard parameters, 15-minute thread cooldown <code>OPIK_TRACE_THREAD_TIMEOUT_TO_MARK_AS_INACTIVE</code>, alerts). https://www.comet.com/docs/opik/production/online-evaluation/rules</li>
+  <li id="ref-15">Opik docs, Annotation Queues (workspace feedback definitions, multi-annotator lock timeouts, automation filters on online scores, sandboxed custom HTML annotator views, SDK management, judge alignment). https://www.comet.com/docs/opik/evaluation/annotation_queues</li>
+  <li id="ref-16">Opik docs, Authentication Overview (SAML SSO, OIDC SSO, LDAP, Google/GitHub OAuth, and JWT authentication available on Enterprise plans and not available in open-source deployments). https://www.comet.com/docs/opik/administration/authentication/overview</li>
+  <li id="ref-17">Opik docs, Anonymous Usage Statistics (daily non-PII aggregate counts enabled by default; opt out via <code>OPIK_USAGE_REPORT_ENABLED=false</code>). https://www.comet.com/docs/opik/self-host/configure/anonymous_usage_statistics</li>
+  <li id="ref-18">Opik source at tag <code>2.4.17</code>, root <code>LICENSE</code> (Apache License 2.0, Copyright Comet ML, Inc.; zero in-repo <code>ee/</code> directories across the repository tree). https://github.com/comet-ml/opik/blob/2.4.17/LICENSE</li>
+  <li id="ref-19">Opik source at tag <code>2.4.17</code>, <code>deployment/docker-compose/docker-compose.yaml</code>, <code>nginx_default_local.conf</code> (<code>resolver 127.0.0.11</code>), <code>python-backend-process.yaml</code>, <code>python-backend-docker.yaml</code>, and <code>clickhouse_config/</code> XML files (<code>additional_config.xml</code>, <code>enable_time_type.xml</code>, <code>distributed_insert_queue.xml</code>; strict destination guards; optional <code>guardrails</code> profile; hardened MinIO <code>minio-init</code> ownership fix). https://github.com/comet-ml/opik/blob/2.4.17/deployment/docker-compose/docker-compose.yaml</li>
+  <li id="ref-20">Opik source at tag <code>2.4.17</code>, <code>AuthService.java</code> (<code>AuthServiceImpl</code> binding OSS requests to default user/workspace and throwing 404 <code>Workspace not found</code> on non-default workspaces), <code>AuthFilter.java</code>, <code>AuthenticationConfig.java</code>, and <code>apps/opik-backend/config.yml</code> (<code>AUTH_ENABLED:-false</code>, <code>react-svc</code> delegation, <code>OTEL_TTL_INTERVAL:-3h</code>). https://github.com/comet-ml/opik/blob/2.4.17/apps/opik-backend/src/main/java/com/comet/opik/infrastructure/auth/AuthService.java</li>
+  <li id="ref-21">Opik source at tag <code>2.4.17</code>, <code>OpenTelemetryResource.java</code> (<code>application/x-protobuf</code> and <code>application/json</code> on <code>/v1/private/otel/v1/traces</code>), <code>OpenTelemetryService.java</code> (Redis <code>otelTraceId</code> UUIDv7 mapping), <code>GenAIMappingRules.java</code>, and <code>ClaudeCodeMappingRules.java</code> (native <code>claude_code.*</code> span mapping, <code>session.id</code> to thread, forced <code>anthropic</code> provider, unmapped keys to metadata). https://github.com/comet-ml/opik/blob/2.4.17/apps/opik-backend/src/main/java/com/comet/opik/domain/mapping/otel/ClaudeCodeMappingRules.java</li>
+  <li id="ref-22">Checked locally on Apple Silicon macOS (arm64), December 11, 2026 (UTC), with Podman 6.2.0 (<code>podman-machine-default</code> raised from 2 GiB to 8 GiB RAM for cold boot and idle measurement, verified warm boot inside 4 GiB, then restored to 2 GiB), <code>podman-compose</code> 1.6.0, <code>ghcr.io/comet-ml/opik/opik-backend:2.4.17</code> (862 MB), <code>opik-python-backend:2.4.17</code> (1.1 GB), <code>opik-frontend:2.4.17</code> (107 MB), <code>clickhouse-server:26.3.62.3-alpine</code> (759 MB), <code>mysql:8.4.2</code> (608 MB), <code>zookeeper:3.9.7</code> (317 MB), <code>cloudpirates/image-minio:RELEASE.2025-10-15T17-29-55Z-hardened</code> (159 MB), <code>redis:7.2.4-alpine3.19</code> (47.7 MB), <code>otel/opentelemetry-collector-contrib:0.166.0</code>, and Python <code>opik</code> SDK 2.4.17 (via <code>uv run</code>). Verified: idle RSS via <code>podman stats --no-stream</code> (<code>clickhouse</code> 1.092 GB, <code>backend</code> 678.9 MB, <code>mysql</code> 552.9 MB, <code>python-backend</code> 466.3 MB, <code>zookeeper</code> 238.7 MB, <code>minio</code> 92.8 MB, <code>otel-collector</code> 57.01 MB, <code>frontend</code> 18.14 MB, <code>redis</code> 5.034 MB); <code>GET /health</code> HTTP 200, <code>GET /api/is-alive/ping</code> HTTP 200, unauthenticated <code>GET /api/v1/private/projects</code> HTTP 200 (<code>Default Project</code>), <code>Comet-Workspace: other-ws</code> HTTP 404 (<code>Workspace not found</code>), and <code>GET /api/v1/private/llm/models</code> returning 1,038 models across 5 providers; OTLP <code>/v1/metrics</code> and <code>/v1/logs</code> returning HTTP 404; nested 3-span GenAI trace through Collector creating 1 trace (<code>thread_id: conv-opik-001</code>, <code>ttft: 420.0</code>, automatic cache-subtracted cost <code>$0.0231</code>) and 3 spans; native <code>claude_code.*</code> trace routed by resource <code>opik.project_name</code> creating 1 trace (<code>thread_id: sess-cc-99</code>, additive cost <code>$0.04275</code>) and 2 spans; orphan span with non-empty <code>parentSpanId</code> returning HTTP 200 with <code>spans=1</code> and <code>traces=0</code>; SDK <code>@track</code> dropping batches with 401 to Opik Cloud until <code>OPIK_URL_OVERRIDE</code> was set; offline Dataset <code>return-policy-qa</code> + Experiment <code>policy-v1-heuristic</code> scoring <code>1.0000</code> on <code>IsJson</code>, <code>Contains</code>, and custom <code>BaseMetric</code>; Online Evaluation Rule (<code>user_defined_metric_python</code>) scoring a live trace in +1 s (<code>source: online_scoring</code>) via <code>opik-python-backend</code>; Annotation Queue <code>Policy SME Review</code> + human categorical score (<code>source: ui</code>); Python code executor probe confirming <code>uid=65534</code>, 5 minimal env vars, and <code>PermissionError: [Errno 1] Operation not permitted</code> on outbound socket; ClickHouse <code>UTC</code>, 188 migrations in <code>default.DATABASECHANGELOG</code>, and rows in <code>traces=6</code>, <code>spans=24</code>, <code>authored_feedback_scores=8</code>, <code>experiments=1</code>, <code>experiment_items=2</code>, <code>dataset_item_versions=2</code>, <code>annotation_queues=1</code>, <code>annotation_queue_items=1</code>; MySQL 145 migrations in <code>DATABASECHANGELOG</code>; Redis <code>otelTraceId:*</code>, 6 scoring streams, and 5 RQ workers; stock <code>nginx_default_local.conf</code> failing in Podman with HTTP 502 and <code>resolver: 127.0.0.11:53</code> error while container <code>/etc/resolv.conf</code> pointed to <code>10.89.3.1</code>; clean teardown with <code>podman-compose down -v</code>. Not checked: paid LLM-as-a-Judge or decision-model calls, <code>opik-guardrails-backend</code>, privileged <code>docker</code> code-executor mode, Kubernetes Helm / Altinity Operator, Opik 1.x-to-2.0 backfill jobs, ClickHouse S3 backups or tiered-storage TTL, Comet Enterprise <code>react-svc</code> SSO/JWT, browser UI walk-through, or sustained production load.</li>
+  <li id="ref-23">Opik docs, Advanced ClickHouse Backup (SQL-based <code>BACKUP ALL EXCEPT DATABASE system</code> to S3/MinIO via CronJob vs. <code>clickhouse-backup</code> tool for compressed incremental snapshots). https://www.comet.com/docs/opik/self-host/backup</li>
+  <li id="ref-24">Opik docs, ClickHouse Tiered-Storage TTL and Backfill (<code>clickhouse.tieredStorage.ttl</code> hot-to-cold S3 moves via <code>id_at + INTERVAL &lt;moveAfterWeeks&gt; WEEK TO DISK 'cold'</code>, opt-in <code>MATERIALIZE TTL</code> backfill, full TTL clause replacement warning). https://www.comet.com/docs/opik/self-host/clickhouse-tiered-storage-ttl</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://www.comet.com/docs/opik/self-host/overview">Opik Self-Hosting Docs</a> · <a href="https://www.comet.com/docs/opik/self-host/architecture">Opik Architecture</a> · <a href="https://www.comet.com/docs/opik/integrations/opentelemetry">Opik OpenTelemetry Integration</a> · <a href="https://www.comet.com/docs/opik/evaluation/overview">Opik Evaluations</a> · <a href="https://www.comet.com/docs/opik/production/online-evaluation/rules">Online Evaluation Rules</a> · <a href="https://github.com/comet-ml/opik/tree/2.4.17">comet-ml/opik 2.4.17 Source</a>. Tested live in Podman Compose on December 11, 2026.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').filter(l => !l.trimStart().startsWith('#')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>
+</html>
