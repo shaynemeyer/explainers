@@ -1,0 +1,27 @@
+{
+  "title": "Langfuse and Opik side by side: choosing a self-hosted LLM observability backend",
+  "summary": "Langfuse v4.95 and Opik 2.4.17 run side by side behind one OpenTelemetry Collector and receive the same traces. Both price a standard GenAI trace the same, but they count cached tokens differently, only Opik understands Claude Code spans without a Collector transform, and they differ on license and login.",
+  "category": "ai/generative-ai/llm-observability",
+  "also_in": [
+    "infrastructure/observability"
+  ],
+  "tags": [
+    "observability",
+    "llm",
+    "tracing",
+    "self-hosted",
+    "licensing",
+    "architecture",
+    "testing"
+  ],
+  "related": [
+    "self-hosting-langfuse",
+    "self-hosting-opik",
+    "observing-llm-apps",
+    "choosing-a-log-backend"
+  ],
+  "sequence": 4,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-11"
+}

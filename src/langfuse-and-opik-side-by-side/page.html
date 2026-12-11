@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Langfuse and Opik side by side: choosing a self-hosted LLM observability backend</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: hands-on and evidence-first; every number comes from the side-by-side run, every rule from docs or source
+   LAYOUT: hero, short answer, two designs, the run, results, token ledgers, Claude Code, orphans, evaluations, licenses, operations, decide, limits, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(32px,4.4vw,48px);max-width:22ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:12px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh .hl{color:#ffd08a;font-weight:500}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.alt .out{background:var(--bg)}
+
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:22%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+
+.vis svg{width:100%;height:auto;display:block}
+.vis{--box-bg:light-dark(#ffffff,#102238);--box-alt:light-dark(#e3f3fc,#163554);--accent-bg:light-dark(#1c6eb8,#4fb3e8);--accent-ink:light-dark(#ffffff,#0b1726);--warn-bg:light-dark(#c94a00,#ff7a1a);--warn-ink:light-dark(#ffffff,#0b1726);--good-bg:light-dark(#0f766e,#2dd4bf);--good-ink:light-dark(#ffffff,#0b1726);--root-bg:light-dark(#2c5282,#6cb2ff);--root-ink:light-dark(#ffffff,#0b1726);--soft-warn:light-dark(#fff1e6,#3b1f0e);--soft-good:light-dark(#e6f7f5,#0d2e2c);--soft-acc:light-dark(#e8f2fc,#132c47)}
+.vis .t{font-family:Inter,sans-serif;fill:var(--ink)}
+.vis .m{font-family:Inter,sans-serif;fill:var(--mute)}
+.vis .mono{font-family:"JetBrains Mono",monospace;fill:var(--ink)}
+.vis .mono-m{font-family:"JetBrains Mono",monospace;fill:var(--mute)}
+.vis .b{fill:var(--box-bg);stroke:var(--line);stroke-width:1.2}
+.vis .ba{fill:var(--box-alt);stroke:var(--line);stroke-width:1.2}
+.vis .ln{stroke:var(--mute);stroke-width:1.6;fill:none}
+.vis .dash{stroke:var(--line);stroke-width:1.1;stroke-dasharray:4 4;fill:none}
+.vis .acc{fill:var(--accent-bg)}.vis .acc-t{fill:var(--accent-ink);font-family:Inter,sans-serif}
+.vis .warn{fill:var(--warn-bg)}.vis .warn-t{fill:var(--warn-ink);font-family:Inter,sans-serif}
+.vis .good{fill:var(--good-bg)}.vis .good-t{fill:var(--good-ink);font-family:Inter,sans-serif}
+.vis .sw{fill:var(--soft-warn);stroke:var(--line)}.vis .sg{fill:var(--soft-good);stroke:var(--line)}.vis .sa{fill:var(--soft-acc);stroke:var(--line)}
+.vis .ah{fill:var(--mute)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+body>footer{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Langfuse and Opik side by side: choosing a self-hosted LLM observability backend</h1>
+   <p>The two earlier pages set up <a href="../self-hosting-langfuse/">Langfuse</a> and <a href="../self-hosting-opik/">Opik</a> one at a time. This one runs <b>both at once</b> behind one OpenTelemetry Collector and sends them the same traces, so every difference below comes from the same input <a class="ref" href="#ref-27">[27]</a>.</p>
+   <p>Both are open source, both keep traces in ClickHouse, and both accept OTLP over HTTP <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a>. They split on four things: how they count cached tokens, whether they understand Claude Code's own spans, how much they ship in the open source license, and whether they have a login.</p>
+   <p>Both are built for tracing LLM apps you write, and coding tools that send real OpenTelemetry spans, such as Claude Code <a class="ref" href="#ref-7">[7]</a>. Admin usage exports that send logs and metrics, such as Kiro's, belong in a <a href="../self-hosted-observability-with-podman-compose/">logs and metrics stack</a> instead <a class="ref" href="#ref-36">[36]</a> <a class="ref" href="#ref-37">[37]</a>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 360" role="img" aria-label="The test setup. Two Python scripts send OTLP/HTTP JSON traces to one OpenTelemetry Collector 0.166.0. The Collector sends every trace to Langfuse v4.95.0, with six core services, and to Opik 2.4.17, with eight core services. All run in one Podman Compose project on an 8 GiB Podman machine.">
+    <defs>
+     <marker id="hero-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter,sans-serif" font-size="12.5" text-anchor="middle">
+     <rect x="110" y="10" width="240" height="50" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="230" y="31" fill="#10223a" font-weight="700">send_trace.py, send_claude_code.py</text>
+     <text x="230" y="48" fill="#10223a" font-size="11">OTLP/HTTP JSON traces</text>
+     <path d="M230 62 L230 92" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <rect x="100" y="96" width="260" height="56" rx="12" fill="#10223a"/>
+     <text x="230" y="120" fill="#ffffff" font-family="Outfit,sans-serif" font-weight="700" font-size="16">OTel Collector 0.166.0</text>
+     <text x="230" y="139" fill="#e3f3fc" font-size="11">two exporters, same spans</text>
+     <path d="M170 154 L110 200" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M290 154 L350 200" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <rect x="10" y="204" width="205" height="146" rx="12" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="112" y="230" fill="#10223a" font-weight="700" font-size="15">Langfuse</text>
+     <text x="112" y="248" fill="#10223a" font-size="11">v4.95.0, MIT + ee/</text>
+     <rect x="26" y="262" width="173" height="30" rx="6" fill="#e3f3fc"/>
+     <text x="112" y="282" fill="#10223a" font-size="11">6 core services</text>
+     <text x="112" y="316" fill="#10223a" font-size="11">Postgres + ClickHouse</text>
+     <text x="112" y="334" fill="#10223a" font-size="11">Redis + S3</text>
+     <rect x="245" y="204" width="205" height="146" rx="12" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="347" y="230" fill="#10223a" font-weight="700" font-size="15">Opik</text>
+     <text x="347" y="248" fill="#10223a" font-size="11">2.4.17, Apache-2.0</text>
+     <rect x="261" y="262" width="173" height="30" rx="6" fill="#e3f3fc"/>
+     <text x="347" y="282" fill="#10223a" font-size="11">8 core services</text>
+     <text x="347" y="316" fill="#10223a" font-size="11">MySQL + ClickHouse</text>
+     <text x="347" y="334" fill="#10223a" font-size="11">ZooKeeper, Redis, MinIO</text>
+    </g>
+   </svg>
+   <figcaption>Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-16">[16]</a>, <a class="ref" href="#ref-17">[17]</a>, <a class="ref" href="#ref-27">[27]</a>. Every box ran in the local test.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Both priced the same standard trace to the same cent. The real differences are in what each one understands without help, what the open source build includes, and who can get in. This table pairs the docs with what the run measured <a class="ref" href="#ref-27">[27]</a>.</p>
+ <table class="cmp">
+  <thead><tr><th>Pick</th><th>When</th><th>What you give up</th></tr></thead>
+  <tbody>
+   <tr><td>Langfuse</td><td data-h="When">You want a login out of the box, with email and password by default and SSO set through environment variables <a class="ref" href="#ref-18">[18]</a>. You also want a smaller stack: six core services, which used 2.15 to 2.30 GB idle in the run <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-27">[27]</a>.</td><td data-h="What you give up">Code in four <code>ee/</code> directories needs a license key for production, and data retention is Enterprise only when self-hosted <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-21">[21]</a>. Claude Code spans arrive with no token counts or cost unless a Collector transform renames them <a class="ref" href="#ref-27">[27]</a>.</td></tr>
+   <tr><td>Opik</td><td data-h="When">You want everything under Apache-2.0, with no enterprise directories <a class="ref" href="#ref-17">[17]</a>. You trace Claude Code, which Opik maps and prices natively <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-27">[27]</a>. You want test suites, online rules with Python code evaluators, and annotation queues in the open source build <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-14">[14]</a>.</td><td data-h="What you give up">No user management in the open source build: SSO, LDAP and the other login methods are Enterprise only, so you put it behind your own access control <a class="ref" href="#ref-19">[19]</a> <a class="ref" href="#ref-29">[29]</a>. Eight core services, which used 2.63 to 2.91 GB idle in the run <a class="ref" href="#ref-27">[27]</a>.</td></tr>
+  </tbody>
+ </table>
+ <div class="diag vis">
+  <div class="bar"><b>The run in four results</b></div>
+  <svg viewBox="0 0 780 200" role="img" aria-label="Summary of the side-by-side run. Standard GenAI trace: both priced it at 0.0231 US dollars. Claude Code trace: Opik 0.04275 dollars, Langfuse no cost until a Collector transform, then 0.04275. Idle memory: Langfuse 2.15 to 2.30 GB, Opik 2.63 to 2.91 GB. Span whose parent never arrived: Langfuse stored it with a dangling parent, Opik stored the span but no trace.">
+   <g font-size="12.5" text-anchor="middle">
+    <rect x="10" y="10" width="180" height="180" rx="14" class="sg"/>
+    <text x="100" y="40" class="t" font-weight="700" font-size="14">Standard trace</text>
+    <text x="100" y="80" class="t">Langfuse $0.0231</text>
+    <text x="100" y="104" class="t">Opik $0.0231</text>
+    <text x="100" y="168" class="m" font-size="11">same model, same tokens</text>
+
+    <rect x="203" y="10" width="180" height="180" rx="14" class="sw"/>
+    <text x="293" y="40" class="t" font-weight="700" font-size="14">Claude Code trace</text>
+    <text x="293" y="80" class="t">Opik $0.04275</text>
+    <text x="293" y="104" class="t">Langfuse: no cost</text>
+    <text x="293" y="128" class="t">with transform: $0.04275</text>
+    <text x="293" y="168" class="m" font-size="11">claude_code.* spans</text>
+
+    <rect x="396" y="10" width="180" height="180" rx="14" class="sa"/>
+    <text x="486" y="40" class="t" font-weight="700" font-size="14">Idle memory</text>
+    <text x="486" y="80" class="t">Langfuse 2.15–2.30 GB</text>
+    <text x="486" y="104" class="t">Opik 2.63–2.91 GB</text>
+    <text x="486" y="168" class="m" font-size="11">two podman stats samples</text>
+
+    <rect x="589" y="10" width="181" height="180" rx="14" class="sa"/>
+    <text x="679" y="40" class="t" font-weight="700" font-size="14">Orphan span</text>
+    <text x="679" y="80" class="t">Langfuse: stored,</text>
+    <text x="679" y="98" class="t">dangling parent</text>
+    <text x="679" y="128" class="t">Opik: span stored,</text>
+    <text x="679" y="146" class="t">no trace</text>
+    <text x="679" y="176" class="m" font-size="11">parent never sent</text>
+   </g>
+  </svg>
+  <p class="cap">Source: <a class="ref" href="#ref-27">[27]</a>. One run on a laptop with a handful of traces. It shows how the designs differ, not how they perform under load.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="two-designs"><div class="wrap">
+ <h2>Two designs</h2>
+ <p>Langfuse v4 runs two application containers, <code>langfuse-web</code> and <code>langfuse-worker</code>, over Postgres, ClickHouse, Redis and S3-compatible storage. Incoming events are written to S3 first, queued in Redis, and written to ClickHouse by the worker <a class="ref" href="#ref-1">[1]</a>. Opik runs a Java backend, a Python backend for evaluations and code execution, and an Nginx frontend. Its stores are MySQL for state, ClickHouse for traces (with ZooKeeper), Redis, and MinIO <a class="ref" href="#ref-2">[2]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>The two stacks, service by service</b></div>
+  <svg viewBox="0 0 780 330" role="img" aria-label="Service layout. Langfuse: application layer langfuse-web and langfuse-worker; stores Postgres for transactional data, ClickHouse for traces and observations, Redis for queues and cache, S3 or MinIO for raw events and media. Opik: application layer frontend (Nginx), backend (Java) and python-backend (evaluations and code); stores MySQL for state, ClickHouse plus ZooKeeper for traces and spans, Redis, and MinIO. Both put traces in ClickHouse.">
+   <g font-size="12.5">
+    <rect x="10" y="10" width="375" height="310" rx="14" class="sa"/>
+    <text x="197" y="38" class="t" font-weight="700" font-size="16" text-anchor="middle">Langfuse v4.95.0</text>
+    <text x="30" y="66" class="m" font-size="11.5">application</text>
+    <rect x="30" y="74" width="160" height="44" rx="8" class="acc"/><text x="110" y="101" class="acc-t" text-anchor="middle">langfuse-web</text>
+    <rect x="205" y="74" width="160" height="44" rx="8" class="acc"/><text x="285" y="101" class="acc-t" text-anchor="middle">langfuse-worker</text>
+    <text x="30" y="146" class="m" font-size="11.5">stores</text>
+    <rect x="30" y="154" width="160" height="56" rx="8" class="b"/><text x="110" y="177" class="t" text-anchor="middle" font-weight="600">Postgres</text><text x="110" y="196" class="m" text-anchor="middle" font-size="11">projects, keys, prompts</text>
+    <rect x="205" y="154" width="160" height="56" rx="8" class="good"/><text x="285" y="177" class="good-t" text-anchor="middle" font-weight="600">ClickHouse</text><text x="285" y="196" class="good-t" text-anchor="middle" font-size="11">observations</text>
+    <rect x="30" y="222" width="160" height="56" rx="8" class="b"/><text x="110" y="245" class="t" text-anchor="middle" font-weight="600">Redis</text><text x="110" y="264" class="m" text-anchor="middle" font-size="11">queues, cache</text>
+    <rect x="205" y="222" width="160" height="56" rx="8" class="b"/><text x="285" y="245" class="t" text-anchor="middle" font-weight="600">S3 / MinIO</text><text x="285" y="264" class="m" text-anchor="middle" font-size="11">raw events, media</text>
+    <text x="197" y="306" class="m" text-anchor="middle" font-size="11.5">6 core services</text>
+
+    <rect x="395" y="10" width="375" height="310" rx="14" class="sa"/>
+    <text x="582" y="38" class="t" font-weight="700" font-size="16" text-anchor="middle">Opik 2.4.17</text>
+    <text x="415" y="66" class="m" font-size="11.5">application</text>
+    <rect x="415" y="74" width="105" height="44" rx="8" class="acc"/><text x="467" y="101" class="acc-t" text-anchor="middle">frontend</text>
+    <rect x="530" y="74" width="105" height="44" rx="8" class="acc"/><text x="582" y="101" class="acc-t" text-anchor="middle">backend</text>
+    <rect x="645" y="74" width="105" height="44" rx="8" class="acc"/><text x="697" y="94" class="acc-t" text-anchor="middle">python-</text><text x="697" y="110" class="acc-t" text-anchor="middle">backend</text>
+    <text x="415" y="146" class="m" font-size="11.5">stores</text>
+    <rect x="415" y="154" width="160" height="56" rx="8" class="b"/><text x="495" y="177" class="t" text-anchor="middle" font-weight="600">MySQL</text><text x="495" y="196" class="m" text-anchor="middle" font-size="11">projects, datasets, rules</text>
+    <rect x="590" y="154" width="160" height="56" rx="8" class="good"/><text x="670" y="177" class="good-t" text-anchor="middle" font-weight="600">ClickHouse</text><text x="670" y="196" class="good-t" text-anchor="middle" font-size="11">traces, spans</text>
+    <rect x="415" y="222" width="100" height="56" rx="8" class="b"/><text x="465" y="255" class="t" text-anchor="middle" font-weight="600">Redis</text>
+    <rect x="525" y="222" width="100" height="56" rx="8" class="b"/><text x="575" y="255" class="t" text-anchor="middle" font-weight="600">MinIO</text>
+    <rect x="635" y="222" width="115" height="56" rx="8" class="b"/><text x="692" y="255" class="t" text-anchor="middle" font-weight="600">ZooKeeper</text>
+    <text x="582" y="306" class="m" text-anchor="middle" font-size="11.5">8 core services</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-28">[28]</a>, <a class="ref" href="#ref-29">[29]</a>. The <i>stores</i> labels are short summaries of each project's architecture page. Opik also runs two one-shot setup containers, <code>minio-init</code> and <code>mc</code>, which exit after creating the bucket <a class="ref" href="#ref-27">[27]</a>.</p>
+ </div>
+ <p>The pages on each tool go deeper: Langfuse's write path through S3 and Redis, and Opik's split between the Java and Python backends <a class="ref" href="#ref-28">[28]</a> <a class="ref" href="#ref-29">[29]</a>. For choosing between them, the service counts matter most. Opik's two extra services are ZooKeeper, which its ClickHouse setup uses, and the Python backend, which runs evaluation code on the server <a class="ref" href="#ref-2">[2]</a>.</p>
+</div></section>
+
+<section class="band" id="the-run"><div class="wrap">
+ <h2>The side-by-side run</h2>
+ <p>One Compose project runs both stacks and one Collector. Langfuse's services got an <code>lf-</code> prefix, because both stacks have a <code>clickhouse</code>, a <code>redis</code> and a <code>minio</code>, and Opik's Nginx config names its upstream <code>backend</code> <a class="ref" href="#ref-27">[27]</a>. The service definitions are the tested ones from the two earlier pages, unchanged apart from the names <a class="ref" href="#ref-28">[28]</a> <a class="ref" href="#ref-29">[29]</a>.</p>
+ <div class="diag">
+  <div class="bar"><b>How the traces flow</b><button class="btn" data-copy="m1">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m1">flowchart LR
+  P["Python scripts
+OTLP/HTTP JSON"] -->|":14318"| C["OTel Collector 0.166.0"]
+  C -->|"traces/langfuse pipeline
+Bearer key + project ID
+x-langfuse-ingestion-version: 4"| L["lf-web :3000
+/api/public/otel"]
+  C -->|"traces/opik pipeline
+projectName: side-by-side"| O["frontend :5173
+/api/v1/private/otel"]
+  L --> LW["lf-worker
+to ClickHouse"]
+  O --> OB["backend
+to ClickHouse"]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-27">[27]</a>. Every arrow was run. Both endpoints take OTLP over HTTP only, not gRPC.</p>
+ </div>
+ <p>Both endpoints are HTTP only: Langfuse takes HTTP/JSON and HTTP/protobuf, and Opik's OTLP endpoint has no gRPC either <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-4">[4]</a>. Langfuse needs three headers: the secret key, the project ID, and <code>x-langfuse-ingestion-version: 4</code> for real-time ingestion <a class="ref" href="#ref-3">[3]</a>. Opik picks the project from a <code>projectName</code> header when no span or resource attribute names one <a class="ref" href="#ref-4">[4]</a>.</p>
+ <div class="sh"><pre># otelcol.yaml (final version, with the Claude Code transform for Langfuse)
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+processors:
+  batch: {}
+  transform/claude_code_usage:
+    error_mode: ignore
+    trace_statements:
+      - set(span.attributes["gen_ai.usage.input_tokens"], span.attributes["input_tokens"] + span.attributes["cache_read_tokens"] + span.attributes["cache_creation_tokens"]) where span.name == "claude_code.llm_request"
+      - set(span.attributes["gen_ai.usage.cache_read.input_tokens"], span.attributes["cache_read_tokens"]) where span.name == "claude_code.llm_request"
+      - set(span.attributes["gen_ai.usage.cache_creation.input_tokens"], span.attributes["cache_creation_tokens"]) where span.name == "claude_code.llm_request"
+      - set(span.attributes["gen_ai.usage.output_tokens"], span.attributes["output_tokens"]) where span.name == "claude_code.llm_request"
+exporters:
+  otlp_http/langfuse:
+    endpoint: http://lf-web:3000/api/public/otel
+    headers:
+      Authorization: "Bearer sk-lf-demo-secret-key-01"
+      langfuse-project-id: "demo-proj"
+      x-langfuse-ingestion-version: "4"
+  otlp_http/opik:
+    endpoint: http://frontend:5173/api/v1/private/otel
+    headers:
+      projectName: side-by-side
+service:
+  pipelines:
+    traces/langfuse:
+      receivers: [otlp]
+      processors: [transform/claude_code_usage, batch]
+      exporters: [otlp_http/langfuse]
+    traces/opik:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp_http/opik]</pre><button>Copy</button></div>
+ <p>The first sends used a simpler config: one pipeline, no transform, both exporters. The transform section below explains why it was added. The keys shown are the demo values from the Langfuse page's headless setup, not secrets <a class="ref" href="#ref-28">[28]</a>.</p>
+ <h3>The traces</h3>
+ <p>Two small Python scripts, using only the standard library, sent OTLP/HTTP JSON to the Collector <a class="ref" href="#ref-27">[27]</a>:</p>
+ <ul>
+  <li><b>A standard GenAI trace.</b> An <code>invoke_agent</code> root span, a <code>chat</code> span for <code>claude-sonnet-4-5-20250929</code> with 50,000 input tokens of which 48,000 were cache reads plus 180 output tokens, and an <code>execute_tool</code> span. It uses OpenTelemetry's <code>gen_ai.*</code> attribute names <a class="ref" href="#ref-27">[27]</a>.</li>
+  <li><b>A Claude Code trace.</b> A <code>claude_code.interaction</code> span with a <code>claude_code.llm_request</code> child carrying <code>input_tokens</code> 12,000, <code>cache_read_tokens</code> 10,000 and <code>output_tokens</code> 250. These are the span names and attribute keys in Claude Code's tracing docs. The script built the trace by hand; Claude Code itself wasn't run <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-27">[27]</a>.</li>
+  <li><b>An orphan span.</b> One <code>chat</code> span whose parent was never sent <a class="ref" href="#ref-27">[27]</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="results"><div class="wrap">
+ <h2>What it measured</h2>
+ <p>The run used a Podman machine with 8 GiB of memory, the same size as the runs on the two earlier pages. Its boot ID was the same at the start and the end, so the machine didn't restart during the run <a class="ref" href="#ref-27">[27]</a>.</p>
+ <h3>Startup</h3>
+ <p>All the containers were created within four seconds of each other. Langfuse answered <code>/api/public/health</code> with <code>{"status":"OK","version":"4.95.0"}</code> at the first check, about 40 seconds after start. Opik answered later, because its frontend waits for the backend's health check, and the backend runs its database migrations first. The run didn't time Opik's startup precisely <a class="ref" href="#ref-27">[27]</a> <a class="ref" href="#ref-29">[29]</a>.</p>
+ <h3>Memory</h3>
+ <div class="diag vis">
+  <div class="bar"><b>Idle memory per container, about a minute after start</b></div>
+  <svg viewBox="0 0 780 420" role="img" aria-label="Bar chart of container memory from podman stats about one minute after start. Langfuse: langfuse-web 894 MB, ClickHouse 609 MB, langfuse-worker 453 MB, MinIO 99 MB, Postgres 82 MB, Redis 15 MB, total 2,152 MB. Opik: ClickHouse 705 MB, backend 650 MB, MySQL 511 MB, python-backend 464 MB, ZooKeeper 195 MB, MinIO 75 MB, frontend 26 MB, Redis 5 MB, total 2,631 MB. A second sample about five minutes after start gave 2,302 MB and 2,910 MB.">
+   <g font-size="12">
+    <text x="10" y="22" class="t" font-weight="700" font-size="14">Langfuse, 2,152 MB</text>
+    <text x="10" y="48" class="t">langfuse-web</text><rect x="150" y="36" width="304" height="16" rx="3" class="acc"/><text x="462" y="49" class="t">894 MB</text>
+    <text x="10" y="72" class="t">ClickHouse</text><rect x="150" y="60" width="207" height="16" rx="3" class="acc"/><text x="365" y="73" class="t">609 MB</text>
+    <text x="10" y="96" class="t">langfuse-worker</text><rect x="150" y="84" width="154" height="16" rx="3" class="acc"/><text x="312" y="97" class="t">453 MB</text>
+    <text x="10" y="120" class="t">MinIO</text><rect x="150" y="108" width="34" height="16" rx="3" class="acc"/><text x="192" y="121" class="t">99 MB</text>
+    <text x="10" y="144" class="t">Postgres</text><rect x="150" y="132" width="28" height="16" rx="3" class="acc"/><text x="186" y="145" class="t">82 MB</text>
+    <text x="10" y="168" class="t">Redis</text><rect x="150" y="156" width="5" height="16" rx="2" class="acc"/><text x="163" y="169" class="t">15 MB</text>
+
+    <text x="10" y="206" class="t" font-weight="700" font-size="14">Opik, 2,631 MB</text>
+    <text x="10" y="232" class="t">ClickHouse</text><rect x="150" y="220" width="240" height="16" rx="3" class="warn"/><text x="398" y="233" class="t">705 MB</text>
+    <text x="10" y="256" class="t">backend (Java)</text><rect x="150" y="244" width="221" height="16" rx="3" class="warn"/><text x="379" y="257" class="t">650 MB</text>
+    <text x="10" y="280" class="t">MySQL</text><rect x="150" y="268" width="174" height="16" rx="3" class="warn"/><text x="332" y="281" class="t">511 MB</text>
+    <text x="10" y="304" class="t">python-backend</text><rect x="150" y="292" width="158" height="16" rx="3" class="warn"/><text x="316" y="305" class="t">464 MB</text>
+    <text x="10" y="328" class="t">ZooKeeper</text><rect x="150" y="316" width="66" height="16" rx="3" class="warn"/><text x="224" y="329" class="t">195 MB</text>
+    <text x="10" y="352" class="t">MinIO</text><rect x="150" y="340" width="26" height="16" rx="3" class="warn"/><text x="184" y="353" class="t">75 MB</text>
+    <text x="10" y="376" class="t">frontend (Nginx)</text><rect x="150" y="364" width="9" height="16" rx="2" class="warn"/><text x="167" y="377" class="t">26 MB</text>
+    <text x="10" y="400" class="t">Redis</text><rect x="150" y="388" width="2" height="16" rx="1" class="warn"/><text x="160" y="401" class="t">5 MB</text>
+
+    <rect x="530" y="36" width="240" height="130" rx="12" class="sa"/>
+    <text x="650" y="62" class="t" text-anchor="middle" font-weight="600">Two samples each</text>
+    <text x="650" y="88" class="t" text-anchor="middle">Langfuse 2,152 / 2,302 MB</text>
+    <text x="650" y="110" class="t" text-anchor="middle">Opik 2,631 / 2,910 MB</text>
+    <text x="650" y="136" class="m" text-anchor="middle" font-size="11">at 1 and 5 min; earlier pages:</text>
+    <text x="650" y="154" class="m" text-anchor="middle" font-size="11">2.40 GB and 3.14 GB</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-27">[27]</a>, <a class="ref" href="#ref-28">[28]</a>, <a class="ref" href="#ref-29">[29]</a>, all from <code>podman stats --no-stream</code>. Bars are to scale (1 px per 2.94 MB). The Collector used another 101 MB. Memory moves between samples; <code>langfuse-web</code> alone was 1,410 MB on the Langfuse page's run.</p>
+ </div>
+ <p>Opik used about 22 to 26 percent more memory than Langfuse across the samples on this page. Its extra cost is spread across the Java backend, the Python backend, MySQL and ZooKeeper. In Langfuse, the Node.js web container is the single largest item <a class="ref" href="#ref-27">[27]</a>. Either one leaves little headroom on Podman's default 2 GiB machine. Langfuse's Compose guide recommends a VM with 4 cores and 16 GiB, and Opik's docs say its local Compose install is not meant for production <a class="ref" href="#ref-22">[22]</a> <a class="ref" href="#ref-23">[23]</a>.</p>
+</div></section>
+
+<section class="band" id="tokens"><div class="wrap">
+ <h2>Same trace, two ledgers</h2>
+ <p>Both priced the standard trace at <b>$0.0231</b>. They got there by recording the tokens differently <a class="ref" href="#ref-27">[27]</a>. OpenTelemetry's <code>gen_ai.usage.input_tokens</code> includes cached tokens. Langfuse subtracts the cache reads and stores only the uncached part as <code>input</code> <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-27">[27]</a>. Opik keeps the full 50,000 as <code>prompt_tokens</code> and the cache reads beside it, and subtracts only when it works out the cost <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-27">[27]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>What each backend stored for the chat span</b></div>
+  <svg viewBox="0 0 780 290" role="img" aria-label="The same chat span with 50,000 input tokens including 48,000 cache reads, and 180 output tokens. Langfuse stored input 2,000, input_cached_tokens 48,000, output 180, total 50,180, and a cost for each: input 0.006, cached 0.0144, output 0.0027, total 0.0231 dollars. Opik stored prompt_tokens 50,000, cache_read.input_tokens 48,000, completion_tokens 180, total_tokens 50,180, and a total cost of 0.0231 dollars.">
+   <g font-size="12.5">
+    <rect x="10" y="10" width="375" height="270" rx="14" class="sa"/>
+    <text x="197" y="38" class="t" text-anchor="middle" font-weight="700" font-size="15">Langfuse: usageDetails</text>
+    <rect x="30" y="56" width="16" height="190" rx="3" class="b"/>
+    <rect x="30" y="56" width="16" height="182" rx="3" class="good"/>
+    <rect x="30" y="238" width="16" height="8" rx="2" class="acc"/>
+    <text x="60" y="80" class="mono">input_cached_tokens 48,000</text>
+    <text x="60" y="100" class="m" font-size="11.5">48,000 × $0.30 / 1M = $0.0144</text>
+    <text x="60" y="140" class="mono">input               2,000</text>
+    <text x="60" y="160" class="m" font-size="11.5">2,000 × $3 / 1M = $0.006</text>
+    <text x="60" y="200" class="mono">output                180</text>
+    <text x="60" y="220" class="m" font-size="11.5">180 × $15 / 1M = $0.0027</text>
+    <text x="60" y="262" class="t" font-weight="600">total 50,180 tokens, $0.0231</text>
+
+    <rect x="395" y="10" width="375" height="270" rx="14" class="sa"/>
+    <text x="582" y="38" class="t" text-anchor="middle" font-weight="700" font-size="15">Opik: usage</text>
+    <rect x="415" y="56" width="16" height="190" rx="3" class="acc"/>
+    <text x="445" y="80" class="mono">prompt_tokens          50,000</text>
+    <text x="445" y="100" class="m" font-size="11.5">includes the cache reads</text>
+    <text x="445" y="140" class="mono">cache_read.input_tokens 48,000</text>
+    <text x="445" y="160" class="m" font-size="11.5">kept as its own key</text>
+    <text x="445" y="200" class="mono">completion_tokens         180</text>
+    <text x="445" y="220" class="m" font-size="11.5">one cost figure, no breakdown</text>
+    <text x="445" y="262" class="t" font-weight="600">total 50,180 tokens, $0.0231</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-27">[27]</a>. Values as returned by Langfuse's <code>/api/public/v2/observations</code> and Opik's <code>/api/v1/private/traces</code>. The per-token prices are the ones that reproduce Langfuse's per-type costs; both used their built-in price tables, with no cost sent by the caller.</p>
+ </div>
+ <p>If you build dashboards on top of either API, the field names differ and so does what <i>input</i> means. A query for <i>input tokens</i> returns 2,000 from Langfuse and 50,000 from Opik for the same call <a class="ref" href="#ref-27">[27]</a>. The built-in price lists also differ in size: the Langfuse page's run found 87 built-in models, and the Opik page's run found 1,038, most of them from OpenRouter <a class="ref" href="#ref-28">[28]</a> <a class="ref" href="#ref-29">[29]</a>.</p>
+</div></section>
+
+<section class="band alt" id="claude-code"><div class="wrap">
+ <h2>Claude Code traces: native in Opik, a transform away in Langfuse</h2>
+ <p>Claude Code's beta tracing writes token counts on its <code>claude_code.llm_request</code> spans under plain names: <code>input_tokens</code>, <code>output_tokens</code>, <code>cache_read_tokens</code> and <code>cache_creation_tokens</code>. Its <code>input_tokens</code> "Excludes tokens read from or written to the prompt cache" <a class="ref" href="#ref-7">[7]</a>. Opik has mapping rules for spans whose names start with <code>claude_code.</code>: it reads those four keys as usage, turns <code>session.id</code> into a thread, and sets the provider to Anthropic <a class="ref" href="#ref-10">[10]</a>.</p>
+ <p>Langfuse has no such rules at v4.95.0. Both of its ingestion paths, the TypeScript processor and the native Rust one, read usage only from attributes that start with <code>gen_ai.usage.</code> or <code>llm.token_count.</code> <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-9">[9]</a>. So in the run, Langfuse made the span a GENERATION and matched the model from its <code>model</code> attribute, but recorded empty usage and no cost. The token counts were kept only as metadata, under keys such as <code>attributes.input_tokens</code> <a class="ref" href="#ref-27">[27]</a>.</p>
+ <div class="diag">
+  <div class="bar"><b>One Claude Code span, three outcomes</b><button class="btn" data-copy="m2">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m2">flowchart LR
+  S["claude_code.llm_request
+input_tokens 12,000
+cache_read_tokens 10,000
+output_tokens 250"] --> O["Opik
+native claude_code rules
+cost $0.04275"]
+  S --> L["Langfuse as sent
+model matched
+usage empty, no cost"]
+  S --> T["Collector transform
+copies to gen_ai.usage.*
+input + cache added back"]
+  T --> L2["Langfuse
+cost $0.04275"]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-27">[27]</a>. All three outcomes were run.</p>
+ </div>
+ <h3>The fix, and its trap</h3>
+ <p>The Collector's <code>transform</code> processor can copy the counts into the <code>gen_ai.usage.*</code> keys that Langfuse reads <a class="ref" href="#ref-11">[11]</a>. The trap is that the two conventions disagree about input. Claude Code's <code>input_tokens</code> leaves cache tokens out, while Langfuse treats <code>gen_ai.usage.input_tokens</code> as including them and subtracts the cache reads <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-8">[8]</a>. Copy <code>input_tokens</code> straight across and Langfuse would subtract 10,000 from 12,000. So the transform in the config above adds the cache tokens back first. With it, Langfuse stored input 12,000, cached 10,000 and output 250, and priced the span at $0.04275, the same as Opik <a class="ref" href="#ref-27">[27]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>Why the transform adds the cache back</b></div>
+  <svg viewBox="0 0 780 220" role="img" aria-label="Token arithmetic. Claude Code reports input_tokens 12,000, which excludes the 10,000 cache reads. The transform sets gen_ai.usage.input_tokens to 12,000 plus 10,000 plus 0, which is 22,000. Langfuse subtracts the 10,000 cache reads again and stores input 12,000. Costs: 12,000 at 3 dollars per million is 0.036, 10,000 at 0.30 is 0.003, 250 output at 15 is 0.00375, total 0.04275.">
+   <g font-size="12.5">
+    <rect x="10" y="20" width="230" height="180" rx="12" class="sa"/>
+    <text x="125" y="46" class="t" text-anchor="middle" font-weight="700">Claude Code sends</text>
+    <text x="30" y="80" class="mono">input_tokens      12,000</text>
+    <text x="30" y="104" class="mono">cache_read_tokens 10,000</text>
+    <text x="30" y="128" class="mono">output_tokens        250</text>
+    <text x="30" y="170" class="m" font-size="11.5">input excludes the cache</text>
+    <path d="M244 110 L274 110" class="ln"/><path d="M274 104 L284 110 L274 116 z" class="ah"/>
+    <rect x="288" y="20" width="230" height="180" rx="12" class="sw"/>
+    <text x="403" y="46" class="t" text-anchor="middle" font-weight="700">Transform writes</text>
+    <text x="300" y="80" class="mono" font-size="11.5">gen_ai.usage.input_tokens</text>
+    <text x="300" y="100" class="t">= 12,000 + 10,000 + 0 = 22,000</text>
+    <text x="300" y="134" class="mono" font-size="11.5">…cache_read.input_tokens</text>
+    <text x="300" y="154" class="t">= 10,000</text>
+    <text x="300" y="184" class="m" font-size="11.5">input now includes the cache</text>
+    <path d="M522 110 L552 110" class="ln"/><path d="M552 104 L562 110 L552 116 z" class="ah"/>
+    <rect x="566" y="20" width="204" height="180" rx="12" class="sg"/>
+    <text x="668" y="46" class="t" text-anchor="middle" font-weight="700">Langfuse stores</text>
+    <text x="580" y="80" class="t">input 12,000 → $0.036</text>
+    <text x="580" y="104" class="t">cached 10,000 → $0.003</text>
+    <text x="580" y="128" class="t">output 250 → $0.00375</text>
+    <text x="580" y="170" class="t" font-weight="600">total $0.04275</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-11">[11]</a>, <a class="ref" href="#ref-27">[27]</a>. Langfuse returned the total as <code>0.042749999999</code>. Cache writes were 0 in this trace, so the cache-write path was not exercised.</p>
+ </div>
+ <p>One difference is left after the transform. Langfuse counted 22,250 total tokens, because its total includes cache reads. Opik counted 12,250, because its <code>total_tokens</code> for this trace left them out. The costs matched <a class="ref" href="#ref-27">[27]</a>.</p>
+ <div class="callout"><b>A gap that's specific to this version.</b> This describes Langfuse v4.95.0 and the Claude Code span attributes in the docs on the day of the test <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-8">[8]</a>. Either project could change it. Langfuse already has a special case for the <i>Claude Platform</i> scope name, which is a different source <a class="ref" href="#ref-8">[8]</a>.</div>
+</div></section>
+
+<section class="band" id="orphans"><div class="wrap">
+ <h2>When a parent span never arrives</h2>
+ <p>Spans can arrive without their parent: a process crashes mid-trace, or a batch is dropped. Opik's OpenTelemetry docs say a trace appears in its Traces tab only once its root span arrives <a class="ref" href="#ref-4">[4]</a>. The run sent one <code>chat</code> span whose parent was never sent <a class="ref" href="#ref-27">[27]</a>.</p>
+ <div class="diag">
+  <div class="bar"><b>What each backend did with the orphan</b><button class="btn" data-copy="m3">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m3">flowchart LR
+  X["chat orphan
+parentSpanId f…01
+(parent never sent)"] --> L["Langfuse
+1 GENERATION observation
+parentObservationId points
+at a missing span"]
+  X --> O["Opik
+span stored (8 spans in all)
+no trace created (still 3 traces)"]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-27">[27]</a>. Both returned HTTP 200 to the Collector. The Opik page saw the same result <a class="ref" href="#ref-29">[29]</a>.</p>
+ </div>
+ <p>Neither loses the data, but Opik's trace list won't show it, and Langfuse's tree has a gap where the parent should be. If your services sometimes drop spans, look for orphans in Opik's span view rather than its trace list <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-27">[27]</a>.</p>
+</div></section>
+
+<section class="band alt" id="evaluations"><div class="wrap">
+ <h2>Evaluations and feedback</h2>
+ <p>Both do offline experiments on datasets, online scoring of live traces with an LLM judge or code, and human review in annotation queues <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-13">[13]</a>. The difference is in the details. This run didn't test evaluations; the Opik page ran an offline experiment, an online Python rule and an annotation queue <a class="ref" href="#ref-29">[29]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>Evaluation features in the open source builds</b></div>
+  <svg viewBox="0 0 780 260" role="img" aria-label="Evaluation features. Offline: Langfuse has datasets and experiments; Opik has datasets and experiments plus test suites. Online: Langfuse has LLM-as-a-judge and code evaluators run by the worker; Opik has online evaluation rules on traces, threads or spans, with LLM judges and Python code evaluators run by the python-backend. Human review: both have annotation queues. Prompts: Langfuse has prompt management; Opik's prompt features were not compared on this page.">
+   <g font-size="12.5">
+    <text x="20" y="30" class="m" font-weight="600">stage</text>
+    <text x="250" y="30" class="t" font-weight="700" text-anchor="middle">Langfuse</text>
+    <text x="580" y="30" class="t" font-weight="700" text-anchor="middle">Opik</text>
+    <text x="20" y="72" class="t" font-weight="600">Offline</text>
+    <rect x="120" y="50" width="260" height="40" rx="8" class="b"/><text x="250" y="75" class="t" text-anchor="middle">datasets + experiments</text>
+    <rect x="410" y="50" width="340" height="40" rx="8" class="good"/><text x="580" y="75" class="good-t" text-anchor="middle">datasets + experiments, test suites</text>
+    <text x="20" y="132" class="t" font-weight="600">Online</text>
+    <rect x="120" y="110" width="260" height="40" rx="8" class="b"/><text x="250" y="135" class="t" text-anchor="middle">LLM-as-a-judge, code evaluators</text>
+    <rect x="410" y="110" width="340" height="40" rx="8" class="b"/><text x="580" y="135" class="t" text-anchor="middle">rules on traces, threads or spans</text>
+    <text x="20" y="192" class="t" font-weight="600">Human</text>
+    <rect x="120" y="170" width="260" height="40" rx="8" class="b"/><text x="250" y="195" class="t" text-anchor="middle">annotation queues</text>
+    <rect x="410" y="170" width="340" height="40" rx="8" class="b"/><text x="580" y="195" class="t" text-anchor="middle">annotation queues</text>
+    <text x="20" y="244" class="m" font-size="11.5">Runs in</text>
+    <text x="250" y="244" class="m" font-size="11.5" text-anchor="middle">langfuse-worker</text>
+    <text x="580" y="244" class="m" font-size="11.5" text-anchor="middle">python-backend (code in a sandboxed process)</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-12">[12]</a>, <a class="ref" href="#ref-13">[13]</a>, <a class="ref" href="#ref-14">[14]</a>, <a class="ref" href="#ref-15">[15]</a>, <a class="ref" href="#ref-28">[28]</a>, <a class="ref" href="#ref-29">[29]</a>. Highlighted: the feature only one side lists. From the docs, not tested in this run.</p>
+ </div>
+ <p>Opik lists test suites alongside datasets and experiments <a class="ref" href="#ref-13">[13]</a>. Its online rules can score a whole thread, not just a single trace <a class="ref" href="#ref-14">[14]</a>. Langfuse lists LLM-as-a-judge, code evaluators, annotation queues, and datasets with experiments <a class="ref" href="#ref-12">[12]</a>. It also manages prompts, as covered on the Langfuse page <a class="ref" href="#ref-28">[28]</a>.</p>
+</div></section>
+
+<section class="band" id="licenses"><div class="wrap">
+ <h2>Licenses and logins</h2>
+ <div class="grid">
+  <div class="card"><span class="tag">MIT + <code>ee/</code></span><h3>Langfuse</h3><p>MIT outside four directories: <code>ee/</code>, <code>web/src/ee/</code>, <code>worker/src/ee/</code> and <code>packages/shared/src/server/ee/</code>. Code in those directories uses a separate enterprise license <a class="ref" href="#ref-16">[16]</a>. The open source build includes SSO, organization-level roles and alerts <a class="ref" href="#ref-20">[20]</a>. Project data retention is Enterprise only when self-hosted, so by default data is kept indefinitely <a class="ref" href="#ref-21">[21]</a>.</p></div>
+  <div class="card"><span class="tag">Apache-2.0</span><h3>Opik</h3><p>Apache License 2.0 across the repository, with no enterprise directories <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-29">[29]</a>. The self-hosted build has full tracing and evaluation but no user management <a class="ref" href="#ref-2">[2]</a>. SAML, OIDC, LDAP and OAuth login are Enterprise features <a class="ref" href="#ref-19">[19]</a>.</p></div>
+ </div>
+ <div class="diag vis">
+  <div class="bar"><b>Who can open the UI, as shipped</b></div>
+  <svg viewBox="0 0 780 200" role="img" aria-label="Access as shipped. Langfuse: a browser reaches a sign-in page; email and password by default, SSO through environment variables; API calls need a project key. Opik open source: a browser goes straight to the default workspace with no login; the API also needs no key; put it behind a reverse proxy, VPN or private network.">
+   <g font-size="12.5">
+    <rect x="10" y="10" width="375" height="180" rx="14" class="sa"/>
+    <text x="197" y="38" class="t" text-anchor="middle" font-weight="700" font-size="15">Langfuse</text>
+    <rect x="30" y="56" width="90" height="40" rx="8" class="b"/><text x="75" y="81" class="t" text-anchor="middle">browser</text>
+    <path d="M122 76 L152 76" class="ln"/><path d="M152 70 L162 76 L152 82 z" class="ah"/>
+    <rect x="166" y="56" width="90" height="40" rx="8" class="good"/><text x="211" y="81" class="good-t" text-anchor="middle">sign-in</text>
+    <path d="M258 76 L288 76" class="ln"/><path d="M288 70 L298 76 L288 82 z" class="ah"/>
+    <rect x="302" y="56" width="70" height="40" rx="8" class="b"/><text x="337" y="81" class="t" text-anchor="middle">project</text>
+    <text x="30" y="130" class="t">email + password, or SSO via env vars</text>
+    <text x="30" y="154" class="t">API: public + secret key per project</text>
+    <rect x="395" y="10" width="375" height="180" rx="14" class="sw"/>
+    <text x="582" y="38" class="t" text-anchor="middle" font-weight="700" font-size="15">Opik (open source)</text>
+    <rect x="415" y="56" width="90" height="40" rx="8" class="b"/><text x="460" y="81" class="t" text-anchor="middle">browser</text>
+    <path d="M507 76 L577 76" class="ln"/><path d="M577 70 L587 76 L577 82 z" class="ah"/>
+    <rect x="591" y="56" width="160" height="40" rx="8" class="warn"/><text x="671" y="81" class="warn-t" text-anchor="middle">default workspace</text>
+    <text x="415" y="130" class="t">no login, no API key</text>
+    <text x="415" y="154" class="t">put your own access control in front</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-18">[18]</a>, <a class="ref" href="#ref-19">[19]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-28">[28]</a>, <a class="ref" href="#ref-29">[29]</a>. The Opik page's run read the default project with no credentials and got HTTP 200. This run read Opik's traces the same way <a class="ref" href="#ref-27">[27]</a>.</p>
+ </div>
+ <p>This page isn't legal advice. Read each license, or ask someone who can give advice, before you build on either one.</p>
+</div></section>
+
+<section class="band alt" id="operations"><div class="wrap">
+ <h2>Running it for real</h2>
+ <div class="grid">
+  <div class="card"><span class="tag">Deploy</span><h3>Compose for trying, Helm for production</h3><p>Langfuse has a Helm chart for Kubernetes 1.28 and later, and recommends managed external stores in production <a class="ref" href="#ref-24">[24]</a>. Opik has a Helm chart too, and a scaling guide with sizes for production <a class="ref" href="#ref-25">[25]</a> <a class="ref" href="#ref-26">[26]</a>.</p></div>
+  <div class="card"><span class="tag">Signals</span><h3>Traces only</h3><p>Langfuse accepts OTLP metrics and discards them, and has no logs endpoint <a class="ref" href="#ref-30">[30]</a>. The Opik page's run got 404 for both metrics and logs <a class="ref" href="#ref-29">[29]</a>. Send metrics and logs to a separate stack, such as the self-hosted one on this site.</p></div>
+  <div class="card"><span class="tag">Retention</span><h3>Plan for growth</h3><p>Langfuse keeps data indefinitely unless you have an Enterprise license <a class="ref" href="#ref-21">[21]</a>. Opik documents ClickHouse backups and moving old data to cold storage <a class="ref" href="#ref-31">[31]</a>.</p></div>
+ </div>
+ <h3>Two Podman snags from this run</h3>
+ <p><b>Restarting one container failed.</b> <code>podman restart</code> on the Collector stopped with <code>some dependencies of container … are not started: … container state improper</code>. The dependency it named was Opik's <code>minio-init</code>, which exits after setup by design <a class="ref" href="#ref-27">[27]</a>.</p>
+ <p><b>A config reload made the Collector exit.</b> On <code>SIGHUP</code>, the Collector reloads its config, and it exits if the reload fails <a class="ref" href="#ref-32">[32]</a>. After the config file was rewritten on the Mac, the reload failed with <code>open /etc/otelcol-contrib/config.yaml: no such file or directory</code>, and the Collector exited. <code>podman start</code> brought it back with the new config <a class="ref" href="#ref-27">[27]</a>. <b>Unverified:</b> a likely cause is that the file was replaced by a new file rather than changed in place, and the container's single-file bind mount still pointed at the old one. The run didn't test this.</p>
+</div></section>
+
+<section class="band" id="decide"><div class="wrap">
+ <h2>A way to decide</h2>
+ <div class="diag">
+  <div class="bar"><b>Which LLM observability backend to start with</b><button class="btn" data-copy="m4">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m4">flowchart TD
+  A{"Must everything be
+Apache-2.0, with no
+enterprise directories?"} -->|"yes"| OP["Opik"]
+  A -->|"no"| B{"Need a built-in login
+and no proxy in front?"}
+  B -->|"yes"| LF["Langfuse"]
+  B -->|"no"| C{"Tracing Claude Code
+without a Collector transform?"}
+  C -->|"yes"| OP
+  C -->|"no"| F["Either one:
+try both with the same traces"]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-16">[16]</a>, <a class="ref" href="#ref-17">[17]</a>, <a class="ref" href="#ref-18">[18]</a>, <a class="ref" href="#ref-19">[19]</a>, <a class="ref" href="#ref-27">[27]</a>. This is a starting point built from the facts on this page, not a rule. The order of the questions is this page's judgment.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="limits"><div class="wrap">
+ <h2>Limits, and what this run didn't check</h2>
+ <div class="grid">
+  <div class="card"><span class="tag">Size</span><h3>A few traces, one laptop</h3><p>Four traces and one orphan span. Memory was sampled twice. Nothing here says how either backend behaves under load <a class="ref" href="#ref-27">[27]</a>.</p></div>
+  <div class="card"><span class="tag">Input</span><h3>Built by hand</h3><p>The Claude Code trace followed the documented span names and keys, but Claude Code didn't send it. Real spans also carry <code>gen_ai.system</code> and <code>gen_ai.request.model</code>, which the test trace left out <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-27">[27]</a>.</p></div>
+  <div class="card"><span class="tag">Versions</span><h3>Newer releases</h3><p>Langfuse <code>v4.97.0</code> and Opik <code>2.4.18</code> came out before this page. Neither was tested. Their release notes list an OTLP <code>bytesValue</code> fix in Langfuse and an alias pricing fix in Opik, neither of which touches the traces used here <a class="ref" href="#ref-33">[33]</a> <a class="ref" href="#ref-34">[34]</a> <a class="ref" href="#ref-35">[35]</a>.</p></div>
+  <div class="card"><span class="tag rec">Not tested</span><h3>What this run didn't check</h3><p>Evaluations, prompts, SSO, Kubernetes, retention, backups, the SDKs, cache-write pricing, and how either UI shows these traces <a class="ref" href="#ref-27">[27]</a>.</p></div>
+  <div class="card"><span class="tag">Scope</span><h3>Kiro sends logs and metrics, not traces</h3><p>Kiro's admin export sends each LLM request and tool call as an OTLP log record, plus daily <code>kiro.daily.*</code> metrics. Its events count credits, not tokens, and carry no prompts or responses <a class="ref" href="#ref-36">[36]</a> <a class="ref" href="#ref-37">[37]</a>. Langfuse and Opik take traces only, so neither can take that export directly <a class="ref" href="#ref-29">[29]</a> <a class="ref" href="#ref-30">[30]</a>.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="../self-hosting-langfuse/">Self-hosting Langfuse</a><span>The full Langfuse stand-up, write path and open-core line.</span></li>
+  <li><a href="../self-hosting-opik/">Self-hosting Opik</a><span>The full Opik stand-up, evaluations and the Nginx fix for Podman.</span></li>
+  <li><a href="https://langfuse.com/integrations/native/opentelemetry">Langfuse and OpenTelemetry</a><span>Endpoint, headers and attribute mapping.</span></li>
+  <li><a href="https://www.comet.com/docs/opik/integrations/opentelemetry">Opik and OpenTelemetry</a><span>Endpoint, project routing and the root-span rule.</span></li>
+  <li><a href="https://code.claude.com/docs/en/monitoring-usage">Claude Code monitoring</a><span>Turning on beta tracing, and every span attribute.</span></li>
+  <li><a href="https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/v0.166.0/processor/transformprocessor">Collector transform processor</a><span>The OTTL statements used for the Claude Code fix.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Langfuse docs, "Self-host Langfuse" (architecture: <code>langfuse-web</code>, <code>langfuse-worker</code>, Postgres, ClickHouse, Redis and S3; events written to S3 and queued in Redis for the worker). <a href="https://langfuse.com/self-hosting">https://langfuse.com/self-hosting</a></li>
+  <li id="ref-2">Opik docs, "Platform Architecture" (Java backend, Python backend, Nginx frontend; MySQL, ClickHouse with ZooKeeper, Redis and MinIO). <a href="https://www.comet.com/docs/opik/self-host/architecture">https://www.comet.com/docs/opik/self-host/architecture</a> and "Self-Hosting Overview" (self-hosted build without user management). <a href="https://www.comet.com/docs/opik/self-host/overview">https://www.comet.com/docs/opik/self-host/overview</a></li>
+  <li id="ref-3">Langfuse docs, "OpenTelemetry (OTEL) for LLM Observability" (<code>/api/public/otel</code>, HTTP/JSON and HTTP/protobuf, no gRPC; Bearer key, <code>langfuse-project-id</code> and <code>x-langfuse-ingestion-version: 4</code>). <a href="https://langfuse.com/integrations/native/opentelemetry">https://langfuse.com/integrations/native/opentelemetry</a></li>
+  <li id="ref-4">Opik docs, "OpenTelemetry Integration" (<code>/api/v1/private/otel/v1/traces</code>, HTTP only; project routing by span attribute, resource attribute, ancestor or <code>projectName</code> header; traces appear once the root span arrives; cache-token pricing). <a href="https://www.comet.com/docs/opik/integrations/opentelemetry">https://www.comet.com/docs/opik/integrations/opentelemetry</a></li>
+  <li id="ref-5">Langfuse docs, "Token &amp; Cost Tracking" (ingested or inferred cost from model price definitions). <a href="https://langfuse.com/docs/observability/features/token-and-cost-tracking">https://langfuse.com/docs/observability/features/token-and-cost-tracking</a></li>
+  <li id="ref-6">Opik docs, "Cost Tracking" (estimated USD cost per span, trace and project). <a href="https://www.comet.com/docs/opik/tracing/advanced/cost_tracking">https://www.comet.com/docs/opik/tracing/advanced/cost_tracking</a></li>
+  <li id="ref-7">Claude Code docs, "Monitoring" (Traces (beta): span hierarchy <code>claude_code.interaction</code>, <code>claude_code.llm_request</code>, <code>claude_code.tool</code>; <code>llm_request</code> attributes <code>model</code>, <code>gen_ai.system</code>, <code>gen_ai.request.model</code>, <code>input_tokens</code>, which "Excludes tokens read from or written to the prompt cache", <code>output_tokens</code>, <code>cache_read_tokens</code>, <code>cache_creation_tokens</code>; standard attribute <code>session.id</code>). Read 2026-12-11. <a href="https://code.claude.com/docs/en/monitoring-usage">https://code.claude.com/docs/en/monitoring-usage</a></li>
+  <li id="ref-8">Langfuse source at v4.95.0, <code>packages/shared/src/server/otel/OtelIngestionProcessor.ts</code> (<code>extractGenericGenAiUsageDetails</code> reads only keys starting <code>gen_ai.usage.</code> or <code>llm.token_count.</code>; cache read and creation keys; model name keys including <code>model</code>; Claude Platform scope handling). <a href="https://github.com/langfuse/langfuse/blob/v4.95.0/packages/shared/src/server/otel/OtelIngestionProcessor.ts">https://github.com/langfuse/langfuse/blob/v4.95.0/packages/shared/src/server/otel/OtelIngestionProcessor.ts</a></li>
+  <li id="ref-9">Langfuse source at v4.95.0, <code>packages/native/src/otel/providers/usage.rs</code> (the native path strips the same two prefixes, lines 332–333). <a href="https://github.com/langfuse/langfuse/blob/v4.95.0/packages/native/src/otel/providers/usage.rs">https://github.com/langfuse/langfuse/blob/v4.95.0/packages/native/src/otel/providers/usage.rs</a></li>
+  <li id="ref-10">Opik source at 2.4.17, <code>ClaudeCodeMappingRules.java</code> (applies to spans named <code>claude_code.*</code>; <code>input_tokens</code>, <code>output_tokens</code>, <code>cache_read_tokens</code>, <code>cache_creation_tokens</code> as usage; <code>session.id</code> as thread; provider set to <code>anthropic</code>). <a href="https://github.com/comet-ml/opik/blob/2.4.17/apps/opik-backend/src/main/java/com/comet/opik/domain/mapping/otel/ClaudeCodeMappingRules.java">https://github.com/comet-ml/opik/blob/2.4.17/apps/opik-backend/src/main/java/com/comet/opik/domain/mapping/otel/ClaudeCodeMappingRules.java</a></li>
+  <li id="ref-11">OpenTelemetry Collector contrib, transform processor README at v0.166.0 (OTTL <code>set</code> statements with <code>where</code> conditions). <a href="https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/v0.166.0/processor/transformprocessor">https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/v0.166.0/processor/transformprocessor</a></li>
+  <li id="ref-12">Langfuse docs, "Evaluation Overview" (online and offline evaluation, LLM-as-a-judge, code evaluators, annotation queues, datasets and experiments). <a href="https://langfuse.com/docs/evaluation/overview">https://langfuse.com/docs/evaluation/overview</a></li>
+  <li id="ref-13">Opik docs, "Evaluation Overview" (test suites, datasets and experiments, built-in metrics, annotation queues). <a href="https://www.comet.com/docs/opik/evaluation/overview">https://www.comet.com/docs/opik/evaluation/overview</a></li>
+  <li id="ref-14">Opik docs, "Online Evaluation Rules" (rules on traces, threads or spans; LLM judges and Python code evaluators). <a href="https://www.comet.com/docs/opik/production/online-evaluation/rules">https://www.comet.com/docs/opik/production/online-evaluation/rules</a></li>
+  <li id="ref-15">Opik docs, "Annotation Queues". <a href="https://www.comet.com/docs/opik/evaluation/annotation_queues">https://www.comet.com/docs/opik/evaluation/annotation_queues</a></li>
+  <li id="ref-16">Langfuse source at v4.95.0, <code>LICENSE</code> (MIT, except <code>ee/</code>, <code>web/src/ee/</code>, <code>worker/src/ee/</code> and <code>packages/shared/src/server/ee/</code>). <a href="https://github.com/langfuse/langfuse/blob/v4.95.0/LICENSE">https://github.com/langfuse/langfuse/blob/v4.95.0/LICENSE</a></li>
+  <li id="ref-17">Opik source at 2.4.17, <code>LICENSE</code> (Apache License 2.0). <a href="https://github.com/comet-ml/opik/blob/2.4.17/LICENSE">https://github.com/comet-ml/opik/blob/2.4.17/LICENSE</a></li>
+  <li id="ref-18">Langfuse docs, "Authentication and SSO" (email and password by default; SSO providers set through environment variables). <a href="https://langfuse.com/self-hosting/security/authentication-and-sso">https://langfuse.com/self-hosting/security/authentication-and-sso</a></li>
+  <li id="ref-19">Opik docs, "Authentication Overview" (SAML SSO, OIDC SSO, LDAP and OAuth on Enterprise plans, not in open source deployments). <a href="https://www.comet.com/docs/opik/administration/authentication/overview">https://www.comet.com/docs/opik/administration/authentication/overview</a></li>
+  <li id="ref-20">Langfuse docs, "Self-Hosted Pricing" (open source includes SSO, organization-level RBAC and alerts). <a href="https://langfuse.com/pricing-self-host">https://langfuse.com/pricing-self-host</a></li>
+  <li id="ref-21">Langfuse docs, "Data Retention" (Enterprise only when self-hosted; data kept indefinitely by default). <a href="https://langfuse.com/docs/administration/data-retention">https://langfuse.com/docs/administration/data-retention</a></li>
+  <li id="ref-22">Langfuse docs, "Docker Compose Deployment" (VM with 4 cores, 16 GiB memory and 100 GiB disk recommended). <a href="https://langfuse.com/self-hosting/deployment/docker-compose">https://langfuse.com/self-hosting/deployment/docker-compose</a></li>
+  <li id="ref-23">Opik docs, "Local Deployment" (Docker Compose install is not for production). <a href="https://www.comet.com/docs/opik/self-host/local_deployment">https://www.comet.com/docs/opik/self-host/local_deployment</a></li>
+  <li id="ref-24">Langfuse docs, "Kubernetes (Helm)" (Kubernetes 1.28+, external managed stores for production). <a href="https://langfuse.com/self-hosting/deployment/kubernetes-helm">https://langfuse.com/self-hosting/deployment/kubernetes-helm</a></li>
+  <li id="ref-25">Opik docs, "Kubernetes Deployment" (Helm chart). <a href="https://www.comet.com/docs/opik/self-host/kubernetes">https://www.comet.com/docs/opik/self-host/kubernetes</a></li>
+  <li id="ref-26">Opik docs, "Scaling Opik" (production reference deployment and sizing). <a href="https://www.comet.com/docs/opik/self-host/scaling">https://www.comet.com/docs/opik/self-host/scaling</a></li>
+  <li id="ref-27">Side-by-side run, December 11, 2026 (UTC), on Apple Silicon macOS (arm64) with Podman 6.2.0 (applehv machine, 7 CPUs, raised from 2 GiB to 8 GiB for the run; boot ID unchanged throughout; clock skew under 1 s) and podman-compose 1.6.0. Images: <code>langfuse/langfuse:4.95.0</code> and <code>langfuse-worker:4.95.0</code> with <code>postgres:17</code>, <code>clickhouse-server:26.3.62.3</code>, <code>redis:7</code> and <code>cgr.dev/chainguard/minio</code>; <code>opik-backend</code>, <code>opik-python-backend</code> and <code>opik-frontend</code> 2.4.17 with <code>mysql:8.4.2</code>, <code>clickhouse-server:26.3.62.3-alpine</code>, <code>zookeeper:3.9.7</code>, <code>redis:7.2.4-alpine3.19</code> and the hardened <code>cloudpirates/image-minio</code>; <code>opentelemetry-collector-contrib:0.166.0</code>. Service definitions from the two earlier pages, with Langfuse services renamed <code>lf-*</code>. Checked: container start times and health endpoints; <code>podman stats --no-stream</code> at about 1 and 5 minutes; a 3-span GenAI trace read back from Langfuse <code>/api/public/v2/observations</code> and Opik <code>/api/v1/private/traces</code>; a 2-span Claude Code-shaped trace before and after the transform; an orphan span, with Opik <code>/api/v1/private/spans</code>; the <code>podman restart</code> and <code>SIGHUP</code> failures. Not checked: anything listed under Limits.</li>
+  <li id="ref-28">This site, <a href="../self-hosting-langfuse/">Self-hosting Langfuse</a> (tested run on December 10, 2026: idle memory, 87 built-in models, headless demo keys, the write path). </li>
+  <li id="ref-29">This site, <a href="../self-hosting-opik/">Self-hosting Opik</a> (tested run on December 11, 2026: idle memory, migrations, 1,038 built-in models, unauthenticated default project, OTLP metrics and logs 404, orphan span, evaluations). </li>
+  <li id="ref-30">Langfuse docs, "OpenTelemetry Signals Supported by Langfuse" (traces only; metrics accepted and discarded; no logs endpoint). <a href="https://langfuse.com/faq/all/opentelemetry-logs-metrics-span-links">https://langfuse.com/faq/all/opentelemetry-logs-metrics-span-links</a></li>
+  <li id="ref-31">Opik docs, "Advanced ClickHouse Backup" <a href="https://www.comet.com/docs/opik/self-host/backup">https://www.comet.com/docs/opik/self-host/backup</a> and "ClickHouse Tiered-Storage TTL and Backfill" <a href="https://www.comet.com/docs/opik/self-host/clickhouse-tiered-storage-ttl">https://www.comet.com/docs/opik/self-host/clickhouse-tiered-storage-ttl</a>.</li>
+  <li id="ref-32">OpenTelemetry Collector source at v0.166.0, <code>otelcol/collector.go</code> (always listens for <code>SIGHUP</code> to reload the config; returns without graceful shutdown if the reload fails). <a href="https://github.com/open-telemetry/opentelemetry-collector/blob/v0.166.0/otelcol/collector.go">https://github.com/open-telemetry/opentelemetry-collector/blob/v0.166.0/otelcol/collector.go</a></li>
+  <li id="ref-33">Langfuse releases, v4.96.0 (includes "unwrap OTLP bytesValue attributes") <a href="https://github.com/langfuse/langfuse/releases/tag/v4.96.0">https://github.com/langfuse/langfuse/releases/tag/v4.96.0</a> and v4.97.0 (published 2026-12-10). <a href="https://github.com/langfuse/langfuse/releases/tag/v4.97.0">https://github.com/langfuse/langfuse/releases/tag/v4.97.0</a></li>
+  <li id="ref-34">Opik releases, 2.4.18 (published 2026-12-11). <a href="https://github.com/comet-ml/opik/releases/tag/2.4.18">https://github.com/comet-ml/opik/releases/tag/2.4.18</a></li>
+  <li id="ref-35">Opik pull request #10294 (cost center fixes: an alias with no target provider priced spans at $0; built-in prices unchanged). <a href="https://github.com/comet-ml/opik/pull/10294">https://github.com/comet-ml/opik/pull/10294</a></li>
+  <li id="ref-36">Kiro docs, "Real-time events" (each LLM request and tool call sent as one OTLP log record over HTTP/protobuf; events carry IDs, counts and timings, and no prompts, responses, code or file content; <code>kiro.credits.used</code>; profiles in US East (N. Virginia) and Europe (Frankfurt)). Read 2026-12-11. <a href="https://kiro.dev/docs/enterprise/monitor-and-track/user-activity/real-time-events.md">https://kiro.dev/docs/enterprise/monitor-and-track/user-activity/real-time-events.md</a></li>
+  <li id="ref-37">Kiro docs, "OpenTelemetry metrics" (daily <code>kiro.daily.*</code> metrics sent to an OTLP collector). Read 2026-12-11. <a href="https://kiro.dev/docs/enterprise/monitor-and-track/user-activity/opentelemetry.md">https://kiro.dev/docs/enterprise/monitor-and-track/user-activity/opentelemetry.md</a></li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://langfuse.com/self-hosting">Self-host Langfuse</a> · <a href="https://www.comet.com/docs/opik/self-host/architecture">Opik architecture</a> · <a href="https://langfuse.com/integrations/native/opentelemetry">Langfuse OpenTelemetry</a> · <a href="https://www.comet.com/docs/opik/integrations/opentelemetry">Opik OpenTelemetry</a> · <a href="https://code.claude.com/docs/en/monitoring-usage">Claude Code monitoring</a> · <a href="https://github.com/langfuse/langfuse/tree/v4.95.0">Langfuse source at v4.95.0</a> · <a href="https://github.com/comet-ml/opik/tree/2.4.17">Opik source at 2.4.17</a>. Tested locally on December 11, 2026.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').filter(l => !l.trimStart().startsWith('#')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>
+</html>

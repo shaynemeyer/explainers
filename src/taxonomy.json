@@ -242,7 +242,8 @@
       "items": [
         "observing-llm-apps",
         "self-hosting-langfuse",
-        "self-hosting-opik"
+        "self-hosting-opik",
+        "langfuse-and-opik-side-by-side"
       ]
     },
     "aws-frameworks": {
