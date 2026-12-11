@@ -1,0 +1,28 @@
+{
+  "title": "Self-hosting Langfuse: architecture, tracing, and the open-core line",
+  "summary": "Langfuse v4 replaces v2's single container with a six-service stack (web, worker, Postgres, ClickHouse, Redis, and S3) and an observations-first ClickHouse model. How the async write path works, how OpenTelemetry traces map into observations, where the MIT license stops at four ee/ directories, and a tested Podman Compose setup.",
+  "category": "ai/generative-ai/llm-observability",
+  "also_in": [
+    "infrastructure/observability",
+    "infrastructure/containers/podman"
+  ],
+  "tags": [
+    "observability",
+    "llm",
+    "tracing",
+    "self-hosted",
+    "licensing",
+    "architecture",
+    "compose"
+  ],
+  "related": [
+    "observing-llm-apps",
+    "opentelemetry-sdks-otlp-collector",
+    "openobserve-explained",
+    "self-hosted-observability-with-podman-compose"
+  ],
+  "sequence": 2,
+  "author": "Shayne Meyer",
+  "written_with": "Gemini 4 Neon",
+  "date": "2026-12-10"
+}

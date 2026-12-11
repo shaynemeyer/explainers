@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Self-Hosting Langfuse: Architecture, Tracing, and the Open-Core Line</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and evidence-first; every claim cites Langfuse v4.95.0 docs, source code, or the local Podman run
+   LAYOUT: hero, short answer, architecture, write path & v4 model, tracing & OTLP, prompts/cost/evals, open-core line, operations & sizing, tested stand-up checklist, limits, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(32px,4.4vw,48px);max-width:22ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:12px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh .hl{color:#ffd08a;font-weight:500}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.alt .out{background:var(--bg)}
+
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:24%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+
+.vis svg{width:100%;height:auto;display:block}
+.vis{--box-bg:light-dark(#ffffff,#102238);--box-alt:light-dark(#e3f3fc,#163554);--accent-bg:light-dark(#1c6eb8,#4fb3e8);--accent-ink:light-dark(#ffffff,#0b1726);--warn-bg:light-dark(#c94a00,#ff7a1a);--warn-ink:light-dark(#ffffff,#0b1726);--good-bg:light-dark(#0f766e,#2dd4bf);--good-ink:light-dark(#ffffff,#0b1726);--root-bg:light-dark(#2c5282,#6cb2ff);--root-ink:light-dark(#ffffff,#0b1726);--soft-warn:light-dark(#fff1e6,#3b1f0e);--soft-good:light-dark(#e6f7f5,#0d2e2c);--soft-acc:light-dark(#e8f2fc,#132c47)}
+.vis .t{font-family:Inter,sans-serif;fill:var(--ink)}
+.vis .m{font-family:Inter,sans-serif;fill:var(--mute)}
+.vis .mono{font-family:"JetBrains Mono",monospace;fill:var(--ink)}
+.vis .mono-m{font-family:"JetBrains Mono",monospace;fill:var(--mute)}
+.vis .b{fill:var(--box-bg);stroke:var(--line);stroke-width:1.2}
+.vis .ba{fill:var(--box-alt);stroke:var(--line);stroke-width:1.2}
+.vis .ln{stroke:var(--mute);stroke-width:1.6;fill:none}
+.vis .dash{stroke:var(--line);stroke-width:1.1;stroke-dasharray:4 4;fill:none}
+.vis .acc{fill:var(--accent-bg)}.vis .acc-t{fill:var(--accent-ink);font-family:Inter,sans-serif}
+.vis .warn{fill:var(--warn-bg)}.vis .warn-t{fill:var(--warn-ink);font-family:Inter,sans-serif}
+.vis .good{fill:var(--good-bg)}.vis .good-t{fill:var(--good-ink);font-family:Inter,sans-serif}
+.vis .sw{fill:var(--soft-warn);stroke:var(--line)}.vis .sg{fill:var(--soft-good);stroke:var(--line)}.vis .sa{fill:var(--soft-acc);stroke:var(--line)}
+.vis .ah{fill:var(--mute)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+footer{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Self-hosting Langfuse: architecture, tracing, and the open-core line</h1>
+   <p>If your last look at Langfuse was v2—one app container on top of PostgreSQL—v4 is a different piece of infrastructure <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-8">[8]</a>. Self-hosting Langfuse today means running <b>six core services</b> (<code>langfuse-web</code>, <code>langfuse-worker</code>, PostgreSQL, ClickHouse, Redis/Valkey, and S3-compatible object storage), plus an optional seventh container for its AI Gateway <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</p>
+   <p>That extra moving-parts bill buys the same observations-first ClickHouse engine that powers Langfuse Cloud, native OpenTelemetry trace ingestion over HTTP, and an MIT-licensed core with no trace or user caps <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-21">[21]</a> <a class="ref" href="#ref-23">[23]</a>. Everything verified here targets Langfuse <code>v4.95.0</code> (released December 8, 2026) and was tested live in Podman Compose on Apple Silicon macOS <a class="ref" href="#ref-25">[25]</a> <a class="ref" href="#ref-26">[26]</a>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 400" role="img" aria-label="Langfuse v4 self-hosted stack overview showing stateless application containers (langfuse-web and langfuse-worker, plus optional AI Gateway) above four specialized backing stores: PostgreSQL for metadata, ClickHouse for observations and scores, Redis or Valkey for queues and cache, and S3 or MinIO for raw ingestion blobs and media.">
+    <defs>
+     <marker id="hero-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter,sans-serif" font-size="12" text-anchor="middle">
+     <rect x="64" y="6" width="332" height="40" rx="20" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="230" y="23" fill="#10223a" font-weight="700" font-size="12.5">OTel Collector · Langfuse SDKs · Browser UI</text>
+     <text x="230" y="38" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10.5">POST /api/public/otel/v1/traces (HTTP only)</text>
+
+     <path d="M230 48 V68" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+
+     <rect x="8" y="72" width="444" height="106" rx="14" fill="#10223a"/>
+     <text x="22" y="94" fill="#ffffff" text-anchor="start" font-family="Outfit,sans-serif" font-weight="700" font-size="14">Stateless application containers (single MIT + ee/ image pair)</text>
+
+     <rect x="20" y="106" width="136" height="58" rx="9" fill="#e3f3fc"/>
+     <text x="88" y="126" fill="#10223a" font-weight="700" font-size="12">langfuse-web</text>
+     <text x="88" y="142" fill="#10223a" font-size="10.5">UI, Public API, OTLP</text>
+     <text x="88" y="156" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">:3000</text>
+
+     <rect x="166" y="106" width="136" height="58" rx="9" fill="#e3f3fc"/>
+     <text x="234" y="126" fill="#10223a" font-weight="700" font-size="12">langfuse-worker</text>
+     <text x="234" y="142" fill="#10223a" font-size="10.5">Async ingest, evals</text>
+     <text x="234" y="156" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">:3030</text>
+
+     <rect x="312" y="106" width="128" height="58" rx="9" fill="#ff7a1a"/>
+     <text x="376" y="125" fill="#10223a" font-weight="700" font-size="11.5">ai-gateway</text>
+     <text x="376" y="141" fill="#10223a" font-size="10.5">Optional LLM proxy</text>
+     <text x="376" y="156" fill="#10223a" font-family="JetBrains Mono,monospace" font-size="10">:3031 (idle w/o key)</text>
+
+     <path d="M120 180 V202" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M234 180 V202" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M348 180 V202" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+
+     <rect x="8" y="206" width="444" height="142" rx="14" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="22" y="228" fill="#10223a" text-anchor="start" font-family="Outfit,sans-serif" font-weight="700" font-size="14">Four required stateful stores (all open source)</text>
+
+     <rect x="20" y="240" width="204" height="44" rx="8" fill="#e3f3fc" stroke="#10223a" stroke-width="1"/>
+     <text x="122" y="258" fill="#10223a" font-weight="700" font-size="12">PostgreSQL 15+</text>
+     <text x="122" y="274" fill="#10223a" font-size="10.5">Users, orgs, keys, prompts, datasets</text>
+
+     <rect x="236" y="240" width="204" height="44" rx="8" fill="#e3f3fc" stroke="#10223a" stroke-width="1"/>
+     <text x="338" y="258" fill="#10223a" font-weight="700" font-size="12">ClickHouse 25.12+</text>
+     <text x="338" y="274" fill="#10223a" font-size="10.5">events_full, events_core, scores</text>
+
+     <rect x="20" y="294" width="204" height="44" rx="8" fill="#e3f3fc" stroke="#10223a" stroke-width="1"/>
+     <text x="122" y="312" fill="#10223a" font-weight="700" font-size="12">Redis 7+ / Valkey 8+</text>
+     <text x="122" y="328" fill="#10223a" font-size="10.5">BullMQ queues (noeviction) + cache</text>
+
+     <rect x="236" y="294" width="204" height="44" rx="8" fill="#e3f3fc" stroke="#10223a" stroke-width="1"/>
+     <text x="338" y="312" fill="#10223a" font-weight="700" font-size="12">S3 / MinIO / SeaweedFS</text>
+     <text x="338" y="328" fill="#10223a" font-size="10.5">Raw event batches, media, exports</text>
+
+     <rect x="30" y="360" width="400" height="32" rx="10" fill="#10223a"/>
+     <text x="230" y="380" fill="#ffffff" font-weight="700" font-size="11.5">Measured idle RAM in Podman: ~2.40 GB (6 services) · Official VM rec: 16 GiB</text>
+    </g>
+   </svg>
+   <figcaption>Langfuse v4 splits web serving, async processing, transactional state, OLAP analytics, queues, and raw blobs across six core services. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-26">[26]</a>.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <div class="grid">
+  <div class="card">
+   <span class="tag">Architecture</span>
+   <h3>Six required services, not a monolith</h3>
+   <p>Every trace you send to <code>langfuse-web</code> is written to S3/MinIO first, queued as a small pointer in Redis, and bulk-inserted into ClickHouse by <code>langfuse-worker</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-25">[25]</a>. PostgreSQL holds only metadata (users, projects, API keys, prompts, datasets, and model prices) <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-26">[26]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">v4 Data Model</span>
+   <h3>Observations-first, OTLP-only ingestion</h3>
+   <p>Langfuse v4 replaces separate <code>traces</code> and <code>observations</code> reads with wide, immutable ClickHouse tables (<code>events_full</code> and materialized <code>events_core</code>) <a class="ref" href="#ref-8">[8]</a>. New v4 deployments default to <code>events_only</code> mode: legacy v3 trace APIs return HTTP <code>404</code>, and ingestion goes over OTLP/HTTP at <code>/api/public/otel/v1/traces</code> <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-26">[26]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag rec">Open-Core Line</span>
+   <h3>MIT core + four commercial <code>ee/</code> folders</h3>
+   <p>One public repository and one pair of container images ship both OSS and Enterprise <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-21">[21]</a>. Core tracing, prompts, evals, datasets, alerts, org-level RBAC, and SSO via env vars are MIT and uncapped; setting <code>LANGFUSE_EE_LICENSE_KEY</code> unlocks 11 governance and security entitlements (project RBAC, data retention, server-side masking, audit logs, SCIM, admin APIs, IAM roles) <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-23">[23]</a>.</p>
+  </div>
+  <div class="card">
+   <span class="tag">Footprint</span>
+   <h3>Needs more than a 2 GiB laptop VM</h3>
+   <p>In our local Podman test, the six core containers used ~2.40 GB RAM at idle (<code>langfuse-web</code> alone took 1.41 GB right after migrations), exceeding a default 2 GiB macOS Podman machine <a class="ref" href="#ref-26">[26]</a>. Langfuse recommends 4 CPUs and 16 GiB RAM for a single-VM Compose box, and Kubernetes plus managed data stores for production <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-20">[20]</a>.</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band alt" id="architecture"><div class="wrap">
+ <h2>Architecture: six required services (and an optional seventh)</h2>
+ <p>Langfuse states that "When self-hosting Langfuse, you run the same infrastructure that powers Langfuse Cloud" <a class="ref" href="#ref-1">[1]</a>. Rather than asking PostgreSQL to store gigabytes of prompt payloads and run analytical aggregations over them, v3 and v4 separate stateless compute from four specialized open-source stores <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-8">[8]</a>.</p>
+
+ <div class="diag">
+  <div class="bar"><b>Langfuse v4 self-hosted component topology</b><button class="btn" data-copy="m-arch">Copy Mermaid</button></div>
+  <div class="mm">
+   <pre class="mermaid" id="m-arch">flowchart LR
+  subgraph Clients["Apps, agents, and operators"]
+    SDK["Langfuse SDK / OTel Collector"]
+    UI["Browser UI"]
+    Agent["Apps calling LLM proxy"]
+  end
+
+  subgraph Compute["Stateless application containers"]
+    Web["langfuse-web
+Next.js UI + Public API
+:3000"]
+    Worker["langfuse-worker
+Async ingest + evals
+:3030"]
+    GW["langfuse-ai-gateway
+Optional LLM proxy
+:3031"]
+  end
+
+  subgraph Stores["Four required backing stores"]
+    S3["S3 / MinIO / SeaweedFS
+Raw events, media, exports
+:9000"]
+    Redis["Redis 7+ / Valkey 8+
+BullMQ queues + cache
+:6379"]
+    CH["ClickHouse 25.12+
+events_full + events_core
+:8123 / :9000"]
+    PG["PostgreSQL 15+
+Users, orgs, keys, prompts
+:5432"]
+  end
+
+  LLM["Upstream LLM API
+(Playground, Evals, Gateway)"]
+
+  SDK -- "OTLP/HTTP :3000" --> Web
+  UI -- "HTTPS :3000" --> Web
+  Agent -. "OpenAI/Anthropic API :3031" .-> GW
+  GW -. "Key lookup + traces" .-> Web
+  GW -. "Spend limits" .-> Redis
+  GW -. "Model calls" .-> LLM
+
+  Web -- "(1) Put raw batch" --> S3
+  Web -- "(2) Enqueue job + cache" --> Redis
+  Web -- "Metadata + auth" --> PG
+  Web -- "Read analytics" --> CH
+  Web -. "Playground" .-> LLM
+
+  Redis -- "(3) Pop BullMQ job" --> Worker
+  S3 -- "(4) Read raw batch" --> Worker
+  Worker -- "(5) Bulk insert" --> CH
+  Worker -- "Config + models" --> PG
+  Worker -. "LLM-as-a-Judge" .-> LLM</pre>
+  </div>
+  <p class="cap">Every required arrow runs over the private container or VPC network; only <code>langfuse-web</code> (and object storage if SDKs upload presigned multi-modal media directly) needs to be reachable by clients. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-25">[25]</a>.</p>
+ </div>
+
+ <h3>What each backing store actually owns</h3>
+ <p>Losing any one of the four stores breaks a different guarantee, so it helps to know exactly what lives inside each before planning backups or choosing managed services <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-7">[7]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Data ownership across the four required stores (with artifacts verified on v4.95.0)</b></div>
+  <svg viewBox="0 0 760 284" role="img" aria-label="Four-column data ownership map across PostgreSQL, ClickHouse, S3/MinIO, and Redis/Valkey, listing the exact tables, buckets, and keys observed in our v4.95.0 Podman test.">
+   <rect x="8" y="10" width="178" height="264" rx="12" class="b"/>
+   <rect x="18" y="20" width="158" height="28" rx="8" class="acc"/>
+   <text x="97" y="38" text-anchor="middle" font-size="12" font-weight="700" class="acc-t">PostgreSQL 15+ (UTC)</text>
+   <text x="20" y="68" font-size="11.5" font-weight="700" class="t">Transactional state</text>
+   <text x="20" y="88" font-size="11" class="m">· Users, orgs, projects</text>
+   <text x="20" y="106" font-size="11" class="m">· Hashed API keys</text>
+   <text x="20" y="124" font-size="11" class="m">· Prompts &amp; versions</text>
+   <text x="20" y="142" font-size="11" class="m">· Datasets &amp; eval configs</text>
+   <text x="20" y="160" font-size="11" class="m">· Model price definitions</text>
+   <rect x="18" y="178" width="158" height="84" rx="8" class="sa"/>
+   <text x="26" y="196" font-size="10.5" font-weight="700" class="t">Observed on v4.95.0</text>
+   <text x="26" y="213" font-size="10" class="mono">organizations: demo-org</text>
+   <text x="26" y="229" font-size="10" class="mono">projects: demo-proj</text>
+   <text x="26" y="245" font-size="10" class="mono">models: 87 rows</text>
+
+   <rect x="196" y="10" width="178" height="264" rx="12" class="b"/>
+   <rect x="206" y="20" width="158" height="28" rx="8" class="acc"/>
+   <text x="285" y="38" text-anchor="middle" font-size="12" font-weight="700" class="acc-t">ClickHouse 25.12+ (UTC)</text>
+   <text x="208" y="68" font-size="11.5" font-weight="700" class="t">OLAP telemetry</text>
+   <text x="208" y="88" font-size="11" class="m">· events_full (immutable)</text>
+   <text x="208" y="106" font-size="11" class="m">· events_core (MV proj.)</text>
+   <text x="208" y="124" font-size="11" class="m">· scores &amp; audit_logs</text>
+   <text x="208" y="142" font-size="11" class="m">· TCP :9000 migrations</text>
+   <text x="208" y="160" font-size="11" class="m">· HTTP :8123 queries</text>
+   <rect x="206" y="178" width="158" height="84" rx="8" class="sg"/>
+   <text x="214" y="196" font-size="10.5" font-weight="700" class="t">Observed on v4.95.0</text>
+   <text x="214" y="213" font-size="10" class="mono">events_full: 3 rows</text>
+   <text x="214" y="229" font-size="10" class="mono">events_core: 3 rows</text>
+   <text x="214" y="245" font-size="10" class="mono">traces / obs: 0 / 0</text>
+
+   <rect x="384" y="10" width="178" height="264" rx="12" class="b"/>
+   <rect x="394" y="20" width="158" height="28" rx="8" class="good"/>
+   <text x="473" y="38" text-anchor="middle" font-size="12" font-weight="700" class="good-t">S3 / MinIO / SeaweedFS</text>
+   <text x="396" y="68" font-size="11.5" font-weight="700" class="t">Durable raw blobs</text>
+   <text x="396" y="88" font-size="11" class="m">· events/ (mandatory)</text>
+   <text x="396" y="106" font-size="11" class="m">· media/ (multi-modal)</text>
+   <text x="396" y="124" font-size="11" class="m">· exports/ (CSV/JSON)</text>
+   <text x="396" y="142" font-size="11" class="m">· Replay buffer if CH</text>
+   <text x="396" y="160" font-size="11" class="m">  is temporarily down</text>
+   <rect x="394" y="178" width="158" height="84" rx="8" class="sa"/>
+   <text x="402" y="196" font-size="10.5" font-weight="700" class="t">Observed in MinIO</text>
+   <text x="402" y="213" font-size="10" class="mono">events/otel/demo-proj/</text>
+   <text x="402" y="229" font-size="10" class="mono">2026/12/10/15/00/</text>
+   <text x="402" y="245" font-size="10" class="mono">cd4997b9...json (4.4K)</text>
+
+   <rect x="572" y="10" width="180" height="264" rx="12" class="b"/>
+   <rect x="582" y="20" width="160" height="28" rx="8" class="warn"/>
+   <text x="662" y="38" text-anchor="middle" font-size="12" font-weight="700" class="warn-t">Redis 7+ / Valkey 8+</text>
+   <text x="584" y="68" font-size="11.5" font-weight="700" class="t">Queues + hot cache</text>
+   <text x="584" y="88" font-size="11" class="m">· BullMQ ingest queues</text>
+   <text x="584" y="106" font-size="11" class="m">· Eval &amp; export queues</text>
+   <text x="584" y="124" font-size="11" class="m">· Hashed API key cache</text>
+   <text x="584" y="142" font-size="11" class="m">· Prompt read-through</text>
+   <text x="584" y="160" font-size="11" class="m">  cache (300 s TTL)</text>
+   <rect x="582" y="178" width="160" height="84" rx="8" class="sw"/>
+   <text x="590" y="196" font-size="10.5" font-weight="700" class="t">Observed in Redis</text>
+   <text x="590" y="213" font-size="10" class="mono">policy: noeviction</text>
+   <text x="590" y="229" font-size="10" class="mono">bull:otel-ingestion-*</text>
+   <text x="590" y="245" font-size="10" class="mono">authz:context:v3:basic</text>
+  </svg>
+  <p class="cap">PostgreSQL and ClickHouse both require UTC timezones; Redis requires <code>maxmemory-policy=noeviction</code> so BullMQ job pointers are never silently evicted under memory pressure. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-26">[26]</a>.</p>
+ </div>
+
+ <div class="callout">
+  <b>About the seventh container (<code>langfuse-ai-gateway</code>):</b> The official <code>docker-compose.yml</code> includes an optional Rust/HTTP AI Gateway on port <code>3031</code> (requiring Langfuse newer than <code>v4.75.0</code>) that relays model requests from apps and coding agents to upstream LLM providers while logging traces and enforcing Redis-backed spend limits <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-25">[25]</a>. Without <code>LANGFUSE_AI_GATEWAY_SERVICE_KEY</code> and a JWT private key, it stays idle and returns HTTP <code>503</code> on inference and <code>/ready</code> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-25">[25]</a>. You can omit it completely if you already instrument apps with OpenTelemetry or Langfuse SDKs <a class="ref" href="#ref-1">[1]</a>.
+ </div>
+</div></section>
+
+<section class="band" id="write-path"><div class="wrap">
+ <h2>The async write path and the v3 → v4 data model shift</h2>
+ <p>LLM traces are far heavier than web-service spans: a single agent turn can carry megabytes of system prompts, tool outputs, and retrieved documents. Writing directly to ClickHouse inside an HTTP request handler would tie client latency to OLAP merges and risk dropping batches during traffic spikes <a class="ref" href="#ref-1">[1]</a>.</p>
+ <p>Instead, <code>langfuse-web</code> parses and validates the incoming OTLP batch, writes the full JSON payload directly to the S3 event bucket (under <code>events/otel/&lt;projectId&gt;/...</code>), enqueues a lightweight reference on Redis's <code>otel-ingestion-queue</code>, and immediately returns HTTP <code>200</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-25">[25]</a> <a class="ref" href="#ref-26">[26]</a>. Because S3 holds the raw batch first, "even if the database is temporarily unavailable, the events are not lost and can be processed later" <a class="ref" href="#ref-1">[1]</a>.</p>
+
+ <div class="diag">
+  <div class="bar"><b>Asynchronous OTLP ingestion pipeline in Langfuse v4</b><button class="btn" data-copy="m-write">Copy Mermaid</button></div>
+  <div class="mm">
+   <pre class="mermaid" id="m-write">sequenceDiagram
+  autonumber
+  participant App as App / OTel Collector
+  participant Web as langfuse-web (:3000)
+  participant S3 as S3 / MinIO (events/)
+  participant Redis as Redis (BullMQ)
+  participant Worker as langfuse-worker
+  participant CH as ClickHouse
+
+  App->>Web: POST /api/public/otel/v1/traces (x-langfuse-ingestion-version: 4)
+  Web->>Redis: Check hashed API key cache (300 s TTL)
+  Web->>Web: Parse JSON/protobuf, validate traceId &amp; spanId
+  Web->>S3: PUT events/otel/&lt;project&gt;/YYYY/MM/DD/HH/mm/&lt;uuid&gt;.json
+  Web->>Redis: Enqueue job pointer in bull:otel-ingestion-queue
+  Web-->>App: HTTP 200 OK
+  Worker->>Redis: Pop job (BZPOPMIN)
+  Worker->>S3: GET raw OTLP batch JSON
+  Worker->>Worker: Map gen_ai.*/langfuse.* attrs, optional EE masking
+  Worker->>CH: Bulk INSERT into events_full
+  CH->>CH: Materialized view events_core_mv projects lightweight row into events_core</pre>
+  </div>
+  <p class="cap">S3/MinIO is mandatory on the hot write path—not an optional archive. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-17">[17]</a>, <a class="ref" href="#ref-25">[25]</a>, <a class="ref" href="#ref-26">[26]</a>.</p>
+ </div>
+
+ <h3>What changed in Langfuse v4: observations-first ClickHouse tables</h3>
+ <p>In Langfuse v3, traces and observations lived in separate ClickHouse tables that required read-time joins and deduplication <a class="ref" href="#ref-8">[8]</a>. Langfuse v4 keeps the exact same six-service infrastructure but replaces the ClickHouse read model with two tables: <code>events_full</code> (an immutable, full-fidelity table where every LLM call, tool execution, and agent step is one wide row carrying trace-level attributes like <code>user_id</code>, <code>session_id</code>, and tags directly on the row) and <code>events_core</code> (a query-optimized projection populated automatically by the materialized view <code>events_core_mv</code> with truncated input, output, and metadata for fast table and chart queries) <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-26">[26]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>ClickHouse data model: Langfuse v3 vs. Langfuse v4 (events_only default)</b></div>
+  <svg viewBox="0 0 760 248" role="img" aria-label="Comparison of Langfuse v3 and v4 ClickHouse data models. In v3, reads joined separate traces and observations tables with read-time deduplication. In v4 events_only mode, workers write immutable wide rows into events_full and ClickHouse's events_core_mv materialized view populates events_core for table and chart queries while scores sit as an immutable overlay.">
+   <defs>
+    <marker id="v3-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z" class="ah"/></marker>
+   </defs>
+   <!-- Left: v3 -->
+   <rect x="8" y="10" width="320" height="228" rx="12" class="b"/>
+   <rect x="20" y="20" width="296" height="26" rx="8" class="sw"/>
+   <text x="168" y="37" text-anchor="middle" font-size="12" font-weight="700" class="t">Langfuse v3 (security patches until Jan 2027)</text>
+
+   <rect x="24" y="60" width="128" height="44" rx="8" class="ba"/>
+   <text x="88" y="79" text-anchor="middle" font-size="11.5" font-weight="700" class="mono">traces</text>
+   <text x="88" y="95" text-anchor="middle" font-size="10.5" class="m">user, session, tags</text>
+
+   <rect x="184" y="60" width="128" height="44" rx="8" class="ba"/>
+   <text x="248" y="79" text-anchor="middle" font-size="11.5" font-weight="700" class="mono">observations</text>
+   <text x="248" y="95" text-anchor="middle" font-size="10.5" class="m">spans, generations</text>
+
+   <path d="M88 106 V136 H168" class="ln" marker-end="url(#v3-ah)"/>
+   <path d="M248 106 V136 H172" class="ln" marker-end="url(#v3-ah)"/>
+
+   <rect x="34" y="140" width="268" height="44" rx="8" class="sw"/>
+   <text x="168" y="159" text-anchor="middle" font-size="11.5" font-weight="700" class="t">Read-time joins + deduplication</text>
+   <text x="168" y="175" text-anchor="middle" font-size="10.5" class="m">Legacy /api/public/traces &amp; /ingestion</text>
+
+   <text x="168" y="208" text-anchor="middle" font-size="11" class="m">Min ClickHouse: 24.3</text>
+   <text x="168" y="224" text-anchor="middle" font-size="10.5" class="mono-m">On fresh v4: 0 rows written here</text>
+
+   <!-- Right: v4 -->
+   <rect x="344" y="10" width="408" height="228" rx="12" class="b"/>
+   <rect x="356" y="20" width="384" height="26" rx="8" class="good"/>
+   <text x="548" y="37" text-anchor="middle" font-size="12" font-weight="700" class="good-t">Langfuse v4 (events_only default on new installs)</text>
+
+   <rect x="360" y="60" width="184" height="62" rx="8" class="sa"/>
+   <text x="452" y="78" text-anchor="middle" font-size="12" font-weight="700" class="mono">events_full</text>
+   <text x="452" y="95" text-anchor="middle" font-size="10.5" class="m">Immutable wide rows</text>
+   <text x="452" y="111" text-anchor="middle" font-size="10" class="m">Full I/O + trace attrs on every row</text>
+
+   <path d="M544 91 H578" class="ln" marker-end="url(#v3-ah)"/>
+   <text x="561" y="83" text-anchor="middle" font-size="9.5" class="mono-m">MV</text>
+
+   <rect x="582" y="60" width="156" height="62" rx="8" class="sg"/>
+   <text x="660" y="78" text-anchor="middle" font-size="12" font-weight="700" class="mono">events_core</text>
+   <text x="660" y="95" text-anchor="middle" font-size="10.5" class="m">Truncated I/O projection</text>
+   <text x="660" y="111" text-anchor="middle" font-size="10" class="m">Fast UI tables &amp; charts</text>
+
+   <rect x="360" y="136" width="378" height="44" rx="8" class="ba"/>
+   <text x="549" y="155" text-anchor="middle" font-size="11.5" font-weight="700" class="t">scores (immutable overlay by traceId / observationId)</text>
+   <text x="549" y="171" text-anchor="middle" font-size="10.5" class="m">Observations API v2 · Metrics API v2 · Scores API v3 · Alerts &amp; full-text search</text>
+
+   <text x="549" y="206" text-anchor="middle" font-size="11" class="t">Min ClickHouse: <b>25.12</b> (lightweight updates, JSON type, full-text search)</text>
+   <text x="549" y="223" text-anchor="middle" font-size="10.5" class="mono-m">Observed on v4.95.0: events_full=3, events_core=3, traces=0, observations=0</text>
+  </svg>
+  <p class="cap">Existing v3 deployments can upgrade in three stages using <code>LANGFUSE_MIGRATION_V4_WRITE_MODE</code> (<code>legacy</code> → <code>dual</code> → <code>events_only</code>), planning roughly 3x ClickHouse disk space if running an automated historic backfill. Sources: <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-11">[11]</a>, <a class="ref" href="#ref-26">[26]</a>.</p>
+ </div>
+
+ <p>One operational surprise if you follow older tutorials: on a fresh v4 deployment running the default <code>events_only</code> mode, legacy v3 read endpoints (<code>GET /api/public/traces</code>, <code>/api/public/observations</code>, <code>/api/public/sessions</code>, <code>/api/public/metrics</code>) all return HTTP <code>404</code>, and <code>POST /api/public/ingestion</code> returns HTTP <code>207</code> with an inner <code>400</code> error for every event type except <code>score-create</code> <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-26">[26]</a>. Reads move to Observations API v2 (<code>GET /api/public/v2/observations</code>), Metrics API v2, and Scores API v3 <a class="ref" href="#ref-8">[8]</a>.</p>
+</div></section>
+
+<section class="band alt" id="tracing"><div class="wrap">
+ <h2>Tracing: native OpenTelemetry OTLP vs. Langfuse SDKs</h2>
+ <p>In Langfuse v4, OpenTelemetry is no longer a side integration—it is the primary ingestion protocol <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-9">[9]</a>. Langfuse's own Python and JS/TS SDKs are thin layers built on top of the official OpenTelemetry SDKs, and any other language or Collector can push traces directly to <code>POST /api/public/otel/v1/traces</code> <a class="ref" href="#ref-9">[9]</a>.</p>
+
+ <h3>The OTLP/HTTP contract and three gotchas</h3>
+ <ul>
+  <li><b>HTTP only, no gRPC:</b> Langfuse accepts <code>application/x-protobuf</code> and <code>application/json</code> (with optional gzip) over HTTP; gRPC is not supported <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-25">[25]</a>. Bodies over 16 MB trigger a warning in <code>langfuse-web</code> <a class="ref" href="#ref-25">[25]</a>.</li>
+  <li><b>Authentication and the real-time v4 header:</b> Both <code>Authorization: Bearer sk-lf-...</code> paired with <code>langfuse-project-id: &lt;id&gt;</code> (the current v4 doc format) and HTTP Basic Auth (<code>pk-lf-...:sk-lf-...</code>) work on the v4 API <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-26">[26]</a>. Always send <code>x-langfuse-ingestion-version: 4</code>: "Without this header, directly ingested OpenTelemetry data can be delayed by up to 10 minutes" <a class="ref" href="#ref-9">[9]</a>. Sending a value above <code>4</code> returns HTTP <code>400</code> <a class="ref" href="#ref-25">[25]</a> <a class="ref" href="#ref-26">[26]</a>.</li>
+  <li><b>Traces only (metrics discarded, logs rejected):</b> <code>POST /api/public/otel/v1/metrics</code> authenticates the request and returns HTTP <code>200</code> with <code>{"message":"OK"}</code>, but its handler is an empty function that discards the payload <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-25">[25]</a> <a class="ref" href="#ref-26">[26]</a>. There is no <code>/api/public/otel/v1/logs</code> route (HTTP <code>404</code>), and pointing an OTLP logs exporter at <code>/v1/traces</code> fails span-ID validation with HTTP <code>400</code> <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-25">[25]</a> <a class="ref" href="#ref-26">[26]</a>.</li>
+ </ul>
+
+ <div class="diag vis">
+  <div class="bar"><b>How Langfuse v4 maps OpenTelemetry GenAI spans into observations (verified live)</b></div>
+  <svg viewBox="0 0 760 286" role="img" aria-label="Attribute mapping diagram from OpenTelemetry GenAI spans to Langfuse v4 observations. Shows langfuse.* taking precedence over gen_ai.*, trace attributes propagated onto every span, top-level filterable metadata versus unqueryable metadata.attributes catch-all, and automatic subtraction of cache_read input tokens from total input tokens so cached tokens are not double-counted.">
+   <defs>
+    <marker id="v4-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z" class="ah"/></marker>
+   </defs>
+   <!-- Left: Incoming OTel span attributes -->
+   <rect x="8" y="10" width="332" height="266" rx="12" class="b"/>
+   <rect x="20" y="20" width="308" height="26" rx="8" class="acc"/>
+   <text x="174" y="37" text-anchor="middle" font-size="12" font-weight="700" class="acc-t">Incoming OTLP span attributes</text>
+
+   <text x="22" y="66" font-size="11" font-weight="700" class="t">Propagate on EVERY span (for v4 filters):</text>
+   <text x="22" y="84" font-size="10.5" class="mono">gen_ai.conversation.id = "conv_9f2a1b"</text>
+   <text x="22" y="100" font-size="10.5" class="mono">langfuse.user.id = "user_42"</text>
+   <text x="22" y="116" font-size="10.5" class="mono">langfuse.trace.metadata.customer_tier</text>
+
+   <line x1="20" y1="128" x2="328" y2="128" class="dash"/>
+
+   <text x="22" y="146" font-size="11" font-weight="700" class="t">Inference tokens &amp; cost (chat span):</text>
+   <text x="22" y="164" font-size="10.5" class="mono">gen_ai.usage.input_tokens = 50000</text>
+   <text x="22" y="180" font-size="10.5" class="mono">gen_ai.usage.cache_read.input_tokens = 48000</text>
+   <text x="22" y="196" font-size="10.5" class="mono">gen_ai.usage.output_tokens = 180</text>
+   <text x="22" y="212" font-size="10.5" class="mono">gen_ai.usage.cost = 0.019</text>
+
+   <line x1="20" y1="224" x2="328" y2="224" class="dash"/>
+
+   <text x="22" y="242" font-size="11" font-weight="700" class="t">Unmapped OTel / Resource attributes:</text>
+   <text x="22" y="259" font-size="10.5" class="mono">gen_ai.provider.name, service.name</text>
+
+   <!-- Arrows -->
+   <path d="M342 92 H396" class="ln" marker-end="url(#v4-ah)"/>
+   <path d="M342 182 H396" class="ln" marker-end="url(#v4-ah)"/>
+   <path d="M342 250 H396" class="ln" marker-end="url(#v4-ah)"/>
+
+   <!-- Right: Stored Langfuse v4 observation -->
+   <rect x="400" y="10" width="352" height="266" rx="12" class="b"/>
+   <rect x="412" y="20" width="328" height="26" rx="8" class="good"/>
+   <text x="576" y="37" text-anchor="middle" font-size="12" font-weight="700" class="good-t">Stored in ClickHouse events_full</text>
+
+   <rect x="412" y="56" width="328" height="64" rx="8" class="sg"/>
+   <text x="422" y="73" font-size="11" font-weight="700" class="t">First-class filterable columns &amp; top-level metadata</text>
+   <text x="422" y="90" font-size="10.5" class="mono">sessionId: "conv_9f2a1b" · userId: "user_42"</text>
+   <text x="422" y="107" font-size="10.5" class="mono">metadata.customer_tier: "enterprise"</text>
+
+   <rect x="412" y="132" width="328" height="86" rx="8" class="sa"/>
+   <text x="422" y="149" font-size="11" font-weight="700" class="t">Automatic cache-token subtraction (no double count)</text>
+   <text x="422" y="166" font-size="10.5" class="mono">usageDetails: { input: 2000, output: 180,</text>
+   <text x="422" y="182" font-size="10.5" class="mono">  input_cached_tokens: 48000, total: 50180 }</text>
+   <text x="422" y="202" font-size="10.5" class="mono">costDetails: { total: 0.019 }</text>
+
+   <rect x="412" y="228" width="328" height="38" rx="8" class="sw"/>
+   <text x="422" y="244" font-size="10.5" font-weight="700" class="t">Catch-all (not directly filterable in UI):</text>
+   <text x="422" y="259" font-size="10" class="mono">metadata.attributes.* · metadata.resourceAttributes.*</text>
+  </svg>
+  <p class="cap">In v4, Langfuse queries observations directly, so <code>userId</code>, <code>sessionId</code>, tags, and filterable metadata must be propagated onto every span (via OTel Baggage or SDK <code>propagate_attributes</code>), not just the root span. Sources: <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-26">[26]</a>.</p>
+ </div>
+
+ <p>Notice two subtle behaviors confirmed during our live run and doc audit <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-26">[26]</a>. First, Langfuse recognizes ten observation types (<code>span</code>, <code>generation</code>, <code>event</code>, <code>embedding</code>, <code>agent</code>, <code>tool</code>, <code>chain</code>, <code>retriever</code>, <code>guardrail</code>, and <code>evaluator</code>): an explicit <code>langfuse.observation.type</code> always wins, and when unset Langfuse infers types from <code>gen_ai.operation.name</code> or a model attribute—even mapping <code>gen_ai.tool.call.arguments</code> and <code>gen_ai.tool.call.result</code> directly onto the <code>TOOL</code> observation's input and output <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-26">[26]</a>. Second, Langfuse only filters on top-level <code>metadata</code> keys; plain OTel attributes land in a catch-all <code>metadata.attributes</code> map unless prefixed with <code>langfuse.trace.metadata.*</code> or <code>langfuse.observation.metadata.*</code> (and keys containing <code>__proto__</code>, <code>constructor</code>, or <code>prototype</code> are silently dropped to block prototype pollution) <a class="ref" href="#ref-9">[9]</a>.</p>
+
+ <h3>Plugging into the OpenTelemetry Collector from part 1</h3>
+ <p>If you already run an OpenTelemetry Collector in front of Prometheus, Loki, and Tempo (as in <a href="../observing-llm-apps/">observing LLM apps</a>), you don't need separate telemetry agents. One Collector receives OTLP once, normalizes legacy <code>gen_ai.system</code> keys, forwards full prompt-bearing traces to your access-controlled Langfuse instance, and strips prompt/tool payloads before exporting the structural trace copy to Tempo <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-26">[26]</a>.</p>
+
+ <div class="diag">
+  <div class="bar"><b>Dual-pipeline Collector routing into self-hosted Langfuse</b><button class="btn" data-copy="m-collector">Copy Mermaid</button></div>
+  <div class="mm">
+   <pre class="mermaid" id="m-collector">flowchart LR
+  App["LLM App
+OTel SDK or Langfuse SDK"] -- "OTLP/HTTP :4318" --> Col["OTel Collector Contrib
+transform/normalize"]
+
+  Col -- "traces/llm
+full prompts + tool payloads
+Bearer sk-lf-... + v4 header" --> LF["Self-hosted Langfuse
+/api/public/otel/v1/traces"]
+
+  Col -- "traces/general
+prompts &amp; PII stripped" --> Tempo["Tempo
+Structural APM traces"]
+
+  Col -- "GenAI token &amp; TTFT metrics" --> Prom["Prometheus
+Cost &amp; latency alerts"]</pre>
+  </div>
+  <p class="cap">Because Langfuse discards OTLP metrics and does not accept OTLP logs, routing metrics to Prometheus while forwarding LLM trace spans to Langfuse plays to each backend's strengths. Sources: <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-26">[26]</a>.</p>
+ </div>
+
+ <table class="cmp">
+  <thead>
+   <tr><th>Dimension</th><th>Langfuse SDKs (Python / JS-TS)</th><th>Direct OTel SDK + Collector</th></tr>
+  </thead>
+  <tbody>
+   <tr>
+    <td>Underlying transport</td>
+    <td data-h="Langfuse SDKs">Built on OpenTelemetry; exports OTLP/HTTP with <code>v4</code> headers automatically <a class="ref" href="#ref-9">[9]</a>.</td>
+    <td data-h="Direct OTel">Any language's OTel SDK (Go, Java, Rust, .NET, Python) sending to <code>/api/public/otel/v1/traces</code> <a class="ref" href="#ref-9">[9]</a>.</td>
+   </tr>
+   <tr>
+    <td>Trace-attribute propagation</td>
+    <td data-h="Langfuse SDKs">Built-in <code>propagate_attributes()</code> / <code>propagateAttributes()</code> helpers <a class="ref" href="#ref-9">[9]</a>.</td>
+    <td data-h="Direct OTel">Manual span attributes or OTel <code>BaggageSpanProcessor</code> (keep secrets out of Baggage) <a class="ref" href="#ref-9">[9]</a>.</td>
+   </tr>
+   <tr>
+    <td>Filterable custom metadata</td>
+    <td data-h="Langfuse SDKs"><code>metadata</code> arguments automatically emit top-level <code>langfuse.*.metadata.*</code> keys <a class="ref" href="#ref-9">[9]</a>.</td>
+    <td data-h="Direct OTel">Must prefix attributes manually; unprefixed keys fall into unqueryable <code>metadata.attributes</code> <a class="ref" href="#ref-9">[9]</a>.</td>
+   </tr>
+   <tr>
+    <td>Extras (prompts, media, masking)</td>
+    <td data-h="Langfuse SDKs">Prompt fetching with client cache, presigned multi-modal S3 uploads, client-side masking, and score helpers <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-17">[17]</a>.</td>
+    <td data-h="Direct OTel">Vendor-neutral spans only; prompt links and scores require explicit attributes or separate REST calls <a class="ref" href="#ref-9">[9]</a>.</td>
+   </tr>
+  </tbody>
+ </table>
+</div></section>
+
+<section class="band" id="prompts-evals"><div class="wrap">
+ <h2>Prompts, cost tracking, and worker-driven evaluations</h2>
+ <p>Tracing is only half of why teams deploy Langfuse next to Grafana. The same self-hosted stack also runs prompt version control, automated cost inference, datasets, annotation queues, and online evaluations <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-15">[15]</a>—and each feature leans on a different part of the six-service architecture.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Where prompts, model pricing, and evaluations execute inside self-hosted Langfuse</b></div>
+  <svg viewBox="0 0 760 228" role="img" aria-label="Three-column execution map showing how Prompt Management serves versioned prompts through a 300-second Redis read-through cache plus SDK client caches, how Cost Tracking resolves either explicit ingested costs or regex-matched pricing from 87 model definitions shipped in PostgreSQL, and how Evaluations run asynchronously via BullMQ queues in langfuse-worker or external code-evaluator webhooks.">
+   <rect x="8" y="10" width="236" height="208" rx="12" class="b"/>
+   <rect x="20" y="20" width="212" height="28" rx="8" class="acc"/>
+   <text x="126" y="38" text-anchor="middle" font-size="12" font-weight="700" class="acc-t">1. Prompt Management</text>
+   <text x="22" y="68" font-size="11.5" font-weight="700" class="t">Zero-DB hot path for apps</text>
+   <text x="22" y="88" font-size="11" class="m">· Prompts versioned in Postgres</text>
+   <text x="22" y="106" font-size="11" class="m">· Redis read-through cache</text>
+   <text x="22" y="124" font-size="11" class="m">  (300 s default TTL)</text>
+   <text x="22" y="142" font-size="11" class="m">· SDK caches client-side and</text>
+   <text x="22" y="160" font-size="11" class="m">  revalidates in background</text>
+   <rect x="20" y="174" width="212" height="32" rx="8" class="sa"/>
+   <text x="126" y="194" text-anchor="middle" font-size="10.5" class="mono">Protected labels: EE only</text>
+
+   <rect x="262" y="10" width="236" height="208" rx="12" class="b"/>
+   <rect x="274" y="20" width="212" height="28" rx="8" class="good"/>
+   <text x="380" y="38" text-anchor="middle" font-size="12" font-weight="700" class="good-t">2. Token &amp; Cost Tracking</text>
+   <text x="276" y="68" font-size="11.5" font-weight="700" class="t">Ingested vs. inferred USD</text>
+   <text x="276" y="88" font-size="11" class="m">· Explicit: gen_ai.usage.cost</text>
+   <text x="276" y="106" font-size="11" class="m">  or langfuse...cost_details</text>
+   <text x="276" y="124" font-size="11" class="m">· Inferred: regex match in</text>
+   <text x="276" y="142" font-size="11" class="m">  Postgres models table</text>
+   <text x="276" y="160" font-size="11" class="m">· Prices ship per release</text>
+   <rect x="274" y="174" width="212" height="32" rx="8" class="sg"/>
+   <text x="380" y="194" text-anchor="middle" font-size="10.5" class="mono">87 built-in models on v4.95.0</text>
+
+   <rect x="516" y="10" width="236" height="208" rx="12" class="b"/>
+   <rect x="528" y="20" width="212" height="28" rx="8" class="warn"/>
+   <text x="634" y="38" text-anchor="middle" font-size="12" font-weight="700" class="warn-t">3. Evaluations &amp; Scores</text>
+   <text x="530" y="68" font-size="11.5" font-weight="700" class="t">Runs in langfuse-worker</text>
+   <text x="530" y="88" font-size="11" class="m">· Online LLM-as-a-Judge</text>
+   <text x="530" y="106" font-size="11" class="m">  via BullMQ eval queues</text>
+   <text x="530" y="124" font-size="11" class="m">· Code evaluators (or external</text>
+   <text x="530" y="142" font-size="11" class="m">  HTTP executor webhook)</text>
+   <text x="530" y="160" font-size="11" class="m">· Human annotation queues</text>
+   <rect x="528" y="174" width="212" height="32" rx="8" class="sw"/>
+   <text x="634" y="194" text-anchor="middle" font-size="10.5" class="mono">Scores stored in ClickHouse</text>
+  </svg>
+  <p class="cap">Self-hosted deployments do not auto-sync model prices from the cloud—price updates arrive when you upgrade your release or add custom model definitions in Postgres. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-12">[12]</a>, <a class="ref" href="#ref-13">[13]</a>, <a class="ref" href="#ref-25">[25]</a>, <a class="ref" href="#ref-26">[26]</a>.</p>
+ </div>
+
+ <p>Because online LLM-as-a-Judge evaluators call an upstream model provider from inside <code>langfuse-worker</code> (and the Prompt Playground calls one from <code>langfuse-web</code>), both containers need outbound access to your chosen LLM API or internal model gateway if you use those features <a class="ref" href="#ref-1">[1]</a>. If your deployment runs in a locked-down VPC with no internet access, tracing, prompt management, datasets, and human annotation queues all work offline, and you can point evaluators at a self-hosted or VPC-peered model endpoint <a class="ref" href="#ref-1">[1]</a>.</p>
+</div></section>
+
+<section class="band alt" id="open-core"><div class="wrap">
+ <h2>The open-core line: MIT vs. <code>ee/LICENSE</code></h2>
+ <p>Open-core projects draw the commercial line in very different ways. Unlike <a href="../openobserve-explained/">OpenObserve</a>—which compiles a separate private crate into a separate Enterprise container image—Langfuse ships <b>one public repository</b> (<code>langfuse/langfuse</code>) and <b>one pair of container images</b> (<code>langfuse/langfuse</code> and <code>langfuse/langfuse-worker</code>) for both Open Source and self-hosted Enterprise <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-21">[21]</a>.</p>
+ <p>The legal boundary is written verbatim in the root <code>LICENSE</code> file at <code>v4.95.0</code> (copyright ClickHouse, Inc., 2023–2026): content inside four specific directories—<code>ee/</code>, <code>web/src/ee/</code>, <code>worker/src/ee/</code>, and <code>packages/shared/src/server/ee/</code>—is governed by <code>ee/LICENSE</code>, while "Content outside of the above mentioned directories or restrictions above is available under the "MIT Expat" license" <a class="ref" href="#ref-21">[21]</a>. Under <code>ee/LICENSE</code>, commercial use requires a valid Enterprise agreement, though "you may copy and modify the Software for development and testing purposes, without requiring a subscription" <a class="ref" href="#ref-22">[22]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>How Langfuse v4.95.0 splits MIT open source from Enterprise and Government editions</b></div>
+  <svg viewBox="0 0 760 278" role="img" aria-label="Diagram of the Langfuse open-core architecture. Shows one public monorepo and one container image pair split legally at four ee/ directories under ee/LICENSE versus MIT Expat everywhere else, and gated at runtime by LANGFUSE_EE_LICENSE_KEY prefixes: unset yields OSS with unlimited usage and 3 base entitlements, langfuse_ee_ yields self-hosted Enterprise adding 11 governance and security entitlements plus bundled ClickHouse commercial plans, and lf_gov_ yields Government adding FIPS 140-3, hardened images, and telemetry opt-out.">
+   <!-- Top repo box -->
+   <rect x="8" y="10" width="744" height="66" rx="12" class="b"/>
+   <text x="24" y="34" font-size="13" font-weight="700" class="t">github.com/langfuse/langfuse (v4.95.0) · Copyright ClickHouse, Inc.</text>
+   <rect x="24" y="44" width="334" height="22" rx="6" class="sg"/>
+   <text x="191" y="59" text-anchor="middle" font-size="11" class="mono">Everything outside ee/ dirs → MIT Expat</text>
+   <rect x="370" y="44" width="368" height="22" rx="6" class="sw"/>
+   <text x="554" y="59" text-anchor="middle" font-size="10.5" class="mono">ee/ · web/src/ee/ · worker/src/ee/ · shared/.../ee/ → ee/LICENSE</text>
+
+   <!-- Three runtime tiers -->
+   <rect x="8" y="92" width="238" height="176" rx="12" class="b"/>
+   <rect x="18" y="102" width="218" height="26" rx="8" class="good"/>
+   <text x="127" y="119" text-anchor="middle" font-size="12" font-weight="700" class="good-t">Open Source (OSS · Free)</text>
+   <text x="20" y="146" font-size="10.5" class="mono">LANGFUSE_EE_LICENSE_KEY: unset</text>
+   <text x="20" y="166" font-size="11" class="m">· Unlimited traces, users, projects</text>
+   <text x="20" y="184" font-size="11" class="m">· All core tracing, prompts, evals</text>
+   <text x="20" y="202" font-size="11" class="m">· SSO (Okta/OIDC/SAML) &amp; org RBAC</text>
+   <text x="20" y="220" font-size="11" class="m">· Scheduled blob storage exports</text>
+   <text x="20" y="238" font-size="11" class="m">· Client-side masking · AI Gateway</text>
+   <text x="20" y="256" font-size="10.5" class="mono-m">Self-managed ClickHouse OSS</text>
+
+   <rect x="260" y="92" width="240" height="176" rx="12" class="b"/>
+   <rect x="270" y="102" width="220" height="26" rx="8" class="acc"/>
+   <text x="380" y="119" text-anchor="middle" font-size="12" font-weight="700" class="acc-t">Self-Hosted Enterprise</text>
+   <text x="272" y="146" font-size="10.5" class="mono">Key prefix: langfuse_ee_*</text>
+   <text x="272" y="166" font-size="11" class="m">· +11 entitlements in entitlements.ts</text>
+   <text x="272" y="184" font-size="11" class="m">· Project RBAC, protected labels</text>
+   <text x="272" y="202" font-size="11" class="m">· Data retention &amp; server masking</text>
+   <text x="272" y="220" font-size="11" class="m">· Audit logs, SCIM, Admin APIs</text>
+   <text x="272" y="238" font-size="11" class="m">· S3/Bedrock IAM role auth, S3 enc.</text>
+   <text x="272" y="256" font-size="10.5" class="mono-m">Bundled w/ ClickHouse commercial</text>
+
+   <rect x="514" y="92" width="238" height="176" rx="12" class="b"/>
+   <rect x="524" y="102" width="218" height="26" rx="8" class="warn"/>
+   <text x="633" y="119" text-anchor="middle" font-size="12" font-weight="700" class="warn-t">Self-Hosted Government</text>
+   <text x="526" y="146" font-size="10.5" class="mono">Key prefix: lf_gov_*</text>
+   <text x="526" y="166" font-size="11" class="m">· Everything in Enterprise</text>
+   <text x="526" y="184" font-size="11" class="m">· FIPS 140-3 validated modules</text>
+   <text x="526" y="202" font-size="11" class="m">· Hardened images &amp; air-gap</text>
+   <text x="526" y="220" font-size="11" class="m">· self-host-telemetry-opt-out</text>
+   <text x="526" y="238" font-size="11" class="m">  (zero license telemetry)</text>
+   <text x="526" y="256" font-size="10.5" class="mono-m">ClickHouse Government</text>
+  </svg>
+  <p class="cap">Runtime checks live in <code>packages/shared/src/features/entitlements/entitlements.ts</code> and <code>packages/shared/src/server/ee/licenseCheck/index.ts</code>; set <code>LANGFUSE_EE_LICENSE_KEY</code> on both <code>web</code> and <code>worker</code>. Sources: <a class="ref" href="#ref-14">[14]</a>, <a class="ref" href="#ref-15">[15]</a>, <a class="ref" href="#ref-21">[21]</a>, <a class="ref" href="#ref-22">[22]</a>, <a class="ref" href="#ref-23">[23]</a>, <a class="ref" href="#ref-24">[24]</a>.</p>
+ </div>
+
+ <h3>Source-verified OSS vs. Enterprise feature line</h3>
+ <p>We cross-checked Langfuse's self-hosted pricing table against <code>entitlements.ts</code>, <code>licenseCheck/index.ts</code>, <code>handleDataRetentionSchedule.ts</code>, <code>applyIngestionMasking.ts</code>, and <code>encryption/policy.ts</code> at tag <code>v4.95.0</code> <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-23">[23]</a> <a class="ref" href="#ref-24">[24]</a>. Two details often get misquoted in third-party summaries:</p>
+ <ul>
+  <li><b>SSO is free on self-hosted OSS:</b> Auth.js OAuth, OIDC, and SAML providers (Google, GitHub, Okta, Entra ID, Auth0, Authentik, custom OIDC) plus <code>AUTH_DISABLE_USERNAME_PASSWORD=true</code> SSO enforcement and organization-level RBAC are all included in OSS <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-16">[16]</a>. What sits behind EE is <i>project-level</i> RBAC, SCIM directory provisioning, and the Organization/Instance Management APIs <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-23">[23]</a>.</li>
+  <li><b>EE gates are enforced in code—not just the UI:</b> Unlike OpenObserve v1.2.0 (where OSS accepted retention settings), Langfuse's worker checks <code>isEnterpriseLicenseAvailable()</code> before scheduling data retention cleanup (leaving OSS data stored indefinitely unless you purge ClickHouse/S3 yourself), disables server-side ingestion masking callbacks with a warning without a license, and refuses to boot if <code>LANGFUSE_S3_EVENT_UPLOAD_ENCRYPTION_ENABLED=true</code> is set without an EE or Gov key <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-18">[18]</a> <a class="ref" href="#ref-24">[24]</a>.</li>
+ </ul>
+
+ <table class="cmp">
+  <thead>
+   <tr><th>Capability</th><th>OSS (MIT, free)</th><th>Enterprise (<code>langfuse_ee_*</code>)</th><th>Source / enforcement check</th></tr>
+  </thead>
+  <tbody>
+   <tr>
+    <td>Traces, prompts, evals, datasets, playground, alerts, AI Gateway</td>
+    <td data-h="OSS">Included, unlimited</td>
+    <td data-h="Enterprise">Included, unlimited</td>
+    <td data-h="Source">Every limit in <code>entitlements.ts</code> for <code>oss</code> is <code>false</code> (unlimited) <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-23">[23]</a>.</td>
+   </tr>
+   <tr>
+    <td>SSO &amp; access control</td>
+    <td data-h="OSS">Env-var SSO (OIDC/SAML/OAuth), SSO enforcement, org-level RBAC</td>
+    <td data-h="Enterprise">Adds project-level RBAC, SCIM, org/instance admin APIs, org-creator restrictions</td>
+    <td data-h="Source"><code>rbac-project-roles</code>, <code>admin-api</code>, <code>self-host-allowed-organization-creators</code> in <code>entitlements.ts</code>; SCIM/org APIs returned HTTP <code>403</code> in our OSS run <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-23">[23]</a> <a class="ref" href="#ref-26">[26]</a>.</td>
+   </tr>
+   <tr>
+    <td>Data retention</td>
+    <td data-h="OSS">Indefinite storage by default (manual cleanup)</td>
+    <td data-h="Enterprise">Per-project retention policies (min 3 days)</td>
+    <td data-h="Source"><code>handleDataRetentionSchedule.ts</code> returns immediately when <code>!isEnterpriseLicenseAvailable()</code> <a class="ref" href="#ref-18">[18]</a> <a class="ref" href="#ref-24">[24]</a>.</td>
+   </tr>
+   <tr>
+    <td>Data masking &amp; bucket encryption</td>
+    <td data-h="OSS">Client-side SDK masking</td>
+    <td data-h="Enterprise">Server-side async ingestion masking callback; S3 event-bucket encryption</td>
+    <td data-h="Source"><code>applyIngestionMasking.ts</code> logs a warning and disables masking without EE; <code>encryption/policy.ts</code> throws at startup without EE; masking fails open unless <code>FAIL_CLOSED=true</code> <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-17">[17]</a> <a class="ref" href="#ref-24">[24]</a>.</td>
+   </tr>
+   <tr>
+    <td>Exports &amp; storage auth</td>
+    <td data-h="OSS">UI batch exports + scheduled blob storage exports (static keys)</td>
+    <td data-h="Enterprise">Adds external media storage, IAM role auth for S3 and Amazon Bedrock</td>
+    <td data-h="Source"><code>scheduled-blob-exports</code> is in <code>selfHostedAllPlansEntitlements</code>; <code>storage-iam-role-auth</code> and <code>bedrock-iam-role-auth</code> are EE <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-23">[23]</a>.</td>
+   </tr>
+   <tr>
+    <td>Governance, compliance &amp; telemetry</td>
+    <td data-h="OSS">Community support; standard OSS telemetry</td>
+    <td data-h="Enterprise">Audit logs (incl. read access), protected prompt labels, UI branding, public-sharing controls, SOC 2/ISO reports, ClickHouse commercial bundle; Gov adds FIPS 140-3 &amp; zero license telemetry</td>
+    <td data-h="Source"><code>audit-logs</code>, <code>prompt-protected-labels</code>, <code>self-host-ui-customization</code>, <code>public-sharing-controls</code>, and Gov-only <code>self-host-telemetry-opt-out</code> <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-15">[15]</a> <a class="ref" href="#ref-23">[23]</a>.</td>
+   </tr>
+  </tbody>
+ </table>
+
+ <div class="callout">
+  <b>ClickHouse bundling and container-pull analytics:</b> Two subtle business details worth knowing up front. First, Langfuse's self-hosted pricing page notes that Self-Hosted Enterprise is "Bundled with ClickHouse Cloud, ClickHouse BYOC, or ClickHouse Private" and "Langfuse pricing is additive to your ClickHouse commercial plan" <a class="ref" href="#ref-15">[15]</a>. Second, Langfuse's official templates pull images via <code>docker.langfuse.com/langfuse/...</code>, a registry proxy run by Reo.dev that records pulls to measure OSS adoption before serving the identical Docker Hub digest; you can drop the prefix and pull <code>docker.io/langfuse/langfuse</code> directly <a class="ref" href="#ref-3">[3]</a>.
+ </div>
+</div></section>
+
+<section class="band" id="operations"><div class="wrap">
+ <h2>Operating it: Compose vs. Kubernetes, sizing, and traps</h2>
+ <p>Langfuse explicitly scopes Docker/Podman Compose to "local use and for a single test VM. It runs all seven services on one machine and has no high availability, scaling or backup" <a class="ref" href="#ref-2">[2]</a>. For production, Langfuse maintains a Kubernetes Helm chart (<code>langfuse-k8s</code>) plus Terraform modules for AWS, Azure, and GCP, recommending managed PostgreSQL, ClickHouse, Redis/Valkey, and S3/GCS/Azure Blob Storage behind horizontally scaled stateless <code>web</code> and <code>worker</code> pods <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-20">[20]</a>.</p>
+
+ <div class="diag">
+  <div class="bar"><b>Choosing a Langfuse deployment model</b><button class="btn" data-copy="m-deploy">Copy Mermaid</button></div>
+  <div class="mm">
+   <pre class="mermaid" id="m-deploy">flowchart TD
+  Start["Want Langfuse for
+LLM observability?"] --> Q1{"Must telemetry stay
+in your own VPC?"}
+  Q1 -- "No" --> Cloud["Langfuse Cloud
+Managed infra, free Hobby tier"]
+  Q1 -- "Yes" --> Q2{"Local dev or
+small test VM?"}
+  Q2 -- "Yes" --> Compose["Podman / Docker Compose
+6 core services on 1 host
+8+ GiB dev · 16 GiB rec VM"]
+  Q2 -- "No (Production HA)" --> K8s["Kubernetes Helm chart v2
+or AWS / Azure / GCP Terraform
+Managed PG, CH, Redis, S3"]
+  K8s --> Q3{"Need project RBAC,
+retention, audit logs,
+or server masking?"}
+  Q3 -- "No" --> OSS["Self-Hosted OSS (MIT)
+Self-managed or Cloud ClickHouse"]
+  Q3 -- "Yes" --> Q4{"Need FIPS 140-3
+or air-gap?"}
+  Q4 -- "No" --> EE["Self-Hosted Enterprise
+LANGFUSE_EE_LICENSE_KEY=langfuse_ee_*"]
+  Q4 -- "Yes" --> Gov["Self-Hosted Government
+LANGFUSE_EE_LICENSE_KEY=lf_gov_*"]</pre>
+  </div>
+  <p class="cap">Helm chart v2 requires Kubernetes <code>v1.28+</code>; if you keep its bundled ClickHouse (<code>clickhouse.deploy: true</code>), you must install <code>cert-manager</code> and the ClickHouse Kubernetes Operator CRDs beforehand, whereas external ClickHouse deployments skip the operator. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-14">[14]</a>, <a class="ref" href="#ref-15">[15]</a>, <a class="ref" href="#ref-20">[20]</a>.</p>
+ </div>
+
+ <h3>Measured local memory vs. official sizing</h3>
+ <p>Langfuse sizes a single-VM Compose host at <b>4 cores, 16 GiB RAM, and 100 GiB disk</b> (with ~980 MB of compressed images to download), and sizes production <code>web</code> and <code>worker</code> containers at a minimum of 2 CPUs and 4 GB RAM each <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>. We measured actual resident memory across all six core services plus an OTel Collector right after booting <code>v4.95.0</code> in an 8 GiB Podman machine on macOS arm64 <a class="ref" href="#ref-26">[26]</a>.</p>
+
+ <div class="diag vis">
+  <div class="bar"><b>Measured idle RAM on v4.95.0 (Podman 6.2.0, macOS arm64, 8 GiB VM)</b></div>
+  <svg viewBox="0 0 760 278" role="img" aria-label="Horizontal bar chart of measured idle container memory from podman stats on Langfuse v4.95.0. langfuse-web uses 1,410 MB, langfuse-worker uses 436 MB, clickhouse uses 371 MB, otel-collector uses 184 MB, postgres uses 97 MB, minio uses 77 MB, and redis uses 7.5 MB. Total for the six Langfuse containers is 2.40 GB (2.58 GB with OTel Collector), exceeding a default 2 GiB macOS Podman machine.">
+   <text x="16" y="24" font-size="12" font-weight="700" class="t">Container</text>
+   <text x="210" y="24" font-size="12" font-weight="700" class="t">Measured RSS (idle, post-migration)</text>
+   <text x="642" y="24" font-size="12" font-weight="700" class="t">Share</text>
+
+   <!-- 1410 MB = 390 px (~0.276 px/MB) -->
+   <text x="16" y="54" font-size="11.5" class="mono">langfuse-web (4.95.0)</text>
+   <rect x="210" y="40" width="390" height="20" rx="5" class="warn"/>
+   <text x="608" y="54" font-size="11.5" font-weight="700" class="mono">1,410 MB</text>
+   <text x="692" y="54" font-size="11" class="mono-m">54.6%</text>
+
+   <text x="16" y="84" font-size="11.5" class="mono">langfuse-worker (4.95.0)</text>
+   <rect x="210" y="70" width="121" height="20" rx="5" class="acc"/>
+   <text x="339" y="84" font-size="11.5" font-weight="700" class="mono">436 MB</text>
+   <text x="692" y="84" font-size="11" class="mono-m">16.9%</text>
+
+   <text x="16" y="114" font-size="11.5" class="mono">clickhouse (26.3.62.3)</text>
+   <rect x="210" y="100" width="103" height="20" rx="5" class="acc"/>
+   <text x="321" y="114" font-size="11.5" font-weight="700" class="mono">371 MB</text>
+   <text x="692" y="114" font-size="11" class="mono-m">14.4%</text>
+
+   <text x="16" y="144" font-size="11.5" class="mono">otel-collector (0.166.0)</text>
+   <rect x="210" y="130" width="51" height="20" rx="5" class="good"/>
+   <text x="269" y="144" font-size="11.5" font-weight="700" class="mono">184 MB</text>
+   <text x="692" y="144" font-size="11" class="mono-m">7.1%</text>
+
+   <text x="16" y="174" font-size="11.5" class="mono">postgres (17)</text>
+   <rect x="210" y="160" width="27" height="20" rx="5" class="acc"/>
+   <text x="245" y="174" font-size="11.5" font-weight="700" class="mono">97 MB</text>
+   <text x="692" y="174" font-size="11" class="mono-m">3.8%</text>
+
+   <text x="16" y="204" font-size="11.5" class="mono">minio (chainguard)</text>
+   <rect x="210" y="190" width="22" height="20" rx="5" class="acc"/>
+   <text x="240" y="204" font-size="11.5" font-weight="700" class="mono">77 MB</text>
+   <text x="692" y="204" font-size="11" class="mono-m">3.0%</text>
+
+   <text x="16" y="234" font-size="11.5" class="mono">redis (7)</text>
+   <rect x="210" y="220" width="5" height="20" rx="3" class="acc"/>
+   <text x="223" y="234" font-size="11.5" font-weight="700" class="mono">7.5 MB</text>
+   <text x="692" y="234" font-size="11" class="mono-m">0.3%</text>
+
+   <rect x="16" y="248" width="728" height="24" rx="7" class="sw"/>
+   <text x="380" y="264" text-anchor="middle" font-size="11" font-weight="700" class="t">Six core services = ~2.40 GB idle (~2.58 GB w/ Collector) → raise a 2 GiB Podman VM to 6–8 GiB before starting</text>
+  </svg>
+  <p class="cap">Measured with <code>podman stats --no-stream</code> immediately after Postgres and ClickHouse migrations completed and one trace was ingested. Under production query load, ClickHouse and Node.js heaps grow far beyond idle RSS. Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-26">[26]</a>.</p>
+ </div>
+
+ <h3>Six configuration traps to catch before deploying</h3>
+ <ul>
+  <li><b>Node.js 1.7 GiB heap ceiling:</b> Even when a container gets 4+ GiB RAM, Node.js defaults to a ~1.7 GiB max heap unless you set <code>NODE_OPTIONS=--max-old-space-size=&lt;MB&gt;</code> on both <code>web</code> and <code>worker</code> <a class="ref" href="#ref-3">[3]</a>.</li>
+  <li><b>Redis eviction policy and socket watchdog:</b> Redis must run with <code>maxmemory-policy=noeviction</code> so BullMQ jobs aren't dropped <a class="ref" href="#ref-6">[6]</a>. If you see <code>Socket timeout. Expecting data, but didn't receive any in 30000ms.</code>, Langfuse's docs note the most common cause is CPU starvation stalling the Node.js event loop rather than Redis itself <a class="ref" href="#ref-6">[6]</a>.</li>
+  <li><b>UTC everywhere and ClickHouse single-node flag:</b> Both PostgreSQL and ClickHouse must run in <code>UTC</code> (non-UTC ClickHouse timezones return wrong or empty queries), and single-container ClickHouse requires <code>CLICKHOUSE_CLUSTER_ENABLED=false</code> (its default is <code>true</code>) <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-5">[5]</a>.</li>
+  <li><b>Linked secrets and 64-hex encryption key:</b> <code>ENCRYPTION_KEY</code> must be exactly 64 hex characters (<code>openssl rand -hex 32</code>), <code>DATABASE_URL</code> embeds <code>POSTGRES_PASSWORD</code>, and all three S3 secret keys must match <code>MINIO_ROOT_PASSWORD</code> when sharing MinIO <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-24">[24]</a>. Changing secrets later requires removing old volumes (<code>down -v</code>) <a class="ref" href="#ref-2">[2]</a>.</li>
+  <li><b>Headless initialization dependency tree and quotes:</b> There is no built-in default admin login <a class="ref" href="#ref-2">[2]</a>. To bootstrap an org, project, API keys (<code>pk-lf-*</code> / <code>sk-lf-*</code>), and admin user automatically, you must set <code>LANGFUSE_INIT_ORG_ID</code> first—and do not wrap <code>LANGFUSE_INIT_*</code> values in double quotes in Compose files <a class="ref" href="#ref-19">[19]</a>.</li>
+  <li><b>Host port collisions on laptops:</b> The upstream <code>docker-compose.yml</code> binds Postgres (<code>5432</code>), Redis (<code>6379</code>), and ClickHouse (<code>8123</code>/<code>9000</code>) onto <code>127.0.0.1</code> <a class="ref" href="#ref-25">[25]</a>. On our test Mac, a local Postgres already held <code>127.0.0.1:5432</code> and blocked startup until we removed the unnecessary host port mappings for the internal databases <a class="ref" href="#ref-26">[26]</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="stand-up"><div class="wrap">
+ <h2>Getting it up and running: a tested Podman Compose checklist</h2>
+ <p>Everything in this six-step checklist was run end-to-end on macOS arm64 with Podman <code>6.2.0</code>, <code>podman-compose</code> <code>1.6.0</code>, Langfuse <code>v4.95.0</code> (pulled directly from Docker Hub), and OpenTelemetry Collector Contrib <code>0.166.0</code> <a class="ref" href="#ref-26">[26]</a>. Only <code>langfuse-web</code> (<code>:3000</code>), MinIO (<code>:9090</code>), and the Collector (<code>:14318</code>) bind to <code>127.0.0.1</code>; the databases stay internal to the Compose network <a class="ref" href="#ref-26">[26]</a>.</p>
+
+ <div class="diag">
+  <div class="bar"><b>Verification loop for the local stand-up checklist</b><button class="btn" data-copy="m-standup">Copy Mermaid</button></div>
+  <div class="mm">
+   <pre class="mermaid" id="m-standup">flowchart LR
+  S1["1. Raise Podman VM
+to 8 GiB RAM"] --> S2["2. Generate .env
++ headless INIT keys"]
+  S2 --> S3["3. podman-compose up -d
+wait for /api/public/health"]
+  S3 --> S4["4. Emit 3-span GenAI trace
+to Collector :14318"]
+  S4 --> S5["5. Verify v2 API, ClickHouse,
+MinIO blob, and EE 403s"]
+  S5 --> S6["6. podman-compose down -v
+restore 2 GiB VM"]</pre>
+  </div>
+  <p class="cap">All six steps completed cleanly in one session on December 10, 2026; cold start to HTTP <code>200 OK</code> on <code>/api/public/health</code> took 15 seconds once images were pulled. Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-19">[19]</a>, <a class="ref" href="#ref-26">[26]</a>.</p>
+ </div>
+
+ <h3>1. Check and raise your Podman VM memory (macOS / Windows)</h3>
+ <p>Skip this step on Linux hosts with 8+ GiB free RAM. On macOS, a default 2 GiB Podman machine cannot hold the six Langfuse containers (which took ~2.40 GB at idle) <a class="ref" href="#ref-26">[26]</a>:</p>
+ <div class="sh"><pre><span class="c"># Temporarily raise podman-machine-default from 2 GiB to 8 GiB</span>
+podman machine stop
+podman machine set --memory 8192
+podman machine start</pre><button>Copy</button></div>
+
+ <h3>2. Generate <code>.env</code> with linked secrets and headless bootstrap keys</h3>
+ <p>Create a working directory (<code>mkdir langfuse-lab &amp;&amp; cd langfuse-lab</code>) and generate random passwords plus unquoted <code>LANGFUSE_INIT_*</code> values so you can ingest traces immediately without clicking through first-run signup <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-19">[19]</a> <a class="ref" href="#ref-26">[26]</a>:</p>
+ <div class="sh"><pre><span class="c"># Create .env with fresh random secrets and headless project keys (no double quotes around INIT values)</span>
+cat &gt; .env &lt;&lt;ENV
+POSTGRES_PASSWORD=$(openssl rand -hex 16)
+CLICKHOUSE_PASSWORD=$(openssl rand -hex 16)
+REDIS_AUTH=$(openssl rand -hex 16)
+MINIO_ROOT_PASSWORD=$(openssl rand -hex 16)
+SALT=$(openssl rand -hex 16)
+ENCRYPTION_KEY=$(openssl rand -hex 32)
+NEXTAUTH_SECRET=$(openssl rand -hex 32)
+LANGFUSE_INIT_ORG_ID=demo-org
+LANGFUSE_INIT_ORG_NAME=Demo Org
+LANGFUSE_INIT_PROJECT_ID=demo-proj
+LANGFUSE_INIT_PROJECT_NAME=Demo Project
+LANGFUSE_INIT_PROJECT_PUBLIC_KEY=pk-lf-demo-public-key-01
+LANGFUSE_INIT_PROJECT_SECRET_KEY=sk-lf-demo-secret-key-01
+LANGFUSE_INIT_USER_EMAIL=admin@example.com
+LANGFUSE_INIT_USER_NAME=Demo Admin
+LANGFUSE_INIT_USER_PASSWORD=demo-pass-1234
+ENV</pre><button>Copy</button></div>
+
+ <h3>3. Write <code>otelcol.yaml</code> and <code>compose.yaml</code></h3>
+ <p>Notice the exporter key <code>otlp_http/langfuse</code> (renamed from <code>otlphttp</code> in OTel Collector <code>0.166.0</code>) and the three required headers: Bearer secret key, project ID, and <code>x-langfuse-ingestion-version: "4"</code> <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-26">[26]</a>:</p>
+ <div class="sh"><pre><span class="c"># otelcol.yaml — normalize legacy gen_ai.system and forward OTLP/HTTP traces to Langfuse v4</span>
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  transform/normalize:
+    error_mode: ignore
+    trace_statements:
+      - set(span.attributes["gen_ai.provider.name"], span.attributes["gen_ai.system"]) where span.attributes["gen_ai.provider.name"] == nil and span.attributes["gen_ai.system"] != nil
+      - delete_key(span.attributes, "gen_ai.system")
+  batch: {}
+
+exporters:
+  <span class="hl">otlp_http/langfuse:</span>
+    endpoint: http://langfuse-web:3000/api/public/otel
+    headers:
+      <span class="hl">Authorization: "Bearer sk-lf-demo-secret-key-01"</span>
+      <span class="hl">langfuse-project-id: "demo-proj"</span>
+      <span class="hl">x-langfuse-ingestion-version: "4"</span>
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [transform/normalize, batch]
+      exporters: [otlp_http/langfuse]</pre><button>Copy</button></div>
+
+ <div class="sh"><pre><span class="c"># compose.yaml — 6 core Langfuse v4.95.0 services + OTel Collector (internal DB ports not published)</span>
+services:
+  postgres:
+    image: docker.io/postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+      TZ: UTC
+      PGTZ: UTC
+    volumes: [langfuse_postgres_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  clickhouse:
+    image: docker.io/clickhouse/clickhouse-server:26.3.62.3
+    user: "101:101"
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+    volumes:
+      - langfuse_clickhouse_data:/var/lib/clickhouse
+      - langfuse_clickhouse_logs:/var/log/clickhouse-server
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: docker.io/redis:7
+    command: --requirepass ${REDIS_AUTH} --maxmemory-policy noeviction
+    volumes: [langfuse_redis_data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 10s
+      retries: 10
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    entrypoint: sh
+    command: -c 'mkdir -p /data/langfuse &amp;&amp; minio server --address ":9000" --console-address ":9001" /data'
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports: ["127.0.0.1:9090:9000"]
+    volumes: [langfuse_minio_data:/data]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 2s
+      timeout: 5s
+      retries: 10
+
+  langfuse-worker:
+    image: docker.io/langfuse/langfuse-worker:4.95.0
+    depends_on: &amp;deps
+      postgres: {condition: service_healthy}
+      clickhouse: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      minio: {condition: service_healthy}
+    environment: &amp;lf-env
+      NEXTAUTH_URL: http://localhost:3000
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/postgres
+      SALT: ${SALT}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      TELEMETRY_ENABLED: "false"
+      CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      <span class="hl">CLICKHOUSE_CLUSTER_ENABLED: "false"</span>
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_AUTH: ${REDIS_AUTH}
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+      LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_MEDIA_UPLOAD_REGION: auto
+      LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://minio:9000
+      LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+
+  langfuse-web:
+    image: docker.io/langfuse/langfuse:4.95.0
+    depends_on: *deps
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      &lt;&lt;: *lf-env
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://localhost:9090
+      LANGFUSE_S3_MEDIA_UPLOAD_INTERNAL_ENDPOINT: http://minio:9000
+      LANGFUSE_INIT_ORG_ID: ${LANGFUSE_INIT_ORG_ID}
+      LANGFUSE_INIT_ORG_NAME: ${LANGFUSE_INIT_ORG_NAME}
+      LANGFUSE_INIT_PROJECT_ID: ${LANGFUSE_INIT_PROJECT_ID}
+      LANGFUSE_INIT_PROJECT_NAME: ${LANGFUSE_INIT_PROJECT_NAME}
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_INIT_PROJECT_PUBLIC_KEY}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_INIT_PROJECT_SECRET_KEY}
+      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_INIT_USER_EMAIL}
+      LANGFUSE_INIT_USER_NAME: ${LANGFUSE_INIT_USER_NAME}
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_INIT_USER_PASSWORD}
+
+  otel-collector:
+    image: docker.io/otel/opentelemetry-collector-contrib:0.166.0
+    depends_on: [langfuse-web]
+    command: ["--config=/etc/otelcol/config.yaml"]
+    ports: ["127.0.0.1:14318:4318"]
+    volumes: ["./otelcol.yaml:/etc/otelcol/config.yaml:ro,Z"]
+
+volumes:
+  langfuse_postgres_data:
+  langfuse_clickhouse_data:
+  langfuse_clickhouse_logs:
+  langfuse_minio_data:
+  langfuse_redis_data:</pre><button>Copy</button></div>
+
+ <h3>4. Boot the stack and wait for <code>/api/public/health</code></h3>
+ <div class="sh"><pre>podman-compose up -d
+curl -sf http://127.0.0.1:3000/api/public/health</pre><button>Copy</button></div>
+ <div class="out">{"status":"OK","version":"4.95.0"}</div>
+
+ <h3>5. Emit a nested GenAI trace through the Collector and verify every layer</h3>
+ <p>Send a 3-span trace (<code>invoke_agent</code> → <code>chat</code> + <code>execute_tool</code>) to the Collector on <code>127.0.0.1:14318/v1/traces</code> using Python's standard OpenTelemetry SDK (<code>opentelemetry-sdk</code> <code>1.46.1</code>) with trace-level attributes propagated onto all three spans, then read it back from Observations API v2 <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-26">[26]</a>:</p>
+ <div class="sh"><pre><span class="c"># Query Observations API v2 with Bearer + langfuse-project-id (or -u pk-lf-...:sk-lf-...)</span>
+curl -sS "http://127.0.0.1:3000/api/public/v2/observations?fields=core,basic,io,usage,metadata" \
+  -H "Authorization: Bearer sk-lf-demo-secret-key-01" \
+  -H "langfuse-project-id: demo-proj" | python3 -m json.tool</pre><button>Copy</button></div>
+
+ <div class="out">=== Observed live-run results (Langfuse v4.95.0, Podman 6.2.0, macOS arm64) ===
+1) OTel Collector → Langfuse v4 (trace_id 8f32d8cc31c53393b5d8e2e3fac825a1):
+   GET /api/public/v2/observations (Basic &amp; Bearer): HTTP 200 · 3 observations (AGENT, GENERATION, TOOL)
+   GENERATION usageDetails : {"input": 2000, "output": 180, "input_cached_tokens": 48000, "total": 50180}
+   GENERATION costDetails  : {"total": 0.019}
+   All 3 observations      : sessionId="conv_9f2a1b", userId="user_42", metadata.customer_tier="enterprise"
+   TOOL observation        : name="lookup_order", input/output mapped from gen_ai.tool.call.arguments/result
+2) Storage inspection:
+   ClickHouse : timezone=UTC · events_full=3, events_core=3, traces=0, observations=0
+   MinIO      : 4.4 KiB raw batch at events/otel/demo-proj/2026/12/10/15/00/cd4997b9-fe57-4fd2-9c4e-bb63ce07dd76.json
+   PostgreSQL : demo-org, demo-proj (retention_days=NULL), pk-lf-demo-public-key-01, 87 built-in models
+   Redis      : maxmemory-policy=noeviction · bull:otel-ingestion-queue:* · authz:context:v3:basic:&lt;sha256&gt;
+3) v4 &amp; OTLP edge-case probes:
+   GET  /api/public/traces                         → HTTP 404 (disabled in v4 events_only mode)
+   POST /api/public/ingestion (trace-create)       → HTTP 207, inner 400 (score events only)
+   POST /api/public/otel/v1/metrics                → HTTP 200 {"message":"OK"} (discarded)
+   POST /api/public/otel/v1/logs                   → HTTP 404 (no route)
+   POST /api/public/otel/v1/traces (version: 5)    → HTTP 400 Unsupported x-langfuse-ingestion-version: "5"
+   POST /api/public/otel/v1/traces (missing IDs)   → HTTP 400 Invalid OTLP trace export (...traceId:absent...)
+4) EE endpoint probes (no LANGFUSE_EE_LICENSE_KEY):
+   GET  /api/admin/organizations                   → HTTP 403 {"error":"ADMIN_API_KEY is not set"}
+   GET  /api/public/organizations/projects         → HTTP 403 (requires projects:read org-key scope)
+   GET  /api/public/scim/Users                     → HTTP 403 (requires organizationMembers:read scope)</div>
+
+ <h3>6. Tear down cleanly (and restore Podman VM memory)</h3>
+ <div class="sh"><pre>podman-compose down -v
+<span class="c"># On macOS, optionally restore podman-machine-default back to 2 GiB</span>
+podman machine stop
+podman machine set --memory 2048
+podman machine start</pre><button>Copy</button></div>
+</div></section>
+
+<section class="band" id="limits"><div class="wrap">
+ <h2>Limits, and what this run didn't check</h2>
+ <ul>
+  <li><b>No Enterprise or Government license key:</b> We inspected the EE source code and verified OSS rejection/default behavior, but did not run Langfuse with a paid <code>langfuse_ee_*</code> or <code>lf_gov_*</code> key—so live project-level RBAC, data-retention deletion jobs, server-side masking callbacks, S3 event-bucket encryption, audit log views, and FIPS 140-3 mode are cited from docs and <code>v4.95.0</code> source only <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-24">[24]</a> <a class="ref" href="#ref-26">[26]</a>.</li>
+  <li><b>No live upstream LLM calls or AI Gateway traffic:</b> We did not connect a paid LLM API key, run online LLM-as-a-Judge evaluators, click through the browser UI/Playground, or boot the optional <code>langfuse-ai-gateway</code> container <a class="ref" href="#ref-26">[26]</a>.</li>
+  <li><b>No v3-to-v4 migration or Kubernetes run:</b> The phased <code>legacy</code> → <code>dual</code> → <code>events_only</code> upgrade path, historic ClickHouse backfill, Helm chart v2 with the ClickHouse Kubernetes Operator, and multi-modal presigned S3 uploads are cited from official docs rather than run live <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-20">[20]</a> <a class="ref" href="#ref-26">[26]</a>.</li>
+  <li><b>Idle memory only:</b> Our <code>podman stats</code> numbers measure a freshly booted single-trace instance; production ClickHouse and Node.js memory sizing under sustained write/query load was not benchmarked <a class="ref" href="#ref-26">[26]</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://langfuse.com/self-hosting">Self-host Langfuse Overview</a><span>Official v4 architecture, deployment options, and scale optimizations.</span></li>
+  <li><a href="https://langfuse.com/self-hosting/deployment/docker-compose">Docker Compose Deployment</a><span>Official 7-service template, sizing table, and secret-generation script.</span></li>
+  <li><a href="https://langfuse.com/self-hosting/upgrade/upgrade-guides/upgrade-v3-to-v4">Migrate Langfuse v3 to v4</a><span>Observations-first ClickHouse schema, breaking API changes, and phased rollout modes.</span></li>
+  <li><a href="https://langfuse.com/integrations/native/opentelemetry">OpenTelemetry (OTEL) Integration</a><span>OTLP/HTTP endpoint, v4 real-time header, attribute mapping, and Collector examples.</span></li>
+  <li><a href="https://langfuse.com/self-hosting/license-key">Self-Hosted License Keys</a><span>Enterprise vs. Government features and how <code>LANGFUSE_EE_LICENSE_KEY</code> activates them.</span></li>
+  <li><a href="https://github.com/langfuse/langfuse/blob/v4.95.0/LICENSE">Langfuse v4.95.0 LICENSE</a><span>Exact four-directory boundary between MIT Expat and <code>ee/LICENSE</code>.</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Langfuse docs, Self-host Langfuse (architecture, six required services plus optional AI Gateway, queued S3+Redis trace ingestion, API key and prompt caching, event recoverability, background migrations). https://langfuse.com/self-hosting</li>
+  <li id="ref-2">Langfuse docs, Docker Compose Deployment (7 services, ~980 MB compressed images, 4 cores / 16 GiB RAM / 100 GiB disk VM recommendation, linked `.env` secrets, no default login, AI Gateway port 3031 / v4.75.0+). https://langfuse.com/self-hosting/deployment/docker-compose</li>
+  <li id="ref-3">Langfuse docs, Application Containers (langfuse-web and langfuse-worker, 2 CPUs / 4 GB RAM min per container, Node.js 1.7 GiB default heap and <code>NODE_OPTIONS=--max-old-space-size</code>, <code>docker.langfuse.com</code> Reo.dev pull-analytics proxy vs. Docker Hub). https://langfuse.com/self-hosting/deployment/infrastructure/containers</li>
+  <li id="ref-4">Langfuse docs, Postgres Database (transactional metadata store and UTC timezone requirement). https://langfuse.com/self-hosting/deployment/infrastructure/postgres</li>
+  <li id="ref-5">Langfuse docs, ClickHouse (OLAP store for traces/observations/scores, v4 minimum ClickHouse 25.12 vs. v3 24.3, TCP 9000 migrations vs. HTTP 8123 queries, <code>CLICKHOUSE_CLUSTER_ENABLED</code> default <code>true</code>, UTC timezone requirement). https://langfuse.com/self-hosting/deployment/infrastructure/clickhouse</li>
+  <li id="ref-6">Langfuse docs, Cache (Redis/Valkey) Configuration (Redis &gt;= 7 / Valkey &gt;= 8, <code>maxmemory-policy=noeviction</code>, BullMQ queues, 300 s default TTL for API key and prompt caches, 30 s <code>REDIS_SOCKET_TIMEOUT_MS</code> watchdog). https://langfuse.com/self-hosting/deployment/infrastructure/cache</li>
+  <li id="ref-7">Langfuse docs, S3 / Blob Storage Configuration (mandatory raw event upload bucket, optional media and batch exports, <code>FORCE_PATH_STYLE</code> for MinIO/SeaweedFS, official providers, EE event-bucket encryption). https://langfuse.com/self-hosting/deployment/infrastructure/blobstorage</li>
+  <li id="ref-8">Langfuse docs, Migrate Langfuse v3 to v4 (<code>events_full</code> and <code>events_core</code> materialized view, v3 security patches until end of January 2027, <code>legacy</code>/<code>dual</code>/<code>events_only</code> write modes, legacy v3 APIs returning 404 and <code>/api/public/ingestion</code> returning 207/400 for non-scores, 3x disk headroom for backfill). https://langfuse.com/self-hosting/upgrade/upgrade-guides/upgrade-v3-to-v4</li>
+  <li id="ref-9">Langfuse docs, OpenTelemetry (OTEL) for LLM Observability (<code>/api/public/otel</code> HTTP/JSON and HTTP/protobuf only, no gRPC, Bearer + <code>langfuse-project-id</code> + <code>x-langfuse-ingestion-version: 4</code> real-time header, propagating trace attributes to all spans, <code>langfuse.*</code> vs. <code>gen_ai.*</code> mapping, top-level filterable <code>metadata</code> vs. catch-all <code>metadata.attributes</code>, reserved prototype-pollution keys, ingestion transformations). https://langfuse.com/integrations/native/opentelemetry</li>
+  <li id="ref-10">Langfuse docs, OpenTelemetry Signals Supported by Langfuse (traces only; metrics accepted and discarded; no logs endpoint). https://langfuse.com/faq/all/opentelemetry-logs-metrics-span-links</li>
+  <li id="ref-11">Langfuse docs, Observability Data Model (observations, traces, sessions, and immutable scores overlay). https://langfuse.com/docs/observability/data-model</li>
+  <li id="ref-12">Langfuse docs, Token &amp; Cost Tracking (ingested vs. inferred cost via model pricing definitions shipped with each self-hosted release). https://langfuse.com/docs/observability/features/token-and-cost-tracking</li>
+  <li id="ref-13">Langfuse docs, Evaluation Overview (online and offline evaluations, LLM-as-a-Judge, Code Evaluators, Annotation Queues, Datasets and Experiments). https://langfuse.com/docs/evaluation/overview</li>
+  <li id="ref-14">Langfuse docs, License keys (<code>LANGFUSE_EE_LICENSE_KEY</code> on both web and worker, Enterprise vs. Government <code>lf_gov_</code> keys, FIPS mode, telemetry differences). https://langfuse.com/self-hosting/license-key</li>
+  <li id="ref-15">Langfuse docs, Self-Hosted Pricing (OSS vs. Enterprise vs. Government feature comparison, Enterprise bundled with ClickHouse Cloud/BYOC/Private, OSS includes SSO, org-level RBAC, alerts on v4+, and scheduled blob storage export). https://langfuse.com/pricing-self-host</li>
+  <li id="ref-16">Langfuse docs, Authentication and SSO (email/password default, Auth.js OAuth/OIDC/SAML SSO via environment variables, <code>AUTH_DISABLE_USERNAME_PASSWORD</code>). https://langfuse.com/self-hosting/security/authentication-and-sso</li>
+  <li id="ref-17">Langfuse docs, Data Masking (client-side OSS masking vs. server-side EE ingestion masking callback running asynchronously in worker after blob storage, <code>LANGFUSE_INGESTION_MASKING_CALLBACK_FAIL_CLOSED</code> default <code>false</code>). https://langfuse.com/self-hosting/security/data-masking</li>
+  <li id="ref-18">Langfuse docs, Data Retention (project-level minimum 3 days, Enterprise-only on self-hosted, indefinite storage by default on OSS, unaffected audit logs and dataset items). https://langfuse.com/docs/administration/data-retention</li>
+  <li id="ref-19">Langfuse docs, Headless Initialization (<code>LANGFUSE_INIT_ORG_ID</code> prerequisite hierarchy, <code>pk-lf-</code> and <code>sk-lf-</code> key prefixes, unquoted Docker Compose values). https://langfuse.com/self-hosting/administration/headless-initialization</li>
+  <li id="ref-20">Langfuse docs, Kubernetes (Helm) (Kubernetes v1.28+, Helm chart v2 requiring cert-manager and ClickHouse Kubernetes Operator CRDs when <code>clickhouse.deploy: true</code>, external managed stores for production). https://langfuse.com/self-hosting/deployment/kubernetes-helm</li>
+  <li id="ref-21">Langfuse source at v4.95.0, root <code>LICENSE</code> (ClickHouse, Inc. 2023–2026; four-directory carve-out for <code>ee/</code>, <code>web/src/ee/</code>, <code>worker/src/ee/</code>, and <code>packages/shared/src/server/ee/</code>; MIT Expat outside). https://github.com/langfuse/langfuse/blob/v4.95.0/LICENSE</li>
+  <li id="ref-22">Langfuse source at v4.95.0, <code>ee/LICENSE</code> (Langfuse Enterprise license terms, ClickHouse, Inc., development and testing clause vs. production license requirement). https://github.com/langfuse/langfuse/blob/v4.95.0/ee/LICENSE</li>
+  <li id="ref-23">Langfuse source at v4.95.0, <code>packages/shared/src/features/entitlements/entitlements.ts</code> (exact entitlements for <code>oss</code>, <code>self-hosted:enterprise</code>, and <code>self-hosted:gov</code>, plus unlimited <code>false</code> limits on OSS). https://github.com/langfuse/langfuse/blob/v4.95.0/packages/shared/src/features/entitlements/entitlements.ts</li>
+  <li id="ref-24">Langfuse source at v4.95.0, EE runtime gates: <code>packages/shared/src/server/ee/licenseCheck/index.ts</code> (<code>langfuse_ee_</code> and <code>lf_gov_</code> prefixes), <code>worker/src/ee/dataRetention/handleDataRetentionSchedule.ts</code> (returns without scheduling when unlicensed), <code>packages/shared/src/server/ee/encryption/policy.ts</code> (startup throw on S3 event encryption without EE/64-hex key), and <code>packages/shared/src/server/ee/ingestionMasking/applyIngestionMasking.ts</code> (disables callback when unlicensed). https://github.com/langfuse/langfuse/blob/v4.95.0/packages/shared/src/server/ee/licenseCheck/index.ts</li>
+  <li id="ref-25">Langfuse source at v4.95.0, <code>docker-compose.yml</code> (pinned <code>clickhouse-server:26.3.62.3</code>, <code>postgres:17</code>, <code>redis:7 --maxmemory-policy noeviction</code>, <code>cgr.dev/chainguard/minio</code>, optional <code>langfuse-ai-gateway</code> on <code>:3031</code> returning 503 unconfigured) and OTLP handlers <code>web/src/pages/api/public/otel/v1/traces/index.ts</code>, <code>metrics/index.ts</code> (empty handler), and <code>web/src/server/otel/processOtelIngestion.ts</code> (16 MB warning, span-ID validation, version &gt; 4 rejection, S3 batch upload + queue publish). https://github.com/langfuse/langfuse/blob/v4.95.0/docker-compose.yml</li>
+  <li id="ref-26">Checked locally on Apple Silicon macOS (arm64), December 10, 2026 (UTC), with Podman 6.2.0 (<code>podman-machine-default</code> temporarily raised from 2 GiB to 8 GiB RAM, 7 CPUs, then restored to 2 GiB), <code>podman-compose</code> 1.6.0, <code>docker.io/langfuse/langfuse:4.95.0</code>, <code>docker.io/langfuse/langfuse-worker:4.95.0</code>, <code>docker.io/postgres:17</code>, <code>docker.io/clickhouse/clickhouse-server:26.3.62.3</code>, <code>docker.io/redis:7</code>, <code>cgr.dev/chainguard/minio:latest</code>, <code>docker.io/otel/opentelemetry-collector-contrib:0.166.0</code>, and Python <code>opentelemetry-sdk</code> 1.46.1 (via <code>uv run</code>). Verified: local host port <code>127.0.0.1:5432</code> conflict until internal DB host port bindings were removed; cold boot to <code>GET /api/public/health</code> HTTP 200 <code>{"status":"OK","version":"4.95.0"}</code> in 15 s after 61 ClickHouse migrations; idle RSS via <code>podman stats --no-stream</code> (<code>langfuse-web</code> 1.41 GB, <code>langfuse-worker</code> 435.8 MB, <code>clickhouse</code> 371.3 MB, <code>otel-collector</code> 183.7 MB, <code>postgres</code> 96.82 MB, <code>minio</code> 77.17 MB, <code>redis</code> 7.483 MB); 3-span GenAI trace (<code>8f32d8cc31c53393b5d8e2e3fac825a1</code>) normalized by Collector and read back via <code>GET /api/public/v2/observations</code> (HTTP 200 on both Basic and Bearer + <code>langfuse-project-id</code> auth) with automatic cache-token subtraction (<code>input: 2000</code>, <code>input_cached_tokens: 48000</code>, <code>total: 50180</code>) and <code>costDetails.total: 0.019</code>; ClickHouse <code>timezone()=UTC</code> with <code>events_full=3</code>, <code>events_core=3</code>, <code>traces=0</code>, <code>observations=0</code>; MinIO raw 4.4 KiB batch at <code>events/otel/demo-proj/2026/12/10/15/00/cd4997b9-fe57-4fd2-9c4e-bb63ce07dd76.json</code>; Postgres headless org/project/key/user plus 87 built-in <code>models</code> rows; Redis <code>maxmemory-policy=noeviction</code>, BullMQ queues, and hashed <code>authz:context:v3:basic:*</code> cache; legacy <code>GET /api/public/traces</code> HTTP 404 and <code>POST /api/public/ingestion</code> HTTP 207/400; OTLP <code>/v1/metrics</code> HTTP 200 <code>{"message":"OK"}</code>, <code>/v1/logs</code> HTTP 404, <code>/v1/traces</code> version 5 HTTP 400 and missing-ID HTTP 400; EE endpoints <code>/api/admin/organizations</code>, <code>/api/public/organizations/projects</code>, and <code>/api/public/scim/Users</code> all HTTP 403; clean teardown with <code>podman-compose down -v</code>. Not checked: paid EE/Gov license keys, live upstream LLM API calls, online LLM-as-a-Judge runs, browser UI/Playground, <code>langfuse-ai-gateway</code>, v3-to-v4 migration/backfill, Kubernetes Helm v2, or sustained production load.</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://langfuse.com/self-hosting">Langfuse Self-Hosting Docs</a> · <a href="https://langfuse.com/self-hosting/upgrade/upgrade-guides/upgrade-v3-to-v4">Langfuse v3 to v4 Guide</a> · <a href="https://langfuse.com/integrations/native/opentelemetry">Langfuse OpenTelemetry Integration</a> · <a href="https://langfuse.com/pricing-self-host">Self-Hosted Pricing</a> · <a href="https://github.com/langfuse/langfuse/tree/v4.95.0">langfuse/langfuse v4.95.0 Source</a>. Tested live in Podman Compose on December 10, 2026.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').filter(l => !l.trimStart().startsWith('#')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>
+</html>

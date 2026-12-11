@@ -236,6 +236,14 @@
         "uptime-kuma-explained"
       ]
     },
+    "observing-llm-apps": {
+      "title": "Observing LLM apps",
+      "blurb": "Observability for applications built on large language models: how prompts, token subsets, streaming latency, agent loops and evaluations change what you collect, followed by self-hosted LLM backends and tracing coding agents.",
+      "items": [
+        "observing-llm-apps",
+        "self-hosting-langfuse"
+      ]
+    },
     "aws-frameworks": {
       "title": "AWS frameworks",
       "blurb": "AWS's guidance for adopting the cloud and building on it: the Cloud Adoption Framework for the organization, then Well-Architected for each workload.",
