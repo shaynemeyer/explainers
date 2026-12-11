@@ -1,0 +1,26 @@
+{
+  "title": "Choosing a log backend: Loki, OpenSearch or OpenObserve",
+  "summary": "The same 100,500 log records sent through one OpenTelemetry Collector to Loki, OpenSearch and OpenObserve at once: what each indexes, memory, disk, time to searchable, the same questions in LogQL, query DSL and SQL, Loki's rate and timestamp limits, and licenses, run in Podman.",
+  "category": "infrastructure/observability",
+  "also_in": [
+    "infrastructure/containers/podman"
+  ],
+  "tags": [
+    "observability",
+    "logging",
+    "self-hosted",
+    "storage",
+    "licensing",
+    "containers"
+  ],
+  "related": [
+    "loki-explained",
+    "opensearch-explained",
+    "openobserve-explained",
+    "self-hosted-observability-with-podman-compose"
+  ],
+  "sequence": 12,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-11"
+}

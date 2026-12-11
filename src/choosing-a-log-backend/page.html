@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Choosing a log backend: Loki, OpenSearch or OpenObserve</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: hands-on and evidence-first; every number comes from the side-by-side run, every rule from docs or source
+   LAYOUT: hero, short answer, three designs, the run, results, what went wrong, queries, operations, licenses, decide, limits, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(32px,4.4vw,48px);max-width:22ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:12px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh .hl{color:#ffd08a;font-weight:500}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.alt .out{background:var(--bg)}
+
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:22%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+
+.vis svg{width:100%;height:auto;display:block}
+.vis{--box-bg:light-dark(#ffffff,#102238);--box-alt:light-dark(#e3f3fc,#163554);--accent-bg:light-dark(#1c6eb8,#4fb3e8);--accent-ink:light-dark(#ffffff,#0b1726);--warn-bg:light-dark(#c94a00,#ff7a1a);--warn-ink:light-dark(#ffffff,#0b1726);--good-bg:light-dark(#0f766e,#2dd4bf);--good-ink:light-dark(#ffffff,#0b1726);--root-bg:light-dark(#2c5282,#6cb2ff);--root-ink:light-dark(#ffffff,#0b1726);--soft-warn:light-dark(#fff1e6,#3b1f0e);--soft-good:light-dark(#e6f7f5,#0d2e2c);--soft-acc:light-dark(#e8f2fc,#132c47)}
+.vis .t{font-family:Inter,sans-serif;fill:var(--ink)}
+.vis .m{font-family:Inter,sans-serif;fill:var(--mute)}
+.vis .mono{font-family:"JetBrains Mono",monospace;fill:var(--ink)}
+.vis .mono-m{font-family:"JetBrains Mono",monospace;fill:var(--mute)}
+.vis .b{fill:var(--box-bg);stroke:var(--line);stroke-width:1.2}
+.vis .ba{fill:var(--box-alt);stroke:var(--line);stroke-width:1.2}
+.vis .ln{stroke:var(--mute);stroke-width:1.6;fill:none}
+.vis .dash{stroke:var(--line);stroke-width:1.1;stroke-dasharray:4 4;fill:none}
+.vis .acc{fill:var(--accent-bg)}.vis .acc-t{fill:var(--accent-ink);font-family:Inter,sans-serif}
+.vis .warn{fill:var(--warn-bg)}.vis .warn-t{fill:var(--warn-ink);font-family:Inter,sans-serif}
+.vis .good{fill:var(--good-bg)}.vis .good-t{fill:var(--good-ink);font-family:Inter,sans-serif}
+.vis .sw{fill:var(--soft-warn);stroke:var(--line)}.vis .sg{fill:var(--soft-good);stroke:var(--line)}.vis .sa{fill:var(--soft-acc);stroke:var(--line)}
+.vis .ah{fill:var(--mute)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+body>footer{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Choosing a log backend: Loki, OpenSearch or OpenObserve</h1>
+   <p>The earlier pages covered each of these log stores on its own. This one sends the <b>same 100,500 log records</b> through one OpenTelemetry Collector to all three at once, then compares what it took: memory, disk, how soon the records could be searched, and how you ask each one a question <a class="ref" href="#ref-25">[25]</a>.</p>
+   <p>The big difference is what each one indexes. Loki "does not index the contents of the logs, but only indexes metadata about your logs as a set of labels" <a class="ref" href="#ref-1">[1]</a>. OpenSearch keeps an inverted index that "maps words to the documents in which they occur" <a class="ref" href="#ref-2">[2]</a>. OpenObserve stores fields as Parquet columns and indexes only the fields set up for it <a class="ref" href="#ref-3">[3]</a>. Most of the numbers below follow from that.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 380" role="img" aria-label="The test setup. A Python generator sends 100,500 OTLP log records to one OpenTelemetry Collector 0.166.0. The Collector's logs pipeline has three exporters and sends every record to all three backends: Loki 3.7.11, which indexes labels only; OpenSearch 3.10.1, which keeps an inverted index of words; and OpenObserve v1.2.0, which stores Parquet columns. All run in one Podman Compose project.">
+    <defs>
+     <marker id="hero-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter,sans-serif" font-size="12.5" text-anchor="middle">
+     <rect x="120" y="10" width="220" height="50" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="230" y="31" fill="#10223a" font-weight="700">gen_logs.py</text>
+     <text x="230" y="48" fill="#10223a" font-size="11">100,500 records over OTLP/HTTP</text>
+     <path d="M230 62 L230 92" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <rect x="100" y="96" width="260" height="56" rx="12" fill="#10223a"/>
+     <text x="230" y="120" fill="#ffffff" font-family="Outfit,sans-serif" font-weight="700" font-size="16">OTel Collector 0.166.0</text>
+     <text x="230" y="139" fill="#e3f3fc" font-size="11">one logs pipeline, three exporters</text>
+     <path d="M150 154 L80 206" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M230 154 L230 206" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M310 154 L380 206" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <rect x="8" y="210" width="140" height="150" rx="12" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="78" y="236" fill="#10223a" font-weight="700" font-size="14">Loki</text>
+     <text x="78" y="254" fill="#10223a" font-size="11">3.7.11</text>
+     <rect x="22" y="268" width="112" height="34" rx="6" fill="#e3f3fc"/>
+     <text x="78" y="290" fill="#10223a" font-size="11">index: labels</text>
+     <text x="78" y="326" fill="#10223a" font-size="11">lines scanned</text>
+     <text x="78" y="342" fill="#10223a" font-size="11">at query time</text>
+     <rect x="160" y="210" width="140" height="150" rx="12" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="230" y="236" fill="#10223a" font-weight="700" font-size="14">OpenSearch</text>
+     <text x="230" y="254" fill="#10223a" font-size="11">3.10.1</text>
+     <rect x="174" y="268" width="112" height="34" rx="6" fill="#e3f3fc"/>
+     <text x="230" y="290" fill="#10223a" font-size="11">index: every word</text>
+     <text x="230" y="326" fill="#10223a" font-size="11">inverted index</text>
+     <text x="230" y="342" fill="#10223a" font-size="11">per text field</text>
+     <rect x="312" y="210" width="140" height="150" rx="12" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="382" y="236" fill="#10223a" font-weight="700" font-size="14">OpenObserve</text>
+     <text x="382" y="254" fill="#10223a" font-size="11">v1.2.0</text>
+     <rect x="326" y="268" width="112" height="34" rx="6" fill="#e3f3fc"/>
+     <text x="382" y="290" fill="#10223a" font-size="11">Parquet columns</text>
+     <text x="382" y="326" fill="#10223a" font-size="11">index only</text>
+     <text x="382" y="342" fill="#10223a" font-size="11">chosen fields</text>
+    </g>
+   </svg>
+   <figcaption>Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-25">[25]</a>. Every box ran in the local test.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>None of the three wins on everything. Each one is cheap at one thing and pays for it somewhere else. This table pairs what the docs say with what the run measured <a class="ref" href="#ref-25">[25]</a>.</p>
+ <table class="cmp">
+  <thead><tr><th>Pick</th><th>When</th><th>What you give up</th></tr></thead>
+  <tbody>
+   <tr><td>Loki</td><td data-h="When">You already run Grafana and Prometheus, you mostly filter by service or pod and then read lines, and you want a small memory footprint. It used the least memory in the run, and its chunks were 3.5 MB <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-25">[25]</a>.</td><td data-h="What you give up">Searching for a word or an ID reads every line in the selected streams. Default limits rejected part of the burst at first (HTTP 429) <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-25">[25]</a>. AGPL-3.0 <a class="ref" href="#ref-5">[5]</a>.</td></tr>
+   <tr><td>OpenSearch</td><td data-h="When">You search free text a lot, need search features beyond logs, or want an Apache-2.0 license <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-6">[6]</a>.</td><td data-h="What you give up">The most memory and disk in the run: about 1 GB with a 512 MiB heap, and a 26.5 MB index for 4.6 MB of log text <a class="ref" href="#ref-25">[25]</a>. You manage shards, mappings and index lifecycle yourself <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-28">[28]</a>.</td></tr>
+   <tr><td>OpenObserve</td><td data-h="When">You want one binary for logs, metrics and traces with SQL, and the fastest time to searchable (0.2 s) and smallest stored data (2.9 MB of Parquet) in the run <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-25">[25]</a>.</td><td data-h="What you give up">Open core: some features are in the Enterprise build only. High availability needs Kubernetes, object storage, PostgreSQL and NATS <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-8">[8]</a>. AGPL-3.0 for the open source edition <a class="ref" href="#ref-7">[7]</a>.</td></tr>
+  </tbody>
+ </table>
+ <div class="diag vis">
+  <div class="bar"><b>The run in four numbers</b></div>
+  <svg viewBox="0 0 780 200" role="img" aria-label="Summary of the side-by-side run with 100,500 records on a 4 GiB Podman machine. Memory after the load: Loki 109 MB, OpenSearch 989 MB, OpenObserve 469 MB. Data on disk after a flush: Loki 3.5 MB of chunks plus a 16.3 MB write-ahead log, OpenSearch a 26.5 MB index, OpenObserve 2.9 MB of Parquet. Time from the end of the send until every record could be counted: OpenObserve 0.2 seconds, OpenSearch 3.7 seconds, Loki 7.3 seconds. All three gave the same answers to the same three questions.">
+   <g font-size="12.5" text-anchor="middle">
+    <rect x="10" y="10" width="180" height="180" rx="14" class="sa"/>
+    <text x="100" y="40" class="t" font-weight="700" font-size="14">Memory after load</text>
+    <text x="100" y="80" class="t">Loki 109 MB</text>
+    <text x="100" y="104" class="t">OpenSearch 989 MB</text>
+    <text x="100" y="128" class="t">OpenObserve 469 MB</text>
+    <text x="100" y="168" class="m" font-size="11">4 GiB machine</text>
+
+    <rect x="203" y="10" width="180" height="180" rx="14" class="sa"/>
+    <text x="293" y="40" class="t" font-weight="700" font-size="14">Data on disk</text>
+    <text x="293" y="80" class="t">Loki 3.5 MB</text>
+    <text x="293" y="96" class="m" font-size="11">+ 16.3 MB WAL</text>
+    <text x="293" y="120" class="t">OpenSearch 26.5 MB</text>
+    <text x="293" y="144" class="t">OpenObserve 2.9 MB</text>
+    <text x="293" y="168" class="m" font-size="11">4.6 MB of log text in</text>
+
+    <rect x="396" y="10" width="180" height="180" rx="14" class="sa"/>
+    <text x="486" y="40" class="t" font-weight="700" font-size="14">Time to searchable</text>
+    <text x="486" y="80" class="t">OpenObserve 0.2 s</text>
+    <text x="486" y="104" class="t">OpenSearch 3.7 s</text>
+    <text x="486" y="128" class="t">Loki 7.3 s</text>
+    <text x="486" y="168" class="m" font-size="11">after the send ended</text>
+
+    <rect x="589" y="10" width="181" height="180" rx="14" class="sg"/>
+    <text x="679" y="40" class="t" font-weight="700" font-size="14">Same answers</text>
+    <text x="679" y="80" class="t">errors by service</text>
+    <text x="679" y="104" class="t">6,062 timeouts</text>
+    <text x="679" y="128" class="t">1 trace ID hit</text>
+    <text x="679" y="168" class="m" font-size="11">all three agreed</text>
+   </g>
+  </svg>
+  <p class="cap">Source: <a class="ref" href="#ref-25">[25]</a>. One run on a laptop with 100,500 small records. It shows how the designs differ, not how they perform at scale.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="three-designs"><div class="wrap">
+ <h2>Three designs: what gets indexed</h2>
+ <p>Loki keeps a small index of labels and stores log lines in compressed chunks <a class="ref" href="#ref-1">[1]</a>. OpenSearch builds an inverted index of the words in each text field <a class="ref" href="#ref-2">[2]</a>. OpenObserve writes each field as a Parquet column and builds an index only for fields set up for one. Full-text search on a field costs "Approximately 25 percent overhead" in storage <a class="ref" href="#ref-3">[3]</a>.</p>
+ <p>The same OTLP record came out in three shapes. Loki made <code>service_name</code> its only index label and kept the trace ID and severity as structured metadata on the line <a class="ref" href="#ref-16">[16]</a> <a class="ref" href="#ref-25">[25]</a>. OpenSearch nested the fields, as in <code>resource.service.name</code> and <code>severity.text</code>. OpenObserve flattened them into columns such as <code>service_name</code> and <code>severity</code> <a class="ref" href="#ref-25">[25]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>One record, three shapes</b></div>
+  <svg viewBox="0 0 780 270" role="img" aria-label="The same log record, body 'GET /api/search/64614 200 in 1926ms user=u-3616', as stored by each backend. Loki: index label service_name equals search; structured metadata trace_id, severity_text INFO, severity_number 9 and detected_level info; the body is the log line. OpenSearch: fields body, resource.service.name, severity.text, severity.number, traceId and @timestamp, each string field mapped as text plus a keyword subfield. OpenObserve: flat columns _timestamp, body, service_name, severity, severity_number and trace_id.">
+   <g font-size="12">
+    <rect x="10" y="10" width="245" height="250" rx="14" class="sa"/>
+    <text x="132" y="36" class="t" font-weight="700" font-size="15" text-anchor="middle">Loki</text>
+    <rect x="26" y="50" width="213" height="40" rx="8" class="acc"/>
+    <text x="38" y="75" class="acc-t">label: service_name="search"</text>
+    <text x="30" y="114" class="m" font-size="11">structured metadata (not indexed)</text>
+    <text x="30" y="134" class="mono" font-size="11">trace_id=041f00ad…</text>
+    <text x="30" y="152" class="mono" font-size="11">severity_text=INFO</text>
+    <text x="30" y="170" class="mono" font-size="11">detected_level=info</text>
+    <text x="30" y="198" class="m" font-size="11">line</text>
+    <text x="30" y="218" class="mono" font-size="11">GET /api/search/64614 …</text>
+
+    <rect x="267" y="10" width="245" height="250" rx="14" class="sa"/>
+    <text x="390" y="36" class="t" font-weight="700" font-size="15" text-anchor="middle">OpenSearch</text>
+    <text x="285" y="66" class="mono" font-size="11">body</text>
+    <text x="285" y="88" class="mono" font-size="11">resource.service.name</text>
+    <text x="285" y="110" class="mono" font-size="11">severity.text</text>
+    <text x="285" y="132" class="mono" font-size="11">severity.number</text>
+    <text x="285" y="154" class="mono" font-size="11">traceId</text>
+    <text x="285" y="176" class="mono" font-size="11">@timestamp</text>
+    <rect x="283" y="196" width="213" height="48" rx="8" class="acc"/>
+    <text x="390" y="216" class="acc-t" text-anchor="middle">each string: text</text>
+    <text x="390" y="234" class="acc-t" text-anchor="middle">+ keyword subfield</text>
+
+    <rect x="524" y="10" width="246" height="250" rx="14" class="sg"/>
+    <text x="647" y="36" class="t" font-weight="700" font-size="15" text-anchor="middle">OpenObserve</text>
+    <g font-size="10.5" text-anchor="middle">
+     <rect x="536" y="52" width="70" height="150" rx="6" class="b"/><text x="571" y="70" class="mono">_timestamp</text>
+     <rect x="610" y="52" width="46" height="150" rx="6" class="good"/><text x="633" y="70" class="good-t">body</text>
+     <rect x="660" y="52" width="52" height="150" rx="6" class="b"/><text x="686" y="70" class="mono">service</text>
+     <rect x="716" y="52" width="46" height="150" rx="6" class="b"/><text x="739" y="70" class="mono">trace</text>
+     <text x="633" y="130" class="good-t">FTS</text>
+    </g>
+    <text x="647" y="226" class="m" text-anchor="middle">one Parquet column per field;</text>
+    <text x="647" y="244" class="m" text-anchor="middle">body gets the full-text index</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-12">[12]</a>, <a class="ref" href="#ref-16">[16]</a>, <a class="ref" href="#ref-25">[25]</a>. Field names are the ones each backend returned for one record in the run. OpenObserve also has <code>severity_number</code> and <code>dropped_attributes_count</code> columns, left out for space.</p>
+ </div>
+ <p>OpenSearch's mapping was dynamic, since the run sent no mapping. The docs say "By default, strings are mapped as text fields with a keyword subfield" <a class="ref" href="#ref-12">[12]</a>, and that's what the run got: <code>body</code>, <code>traceId</code> and the other strings each had a <code>keyword</code> subfield <a class="ref" href="#ref-25">[25]</a>. Every log line was indexed twice, once as words and once as a whole value. That's part of why its index came out biggest.</p>
+ <h3>What a label index means at query time</h3>
+ <p>Loki's query stats show the cost of not indexing content. Finding one trace ID across all services read all 100,500 lines to return 1. Counting a phrase in one service's stream read only that stream: 20,158 lines <a class="ref" href="#ref-25">[25]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>Lines Loki read for each query</b></div>
+  <svg viewBox="0 0 780 190" role="img" aria-label="Bar chart of lines processed by Loki, from its query statistics. Errors by service across all streams: 100,500 lines. Count of 'gateway timed out' across all streams: 100,500 lines. Find one trace_id across all streams: 100,500 lines read to return 1. The same phrase count only in service_name payments: 20,158 lines.">
+   <g font-size="12.5">
+    <text x="10" y="34" class="t">errors by service, all streams</text>
+    <rect x="270" y="20" width="480" height="22" rx="4" class="acc"/><text x="740" y="36" class="acc-t" text-anchor="end">100,500</text>
+    <text x="10" y="74" class="t">phrase count, all streams</text>
+    <rect x="270" y="60" width="480" height="22" rx="4" class="acc"/><text x="740" y="76" class="acc-t" text-anchor="end">100,500</text>
+    <text x="10" y="114" class="t">one trace_id, all streams</text>
+    <rect x="270" y="100" width="480" height="22" rx="4" class="warn"/><text x="740" y="116" class="warn-t" text-anchor="end">100,500 to find 1</text>
+    <text x="10" y="154" class="t">phrase count, {service_name="payments"}</text>
+    <rect x="270" y="140" width="96" height="22" rx="4" class="good"/><text x="376" y="156" class="t">20,158</text>
+   </g>
+  </svg>
+  <p class="cap">Source: <a class="ref" href="#ref-25">[25]</a>, from <code>totalLinesProcessed</code> in Loki's query response. Bar lengths are to scale. OpenSearch and OpenObserve don't report a comparable number, so they aren't drawn.</p>
+ </div>
+</div></section>
+
+<section class="band" id="the-run"><div class="wrap">
+ <h2>The side-by-side run</h2>
+ <p>One Compose file runs all three backends and one Collector, started with <code>podman-compose</code> <a class="ref" href="#ref-24">[24]</a>. The Collector has one logs pipeline with three exporters, so every record goes to every backend <a class="ref" href="#ref-25">[25]</a>.</p>
+ <div class="diag">
+  <div class="bar"><b>How the records flow</b><button class="btn" data-copy="m1">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m1">flowchart LR
+  G["gen_logs.py
+100,500 records"] -->|"OTLP/HTTP JSON :4318"| C["OTel Collector 0.166.0"]
+  C -->|"otlp_http/loki
+/otlp/v1/logs"| L["Loki 3.7.11
+:3100"]
+  C -->|"opensearch exporter
+index app-logs"| S["OpenSearch 3.10.1
+:9200, 512 MiB heap"]
+  C -->|"otlp_http/openobserve
+/api/default, stream app"| O["OpenObserve v1.2.0
+:5080"]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-16">[16]</a>, <a class="ref" href="#ref-17">[17]</a>, <a class="ref" href="#ref-18">[18]</a>, <a class="ref" href="#ref-25">[25]</a>. Every arrow was run.</p>
+ </div>
+
+ <h3>The files</h3>
+ <p>These are the files from the measured run. The Loki config is the one from the Compose stack page, and the OpenSearch and OpenObserve parts come from their own pages. Passwords live in <code>.env</code>. Write it with the <code>printf</code> step from the OpenObserve page, plus a line for <code>OPENSEARCH_INITIAL_ADMIN_PASSWORD</code> <a class="ref" href="#ref-23">[23]</a> <a class="ref" href="#ref-25">[25]</a>.</p>
+ <div class="sh"><pre># compose.yaml
+services:
+  loki:
+    image: docker.io/grafana/loki:3.7.11
+    command: ["-config.file=/etc/loki/config.yaml"]
+    ports: ["127.0.0.1:3100:3100"]
+    volumes:
+      - ./loki.yaml:/etc/loki/config.yaml:ro,Z
+      - loki-data:/loki
+
+  opensearch:
+    image: docker.io/opensearchproject/opensearch:3.10.1
+    environment:
+      discovery.type: single-node
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+      OPENSEARCH_INITIAL_ADMIN_PASSWORD: ${OPENSEARCH_INITIAL_ADMIN_PASSWORD}
+    ports: ["127.0.0.1:9200:9200"]
+    volumes:
+      - os-data:/usr/share/opensearch/data
+
+  openobserve:
+    image: public.ecr.aws/zinclabs/openobserve:v1.2.0
+    environment:
+      ZO_ROOT_USER_EMAIL: ${ZO_ROOT_USER_EMAIL}
+      ZO_ROOT_USER_PASSWORD: ${ZO_ROOT_USER_PASSWORD}
+      ZO_DATA_DIR: /data
+    ports: ["127.0.0.1:5080:5080"]
+    volumes:
+      - o2-data:/data
+
+  collector:
+    image: docker.io/otel/opentelemetry-collector-contrib:0.166.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    environment:
+      OPENSEARCH_PASSWORD: ${OPENSEARCH_INITIAL_ADMIN_PASSWORD}
+      O2_AUTH: ${O2_AUTH}
+    volumes:
+      - ./otelcol.yaml:/etc/otelcol/config.yaml:ro,Z
+    ports: ["127.0.0.1:4318:4318"]
+    depends_on: [loki, opensearch, openobserve]
+
+volumes:
+  loki-data:
+  os-data:
+  o2-data:</pre><button>Copy</button></div>
+ <div class="sh"><pre># otelcol.yaml
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+exporters:
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
+  opensearch:
+    logs_index: app-logs
+    http:
+      endpoint: https://opensearch:9200
+      auth:
+        authenticator: <span class="hl">basic_auth</span>
+      tls:
+        insecure_skip_verify: true   # demo certificates only
+  otlp_http/openobserve:
+    endpoint: http://openobserve:5080/api/default
+    headers:
+      Authorization: ${env:O2_AUTH}
+      stream-name: app
+
+extensions:
+  <span class="hl">basic_auth:</span>
+    client_auth:
+      username: admin
+      password: ${env:OPENSEARCH_PASSWORD}
+
+service:
+  extensions: [<span class="hl">basic_auth</span>]
+  pipelines:
+    logs:
+      receivers: [otlp]
+      exporters: [otlp_http/loki, opensearch, otlp_http/openobserve]</pre><button>Copy</button></div>
+ <p>The OpenSearch page used the name <code>basicauth</code>. With Collector 0.166.0 that still works but logs a warning: <code>"basicauth" alias is deprecated; use "basic_auth" instead</code>. After the rename, the warning went away <a class="ref" href="#ref-25">[25]</a>.</p>
+ <p>Before sending data, the run gave OpenSearch an index template with no replicas. OpenSearch puts replica shards on different nodes than their primaries, so on one node a replica stays unassigned and the index stays <code>yellow</code> <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-26">[26]</a>:</p>
+ <div class="sh"><pre>curl -sk -u "admin:$OPENSEARCH_INITIAL_ADMIN_PASSWORD" -X PUT \
+  https://localhost:9200/_index_template/app-logs -H 'Content-Type: application/json' \
+  -d '{"index_patterns":["app-logs*"],"template":{"settings":{"number_of_shards":1,"number_of_replicas":0}}}'</pre><button>Copy</button></div>
+
+ <h3>The data</h3>
+ <p>telemetrygen sends the same body on every record, which would make the disk comparison meaningless. The run used a small Python script instead. It has a fixed random seed, five services and five message templates, such as <i>payment gateway timed out after 30s for order 7781</i>. Each record gets a random trace ID and a severity. It sent 500 records as a smoke test, then 100,000 more, in batches of 500. That's 100,500 records with 4,566,150 bytes of body text <a class="ref" href="#ref-25">[25]</a>.</p>
+</div></section>
+
+<section class="band alt" id="results"><div class="wrap">
+ <h2>What it measured</h2>
+ <p>The measured run used a Podman machine with 4 GiB of memory. On 2 GiB, the load didn't finish; the next section shows why <a class="ref" href="#ref-25">[25]</a> <a class="ref" href="#ref-27">[27]</a>.</p>
+
+ <h3>Startup</h3>
+ <p>In three runs, all three backends answered their health checks 28 to 32 seconds after start. Loki was last each time. Its process logged <code>Loki started</code> after about 0.4 s, but <code>/ready</code> returned 503 with <code>Ingester not ready: waiting for 15s after being ready</code> until about 28 s <a class="ref" href="#ref-25">[25]</a> <a class="ref" href="#ref-27">[27]</a>. That wait is <code>min_ready_duration</code>, 15 s by default. It's there to slow down rolling updates so the rest of the cluster can "receive ring updates" <a class="ref" href="#ref-9">[9]</a>. OpenObserve logged its HTTP server starting after about 2.7 s, and OpenSearch logged <code>started</code> after about 11 s <a class="ref" href="#ref-25">[25]</a> <a class="ref" href="#ref-27">[27]</a>.</p>
+
+ <h3>Memory</h3>
+ <div class="diag vis">
+  <div class="bar"><b>Container memory, idle and after the load</b></div>
+  <svg viewBox="0 0 780 250" role="img" aria-label="Bar chart of container memory from podman stats. Idle on a 2 GiB machine, no data: Loki 72 MB, OpenSearch 971 MB, OpenObserve 284 MB, Collector 42 MB. After 100,500 records on a 4 GiB machine: Loki 109 MB, OpenSearch 989 MB, OpenObserve 469 MB, Collector 108 MB.">
+   <g font-size="12.5">
+    <rect x="560" y="6" width="14" height="14" rx="3" class="acc"/><text x="580" y="18" class="t">idle, 2 GiB machine</text>
+    <rect x="560" y="26" width="14" height="14" rx="3" class="warn"/><text x="580" y="38" class="t">after load, 4 GiB</text>
+    <text x="10" y="70" class="t" font-weight="600">Loki</text>
+    <rect x="130" y="56" width="29" height="18" rx="3" class="acc"/><text x="166" y="70" class="t">72 MB</text>
+    <rect x="130" y="78" width="44" height="18" rx="3" class="warn"/><text x="181" y="92" class="t">109 MB</text>
+    <text x="10" y="124" class="t" font-weight="600">OpenSearch</text>
+    <rect x="130" y="110" width="388" height="18" rx="3" class="acc"/><text x="525" y="124" class="t">971 MB</text>
+    <rect x="130" y="132" width="396" height="18" rx="3" class="warn"/><text x="533" y="146" class="t">989 MB</text>
+    <text x="10" y="178" class="t" font-weight="600">OpenObserve</text>
+    <rect x="130" y="164" width="114" height="18" rx="3" class="acc"/><text x="251" y="178" class="t">284 MB</text>
+    <rect x="130" y="186" width="188" height="18" rx="3" class="warn"/><text x="325" y="200" class="t">469 MB</text>
+    <text x="10" y="232" class="t" font-weight="600">Collector</text>
+    <rect x="130" y="218" width="17" height="18" rx="3" class="acc"/><text x="154" y="232" class="t">42 MB → 108 MB after load</text>
+   </g>
+  </svg>
+  <p class="cap">Source: <a class="ref" href="#ref-25">[25]</a>, one <code>podman stats --no-stream</code> reading each. Bars are to scale (0.4 px per MB). OpenSearch's heap was fixed at 512 MiB. OpenObserve's idle memory differed between runs: 284 and 321 MB on 2 GiB machines, 409 and 603 MB on 4 GiB. Why wasn't looked into.</p>
+ </div>
+
+ <h3>Time until every record could be found</h3>
+ <p>The 100,000-record send took 0.9 seconds. A script then counted records in each backend every half second until each reached 100,500 <a class="ref" href="#ref-25">[25]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>Seconds after the send until the count reached 100,500</b></div>
+  <svg viewBox="0 0 780 160" role="img" aria-label="Bar chart. OpenObserve 0.2 seconds. OpenSearch 3.7 seconds (2.8 seconds in an earlier run). Loki 7.3 seconds, slowed by HTTP 429 rate-limit responses that the Collector retried.">
+   <g font-size="12.5">
+    <text x="10" y="34" class="t" font-weight="600">OpenObserve</text>
+    <rect x="130" y="20" width="12" height="22" rx="4" class="good"/><text x="150" y="36" class="t">0.2 s</text>
+    <text x="10" y="80" class="t" font-weight="600">OpenSearch</text>
+    <rect x="130" y="66" width="222" height="22" rx="4" class="acc"/><text x="360" y="82" class="t">3.7 s (2.8 s in an earlier run)</text>
+    <text x="10" y="126" class="t" font-weight="600">Loki</text>
+    <rect x="130" y="112" width="438" height="22" rx="4" class="warn"/><text x="576" y="128" class="t">7.3 s, after 429 retries</text>
+   </g>
+  </svg>
+  <p class="cap">Source: <a class="ref" href="#ref-25">[25]</a>. Bars to scale (60 px per second). Polling every 0.5 s, plus each query's own time, makes these rough. OpenSearch makes new writes searchable at each refresh, every second by default <a class="ref" href="#ref-29">[29]</a>. Loki's time is mostly the Collector's retry backoff, explained below.</p>
+ </div>
+
+ <h3>Disk</h3>
+ <p>Loki and OpenSearch were flushed first (<code>POST /flush</code> and <code>POST app-logs/_flush</code>), and then each volume was measured with <code>du</code> inside the Podman machine <a class="ref" href="#ref-25">[25]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>What each volume held for 100,500 records</b></div>
+  <svg viewBox="0 0 780 260" role="img" aria-label="Bar chart of disk use. Input: 4.6 MB of log body text. Loki: 3.5 MB of chunks plus a 16.3 MB write-ahead log. OpenSearch: 26.5 MB index. OpenObserve: 2.9 MB of Parquet for the app stream, plus a 7.2 MB write-ahead log before conversion, 6.8 MB of SQLite metadata and 58.1 MB of GeoLite2 databases that aren't log data.">
+   <g font-size="12.5">
+    <text x="10" y="30" class="m" font-weight="600">input text</text>
+    <rect x="160" y="16" width="37" height="20" rx="3" class="ba"/><text x="205" y="31" class="t">4.6 MB of bodies</text>
+    <text x="10" y="70" class="t" font-weight="600">Loki</text>
+    <rect x="160" y="56" width="28" height="20" rx="3" class="good"/><text x="196" y="71" class="t">3.5 MB chunks</text>
+    <rect x="160" y="80" width="130" height="20" rx="3" class="ba"/><text x="298" y="95" class="t">16.3 MB WAL</text>
+    <text x="10" y="134" class="t" font-weight="600">OpenSearch</text>
+    <rect x="160" y="120" width="212" height="20" rx="3" class="acc"/><text x="380" y="135" class="t">26.5 MB index</text>
+    <text x="10" y="178" class="t" font-weight="600">OpenObserve</text>
+    <rect x="160" y="164" width="24" height="20" rx="3" class="good"/><text x="192" y="179" class="t">2.9 MB Parquet</text>
+    <rect x="160" y="188" width="58" height="20" rx="3" class="ba"/><text x="226" y="203" class="t">7.2 MB WAL before conversion</text>
+    <rect x="160" y="212" width="465" height="20" rx="3" class="sw"/><text x="170" y="227" class="t">58.1 MB GeoLite2 files: not log data</text>
+    <text x="10" y="252" class="m" font-size="11">bars to scale, 8 px per MB; OpenObserve's 6.8 MB SQLite metadata not drawn</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-14">[14]</a>, <a class="ref" href="#ref-25">[25]</a>. The OpenSearch figure is <code>store.size</code> from <code>_cat/indices</code>, with no replica. The Loki WAL folder needed <code>sudo</code> to read. A WAL protects data that isn't flushed yet, so its size changes over time; it isn't the long-term store.</p>
+ </div>
+ <p>OpenObserve keeps new data in its WAL and memory, then converts it to Parquet on a timer set by <code>ZO_MAX_FILE_RETENTION_TIME</code>, 600 seconds by default <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-15">[15]</a>. Queries saw all the records before any Parquet existed <a class="ref" href="#ref-25">[25]</a>. In the run, the <code>app</code> stream's Parquet file appeared about 19.5 minutes after the records arrived: 2,938,329 bytes. The WAL then shrank from 7.2 MB to 2.9 MB, and the count still read 100,500 <a class="ref" href="#ref-25">[25]</a>. The OpenObserve page traces that timer through the source.</p>
+ <p>The 58.1 MB isn't logs. At startup, and then every <code>ZO_MMDB_UPDATE_DURATION_DAYS</code> (30 by default), OpenObserve v1.2.0 downloads <code>GeoLite2-City.mmdb</code> and <code>GeoLite2-ASN.mmdb</code> from <code>geoip.zinclabs.dev</code> for its <code>maxmind_city</code> and <code>maxmind_asn</code> enrichment tables <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-14">[14]</a>. Both files were there before any log arrived <a class="ref" href="#ref-25">[25]</a>. On a network with no internet access, look at <code>ZO_MMDB_DISABLE_DOWNLOAD</code> <a class="ref" href="#ref-13">[13]</a>. The run didn't test it.</p>
+</div></section>
+
+<section class="band" id="what-went-wrong"><div class="wrap">
+ <h2>Three things that went wrong, and what they show</h2>
+ <p>The run hit three problems on the way. Each one shows something about how these backends behave under real conditions <a class="ref" href="#ref-25">[25]</a> <a class="ref" href="#ref-27">[27]</a>.</p>
+
+ <h3>Loki pushed back on the burst</h3>
+ <p>The Collector logged 10 export failures for Loki, all HTTP 429 <a class="ref" href="#ref-25">[25]</a>:</p>
+ <div class="out">ingestion rate limit exceeded for user fake (limit: 4194304 bytes/sec) while attempting to ingest '500' lines totaling '59378' bytes, reduce log volume or contact your Loki administrator to see if the limit can be increased</div>
+ <p>That message comes from Loki's validation code <a class="ref" href="#ref-11">[11]</a>. <code>fake</code> is the tenant ID Loki uses when <code>auth_enabled</code> is false <a class="ref" href="#ref-35">[35]</a>. The limit is <code>ingestion_rate_mb</code>, a "Per-user ingestion rate limit in sample size per second" that defaults to 4 MB, with a 6 MB burst <a class="ref" href="#ref-9">[9]</a>. The Collector logged a retry interval each time and sent the batch again. No records were lost, and Loki reached 100,500 after 7.3 s <a class="ref" href="#ref-25">[25]</a>. OpenSearch and OpenObserve took the same burst with no errors.</p>
+ <div class="diag">
+  <div class="bar"><b>What happened to one rejected batch</b><button class="btn" data-copy="m2">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m2">sequenceDiagram
+  participant C as OTel Collector
+  participant L as Loki
+  C->>L: POST /otlp/v1/logs (500 lines, 59,378 bytes)
+  L-->>C: 429 ingestion rate limit exceeded
+  Note over C: retry later (about 7 s backoff in the log)
+  C->>L: POST /otlp/v1/logs (same batch)
+  L-->>C: 204 accepted
+  Note over L: all 100,500 countable at +7.3 s</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-11">[11]</a>, <a class="ref" href="#ref-25">[25]</a>. The 429 and the <code>"interval": "7.031655153s"</code> are from the Collector log. The second request's 204 is inferred from the final count; it wasn't logged.</p>
+ </div>
+ <p>For a real system, raise <code>ingestion_rate_mb</code> and <code>ingestion_burst_size_mb</code> to match your volume, or let the senders retry as the Collector did. The run didn't test higher limits.</p>
+
+ <h3>Loki rejected records from the future</h3>
+ <p>One attempt ran just after the Podman machine restarted, and Loki stored nothing. The Collector logged HTTP 400 with <code>entry for stream '{service_name="auth"}' has timestamp too new: 2026-12-11T16:24:33Z</code>, at 16:04:15 by the machine's clock <a class="ref" href="#ref-25">[25]</a>. The machine's clock was about 20 minutes slow. Its time service later logged <code>System clock was stepped by 1218.006965 seconds</code> <a class="ref" href="#ref-25">[25]</a>.</p>
+ <p>Loki rejects any line stamped later than now plus <code>creation_grace_period</code>, which defaults to 10 minutes <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-10">[10]</a>. It also rejects lines older than <code>reject_old_samples_max_age</code>, one week by default <a class="ref" href="#ref-9">[9]</a>. In that attempt, OpenSearch and OpenObserve stored all 100,500 future-stamped records with no errors <a class="ref" href="#ref-25">[25]</a>. OpenObserve has limits too, just wider ones: it rejects events older than <code>ZO_INGEST_ALLOWED_UPTO</code> (5 hours) or further ahead than <code>ZO_INGEST_ALLOWED_IN_FUTURE</code> (24 hours) <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-15">[15]</a>. Twenty minutes was inside that window.</p>
+ <div class="diag vis">
+  <div class="bar"><b>Why the records were too new for Loki</b></div>
+  <svg viewBox="0 0 780 170" role="img" aria-label="A timeline. Loki's clock in the Podman machine read 16:04:15. Loki accepts timestamps up to its clock plus the 10-minute creation_grace_period, so up to 16:14:15. The generator stamped records with the Mac's clock, 16:24:33, which is past that limit, so Loki returned HTTP 400 timestamp too new. OpenSearch and OpenObserve stored the same records.">
+   <g font-size="12.5">
+    <path d="M30 80 L750 80" class="ln"/>
+    <rect x="80" y="70" width="230" height="20" rx="4" class="good"/>
+    <text x="195" y="85" class="good-t" text-anchor="middle">Loki accepts</text>
+    <path d="M80 60 L80 100" class="ln"/><text x="80" y="50" class="t" text-anchor="middle">16:04:15</text><text x="80" y="122" class="m" text-anchor="middle">machine clock</text>
+    <path d="M310 60 L310 100" class="ln"/><text x="310" y="50" class="t" text-anchor="middle">16:14:15</text><text x="310" y="122" class="m" text-anchor="middle">+ 10 min grace</text>
+    <rect x="530" y="66" width="28" height="28" rx="6" class="warn"/>
+    <text x="544" y="50" class="t" text-anchor="middle">16:24:33</text><text x="544" y="122" class="m" text-anchor="middle">record (Mac clock)</text>
+    <text x="544" y="146" class="t" text-anchor="middle" font-weight="600">Loki: 400 too new · others: stored</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-25">[25]</a>. Not to scale. The fix was to wait for the clocks to agree; the measured run checked that the skew was 0 s before sending.</p>
+ </div>
+ <p>Hosts with bad clocks happen in real systems too. Loki's rule turns them into dropped lines and errors you can see, rather than records filed under the wrong time.</p>
+
+ <h3>All three plus the load didn't fit in 2 GiB</h3>
+ <p>The plan was to run on the 2 GiB Podman machine the earlier pages used. Idle, all three fit, with 338 MB left. Under the 100,000-record load, the send took 353.8 seconds instead of 0.9. The machine stopped answering <code>podman machine ssh</code>, and every service slowed down <a class="ref" href="#ref-27">[27]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>What the 2 GiB machine reported during the load</b></div>
+  <svg viewBox="0 0 780 200" role="img" aria-label="Counters from OpenSearch node stats on the 2 GiB machine during the load. Free memory 31 MB of 2039 MB, with no swap. Load average 28 on 7 CPUs. Disk reads 32.4 million operations, about 10 TB, against 42 thousand write operations. Sending 100,000 records took 353.8 seconds, compared with 0.9 seconds on 4 GiB.">
+   <g font-size="12.5" text-anchor="middle">
+    <rect x="10" y="10" width="180" height="180" rx="14" class="sw"/>
+    <text x="100" y="44" class="t" font-weight="700" font-size="14">Free memory</text>
+    <text x="100" y="92" class="t" font-family="Outfit" font-size="30" font-weight="700">31 MB</text>
+    <text x="100" y="126" class="m">of 2,039 MB</text>
+    <text x="100" y="146" class="m">no swap</text>
+
+    <rect x="203" y="10" width="180" height="180" rx="14" class="sw"/>
+    <text x="293" y="44" class="t" font-weight="700" font-size="14">Load average</text>
+    <text x="293" y="92" class="t" font-family="Outfit" font-size="30" font-weight="700">28</text>
+    <text x="293" y="126" class="m">on 7 CPUs</text>
+
+    <rect x="396" y="10" width="180" height="180" rx="14" class="sw"/>
+    <text x="486" y="44" class="t" font-weight="700" font-size="14">Disk reads</text>
+    <text x="486" y="92" class="t" font-family="Outfit" font-size="30" font-weight="700">~10 TB</text>
+    <text x="486" y="126" class="m">32.4 million reads</text>
+    <text x="486" y="146" class="m">vs 42 thousand writes</text>
+
+    <rect x="589" y="10" width="181" height="180" rx="14" class="sa"/>
+    <text x="679" y="44" class="t" font-weight="700" font-size="14">Send time</text>
+    <text x="679" y="92" class="t" font-family="Outfit" font-size="30" font-weight="700">353.8 s</text>
+    <text x="679" y="126" class="m">vs 0.9 s</text>
+    <text x="679" y="146" class="m">on 4 GiB</text>
+   </g>
+  </svg>
+  <p class="cap">Source: <a class="ref" href="#ref-27">[27]</a>, from <code>_nodes/stats/os,fs</code>, the only API still answering quickly. The machine's own memory-pressure counters couldn't be read, because ssh into it failed.</p>
+ </div>
+ <p>Reads outnumbered writes by about 760 to 1 during a load that was all writes. The likely cause is memory thrashing: with no swap, the kernel keeps dropping cached file pages, such as program code and index files, and reading them back. That explanation is <b>Unverified</b>: the kernel's own pressure counters couldn't be read <a class="ref" href="#ref-27">[27]</a>. On 4 GiB, the same load showed at least 1,811 MB available and a memory pressure of 0.00 the whole time <a class="ref" href="#ref-25">[25]</a>.</p>
+ <div class="callout"><b>A side note on shared machines.</b> One 4 GiB attempt failed because another tool on the same Mac stopped the Podman machine and set it back to 2 GiB during the run. That one wasn't a resource limit. If several tools share one Podman machine, check <code>podman machine inspect</code> before trusting a benchmark <a class="ref" href="#ref-27">[27]</a>.</div>
+</div></section>
+
+<section class="band alt" id="queries"><div class="wrap">
+ <h2>One question, three query languages</h2>
+ <p>The run asked each backend the same three questions. All three gave the same answers <a class="ref" href="#ref-25">[25]</a>.</p>
+ <table class="cmp">
+  <thead><tr><th>Question</th><th>Loki (LogQL)</th><th>OpenSearch (query DSL)</th><th>OpenObserve (SQL)</th></tr></thead>
+  <tbody>
+   <tr><td>Errors per service, last hour</td>
+    <td data-h="Loki"><code>sum by (service_name) (count_over_time({service_name=~".+"} | severity_text="ERROR" [1h]))</code></td>
+    <td data-h="OpenSearch"><code>{"size":0,"query":{"term":{"severity.text.keyword":"ERROR"}}, "aggs":{"s":{"terms":{"field":"resource.service.name.keyword"}}}}</code></td>
+    <td data-h="OpenObserve"><code>SELECT service_name, count(*) AS n FROM "app" WHERE severity = 'ERROR' GROUP BY service_name</code></td></tr>
+   <tr><td>Lines containing <i>gateway timed out</i></td>
+    <td data-h="Loki"><code>sum(count_over_time({service_name=~".+"} |= "gateway timed out" [1h]))</code></td>
+    <td data-h="OpenSearch"><code>_count</code> with <code>{"query":{"match_phrase":{"body":"gateway timed out"}}}</code></td>
+    <td data-h="OpenObserve"><code>SELECT count(*) AS n FROM "app" WHERE str_match(body, 'gateway timed out')</code></td></tr>
+   <tr><td>The line with one trace ID</td>
+    <td data-h="Loki"><code>{service_name=~".+"} | trace_id="041f00ad…"</code></td>
+    <td data-h="OpenSearch"><code>{"query":{"term":{"traceId.keyword":"041f00ad…"}}}</code></td>
+    <td data-h="OpenObserve"><code>SELECT body FROM "app" WHERE trace_id = '041f00ad…'</code></td></tr>
+  </tbody>
+ </table>
+ <p>Answers: errors per service were auth 2,014, cart 1,953, checkout 2,075, payments 1,992 and search 1,981. The phrase count was 6,062, and the trace ID found one line in each backend <a class="ref" href="#ref-25">[25]</a>. Loki's <code>|=</code> is a line filter that keeps lines containing the string <a class="ref" href="#ref-19">[19]</a>. OpenSearch's <code>match_phrase</code> matches the words in order <a class="ref" href="#ref-20">[20]</a>. OpenObserve's <code>str_match</code> matches a substring of one field <a class="ref" href="#ref-21">[21]</a>. Its <code>match_all</code> would use the full-text index instead.</p>
+ <div class="diag vis">
+  <div class="bar"><b>Query times, repeat runs</b></div>
+  <svg viewBox="0 0 780 170" role="img" aria-label="Range of curl total times for repeat runs of each question. Loki: 41 to 46 milliseconds for every question. OpenSearch: 8 to 11 milliseconds, with a first run up to 31. OpenObserve: 4 to 9 milliseconds, with a first run up to 14.">
+   <g font-size="12.5">
+    <text x="10" y="40" class="t" font-weight="600">Loki</text>
+    <rect x="130" y="26" width="368" height="22" rx="4" class="warn"/><text x="506" y="42" class="t">41 to 46 ms</text>
+    <text x="10" y="86" class="t" font-weight="600">OpenSearch</text>
+    <rect x="130" y="72" width="88" height="22" rx="4" class="acc"/><text x="226" y="88" class="t">8 to 11 ms (a first run up to 31 ms)</text>
+    <text x="10" y="132" class="t" font-weight="600">OpenObserve</text>
+    <rect x="130" y="118" width="72" height="22" rx="4" class="good"/><text x="210" y="134" class="t">4 to 9 ms (a first run up to 14 ms)</text>
+   </g>
+  </svg>
+  <p class="cap">Source: <a class="ref" href="#ref-25">[25]</a>, curl's <code>time_total</code> on localhost. Bars show the upper end, to scale (8 px per ms). At 100,500 records, all of these are fast. Loki's time follows from reading every line, as shown above. This doesn't say how any of them scale.</p>
+ </div>
+</div></section>
+
+<section class="band" id="operations"><div class="wrap">
+ <h2>Running it for real: retention and scale</h2>
+ <table class="cmp">
+  <thead><tr><th>Concern</th><th>Loki</th><th>OpenSearch</th><th>OpenObserve</th></tr></thead>
+  <tbody>
+   <tr><td>Deleting old data</td><td data-h="Loki">Retention runs in the compactor, and it's off by default: "the logs sent to Loki live forever" until you turn it on <a class="ref" href="#ref-30">[30]</a></td><td data-h="OpenSearch">Index State Management policies roll over and delete indexes <a class="ref" href="#ref-28">[28]</a></td><td data-h="OpenObserve">Retention per stream <a class="ref" href="#ref-31">[31]</a>, or the global <code>ZO_COMPACT_DATA_RETENTION_DAYS</code>, 3,650 days by default <a class="ref" href="#ref-13">[13]</a></td></tr>
+   <tr><td>One node</td><td data-h="Loki">Monolithic mode, for "small read/write volumes of up to approximately 20GB per day" <a class="ref" href="#ref-22">[22]</a></td><td data-h="OpenSearch"><code>discovery.type: single-node</code>, as in the run <a class="ref" href="#ref-23">[23]</a></td><td data-h="OpenObserve">Single-node mode with local disk and SQLite <a class="ref" href="#ref-4">[4]</a></td></tr>
+   <tr><td>Scaling out</td><td data-h="Loki">Microservices or HA monolithic. Simple scalable mode "is being deprecated and will be removed with the Loki 4.0 release" <a class="ref" href="#ref-22">[22]</a></td><td data-h="OpenSearch">More nodes; indexes split into shards, with replica shards for redundancy <a class="ref" href="#ref-2">[2]</a></td><td data-h="OpenObserve">HA mode needs Kubernetes, object storage, PostgreSQL and NATS. "HA mode does not support local disk storage" <a class="ref" href="#ref-4">[4]</a></td></tr>
+  </tbody>
+ </table>
+ <div class="diag">
+  <div class="bar"><b>From one node to many</b><button class="btn" data-copy="m3">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m3">flowchart TD
+  subgraph L["Loki"]
+    L1["monolithic, one binary"] --> L2["HA monolithic or microservices
+object storage holds the data"]
+  end
+  subgraph S["OpenSearch"]
+    S1["single node"] --> S2["cluster of nodes
+shards and replica shards"]
+  end
+  subgraph O["OpenObserve"]
+    O1["single node
+local disk + SQLite"] --> O2["HA on Kubernetes
+object storage, PostgreSQL, NATS"]
+  end</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-22">[22]</a>. Only the single-node boxes were run. The rest come from the docs.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="licenses"><div class="wrap">
+ <h2>Licenses</h2>
+ <div class="grid">
+  <div class="card"><span class="tag">AGPL-3.0</span><h3>Loki</h3><p>The whole repository is under the GNU Affero General Public License v3.0 <a class="ref" href="#ref-5">[5]</a>.</p></div>
+  <div class="card"><span class="tag">Apache-2.0</span><h3>OpenSearch</h3><p>Apache License 2.0, a permissive license <a class="ref" href="#ref-6">[6]</a>. The OpenSearch page covers why it forked from Elasticsearch.</p></div>
+  <div class="card"><span class="tag">AGPL-3.0 + commercial</span><h3>OpenObserve</h3><p>The open source edition is AGPL-3.0 <a class="ref" href="#ref-7">[7]</a>. Some features, including SSO, role-based access control and extended retention, are listed as Enterprise only. The Enterprise build is free up to 50 GB a day <a class="ref" href="#ref-8">[8]</a>.</p></div>
+ </div>
+ <p>The AGPL adds a condition the GPL doesn't have. If you modify the program and let users interact with it over a network, you must offer those users the source of your modified version <a class="ref" href="#ref-32">[32]</a>. Running an unmodified Loki or OpenObserve inside your company is a different case from offering a modified one as a service. This page isn't legal advice: read the license, or ask someone who can give it.</p>
+</div></section>
+
+<section class="band" id="decide"><div class="wrap">
+ <h2>A way to decide</h2>
+ <div class="diag">
+  <div class="bar"><b>Which log backend to start with</b><button class="btn" data-copy="m4">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m4">flowchart TD
+  A{"Do you search log text
+for words and IDs all day?"} -->|"yes"| B{"Need an Apache-2.0 license
+or search beyond logs?"}
+  B -->|"yes"| OS["OpenSearch
+inverted index, most memory and disk"]
+  B -->|"no"| O2["OpenObserve
+full-text index on chosen fields, SQL"]
+  A -->|"no, mostly filter by
+service, then read"| C{"Already on Grafana
+and Prometheus?"}
+  C -->|"yes"| LK["Loki
+labels only, least memory"]
+  C -->|"no"| D{"Want logs, metrics and traces
+in one binary?"}
+  D -->|"yes"| O2
+  D -->|"no"| LK</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-25">[25]</a>. This is a starting point built from the facts on this page, not a rule. The branches are this page's judgment.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="limits"><div class="wrap">
+ <h2>Limits, and what this run didn't check</h2>
+ <div class="grid">
+  <div class="card"><span class="tag">Size</span><h3>Small data, one laptop</h3><p>100,500 short records is a few megabytes. Ratios between the backends may differ at gigabytes a day, with other log shapes, or on Linux hosts. Each measurement was taken once or a few times <a class="ref" href="#ref-25">[25]</a>.</p></div>
+  <div class="card"><span class="tag">Defaults</span><h3>No tuning</h3><p>Every backend ran with default settings apart from the OpenSearch heap and replica count. Nobody tuned Loki's limits, OpenSearch's mapping, or OpenObserve's index fields <a class="ref" href="#ref-25">[25]</a>.</p></div>
+  <div class="card"><span class="tag">Versions</span><h3>Newer releases</h3><p>Collector <code>v0.167.0</code> came out on December 11, 2026, and OpenObserve's newest tag is <code>v1.3.0-rc1</code>. Neither was tested <a class="ref" href="#ref-33">[33]</a> <a class="ref" href="#ref-34">[34]</a>.</p></div>
+  <div class="card"><span class="tag rec">Not tested</span><h3>What this run didn't check</h3><p>Object storage, clusters, retention deleting data, OpenSearch Dashboards or Grafana in front, metrics and traces, the cost of the full-text index on more fields, and <code>ZO_MMDB_DISABLE_DOWNLOAD</code> <a class="ref" href="#ref-25">[25]</a>.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://grafana.com/docs/loki/latest/get-started/overview/">Loki overview</a><span>Labels, chunks and why content isn't indexed.</span></li>
+  <li><a href="https://grafana.com/docs/loki/latest/configure/">Loki configuration</a><span>Every limit, including the rate limit and grace period.</span></li>
+  <li><a href="https://docs.opensearch.org/latest/getting-started/intro/">Intro to OpenSearch</a><span>Indexes, shards, replicas and the inverted index.</span></li>
+  <li><a href="https://docs.opensearch.org/latest/mappings/">OpenSearch mappings</a><span>Dynamic mapping, and how to set explicit types.</span></li>
+  <li><a href="https://openobserve.ai/docs/architecture/">OpenObserve architecture</a><span>Single node versus HA, and the write path.</span></li>
+  <li><a href="https://openobserve.ai/docs/user-guide/data-processing/streams/data-type-and-index-type-in-streams/">OpenObserve index types</a><span>Full text, secondary index, bloom filter and partitions.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Grafana Labs, "Loki overview" (Loki "does not index the contents of the logs, but only indexes metadata about your logs as a set of labels"; compressed chunks). <a href="https://grafana.com/docs/loki/latest/get-started/overview/">https://grafana.com/docs/loki/latest/get-started/overview/</a></li>
+  <li id="ref-2">OpenSearch docs, "Intro to OpenSearch" (the inverted index "maps words to the documents in which they occur"; primary and replica shards; replicas go to different nodes than their primaries). <a href="https://docs.opensearch.org/latest/getting-started/intro/">https://docs.opensearch.org/latest/getting-started/intro/</a></li>
+  <li id="ref-3">OpenObserve docs, "Field and Index Types in Streams" (Parquet columns; full text search, secondary index, bloom filter and partitions; "Approximately 25 percent overhead"). <a href="https://openobserve.ai/docs/user-guide/data-processing/streams/data-type-and-index-type-in-streams/">https://openobserve.ai/docs/user-guide/data-processing/streams/data-type-and-index-type-in-streams/</a></li>
+  <li id="ref-4">OpenObserve docs, "Architecture" (single-node and HA modes; HA needs Kubernetes, object storage, PostgreSQL and NATS; "HA mode does not support local disk storage"). <a href="https://openobserve.ai/docs/architecture/">https://openobserve.ai/docs/architecture/</a></li>
+  <li id="ref-5">Grafana Labs, grafana/loki LICENSE (GNU Affero General Public License v3.0). <a href="https://github.com/grafana/loki/blob/main/LICENSE">https://github.com/grafana/loki/blob/main/LICENSE</a></li>
+  <li id="ref-6">OpenSearch, GitHub repository (Apache-2.0, confirmed with <code>gh api repos/opensearch-project/OpenSearch</code> on 2026-12-09). <a href="https://github.com/opensearch-project/OpenSearch">https://github.com/opensearch-project/OpenSearch</a></li>
+  <li id="ref-7">OpenObserve, GitHub repository (AGPL-3.0, confirmed with <code>gh api repos/openobserve/openobserve</code> on 2026-12-09). <a href="https://github.com/openobserve/openobserve">https://github.com/openobserve/openobserve</a></li>
+  <li id="ref-8">OpenObserve docs, "Enterprise Features" (Enterprise-only features include SSO, RBAC and extended retention; free up to 50 GB a day). <a href="https://openobserve.ai/docs/features/enterprise/">https://openobserve.ai/docs/features/enterprise/</a></li>
+  <li id="ref-9">Grafana Loki, configuration reference at v3.7.11 (<code>ingestion_rate_mb</code> default 4, a "Per-user ingestion rate limit in sample size per second"; <code>ingestion_burst_size_mb</code> default 6; <code>reject_old_samples_max_age</code> default 1w; <code>creation_grace_period</code> default 10m; ingester <code>min_ready_duration</code> default 15s, so instances "receive ring updates"). <a href="https://github.com/grafana/loki/blob/v3.7.11/docs/sources/shared/configuration.md">https://github.com/grafana/loki/blob/v3.7.11/docs/sources/shared/configuration.md</a></li>
+  <li id="ref-10">Grafana Loki, <code>pkg/distributor/validator.go</code> at v3.7.11 (an entry whose timestamp is after now plus <code>CreationGracePeriod</code> is discarded with <code>TooFarInFutureErrorMsg</code>). <a href="https://github.com/grafana/loki/blob/v3.7.11/pkg/distributor/validator.go">https://github.com/grafana/loki/blob/v3.7.11/pkg/distributor/validator.go</a></li>
+  <li id="ref-11">Grafana Loki, <code>pkg/validation/validate.go</code> at v3.7.11 (<code>RateLimitedErrorMsg</code>, "ingestion rate limit exceeded for user %s (limit: %d bytes/sec)…"; <code>TooFarInFutureErrorMsg</code>, "entry for stream '%s' has timestamp too new: %v"). <a href="https://github.com/grafana/loki/blob/v3.7.11/pkg/validation/validate.go">https://github.com/grafana/loki/blob/v3.7.11/pkg/validation/validate.go</a></li>
+  <li id="ref-12">OpenSearch docs, "Mappings" (dynamic mapping rules: "By default, strings are mapped as text fields with a keyword subfield"). <a href="https://docs.opensearch.org/latest/mappings/">https://docs.opensearch.org/latest/mappings/</a></li>
+  <li id="ref-13">OpenObserve, <code>src/config/src/config.rs</code> at v1.2.0 (GeoLite2 file names and the <code>maxmind_city</code>/<code>maxmind_asn</code> tables; <code>ZO_MMDB_DISABLE_DOWNLOAD</code> default false; <code>ZO_MMDB_UPDATE_DURATION_DAYS</code> default 30; download URLs on <code>geoip.zinclabs.dev</code>; <code>ZO_MAX_FILE_RETENTION_TIME</code> default 600 seconds; <code>ZO_INGEST_ALLOWED_UPTO</code> default 5 hours; <code>ZO_INGEST_ALLOWED_IN_FUTURE</code> default 24 hours; <code>ZO_COMPACT_DATA_RETENTION_DAYS</code> default 3650). <a href="https://github.com/openobserve/openobserve/blob/v1.2.0/src/config/src/config.rs">https://github.com/openobserve/openobserve/blob/v1.2.0/src/config/src/config.rs</a></li>
+  <li id="ref-14">OpenObserve, <code>src/jobs/src/job/mmdb_downloader.rs</code> at v1.2.0 (creates the mmdb folder and downloads the City and ASN databases on a timer of <code>mmdb_update_duration_days</code>, first tick at startup). <a href="https://github.com/openobserve/openobserve/blob/v1.2.0/src/jobs/src/job/mmdb_downloader.rs">https://github.com/openobserve/openobserve/blob/v1.2.0/src/jobs/src/job/mmdb_downloader.rs</a></li>
+  <li id="ref-15">OpenObserve docs, "Environment variables" (<code>ZO_MAX_FILE_RETENTION_TIME</code>, <code>ZO_INGEST_ALLOWED_UPTO</code>). <a href="https://openobserve.ai/docs/administration/configuration/environment-variables/">https://openobserve.ai/docs/administration/configuration/environment-variables/</a></li>
+  <li id="ref-16">Grafana Labs, "Ingesting logs to Loki using OpenTelemetry Collector" (OTLP endpoint; <code>service.name</code> becomes the <code>service_name</code> label; other attributes become structured metadata). <a href="https://grafana.com/docs/loki/latest/send-data/otel/">https://grafana.com/docs/loki/latest/send-data/otel/</a></li>
+  <li id="ref-17">OpenTelemetry Collector contrib, <code>exporter/opensearchexporter</code> README at v0.166.0 (<code>logs_index</code>, HTTP client and auth settings). <a href="https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/v0.166.0/exporter/opensearchexporter">https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/v0.166.0/exporter/opensearchexporter</a></li>
+  <li id="ref-18">OpenObserve docs, "OTLP Log Ingestion" (endpoint <code>/api/&lt;org&gt;</code>, Basic auth and <code>stream-name</code> header). <a href="https://openobserve.ai/docs/ingestion/logs/otlp/">https://openobserve.ai/docs/ingestion/logs/otlp/</a></li>
+  <li id="ref-19">Grafana Labs, "Log queries" (LogQL stream selectors, line filters such as <code>|=</code>, and label filters). <a href="https://grafana.com/docs/loki/latest/query/log_queries/">https://grafana.com/docs/loki/latest/query/log_queries/</a></li>
+  <li id="ref-20">OpenSearch docs, "Match phrase query" (matches the analyzed terms as a phrase, in order). <a href="https://docs.opensearch.org/latest/query-dsl/full-text/match-phrase/">https://docs.opensearch.org/latest/query-dsl/full-text/match-phrase/</a></li>
+  <li id="ref-21">OpenObserve docs, "Full-text search functions" (<code>str_match</code>, <code>match_all</code> and their variants). <a href="https://openobserve.ai/docs/reference/sql-functions/full-text-search/">https://openobserve.ai/docs/reference/sql-functions/full-text-search/</a></li>
+  <li id="ref-22">Grafana Loki, "Loki deployment modes" at v3.7.11 (monolithic mode for "small read/write volumes of up to approximately 20GB per day"; SSD mode "is being deprecated and will be removed with the Loki 4.0 release"). <a href="https://github.com/grafana/loki/blob/v3.7.11/docs/sources/get-started/deployment-modes.md">https://github.com/grafana/loki/blob/v3.7.11/docs/sources/get-started/deployment-modes.md</a></li>
+  <li id="ref-23">OpenSearch docs, "Docker" install (custom admin password required since 2.12; <code>discovery.type=single-node</code>; <code>-Xms512m -Xmx512m</code> example). <a href="https://docs.opensearch.org/latest/install-and-configure/install-opensearch/docker/">https://docs.opensearch.org/latest/install-and-configure/install-opensearch/docker/</a></li>
+  <li id="ref-24">Podman, podman-compose(1). <a href="https://docs.podman.io/en/latest/markdown/podman-compose.1.html">https://docs.podman.io/en/latest/markdown/podman-compose.1.html</a></li>
+  <li id="ref-25">Side-by-side run, December 11, 2026 (UTC), on Apple Silicon macOS (arm64) with Podman 6.2.0 (applehv machine, 7 CPUs, raised from 2 GiB to 4 GiB for the measured run and set back to 2 GiB afterward) and podman-compose 1.6.0, using the <code>compose.yaml</code> and <code>otelcol.yaml</code> on this page. Images: <code>grafana/loki:3.7.11</code>, <code>opensearchproject/opensearch:3.10.1</code> (512 MiB heap), <code>zinclabs/openobserve:v1.2.0</code> (AGPL image), <code>opentelemetry-collector-contrib:0.166.0</code>. Data: 100,500 OTLP/HTTP JSON log records from a seeded Python generator (5 services, 5 message templates, a random trace ID each, 4,566,150 bytes of body text), sent as 500 then 100,000. Checked: Loki <code>-verify-config</code> and Collector <code>validate</code>; the <code>basicauth</code> deprecation warning and its fix; startup and readiness from container start times, logs and health endpoints; memory from <code>podman stats</code>; machine memory and memory pressure from <code>/proc/meminfo</code> and <code>/proc/pressure/memory</code> every 5 s; clock skew 0 s before sending; counts until each backend reached 100,500; the Collector's 429 log lines; Loki <code>/flush</code>, OpenSearch <code>_flush</code> and <code>_cat/indices</code>, and <code>du</code> of each volume; field names and the OpenSearch mapping; three questions, three times each, with curl timing and Loki's query stats; the earlier attempt's <code>timestamp too new</code> errors and the chrony log line. Not checked: anything listed under Limits.</li>
+  <li id="ref-26">OpenSearch docs, "Cluster health" API (yellow: "All primary shards are allocated, but some replica shards are unassigned"). <a href="https://docs.opensearch.org/latest/api-reference/cluster-api/cluster-health/">https://docs.opensearch.org/latest/api-reference/cluster-api/cluster-health/</a></li>
+  <li id="ref-27">Earlier attempts, December 11, 2026 (UTC), same machine and files. On 2 GiB: startup timings and idle memory with 338 MB available; the 500-record smoke test; then the 100,000-record send taking 353.8 s, <code>podman machine ssh</code> failing with <code>kex_exchange_identification: read: Connection reset by peer</code>, and OpenSearch <code>_nodes/stats/os,fs</code> reporting 31 MB free of 2,039 MB with no swap, load average 28.42, and 32,449,269 read against 42,497 write operations (10,034,686,255 KB read). On 4 GiB, one attempt ended when another tool on the Mac ran <code>podman machine stop</code> and <code>podman machine set --memory 2048</code>, found with <code>ps</code>. The first 2 GiB attempt failed the same way, but wasn't examined as closely.</li>
+  <li id="ref-28">OpenSearch docs, "Index State Management" (policies that move indexes through states, including rollover and delete). <a href="https://docs.opensearch.org/latest/im-plugin/ism/index/">https://docs.opensearch.org/latest/im-plugin/ism/index/</a></li>
+  <li id="ref-29">OpenSearch docs, "Refresh index" API (new data isn't searchable until a refresh; every second by default when <code>index.refresh_interval</code> isn't set, until the shard is search-idle). <a href="https://docs.opensearch.org/latest/api-reference/index-apis/refresh/">https://docs.opensearch.org/latest/api-reference/index-apis/refresh/</a></li>
+  <li id="ref-30">Grafana Labs, "Log retention" (retention runs in the compactor; with it off, "the logs sent to Loki live forever"). <a href="https://grafana.com/docs/loki/latest/operations/storage/retention/">https://grafana.com/docs/loki/latest/operations/storage/retention/</a></li>
+  <li id="ref-31">OpenObserve docs, "Streams in OpenObserve" (per-stream retention). <a href="https://openobserve.ai/docs/user-guide/data-processing/streams/streams-in-openobserve/">https://openobserve.ai/docs/user-guide/data-processing/streams/streams-in-openobserve/</a></li>
+  <li id="ref-32">Free Software Foundation, GNU Affero General Public License v3, section 13, "Remote Network Interaction." <a href="https://www.gnu.org/licenses/agpl-3.0.html">https://www.gnu.org/licenses/agpl-3.0.html</a></li>
+  <li id="ref-33">OpenTelemetry Collector releases, v0.167.0 (published 2026-12-11). <a href="https://github.com/open-telemetry/opentelemetry-collector-releases/releases/tag/v0.167.0">https://github.com/open-telemetry/opentelemetry-collector-releases/releases/tag/v0.167.0</a></li>
+  <li id="ref-34">OpenObserve releases, v1.3.0-rc1 (published 2026-12-09; not flagged as a pre-release on GitHub, but named as a release candidate). <a href="https://github.com/openobserve/openobserve/releases/tag/v1.3.0-rc1">https://github.com/openobserve/openobserve/releases/tag/v1.3.0-rc1</a></li>
+  <li id="ref-35">Grafana Labs, "Multi-tenancy" (with <code>auth_enabled: false</code>, "The single tenant ID will be the string fake"). <a href="https://grafana.com/docs/loki/latest/operations/multi-tenancy/">https://grafana.com/docs/loki/latest/operations/multi-tenancy/</a></li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://grafana.com/docs/loki/latest/get-started/overview/">Loki overview</a> · <a href="https://github.com/grafana/loki/blob/v3.7.11/docs/sources/shared/configuration.md">Loki configuration at v3.7.11</a> · <a href="https://docs.opensearch.org/latest/getting-started/intro/">Intro to OpenSearch</a> · <a href="https://docs.opensearch.org/latest/mappings/">OpenSearch mappings</a> · <a href="https://openobserve.ai/docs/architecture/">OpenObserve architecture</a> · <a href="https://github.com/openobserve/openobserve/tree/v1.2.0">OpenObserve source at v1.2.0</a>. Tested locally on December 11, 2026.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').filter(l => !l.trimStart().startsWith('#')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>
+</html>
