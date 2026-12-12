@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Start a new explainer.
 
-    python3 tools/new.py <slug> --title "Title" --category cloud/aws/ecs [--tags a,b] [--also-in x/y]
+    python3 tools/new.py <slug> --title "Title" --category cloud/aws/ecs [--tags a,b] [--also-in x/y ...]
 
 Creates src/<slug>/explainer.json (as a draft) and a placeholder src/<slug>/page.html.
 """
@@ -28,14 +28,15 @@ def main():
     ap.add_argument("--title", required=True)
     ap.add_argument("--category", required=True)
     ap.add_argument("--tags", default="")
-    ap.add_argument("--also-in", default="")
+    ap.add_argument("--also-in", action="append", default=[], help="repeat, or comma-separate, for several topics")
     a = ap.parse_args()
+    also_in = [c for v in a.also_in for c in v.split(",") if c]
 
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", a.slug):
         raise SystemExit("slug must be lowercase words joined by hyphens, e.g. deploying-to-ecs")
     tax = json.loads((SRC / "taxonomy.json").read_text())
     known = set(paths(tax["categories"]))
-    for c in [a.category, *filter(None, a.also_in.split(","))]:
+    for c in [a.category, *also_in]:
         if c not in known:
             raise SystemExit(f"unknown topic '{c}'. Add it to src/taxonomy.json first. Known topics:\n  " + "\n  ".join(sorted(known)))
     tags = [t for t in a.tags.split(",") if t]
@@ -51,7 +52,7 @@ def main():
         "title": a.title,
         "summary": "One or two sentences shown on cards and in search.",
         "category": a.category,
-        "also_in": [c for c in a.also_in.split(",") if c],
+        "also_in": also_in,
         "tags": tags,
         "related": [],
         "sequence": 1,
