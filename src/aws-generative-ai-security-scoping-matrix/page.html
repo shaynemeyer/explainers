@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The AWS Generative AI Security Scoping Matrix: Five Scopes and Five Disciplines</title>
+<style>
+/* VOICE: plain, diagram-first, and evidence-backed; every factual claim cites the AWS Security Blog post, linked standards, or our inspection of the post's seven figures.
+   LAYOUT: hero, short answer (ownership ladder + security layers + ML vocabulary + stakeholders), find your scope (decision tree + scope cards + API vs self-hosted), 5x5 heatmap + inheritance, RAG vs embedded data (3 consequences + RAG/tuning boundary + Scope 2 downstream flow + governance checkpoints), legal & GDPR (EULAs + opt-out sequence + erasure flow), risk management (vendor vs OWASP + architectural threat map + prompt injection), controls (perimeter vs layered + DB vs FM + least-privilege app), resilience (buy-side stress + inference pipeline + multi-Region & checkpoints), putting it to work (workflow + baselines-to-series map), learn more, references. Figures stay on a light paper panel in both themes for WCAG 2.1 AA contrast. */
+:root{color-scheme:light dark;
+  --ink:light-dark(#232f3e,#e6ebf2);--ink2:light-dark(#3b4a5c,#c4cdd8);--muted:light-dark(#556170,#a3afbd);
+  --line:light-dark(#e3e6ea,#2e3a4a);--bg:light-dark(#f7f8fa,#0f1722);--card:light-dark(#ffffff,#172131);--zebra:light-dark(#fafbfc,#1b2637);
+  --purple:light-dark(#5b3fd0,#c0b2ff);--purple-l:light-dark(#ece8fd,#2a2350);
+  --orange:light-dark(#a34d00,#ffc46b);--orange-l:light-dark(#fff2e2,#3a2a10);
+  --teal:light-dark(#0b7566,#6fd8c6);--teal-l:light-dark(#e0f5f1,#12322d);
+  --blue:light-dark(#2457b8,#9ec0ff);--blue-l:light-dark(#e5eefc,#172a4a);
+  --red:light-dark(#b52d45,#ff9aa9);--red-l:light-dark(#fde8eb,#3d1820);
+  /* Five scope colors (white text passes WCAG 2.1 AA >= 5.17:1 on every fill) */
+  --S1:#c43e22;--S1-l:#fdece8;
+  --S2:#a34d00;--S2-l:#fff2e2;
+  --S3:#825d00;--S3-l:#fdf6df;
+  --S4:#0b7566;--S4-l:#e0f5f1;
+  --S5:#233b4d;--S5-l:#e6edf3;
+  --BAR:#5b3fd0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6;font-size:16px;overflow-x:clip}
+main a,body > footer a{color:var(--purple)}
+.ref{font-size:.8em;text-decoration:none;color:var(--muted);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;background:var(--purple-l);color:var(--ink);padding:1px 6px;border-radius:5px}
+
+header.hero{background:linear-gradient(135deg,#232f3e 0%,#1f3a5f 60%,#2457b8 100%);color:#fff;padding:56px 24px 48px}
+.hero .wrap{max-width:var(--read-width,1100px);margin:0 auto}
+.hero .kicker{text-transform:uppercase;letter-spacing:.14em;font-size:13px;color:#ffc46b;font-weight:700}
+.hero h1{font-size:clamp(30px,4.4vw,44px);line-height:1.15;margin:10px 0 16px}
+.hero h1 span{color:#ffd36b}
+.hero p{font-size:18px;color:#e6eefc;margin:0}
+.hero .meta{margin-top:22px;font-size:14px;color:#d5e2f5}
+.hero .ref{color:#d5e2f5}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+main{max-width:var(--read-width,1100px);margin:0 auto;padding:24px}
+main > section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:34px 38px;margin:28px 0}
+main h2{font-size:29px;margin:8px 0 6px;line-height:1.2}
+main h2 + .lede{font-size:17.5px;color:var(--ink2);margin-top:0}
+main h3{font-size:20px;margin:28px 0 8px;padding-top:4px}
+main h4{font-size:16px;margin:14px 0 6px}
+.lede{font-size:17px;color:var(--ink2)}
+
+/* Figures stay on a light paper panel in both themes so diagram colors keep full WCAG AA contrast. */
+figure{color-scheme:light;color:#232f3e;margin:22px 0;padding:18px;background:#f7f8fa;border:1px solid var(--line);border-radius:12px}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:13.5px;color:#556170;margin-top:12px;text-align:center}
+figcaption .ref{color:#556170}
+figcaption a{color:#5b3fd0}
+
+.callout{border-left:4px solid var(--orange);background:var(--orange-l);padding:14px 18px;border-radius:0 10px 10px 0;margin:18px 0;font-size:15px}
+.callout.blue{border-color:var(--blue);background:var(--blue-l)}
+.callout b:first-child{display:block;margin-bottom:2px}
+
+pre.code{background:#15202e;color:#e6ebf2;border-radius:10px;padding:16px 18px;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.5;margin:16px 0}
+pre.code .hi{color:#ffd36b;font-weight:700}
+
+/* Five scope cards */
+.scopes-wrap{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:4px 0}
+@media(max-width:960px){.scopes-wrap{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.scopes-wrap{grid-template-columns:1fr}}
+.scard{background:#fff;border:2px solid var(--c);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;color:#232f3e}
+.scard .shd{background:var(--c);color:#fff;padding:10px 12px;text-align:center}
+.scard .shd small{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;opacity:.92;font-weight:700}
+.scard .shd b{display:block;font-size:15.5px;margin-top:2px}
+.scard .sbd{padding:12px;font-size:13.5px;line-height:1.45;flex:1;display:flex;flex-direction:column;gap:8px}
+.scard .smeta{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:2px 8px;border-radius:99px;align-self:flex-start;background:var(--cl);color:#232f3e}
+.scard .sex{font-size:12.5px;color:#3b4a5c;background:#f7f8fa;border-radius:6px;padding:8px;margin-top:auto}
+.scard .sex b{display:block;color:#232f3e;margin-bottom:2px}
+.meter{display:flex;gap:3px}
+.meter i{flex:1;height:6px;border-radius:3px;background:#dfe3e8}
+.meter i.on{background:var(--c)}
+
+/* Visual 5x5 Obligation Heatmap */
+.hwrap{overflow-x:auto;margin:4px 0}
+.heatmap{border-collapse:collapse;width:100%;min-width:680px;font-size:13.5px;background:#fff;color:#232f3e}
+.heatmap th,.heatmap td{border:1px solid #d5dbe3;padding:8px 10px;vertical-align:middle}
+.heatmap thead th{color:#fff;font-weight:700;text-align:center;font-size:13px}
+.heatmap thead th.ob{background:#232f3e;text-align:left;width:40%}
+.heatmap thead th.s1{background:var(--S1);width:12%}
+.heatmap thead th.s2{background:var(--S2);width:12%}
+.heatmap thead th.s3{background:var(--S3);width:12%}
+.heatmap thead th.s4{background:var(--S4);width:12%}
+.heatmap thead th.s5{background:var(--S5);width:12%}
+.heatmap tr.grp td{background:#ece8fd;color:#232f3e;font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:6px 10px}
+.heatmap tbody td.c{text-align:center;font-weight:700}
+.heatmap tbody tr:nth-child(even) td:not(.grp){background:#fafbfc}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.pill.new{background:var(--c,#5b3fd0);color:#fff}
+.pill.inh{background:var(--cl,#ece8fd);color:#232f3e;border:1px solid var(--c,#5b3fd0)}
+.pill.off{color:#768291;font-weight:500}
+.hlegend{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin-top:10px;font-size:12.5px;color:#3b4a5c}
+
+/* Flow / Stepper */
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:6px 0}
+.flow .st{flex:1 1 0;min-width:140px;background:var(--c,#5b3fd0);color:#fff;border-radius:10px;padding:14px;font-size:13.5px;line-height:1.4}
+.flow .st b{display:block;font-size:15px;margin-bottom:4px}
+.flow .ar{flex:0 0 26px;display:flex;align-items:center;justify-content:center;color:#556170;font-size:20px;font-weight:700}
+@media(max-width:740px){.flow{flex-direction:column}.flow .ar{flex-basis:22px;transform:rotate(90deg)}}
+@media(max-width:820px){main > section{padding:24px 18px}}
+
+/* Mermaid container */
+.diag{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px;margin:22px 0}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-size:15px}
+.btn{font:600 13px system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:34px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--muted);text-align:left;white-space:pre-wrap}
+.cap{font-size:13.5px;color:var(--muted);margin:8px 2px 0}
+
+.refs{font-size:14.5px;padding-left:28px}
+.refs li{margin:6px 0;overflow-wrap:anywhere}
+body > footer{text-align:center;color:var(--muted);font-size:13px;padding:8px 24px 48px;max-width:var(--read-width,1100px);margin:0 auto}
+</style>
+</head>
+<body>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="kicker">AWS Security · Generative AI</div>
+    <h1>The AWS Generative AI <span>Security Scoping Matrix</span></h1>
+    <p>Generative AI workloads are "another data-driven computing workload, and they inherit much of the same security regimen," while adding unique risks around prompts, model weights, and training data.<a class="ref" href="#ref-1">[1]</a> AWS's Generative AI Security Scoping Matrix classifies any workload into five scopes—from public consumer apps to self-trained models—and maps the five security disciplines that apply to each.<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-17">[17]</a></p>
+    <div class="meta">Source: Matt Saner and Mike Lapidakis, <i>Securing generative AI: An introduction to the Generative AI Security Scoping Matrix</i> (AWS Security Blog, published October 19, 2023; modified November 1, 2024)—Part 1 of a four-part series.<a class="ref" href="#ref-1">[1]</a> Diagrams also incorporate our inspection of Figures 1–7 in the post.<a class="ref" href="#ref-17">[17]</a></div>
+  </div>
+</header>
+
+<main>
+
+<section id="short-answer">
+  <h2>The short answer</h2>
+  <p class="lede">Start by determining what you own. The Matrix orders generative AI deployments from Scope 1 to Scope 5—"least ownership to greatest ownership"—across one decisive boundary: buying an app (Scopes 1–2) versus building with or training a model (Scopes 3–5).<a class="ref" href="#ref-1">[1]</a></p>
+
+  <figure>
+    <svg viewBox="0 0 960 330" role="img" aria-label="Ownership ladder from Scope 1 Consumer App to Scope 5 Self-trained Models, split by the Buy versus Build dividing line between Scope 2 and Scope 3, showing customer control rising layer by layer from policy to app, fine-tuning data, and full training from scratch.">
+      <defs>
+        <linearGradient id="ownGrad" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0%" stop-color="#c43e22"/><stop offset="25%" stop-color="#a34d00"/><stop offset="50%" stop-color="#825d00"/><stop offset="75%" stop-color="#0b7566"/><stop offset="100%" stop-color="#233b4d"/>
+        </linearGradient>
+        <marker id="arrEnd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#233b4d"/></marker>
+      </defs>
+
+      <rect x="20" y="10" width="356" height="34" rx="8" fill="#fdece8" stroke="#c43e22" stroke-width="1.6"/>
+      <text x="198" y="32" text-anchor="middle" font-size="15" font-weight="800" fill="#232f3e">BUYING (Scopes 1–2)</text>
+      <rect x="404" y="10" width="536" height="34" rx="8" fill="#e0f5f1" stroke="#0b7566" stroke-width="1.6"/>
+      <text x="672" y="32" text-anchor="middle" font-size="15" font-weight="800" fill="#232f3e">BUILDING (Scopes 3–5)</text>
+
+      <line x1="390" y1="8" x2="390" y2="274" stroke="#5b3fd0" stroke-width="3" stroke-dasharray="7,5"/>
+      <rect x="344" y="246" width="92" height="24" rx="12" fill="#5b3fd0"/>
+      <text x="390" y="262" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">Buy | Build</text>
+
+      <g text-anchor="middle" font-weight="700" fill="#ffffff">
+        <rect x="20"  y="54" width="172" height="46" rx="8" fill="#c43e22"/><text x="106" y="74" font-size="14.5">SCOPE 1</text><text x="106" y="92" font-size="12.5" font-weight="500">Consumer App</text>
+        <rect x="204" y="54" width="172" height="46" rx="8" fill="#a34d00"/><text x="290" y="74" font-size="14.5">SCOPE 2</text><text x="290" y="92" font-size="12.5" font-weight="500">Enterprise App</text>
+        <rect x="404" y="54" width="172" height="46" rx="8" fill="#825d00"/><text x="490" y="74" font-size="14.5">SCOPE 3</text><text x="490" y="92" font-size="12.5" font-weight="500">Pre-trained</text>
+        <rect x="586" y="54" width="172" height="46" rx="8" fill="#0b7566"/><text x="672" y="74" font-size="14.5">SCOPE 4</text><text x="672" y="92" font-size="12.5" font-weight="500">Fine-tuned</text>
+        <rect x="768" y="54" width="172" height="46" rx="8" fill="#233b4d"/><text x="854" y="74" font-size="14.5">SCOPE 5</text><text x="854" y="92" font-size="12.5" font-weight="500">Self-trained</text>
+      </g>
+
+      <g font-size="13" text-anchor="middle">
+        <rect x="20"  y="108" width="172" height="30" rx="6" fill="#d9d1fa"/><text x="106" y="128" font-weight="700" fill="#232f3e">Policy &amp; prompts</text>
+        <rect x="204" y="108" width="172" height="30" rx="6" fill="#d9d1fa"/><text x="290" y="128" font-weight="700" fill="#232f3e">Policy &amp; EULA</text>
+        <rect x="404" y="108" width="172" height="30" rx="6" fill="#d9d1fa"/><text x="490" y="128" font-weight="700" fill="#232f3e">Policy &amp; prompts</text>
+        <rect x="586" y="108" width="172" height="30" rx="6" fill="#d9d1fa"/><text x="672" y="128" font-weight="700" fill="#232f3e">Policy &amp; prompts</text>
+        <rect x="768" y="108" width="172" height="30" rx="6" fill="#d9d1fa"/><text x="854" y="128" font-weight="700" fill="#232f3e">Own EULA</text>
+
+        <rect x="20"  y="142" width="172" height="30" rx="6" fill="#e9ecef"/><text x="106" y="162" fill="#556170">Provider app</text>
+        <rect x="204" y="142" width="172" height="30" rx="6" fill="#e9ecef"/><text x="290" y="162" fill="#556170">Vendor SaaS</text>
+        <rect x="404" y="142" width="172" height="30" rx="6" fill="#d9d1fa"/><text x="490" y="162" font-weight="700" fill="#232f3e">Your app &amp; RAG</text>
+        <rect x="586" y="142" width="172" height="30" rx="6" fill="#d9d1fa"/><text x="672" y="162" font-weight="700" fill="#232f3e">Your app &amp; API</text>
+        <rect x="768" y="142" width="172" height="30" rx="6" fill="#d9d1fa"/><text x="854" y="162" font-weight="700" fill="#232f3e">Your app &amp; API</text>
+
+        <rect x="20"  y="176" width="172" height="30" rx="6" fill="#e9ecef"/><text x="106" y="196" fill="#556170">No tuning</text>
+        <rect x="204" y="176" width="172" height="30" rx="6" fill="#e9ecef"/><text x="290" y="196" fill="#556170">Vendor-managed</text>
+        <rect x="404" y="176" width="172" height="30" rx="6" fill="#e9ecef"/><text x="490" y="196" fill="#556170">Static base FM</text>
+        <rect x="586" y="176" width="172" height="30" rx="6" fill="#d9d1fa"/><text x="672" y="196" font-weight="700" fill="#232f3e">Fine-tune weights</text>
+        <rect x="768" y="176" width="172" height="30" rx="6" fill="#d9d1fa"/><text x="854" y="196" font-weight="700" fill="#232f3e">Training dataset</text>
+
+        <rect x="20"  y="210" width="172" height="30" rx="6" fill="#e9ecef"/><text x="106" y="230" fill="#556170">Provider model</text>
+        <rect x="204" y="210" width="172" height="30" rx="6" fill="#e9ecef"/><text x="290" y="230" fill="#556170">Vendor model</text>
+        <rect x="404" y="210" width="172" height="30" rx="6" fill="#e9ecef"/><text x="490" y="230" fill="#556170">3rd-party FM</text>
+        <rect x="586" y="210" width="172" height="30" rx="6" fill="#e9ecef"/><text x="672" y="230" fill="#556170">3rd-party base FM</text>
+        <rect x="768" y="210" width="172" height="30" rx="6" fill="#d9d1fa"/><text x="854" y="230" font-weight="700" fill="#232f3e">Model from scratch</text>
+      </g>
+
+      <line x1="28" y1="286" x2="928" y2="286" stroke="url(#ownGrad)" stroke-width="5" marker-end="url(#arrEnd)"/>
+      <text x="24" y="312" font-size="13.5" font-weight="700" fill="#232f3e">Least ownership</text>
+      <text x="936" y="312" text-anchor="end" font-size="13.5" font-weight="700" fill="#232f3e">Greatest ownership</text>
+      <rect x="315" y="298" width="16" height="16" rx="4" fill="#d9d1fa"/><text x="338" y="311" font-size="13" fill="#232f3e">Your organization controls</text>
+      <rect x="530" y="298" width="16" height="16" rx="4" fill="#e9ecef"/><text x="553" y="311" font-size="13" fill="#556170">Provider manages</text>
+    </svg>
+    <figcaption>Figure 1. Ownership expands layer by layer from Scope 1 to Scope 5. Our synthesis of the post's scope definitions and Figures 1–7. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-17">[17]</a>.</figcaption>
+  </figure>
+
+  <h3>Familiar cloud security + what generative AI adds</h3>
+  <figure>
+    <svg viewBox="0 0 960 220" role="img" aria-label="Two-layer security stack showing that familiar cloud security foundations (IAM, data protection, privacy and compliance, application security, and threat modeling) carry the base, while generative AI adds a top layer for prompts and injection, immutable model weights, training data classification and erasure, and extended latency or checkpoints.">
+      <!-- Top layer: GenAI-specific additions -->
+      <rect x="14" y="14" width="932" height="90" rx="12" fill="#ece8fd" stroke="#5b3fd0" stroke-width="2"/>
+      <text x="34" y="40" font-size="14.5" font-weight="800" fill="#5b3fd0">NEW GENERATIVE AI LAYER (WHAT THE MATRIX SCOPES)</text>
+      <g font-size="13" font-weight="700" text-anchor="middle" fill="#232f3e">
+        <rect x="34"  y="52" width="212" height="38" rx="8" fill="#ffffff" stroke="#5b3fd0"/><text x="140" y="76">Prompt injection &amp; guardrails</text>
+        <rect x="260" y="52" width="214" height="38" rx="8" fill="#ffffff" stroke="#5b3fd0"/><text x="367" y="76">Immutable weights (binary IAM)</text>
+        <rect x="488" y="52" width="216" height="38" rx="8" fill="#ffffff" stroke="#5b3fd0"/><text x="596" y="76">Training data class &amp; erasure</text>
+        <rect x="718" y="52" width="210" height="38" rx="8" fill="#ffffff" stroke="#5b3fd0"/><text x="823" y="76">Timeouts, quotas &amp; checkpoints</text>
+      </g>
+
+      <!-- Bottom layer: Inherited cloud security -->
+      <rect x="14" y="116" width="932" height="90" rx="12" fill="#e5eefc" stroke="#2457b8" stroke-width="2"/>
+      <text x="34" y="142" font-size="14.5" font-weight="800" fill="#2457b8">INHERITED CLOUD SECURITY REGIMEN (STILL ESSENTIAL)</text>
+      <g font-size="13" font-weight="700" text-anchor="middle" fill="#ffffff">
+        <rect x="34"  y="154" width="168" height="38" rx="8" fill="#233b4d"/><text x="118" y="178">IAM &amp; access</text>
+        <rect x="215" y="154" width="168" height="38" rx="8" fill="#233b4d"/><text x="299" y="178">Data protection</text>
+        <rect x="396" y="154" width="168" height="38" rx="8" fill="#233b4d"/><text x="480" y="178">Privacy &amp; compliance</text>
+        <rect x="577" y="154" width="168" height="38" rx="8" fill="#233b4d"/><text x="661" y="178">App security</text>
+        <rect x="758" y="154" width="170" height="38" rx="8" fill="#233b4d"/><text x="843" y="178">Threat modeling</text>
+      </g>
+    </svg>
+    <figcaption>Figure 2. Generative AI inherits core cloud security disciplines (e.g., classifying, protecting, monitoring, and gating any database your AI app reads) and adds model- and prompt-specific layers on top. Source: <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+  </figure>
+
+  <h3>Three ML terms the post defines up front</h3>
+  <figure>
+    <svg viewBox="0 0 960 190" role="img" aria-label="Visual definitions of three ML terms used in the post: Features are data properties used to train a model; Embeddings are mathematical points encoding meaning and relationships; Inference is generating an output from an input through a static model.">
+      <defs>
+        <marker id="vArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b3fd0"/></marker>
+      </defs>
+
+      <rect x="14" y="14" width="296" height="162" rx="12" fill="#ffffff" stroke="#2457b8" stroke-width="2"/>
+      <rect x="14" y="14" width="296" height="36" rx="10" fill="#2457b8"/>
+      <text x="162" y="38" text-anchor="middle" font-size="15.5" font-weight="800" fill="#ffffff">Features</text>
+      <rect x="34" y="68" width="76" height="28" rx="6" fill="#e5eefc"/><text x="72" y="87" text-anchor="middle" font-size="12.5" font-weight="700" fill="#232f3e">Text</text>
+      <rect x="124" y="68" width="76" height="28" rx="6" fill="#e5eefc"/><text x="162" y="87" text-anchor="middle" font-size="12.5" font-weight="700" fill="#232f3e">Labels</text>
+      <rect x="214" y="68" width="76" height="28" rx="6" fill="#e5eefc"/><text x="252" y="87" text-anchor="middle" font-size="12.5" font-weight="700" fill="#232f3e">Signals</text>
+      <text x="162" y="128" text-anchor="middle" font-size="13.5" fill="#232f3e">Properties of training data</text>
+      <text x="162" y="148" text-anchor="middle" font-size="13.5" fill="#232f3e">learned during training</text>
+
+      <rect x="332" y="14" width="296" height="162" rx="12" fill="#ffffff" stroke="#5b3fd0" stroke-width="2"/>
+      <rect x="332" y="14" width="296" height="36" rx="10" fill="#5b3fd0"/>
+      <text x="480" y="38" text-anchor="middle" font-size="15.5" font-weight="800" fill="#ffffff">Embeddings</text>
+      <rect x="364" y="60" width="232" height="52" rx="8" fill="#ece8fd"/>
+      <circle cx="404" cy="82" r="6" fill="#5b3fd0"/><text x="416" y="86" font-size="12" font-weight="700" fill="#232f3e">word</text>
+      <circle cx="478" cy="74" r="6" fill="#0b7566"/><text x="490" y="78" font-size="12" font-weight="700" fill="#232f3e">sound</text>
+      <circle cx="448" cy="100" r="6" fill="#c43e22"/><text x="460" y="104" font-size="12" font-weight="700" fill="#232f3e">image</text>
+      <line x1="410" y1="82" x2="472" y2="75" stroke="#5b3fd0" stroke-width="1.5" stroke-dasharray="3,3"/>
+      <line x1="410" y1="85" x2="442" y2="98" stroke="#5b3fd0" stroke-width="1.5" stroke-dasharray="3,3"/>
+      <text x="480" y="136" text-anchor="middle" font-size="13.5" fill="#232f3e">Math representations encoding</text>
+      <text x="480" y="156" text-anchor="middle" font-size="13.5" fill="#232f3e">context &amp; object relationships</text>
+
+      <rect x="650" y="14" width="296" height="162" rx="12" fill="#ffffff" stroke="#0b7566" stroke-width="2"/>
+      <rect x="650" y="14" width="296" height="36" rx="10" fill="#0b7566"/>
+      <text x="798" y="38" text-anchor="middle" font-size="15.5" font-weight="800" fill="#ffffff">Inference</text>
+      <rect x="668" y="68" width="66" height="34" rx="6" fill="#e0f5f1"/><text x="701" y="90" text-anchor="middle" font-size="12.5" font-weight="700" fill="#232f3e">Prompt</text>
+      <path d="M736 85 L758 85" stroke="#5b3fd0" stroke-width="2" marker-end="url(#vArr)"/>
+      <rect x="762" y="64" width="72" height="42" rx="8" fill="#233b4d"/><text x="798" y="83" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">Static</text><text x="798" y="98" text-anchor="middle" font-size="11.5" fill="#d5e2f5">Model</text>
+      <path d="M836 85 L858 85" stroke="#5b3fd0" stroke-width="2" marker-end="url(#vArr)"/>
+      <rect x="862" y="68" width="66" height="34" rx="6" fill="#e0f5f1"/><text x="895" y="90" text-anchor="middle" font-size="12.5" font-weight="700" fill="#232f3e">Output</text>
+      <text x="798" y="136" text-anchor="middle" font-size="13.5" fill="#232f3e">Generating output from input;</text>
+      <text x="798" y="156" text-anchor="middle" font-size="13.5" fill="#232f3e">model weights stay unchanged</text>
+    </svg>
+    <figcaption>Figure 3. Plain-English definitions from the post: features ("characteristics or properties of data used to train a machine learning (ML) model"), embeddings ("the mathematical representations created by the model during training"), and inference ("the process of a model generating an output, based on an input"). Source: <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+  </figure>
+
+  <h3>Who needs to be in the room</h3>
+  <figure>
+    <svg viewBox="0 0 960 185" role="img" aria-label="Two stakeholder groups split by Buy versus Build: Scopes 1 and 2 require Security working with Legal and Procurement; Scopes 3 to 5 require Security partnering deeply with Application Developers and Data Governance.">
+      <rect x="14" y="14" width="446" height="156" rx="12" fill="#fff2e2" stroke="#a34d00" stroke-width="2"/>
+      <rect x="14" y="14" width="446" height="36" rx="10" fill="#a34d00"/>
+      <text x="237" y="38" text-anchor="middle" font-size="15.5" font-weight="800" fill="#ffffff">Scopes 1–2 (Buying): Policy &amp; Vendor Team</text>
+      <g font-size="14" font-weight="700" text-anchor="middle" fill="#232f3e">
+        <rect x="32" y="66" width="128" height="44" rx="8" fill="#ffffff" stroke="#a34d00"/><text x="96" y="93">Legal</text>
+        <rect x="173" y="66" width="128" height="44" rx="8" fill="#ffffff" stroke="#a34d00"/><text x="237" y="93">Procurement</text>
+        <rect x="314" y="66" width="128" height="44" rx="8" fill="#ffffff" stroke="#a34d00"/><text x="378" y="93">Security</text>
+      </g>
+      <text x="237" y="146" text-anchor="middle" font-size="13.5" fill="#3b4a5c">Focus: TOS/EULAs, data sovereignty, acceptable use, proxy/CASB</text>
+
+      <rect x="500" y="14" width="446" height="156" rx="12" fill="#e0f5f1" stroke="#0b7566" stroke-width="2"/>
+      <rect x="500" y="14" width="446" height="36" rx="10" fill="#0b7566"/>
+      <text x="723" y="38" text-anchor="middle" font-size="15.5" font-weight="800" fill="#ffffff">Scopes 3–5 (Building): Engineering &amp; Data Team</text>
+      <g font-size="14" font-weight="700" text-anchor="middle" fill="#232f3e">
+        <rect x="518" y="66" width="128" height="44" rx="8" fill="#ffffff" stroke="#0b7566"/><text x="582" y="93">Developers</text>
+        <rect x="659" y="66" width="128" height="44" rx="8" fill="#ffffff" stroke="#0b7566"/><text x="723" y="93">Security</text>
+        <rect x="800" y="66" width="128" height="44" rx="8" fill="#ffffff" stroke="#0b7566"/><text x="864" y="93">Data &amp; Legal</text>
+      </g>
+      <text x="723" y="146" text-anchor="middle" font-size="13.5" fill="#3b4a5c">Focus: threat modeling, RAG vs. tuning, IAM, encryption, resilience</text>
+    </svg>
+    <figcaption>Figure 4. The post stresses working closely with legal and procurement on Scopes 1–2, and partnering deeply with development teams on Scopes 3–5. Source: <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+  </figure>
+</section>
+
+<section id="scoping-decision">
+  <h2>Find your scope</h2>
+  <p class="lede">Every generative AI service has different infrastructure, software, access, and data models.<a class="ref" href="#ref-1">[1]</a> Walk through this decision tree to classify your workload into one of the five scopes.<a class="ref" href="#ref-1">[1]</a></p>
+
+  <div class="diag">
+    <div class="bar"><b>Scope classification decision tree</b><button type="button" class="btn" data-copy="m-scope">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-scope">flowchart TD
+  Start["New generative AI
+use case"] --> Q1{"Buying a finished app
+or building with a model?"}
+  Q1 -- "Buying
+(third-party app)" --> Q2{"Established enterprise vendor
+relationship and contract?"}
+  Q2 -- "No: public free
+or paid service" --> S1["Scope 1:
+Consumer App"]
+  Q2 -- "Yes: embedded AI
+in enterprise SaaS" --> S2["Scope 2:
+Enterprise App"]
+  Q1 -- "Building
+(your own workload)" --> Q3{"Modifying weights or
+training a model?"}
+  Q3 -- "No: pre-trained FM
+via API or self-hosted" --> S3["Scope 3:
+Pre-trained Models"]
+  Q3 -- "Yes: fine-tuning an
+existing third-party FM" --> S4["Scope 4:
+Fine-tuned Models"]
+  Q3 -- "Yes: training a model
+from scratch on your data" --> S5["Scope 5:
+Self-trained Models"]</pre>
+    </div>
+    <p class="cap">Figure 5. Classifying a workload into Scopes 1–5. Synthesized from the Buying and Building definitions in the post. Source: <a class="ref" href="#ref-1">[1]</a>.</p>
+  </div>
+
+  <figure>
+    <div class="scopes-wrap">
+      <div class="scard" style="--c:var(--S1);--cl:var(--S1-l)">
+        <div class="shd"><small>Scope 1</small><b>Consumer App</b></div>
+        <div class="sbd">
+          <span class="smeta">Buying · 1 / 5</span>
+          <div class="meter"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+          <p>Public third-party generative AI (free or paid) used via web UI or API under provider terms. You cannot inspect or modify training data or model.<a class="ref" href="#ref-1">[1]</a></p>
+          <div class="sex"><b>Examples</b>ChatGPT, Midjourney (Fig. 1); brainstorming marketing copy.<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-17">[17]</a></div>
+        </div>
+      </div>
+
+      <div class="scard" style="--c:var(--S2);--cl:var(--S2-l)">
+        <div class="shd"><small>Scope 2</small><b>Enterprise App</b></div>
+        <div class="sbd">
+          <span class="smeta">Buying · 2 / 5</span>
+          <div class="meter"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+          <p>Third-party enterprise app or SaaS with embedded generative AI features under an established vendor relationship.<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-17">[17]</a></p>
+          <div class="sex"><b>Examples</b>Salesforce Einstein GPT, Amazon CodeWhisperer (Fig. 1); drafting meeting agendas.<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-17">[17]</a></div>
+        </div>
+      </div>
+
+      <div class="scard" style="--c:var(--S3);--cl:var(--S3-l)">
+        <div class="shd"><small>Scope 3</small><b>Pre-trained Models</b></div>
+        <div class="sbd">
+          <span class="smeta">Building · 3 / 5</span>
+          <div class="meter"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
+          <p>Your own application built on an existing versioned third-party foundation model—optionally augmented with your business data via RAG.<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-17">[17]</a></p>
+          <div class="sex"><b>Examples</b>Amazon Bedrock base models (Fig. 1); support chatbot calling Anthropic Claude via Bedrock.<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-17">[17]</a></div>
+        </div>
+      </div>
+
+      <div class="scard" style="--c:var(--S4);--cl:var(--S4-l)">
+        <div class="shd"><small>Scope 4</small><b>Fine-tuned Models</b></div>
+        <div class="sbd">
+          <span class="smeta">Building · 4 / 5</span>
+          <div class="meter"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+          <p>Refining an existing third-party foundation model by fine-tuning it with data specific to your business, creating a specialized model artifact.<a class="ref" href="#ref-1">[1]</a></p>
+          <div class="sex"><b>Examples</b>Amazon Bedrock customized models, SageMaker JumpStart (Fig. 1); fine-tuned Amazon Titan.<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-17">[17]</a></div>
+        </div>
+      </div>
+
+      <div class="scard" style="--c:var(--S5);--cl:var(--S5-l)">
+        <div class="shd"><small>Scope 5</small><b>Self-trained Models</b></div>
+        <div class="sbd">
+          <span class="smeta">Building · 5 / 5</span>
+          <div class="meter"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+          <p>Building and training a novel model from scratch on data you own or acquire. Your organization owns every aspect of the model.<a class="ref" href="#ref-1">[1]</a></p>
+          <div class="sex"><b>Examples</b>Amazon SageMaker (Fig. 1); industry-specific LLM licensed to other companies.<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-17">[17]</a></div>
+        </div>
+      </div>
+    </div>
+    <figcaption>Figure 6. The five scopes, with ownership meters, definitions, and examples from the blog text and AWS Figure 1. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-17">[17]</a>.</figcaption>
+  </figure>
+
+  <h3>Inside Scopes 3 and 4: API-managed vs. self-hosted</h3>
+  <figure>
+    <svg viewBox="0 0 960 190" role="img" aria-label="Comparison inside Scopes 3 and 4 between API-managed foundation models such as Amazon Bedrock and self-hosted models on EC2 or SageMaker JumpStart.">
+      <rect x="14" y="14" width="446" height="162" rx="12" fill="#ffffff" stroke="#2457b8" stroke-width="2"/>
+      <rect x="14" y="14" width="446" height="36" rx="10" fill="#2457b8"/>
+      <text x="237" y="38" text-anchor="middle" font-size="15.5" font-weight="800" fill="#ffffff">API-Managed (e.g., Amazon Bedrock)</text>
+      <g font-size="14" fill="#232f3e">
+        <text x="36" y="78" font-weight="700">Serverless, API-driven pre-trained or customized FMs</text>
+        <text x="36" y="106">• Validate AWS Region availability &amp; feature parity</text>
+        <text x="36" y="132">• Scope 4: may need to fine-tune in multiple Regions</text>
+        <text x="36" y="158">• IAM controls invoke access (bedrock:InvokeModel)</text>
+      </g>
+
+      <rect x="500" y="14" width="446" height="162" rx="12" fill="#ffffff" stroke="#0b7566" stroke-width="2"/>
+      <rect x="500" y="14" width="446" height="36" rx="10" fill="#0b7566"/>
+      <text x="723" y="38" text-anchor="middle" font-size="15.5" font-weight="800" fill="#ffffff">Self-Hosted (e.g., SageMaker JumpStart / EC2)</text>
+      <g font-size="14" fill="#232f3e">
+        <text x="522" y="78" font-weight="700">More flexibility on compute you provision</text>
+        <text x="522" y="106">• Stay flexible across EC2 instance types</text>
+        <text x="522" y="132">• Reserve or pre-provision compute for static stability</text>
+        <text x="522" y="158">• Scope 4: copy model artifacts across Regions</text>
+      </g>
+    </svg>
+    <figcaption>Figure 7. Within Scopes 3 and 4, choosing an API service vs. self-hosted compute changes how you manage capacity and multi-Region deployment. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-17">[17]</a>.</figcaption>
+  </figure>
+</section>
+
+<section id="the-matrix">
+  <h2>The 5 × 5 obligation heatmap</h2>
+  <p class="lede">Five security disciplines cross all five scopes: Governance and compliance, Legal and privacy, Risk management, Controls, and Resilience.<a class="ref" href="#ref-1">[1]</a> Read down a column to see what activates at your scope, or across a row to see where obligations begin.<a class="ref" href="#ref-17">[17]</a></p>
+
+  <figure>
+    <div class="hwrap">
+      <table class="heatmap">
+        <thead>
+          <tr>
+            <th class="ob">Security obligation</th>
+            <th class="s1">Scope 1<br>Consumer</th>
+            <th class="s2">Scope 2<br>Enterprise</th>
+            <th class="s3">Scope 3<br>Pre-trained</th>
+            <th class="s4">Scope 4<br>Fine-tuned</th>
+            <th class="s5">Scope 5<br>Self-trained</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="grp"><td colspan="6">Governance &amp; compliance</td></tr>
+          <tr><td>Usage policy, workforce education &amp; output validation</td><td class="c"><span class="pill new" style="--c:var(--S1)">Starts</span></td><td class="c"><span class="pill inh" style="--c:var(--S2);--cl:var(--S2-l)">Inherits</span></td><td class="c"><span class="pill new" style="--c:var(--S3)">AI dev</span></td><td class="c"><span class="pill inh" style="--c:var(--S4);--cl:var(--S4-l)">Inherits</span></td><td class="c"><span class="pill inh" style="--c:var(--S5);--cl:var(--S5-l)">Inherits</span></td></tr>
+          <tr><td>Map vendor downstream third-party data flows</td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill new" style="--c:var(--S2)">Starts</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td></tr>
+          <tr><td>Audit model training-data ownership &amp; quality</td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill new" style="--c:var(--S3)">Starts</span></td><td class="c"><span class="pill inh" style="--c:var(--S4);--cl:var(--S4-l)">Inherits</span></td><td class="c"><span class="pill new" style="--c:var(--S5)">Own data</span></td></tr>
+          <tr><td>Model inherits training / fine-tuning data classification</td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill new" style="--c:var(--S4)">Starts</span></td><td class="c"><span class="pill inh" style="--c:var(--S5);--cl:var(--S5-l)">Inherits</span></td></tr>
+
+          <tr class="grp"><td colspan="6">Legal &amp; privacy</td></tr>
+          <tr><td>Prohibit PII / IP input &amp; monitor changing public TOS</td><td class="c"><span class="pill new" style="--c:var(--S1)">Starts</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td></tr>
+          <tr><td>Review vendor EULA, data residency &amp; training opt-out</td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill new" style="--c:var(--S2)">Starts</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td></tr>
+          <tr><td>Validate dual EULAs (CSP + Model Provider)</td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill new" style="--c:var(--S3)">Starts</span></td><td class="c"><span class="pill inh" style="--c:var(--S4);--cl:var(--S4-l)">Inherits</span></td><td class="c"><span class="pill inh" style="--c:var(--S5);--cl:var(--S5-l)">Inherits</span></td></tr>
+          <tr><td>Avoid tuning directly on PII (cannot unlearn)</td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill new" style="--c:var(--S4)">Starts</span></td><td class="c"><span class="pill inh" style="--c:var(--S5);--cl:var(--S5-l)">Inherits</span></td></tr>
+          <tr><td>Author your own EULA as model provider</td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill new" style="--c:var(--S5)">Starts</span></td></tr>
+
+          <tr class="grp"><td colspan="6">Risk management</td></tr>
+          <tr><td>Third-party vendor risk assessment &amp; data ownership</td><td class="c"><span class="pill new" style="--c:var(--S1)">Starts</span></td><td class="c"><span class="pill inh" style="--c:var(--S2);--cl:var(--S2-l)">Same</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td></tr>
+          <tr><td>App threat modeling (7 OWASP LLM threats)</td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill new" style="--c:var(--S3)">Starts</span></td><td class="c"><span class="pill inh" style="--c:var(--S4);--cl:var(--S4-l)">Inherits</span></td><td class="c"><span class="pill inh" style="--c:var(--S5);--cl:var(--S5-l)">Inherits</span></td></tr>
+          <tr><td>Add training data poisoning &amp; model theft threats</td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill new" style="--c:var(--S4)">Starts</span></td><td class="c"><span class="pill inh" style="--c:var(--S5);--cl:var(--S5-l)">Inherits</span></td></tr>
+
+          <tr class="grp"><td colspan="6">Controls</td></tr>
+          <tr><td>Access controls + Web proxy / CASB enforcement</td><td class="c"><span class="pill new" style="--c:var(--S1)">Starts</span></td><td class="c"><span class="pill inh" style="--c:var(--S2);--cl:var(--S2-l)">Same</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td></tr>
+          <tr><td>Model &amp; endpoint IAM + WAF / DLP input filtering</td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill new" style="--c:var(--S3)">Starts</span></td><td class="c"><span class="pill inh" style="--c:var(--S4);--cl:var(--S4-l)">Inherits</span></td><td class="c"><span class="pill inh" style="--c:var(--S5);--cl:var(--S5-l)">Inherits</span></td></tr>
+          <tr><td>Protect model artifacts (IAM, encryption, monitoring)</td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill new" style="--c:var(--S4)">Starts</span></td><td class="c"><span class="pill inh" style="--c:var(--S5);--cl:var(--S5-l)">Inherits</span></td></tr>
+
+          <tr class="grp"><td colspan="6">Resilience</td></tr>
+          <tr><td>Align provider SLA &amp; extend client timeouts</td><td class="c"><span class="pill new" style="--c:var(--S1)">Starts</span></td><td class="c"><span class="pill inh" style="--c:var(--S2);--cl:var(--S2-l)">Same</span></td><td class="c"><span class="pill new" style="--c:var(--S3)">App</span></td><td class="c"><span class="pill inh" style="--c:var(--S4);--cl:var(--S4-l)">Inherits</span></td><td class="c"><span class="pill inh" style="--c:var(--S5);--cl:var(--S5-l)">Inherits</span></td></tr>
+          <tr><td>Compute flexibility, static stability &amp; Regional parity</td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill new" style="--c:var(--S3)">Starts</span></td><td class="c"><span class="pill inh" style="--c:var(--S4);--cl:var(--S4-l)">Inherits</span></td><td class="c"><span class="pill inh" style="--c:var(--S5);--cl:var(--S5-l)">Inherits</span></td></tr>
+          <tr><td>Multi-Region model copying or fine-tuning</td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill new" style="--c:var(--S4)">Starts</span></td><td class="c"><span class="pill inh" style="--c:var(--S5);--cl:var(--S5-l)">Inherits</span></td></tr>
+          <tr><td>Frequent training checkpoints (e.g., SageMaker)</td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill off">—</span></td><td class="c"><span class="pill new" style="--c:var(--S5)">Starts</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="hlegend">
+      <span><span class="pill new" style="--c:#5b3fd0">Starts</span> New obligation introduced at this scope</span>
+      <span><span class="pill inh" style="--c:#5b3fd0;--cl:#ece8fd">Inherits</span> Carried forward from the earlier scope in its track</span>
+      <span><span class="pill off">—</span> Not the focus at this scope in AWS's diagrams</span>
+    </div>
+    <figcaption>Figure 8. Visual obligation heatmap compiled from AWS Figures 2, 4, 5, 6, and 7. Notice the diagonal staircase on the Build side (Scopes 3 → 4 → 5). Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-17">[17]</a>.</figcaption>
+  </figure>
+
+  <figure>
+    <svg viewBox="0 0 960 155" role="img" aria-label="Two separate inheritance chains: the Buy chain goes from Scope 1 to Scope 2, separated by the Build Shift from the Build chain going from Scope 3 to Scope 4 to Scope 5.">
+      <defs>
+        <marker id="chArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#232f3e"/></marker>
+      </defs>
+      <rect x="14" y="14" width="352" height="126" rx="12" fill="#fff2e2" stroke="#a34d00" stroke-width="2"/>
+      <text x="190" y="39" text-anchor="middle" font-size="14.5" font-weight="800" fill="#232f3e">BUY CHAIN</text>
+      <rect x="30" y="54" width="136" height="68" rx="9" fill="#c43e22"/>
+      <text x="98" y="83" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff">Scope 1</text>
+      <text x="98" y="104" text-anchor="middle" font-size="12.5" fill="#fdece8">Policy &amp; CASB</text>
+      <path d="M168 88 L208 88" stroke="#232f3e" stroke-width="2.5" marker-end="url(#chArr)"/>
+      <rect x="212" y="54" width="138" height="68" rx="9" fill="#a34d00"/>
+      <text x="281" y="83" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff">Scope 2</text>
+      <text x="281" y="104" text-anchor="middle" font-size="12.5" fill="#fff2e2">+ EULA &amp; flows</text>
+
+      <rect x="380" y="48" width="76" height="62" rx="10" fill="#5b3fd0"/>
+      <text x="418" y="76" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff">BUILD</text>
+      <text x="418" y="95" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff">SHIFT</text>
+
+      <rect x="470" y="14" width="476" height="126" rx="12" fill="#e0f5f1" stroke="#0b7566" stroke-width="2"/>
+      <text x="708" y="39" text-anchor="middle" font-size="14.5" font-weight="800" fill="#232f3e">BUILD CHAIN</text>
+      <rect x="486" y="54" width="128" height="68" rx="9" fill="#825d00"/>
+      <text x="550" y="83" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff">Scope 3</text>
+      <text x="550" y="104" text-anchor="middle" font-size="12.5" fill="#fdf6df">App &amp; RAG</text>
+      <path d="M616 88 L640 88" stroke="#232f3e" stroke-width="2.5" marker-end="url(#chArr)"/>
+      <rect x="644" y="54" width="128" height="68" rx="9" fill="#0b7566"/>
+      <text x="708" y="83" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff">Scope 4</text>
+      <text x="708" y="104" text-anchor="middle" font-size="12.5" fill="#e0f5f1">+ Artifacts &amp; PII</text>
+      <path d="M774 88 L798 88" stroke="#232f3e" stroke-width="2.5" marker-end="url(#chArr)"/>
+      <rect x="802" y="54" width="128" height="68" rx="9" fill="#233b4d"/>
+      <text x="866" y="83" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff">Scope 5</text>
+      <text x="866" y="104" text-anchor="middle" font-size="12.5" fill="#e6edf3">+ Training &amp; EULA</text>
+    </svg>
+    <figcaption>Figure 9. Obligations inherit along two separate tracks: Scope 2 extends Scope 1, while Scopes 4 and 5 compound on top of Scope 3. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-17">[17]</a>.</figcaption>
+  </figure>
+</section>
+
+<section id="governance-and-data">
+  <h2>The big fork: RAG vs. putting data inside the model</h2>
+  <p class="lede">When you build with proprietary data (Scopes 3–5), one architectural decision echoes across Governance, Legal, and Controls: retrieve your data at prompt time via RAG (Scope 3), or bake it into model weights via fine-tuning or training (Scopes 4–5).<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-16">[16]</a></p>
+
+  <figure>
+    <svg viewBox="0 0 960 220" role="img" aria-label="Three downstream consequences of baking sensitive data into model weights in Scopes 4 and 5: Governance classification inheritance, Legal inability to selectively erase PII without retraining, and Controls binary all-or-nothing IAM access.">
+      <rect x="14" y="12" width="932" height="36" rx="10" fill="#b52d45"/>
+      <text x="480" y="36" text-anchor="middle" font-size="15.5" font-weight="800" fill="#ffffff">3 Consequences of Putting Sensitive Data Inside Model Weights (Scopes 4–5)</text>
+
+      <rect x="14" y="60" width="298" height="146" rx="12" fill="#fde8eb" stroke="#b52d45" stroke-width="1.8"/>
+      <text x="163" y="90" text-anchor="middle" font-size="16" font-weight="800" fill="#b52d45">1 · Governance</text>
+      <text x="163" y="116" text-anchor="middle" font-size="15" font-weight="700" fill="#232f3e">Classification inherits</text>
+      <text x="163" y="144" text-anchor="middle" font-size="13.5" fill="#3b4a5c">The whole model inherits the</text>
+      <text x="163" y="164" text-anchor="middle" font-size="13.5" fill="#3b4a5c">highest sensitivity of any data</text>
+      <text x="163" y="184" text-anchor="middle" font-size="13.5" fill="#3b4a5c">used to tune or train it.</text>
+
+      <rect x="331" y="60" width="298" height="146" rx="12" fill="#fff2e2" stroke="#a34d00" stroke-width="1.8"/>
+      <text x="480" y="90" text-anchor="middle" font-size="16" font-weight="800" fill="#a34d00">2 · Legal &amp; Privacy</text>
+      <text x="480" y="116" text-anchor="middle" font-size="15" font-weight="700" fill="#232f3e">No selective erasure</text>
+      <text x="480" y="144" text-anchor="middle" font-size="13.5" fill="#3b4a5c">A model cannot unlearn one</text>
+      <text x="480" y="164" text-anchor="middle" font-size="13.5" fill="#3b4a5c">user's PII; removal requires</text>
+      <text x="480" y="184" text-anchor="middle" font-size="13.5" fill="#3b4a5c">deleting data and retraining.</text>
+
+      <rect x="648" y="60" width="298" height="146" rx="12" fill="#ece8fd" stroke="#5b3fd0" stroke-width="1.8"/>
+      <text x="797" y="90" text-anchor="middle" font-size="16" font-weight="800" fill="#5b3fd0">3 · Controls (IAM)</text>
+      <text x="797" y="116" text-anchor="middle" font-size="15" font-weight="700" fill="#232f3e">All-or-nothing access</text>
+      <text x="797" y="144" text-anchor="middle" font-size="13.5" fill="#3b4a5c">IAM cannot filter embeddings</text>
+      <text x="797" y="164" text-anchor="middle" font-size="13.5" fill="#3b4a5c">per user—every caller can reach</text>
+      <text x="797" y="184" text-anchor="middle" font-size="13.5" fill="#3b4a5c">all training knowledge inside.</text>
+    </svg>
+    <figcaption>Figure 10. Why one architectural choice (RAG vs. fine-tuning) drives Governance, Legal, and Controls simultaneously. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-17">[17]</a>.</figcaption>
+  </figure>
+
+  <figure>
+    <svg viewBox="0 0 960 355" role="img" aria-label="Side-by-side comparison of Scope 3 RAG keeping customer data inside the customer control zone versus Scopes 4 and 5 merging public, internal, and PII datasets into model weights so the entire model inherits Restricted classification.">
+      <defs>
+        <marker id="ragArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2457b8"/></marker>
+        <marker id="ftArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b52d45"/></marker>
+      </defs>
+
+      <rect x="14" y="14" width="510" height="326" rx="12" fill="#ffffff" stroke="#5b3fd0" stroke-width="2"/>
+      <rect x="14" y="14" width="510" height="36" rx="10" fill="#825d00"/>
+      <text x="269" y="38" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff">Scope 3: Retrieval Augmented Generation (RAG)</text>
+
+      <rect x="28" y="64" width="260" height="222" rx="10" fill="#ece8fd" stroke="#5b3fd0" stroke-width="1.6" stroke-dasharray="6,4"/>
+      <text x="42" y="84" font-size="12.5" font-weight="800" fill="#5b3fd0">CUSTOMER CONTROL</text>
+
+      <rect x="44" y="94" width="228" height="46" rx="8" fill="#ffffff" stroke="#5b3fd0" stroke-width="1.5"/>
+      <text x="158" y="114" text-anchor="middle" font-size="13.5" font-weight="700" fill="#232f3e">Customer data</text>
+      <text x="158" y="131" text-anchor="middle" font-size="12" fill="#556170">DBs, docs, media (filtered)</text>
+
+      <rect x="44" y="170" width="228" height="48" rx="8" fill="#ffffff" stroke="#5b3fd0" stroke-width="1.8"/>
+      <text x="158" y="191" text-anchor="middle" font-size="13.5" font-weight="700" fill="#232f3e">Generative AI app</text>
+      <text x="158" y="208" text-anchor="middle" font-size="12" fill="#556170">Enforces user permissions</text>
+
+      <rect x="74" y="244" width="168" height="32" rx="8" fill="#232f3e"/>
+      <text x="158" y="265" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">User</text>
+
+      <path d="M126 170 L126 143" stroke="#2457b8" stroke-width="2" marker-end="url(#ragArr)"/>
+      <text x="116" y="160" text-anchor="end" font-size="11.5" font-weight="700" fill="#2457b8">Query</text>
+      <path d="M190 140 L190 167" stroke="#2457b8" stroke-width="2" marker-end="url(#ragArr)"/>
+      <text x="198" y="160" font-size="11.5" font-weight="700" fill="#2457b8">Filtered</text>
+      <path d="M132 244 L132 221" stroke="#2457b8" stroke-width="2" marker-end="url(#ragArr)"/>
+      <text x="122" y="236" text-anchor="end" font-size="11.5" font-weight="700" fill="#2457b8">Prompt</text>
+      <path d="M184 218 L184 241" stroke="#2457b8" stroke-width="2" marker-end="url(#ragArr)"/>
+      <text x="194" y="236" font-size="11.5" font-weight="700" fill="#2457b8">Answer</text>
+
+      <rect x="352" y="64" width="158" height="222" rx="10" fill="#fdf6df" stroke="#825d00" stroke-width="1.6" stroke-dasharray="6,4"/>
+      <text x="364" y="84" font-size="12.5" font-weight="800" fill="#825d00">PROVIDER CONTROL</text>
+      <rect x="366" y="94" width="130" height="46" rx="8" fill="#ffffff" stroke="#825d00" stroke-width="1.5"/>
+      <text x="431" y="122" text-anchor="middle" font-size="13.5" font-weight="700" fill="#232f3e">Training data</text>
+      <rect x="366" y="170" width="130" height="48" rx="8" fill="#ffffff" stroke="#825d00" stroke-width="1.8"/>
+      <text x="431" y="191" text-anchor="middle" font-size="13.5" font-weight="700" fill="#232f3e">Pre-trained</text>
+      <text x="431" y="208" text-anchor="middle" font-size="13.5" font-weight="700" fill="#232f3e">model</text>
+      <path d="M431 140 L431 167" stroke="#825d00" stroke-width="2" marker-end="url(#ragArr)"/>
+
+      <path d="M272 184 L363 184" stroke="#2457b8" stroke-width="2" marker-end="url(#ragArr)"/>
+      <text x="318" y="178" text-anchor="middle" font-size="11.5" font-weight="700" fill="#232f3e">Context</text>
+      <path d="M366 205 L275 205" stroke="#2457b8" stroke-width="2" marker-end="url(#ragArr)"/>
+      <text x="318" y="220" text-anchor="middle" font-size="11.5" font-weight="700" fill="#232f3e">Completion</text>
+
+      <rect x="28" y="296" width="482" height="32" rx="7" fill="#e0f5f1"/>
+      <text x="269" y="317" text-anchor="middle" font-size="13" font-weight="700" fill="#232f3e">Data stays outside weights → per-user filtering works</text>
+
+      <rect x="542" y="14" width="404" height="326" rx="12" fill="#ffffff" stroke="#b52d45" stroke-width="2"/>
+      <rect x="542" y="14" width="404" height="36" rx="10" fill="#0b7566"/>
+      <text x="744" y="38" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff">Scopes 4 &amp; 5: Fine-tuned / Self-trained</text>
+
+      <rect x="562" y="72" width="112" height="46" rx="8" fill="#e5eefc" stroke="#2457b8" stroke-width="1.5"/>
+      <text x="618" y="100" text-anchor="middle" font-size="13.5" font-weight="700" fill="#232f3e">Public</text>
+
+      <rect x="688" y="72" width="112" height="46" rx="8" fill="#fff2e2" stroke="#a34d00" stroke-width="1.5"/>
+      <text x="744" y="100" text-anchor="middle" font-size="13.5" font-weight="700" fill="#232f3e">Internal</text>
+
+      <rect x="814" y="72" width="112" height="46" rx="8" fill="#fde8eb" stroke="#b52d45" stroke-width="2"/>
+      <text x="870" y="100" text-anchor="middle" font-size="13.5" font-weight="800" fill="#b52d45">PII</text>
+
+      <path d="M618 118 L714 166" stroke="#b52d45" stroke-width="2" marker-end="url(#ftArr)"/>
+      <path d="M744 118 L744 164" stroke="#b52d45" stroke-width="2" marker-end="url(#ftArr)"/>
+      <path d="M870 118 L774 166" stroke="#b52d45" stroke-width="2.4" marker-end="url(#ftArr)"/>
+
+      <rect x="588" y="170" width="312" height="72" rx="10" fill="#fde8eb" stroke="#b52d45" stroke-width="2.2"/>
+      <text x="744" y="198" text-anchor="middle" font-size="15" font-weight="800" fill="#232f3e">Modified / Trained Model</text>
+      <text x="744" y="222" text-anchor="middle" font-size="14" font-weight="800" fill="#b52d45">Whole model = PII / Restricted</text>
+
+      <path d="M744 242 L744 268" stroke="#b52d45" stroke-width="2" marker-end="url(#ftArr)"/>
+      <rect x="562" y="272" width="364" height="56" rx="8" fill="#fff2e2" stroke="#a34d00" stroke-width="1.5"/>
+      <text x="744" y="296" text-anchor="middle" font-size="13.5" font-weight="700" fill="#232f3e">Restrict access to the entire model</text>
+      <text x="744" y="316" text-anchor="middle" font-size="12.5" fill="#556170">Otherwise unauthorized users may retrieve PII</text>
+    </svg>
+    <figcaption>Figure 11. Left: Scope 3 RAG data flow adapted from AWS Figure 3, giving granularity "without placing your sensitive data directly within the model." Right: in Scopes 4–5, "Your model would then mirror the data classification on the data it was trained against." Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-16">[16]</a>, <a class="ref" href="#ref-17">[17]</a>.</figcaption>
+  </figure>
+
+  <h3>Scope 2 blind spot: hidden downstream third-party services</h3>
+  <figure>
+    <svg viewBox="0 0 960 150" role="img" aria-label="Scope 2 governance data-flow check showing enterprise prompts entering a contracted SaaS vendor that may forward data onward to an unreviewed downstream third-party AI service.">
+      <defs>
+        <marker id="dsArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#232f3e"/></marker>
+        <marker id="dsWarn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b52d45"/></marker>
+      </defs>
+      <rect x="20" y="34" width="210" height="76" rx="10" fill="#ece8fd" stroke="#5b3fd0" stroke-width="2"/>
+      <text x="125" y="68" text-anchor="middle" font-size="14.5" font-weight="800" fill="#232f3e">Your organization</text>
+      <text x="125" y="90" text-anchor="middle" font-size="12.5" fill="#556170">Enterprise data &amp; prompts</text>
+
+      <path d="M232 72 L344 72" stroke="#232f3e" stroke-width="2.5" marker-end="url(#dsArr)"/>
+      <text x="288" y="62" text-anchor="middle" font-size="12" font-weight="700" fill="#232f3e">Vendor EULA</text>
+
+      <rect x="348" y="34" width="244" height="76" rx="10" fill="#fff2e2" stroke="#a34d00" stroke-width="2"/>
+      <text x="470" y="68" text-anchor="middle" font-size="14.5" font-weight="800" fill="#232f3e">Scope 2 SaaS Vendor</text>
+      <text x="470" y="90" text-anchor="middle" font-size="12.5" fill="#556170">Embedded AI feature</text>
+
+      <path d="M594 72 L706 72" stroke="#b52d45" stroke-width="2.5" stroke-dasharray="6,4" marker-end="url(#dsWarn)"/>
+      <text x="650" y="60" text-anchor="middle" font-size="12.5" font-weight="800" fill="#b52d45">Verify flow!</text>
+
+      <rect x="710" y="34" width="230" height="76" rx="10" fill="#fde8eb" stroke="#b52d45" stroke-width="2" stroke-dasharray="6,4"/>
+      <text x="825" y="68" text-anchor="middle" font-size="14.5" font-weight="800" fill="#b52d45">Downstream 3rd party?</text>
+      <text x="825" y="90" text-anchor="middle" font-size="12.5" fill="#3b4a5c">External LLM / sub-service</text>
+
+      <text x="480" y="136" text-anchor="middle" font-size="13" fill="#556170">AWS Figure 2 (Scope 2): map the full data flow to confirm whether the SaaS app calls downstream third-party services.</text>
+    </svg>
+    <figcaption>Figure 12. Why Scope 2 Governance adds data-flow mapping beyond Scope 1's acceptable-use rules. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-17">[17]</a>.</figcaption>
+  </figure>
+
+  <div class="diag">
+    <div class="bar"><b>Governance checkpoints: Buy vs. Build</b><button type="button" class="btn" data-copy="m-gov">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-gov">flowchart LR
+  DG["Existing data
+governance strategy"] --> Track{"Buy or Build?"}
+  Track -- "Scopes 1-2: Buy" --> B1["Acceptable-use policy +
+workforce education"]
+  B1 --> B2["Output validation +
+compliance reporting"]
+  B2 --> B3["Scope 2: map vendor
+downstream 3rd-party flows"]
+  Track -- "Scopes 3-5: Build" --> C1["AI dev governance +
+training data provenance"]
+  C1 --> C2["Scope 3: filter RAG
+data at prompt time"]
+  C1 --> C3["Scopes 4-5: inherit highest
+data class + govern training set"]</pre>
+    </div>
+    <p class="cap">Figure 13. Extending an existing data governance strategy across Scopes 1–5 (synthesizing AWS Figure 2 and the Governance prose). Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-17">[17]</a>.</p>
+  </div>
+</section>
+
+<section id="legal-and-privacy">
+  <h2>Legal, privacy, and the unlearning problem</h2>
+  <p class="lede">Across the five scopes, legal work moves from monitoring shifting consumer terms, to negotiating enterprise opt-outs, to reconciling two separate EULAs, to writing your own contract as the model provider.<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-17">[17]</a></p>
+
+  <figure>
+    <svg viewBox="0 0 960 225" role="img" aria-label="Visual contract map across Scopes 1 to 5: Scope 1 has one public Terms of Service that can change without notice; Scope 2 has one negotiated Enterprise EULA with opt-out rights; Scopes 3 and 4 require reviewing two separate EULAs for the Cloud Service Provider and the Model Provider; Scope 5 makes your organization the model provider owning the EULA.">
+      <g text-anchor="middle" fill="#232f3e">
+        <rect x="14" y="14" width="176" height="196" rx="12" fill="#fdece8" stroke="#c43e22" stroke-width="2"/>
+        <rect x="14" y="14" width="176" height="36" rx="10" fill="#c43e22"/>
+        <text x="102" y="38" font-size="14.5" font-weight="800" fill="#ffffff">Scope 1</text>
+        <rect x="36" y="66" width="132" height="44" rx="8" fill="#ffffff" stroke="#c43e22" stroke-width="1.5"/>
+        <text x="102" y="93" font-size="14" font-weight="800">1 Public TOS</text>
+        <text x="102" y="136" font-size="13" font-weight="700">No PII or IP input</text>
+        <text x="102" y="160" font-size="12.5" fill="#556170">Can change without</text>
+        <text x="102" y="178" font-size="12.5" fill="#556170">notice — re-check</text>
+        <text x="102" y="196" font-size="12.5" fill="#556170">regularly</text>
+
+        <rect x="202" y="14" width="176" height="196" rx="12" fill="#fff2e2" stroke="#a34d00" stroke-width="2"/>
+        <rect x="202" y="14" width="176" height="36" rx="10" fill="#a34d00"/>
+        <text x="290" y="38" font-size="14.5" font-weight="800" fill="#ffffff">Scope 2</text>
+        <rect x="224" y="66" width="132" height="44" rx="8" fill="#ffffff" stroke="#a34d00" stroke-width="1.5"/>
+        <text x="290" y="93" font-size="14" font-weight="800">1 Vendor EULA</text>
+        <text x="290" y="136" font-size="13" font-weight="700">Exercise opt-outs</text>
+        <text x="290" y="160" font-size="12.5" fill="#556170">Verify where data is</text>
+        <text x="290" y="178" font-size="12.5" fill="#556170">stored &amp; commercial</text>
+        <text x="290" y="196" font-size="12.5" fill="#556170">output rights</text>
+
+        <rect x="390" y="14" width="180" height="196" rx="12" fill="#fdf6df" stroke="#825d00" stroke-width="2"/>
+        <rect x="390" y="14" width="180" height="36" rx="10" fill="#825d00"/>
+        <text x="480" y="38" font-size="14.5" font-weight="800" fill="#ffffff">Scope 3</text>
+        <rect x="408" y="62" width="144" height="30" rx="7" fill="#ffffff" stroke="#825d00" stroke-width="1.5"/>
+        <text x="480" y="82" font-size="13" font-weight="800">1. Cloud Provider</text>
+        <rect x="408" y="98" width="144" height="30" rx="7" fill="#ffffff" stroke="#825d00" stroke-width="1.5"/>
+        <text x="480" y="118" font-size="13" font-weight="800">2. Model Provider</text>
+        <text x="480" y="152" font-size="13" font-weight="700">2 Separate EULAs</text>
+        <text x="480" y="174" font-size="12.5" fill="#556170">Check data sharing &amp;</text>
+        <text x="480" y="192" font-size="12.5" fill="#556170">training data source</text>
+
+        <rect x="582" y="14" width="176" height="196" rx="12" fill="#e0f5f1" stroke="#0b7566" stroke-width="2"/>
+        <rect x="582" y="14" width="176" height="36" rx="10" fill="#0b7566"/>
+        <text x="670" y="38" font-size="14.5" font-weight="800" fill="#ffffff">Scope 4</text>
+        <rect x="602" y="66" width="136" height="44" rx="8" fill="#ffffff" stroke="#0b7566" stroke-width="1.5"/>
+        <text x="670" y="93" font-size="14" font-weight="800">2 EULAs + PII Rule</text>
+        <text x="670" y="136" font-size="13" font-weight="700">Avoid PII tuning</text>
+        <text x="670" y="160" font-size="12.5" fill="#556170">Cannot unlearn data</text>
+        <text x="670" y="178" font-size="12.5" fill="#556170">without full</text>
+        <text x="670" y="196" font-size="12.5" fill="#556170">retraining</text>
+
+        <rect x="770" y="14" width="176" height="196" rx="12" fill="#e6edf3" stroke="#233b4d" stroke-width="2"/>
+        <rect x="770" y="14" width="176" height="36" rx="10" fill="#233b4d"/>
+        <text x="858" y="38" font-size="14.5" font-weight="800" fill="#ffffff">Scope 5</text>
+        <rect x="790" y="66" width="136" height="44" rx="8" fill="#233b4d"/>
+        <text x="858" y="93" font-size="14" font-weight="800" fill="#ffffff">Your Own EULA</text>
+        <text x="858" y="136" font-size="13" font-weight="700">You are the provider</text>
+        <text x="858" y="160" font-size="12.5" fill="#556170">Write external TOS &amp;</text>
+        <text x="858" y="178" font-size="12.5" fill="#556170">assess customer</text>
+        <text x="858" y="196" font-size="12.5" fill="#556170">output exposure</text>
+      </g>
+    </svg>
+    <figcaption>Figure 14. Legal agreements and privacy focus across Scopes 1–5, adapted from AWS Figure 4. In Scopes 3 and 4, validate both the cloud service provider's terms and the model provider's terms. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-17">[17]</a>.</figcaption>
+  </figure>
+
+  <div class="diag">
+    <div class="bar"><b>Prompt data fate: Consumer default vs. Enterprise opt-out (Scopes 1–2)</b><button type="button" class="btn" data-copy="m-optout">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-optout">sequenceDiagram
+  participant User as Employee
+  participant App as Third-Party AI Service
+  participant Train as Provider Training / Sharing
+  alt Scope 1: Consumer App (default public TOS)
+    User->>App: Sends prompt (must exclude PII &amp; company IP)
+    App-->>Train: Provider TOS may allow data access or reuse
+    App-->>User: Completion returned
+  else Scope 2: Enterprise App (EULA + opt-out exercised)
+    User->>App: Sends approved data class under EULA
+    Note right of App: Opt-out blocks training &amp; 3rd-party sharing
+    App-->>User: Completion returned
+  end</pre>
+    </div>
+    <p class="cap">Figure 15. Why AWS Figure 4 bans PII, confidential, proprietary, and IP data in Scope 1 consumer apps and directs teams to exercise opt-out mechanisms in Scope 2 enterprise apps. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-17">[17]</a>.</p>
+  </div>
+
+  <p>If the EU's GDPR "right to erasure" or "right to be forgotten" applies to your business, avoid training or fine-tuning on personal data.<a class="ref" href="#ref-1">[1]</a> As AWS notes, "The only fully effective way to remove data from a model is to delete the data from the training set and train a new version of the model"—impractical and costly when a deletion request is a small fraction of the training corpus.<a class="ref" href="#ref-1">[1]</a></p>
+
+  <div class="diag">
+    <div class="bar"><b>Handling a GDPR erasure request: Scope 3 (RAG) vs. Scopes 4–5 (fine-tuned / self-trained)</b><button type="button" class="btn" data-copy="m-gdpr">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-gdpr">flowchart LR
+  Req["User submits
+erasure request"] --> Arch{"Where does the
+user's PII live?"}
+  Arch -- "Scope 3: external
+RAG data store" --> R1["Delete record from
+external data store"]
+  R1 --> R2["Pre-trained model
+untouched; future prompts
+no longer retrieve it"]
+  Arch -- "Scopes 4-5: inside
+fine-tuning or training set" --> F1["Remove record from
+training dataset"]
+  F1 --> F2["Train a brand new
+version of the model"]
+  F2 --> F3["High compute cost
+and operational friction"]</pre>
+    </div>
+    <p class="cap">Figure 16. Why AWS Figure 4 advises against tuning directly on PII: Scope 3 RAG lets you delete records in place, while Scopes 4–5 require full retraining. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-17">[17]</a>.</p>
+  </div>
+</section>
+
+<section id="risk-management">
+  <h2>Risk management and threat modeling</h2>
+  <p class="lede">On the Buy side (Scopes 1–2), risk management means third-party vendor risk assessments through existing procurement and risk frameworks.<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-17">[17]</a> On the Build side (Scopes 3–5), teams extend application threat models with LLM-specific threats anchored to NIST AI RMF<a class="ref" href="#ref-10">[10]</a>, MITRE ATLAS<a class="ref" href="#ref-11">[11]</a>, and OWASP Top 10 for LLM Applications.<a class="ref" href="#ref-12">[12]</a><a class="ref" href="#ref-1">[1]</a></p>
+
+  <figure>
+    <svg viewBox="0 0 960 285" role="img" aria-label="Risk management split across scopes: Scopes 1 and 2 focus on third-party risk assessments, shared responsibility, and prompt ownership; Scope 3 adds seven OWASP LLM threats led by prompt injection; Scopes 4 and 5 add two more OWASP threats, training data poisoning and model theft.">
+      <rect x="14" y="14" width="256" height="256" rx="12" fill="#fff2e2" stroke="#a34d00" stroke-width="2"/>
+      <rect x="14" y="14" width="256" height="36" rx="10" fill="#a34d00"/>
+      <text x="142" y="38" text-anchor="middle" font-size="14.5" font-weight="800" fill="#ffffff">Scopes 1–2 · Vendor Risk</text>
+      <g font-size="13.5" font-weight="700" text-anchor="middle" fill="#232f3e">
+        <rect x="28" y="66" width="228" height="40" rx="8" fill="#ffffff"/><text x="142" y="91">3rd-party risk assessment</text>
+        <rect x="28" y="116" width="228" height="40" rx="8" fill="#ffffff"/><text x="142" y="141">Shared responsibility</text>
+        <rect x="28" y="166" width="228" height="40" rx="8" fill="#ffffff"/><text x="142" y="191">Prompt &amp; usage reuse</text>
+        <rect x="28" y="216" width="228" height="40" rx="8" fill="#ffffff"/><text x="142" y="241">Prompt &amp; response owner</text>
+      </g>
+
+      <rect x="286" y="14" width="388" height="256" rx="12" fill="#fdf6df" stroke="#825d00" stroke-width="2"/>
+      <rect x="286" y="14" width="388" height="36" rx="10" fill="#825d00"/>
+      <text x="480" y="38" text-anchor="middle" font-size="14.5" font-weight="800" fill="#ffffff">Scope 3 · 7 OWASP App Threats</text>
+      <g font-size="13" font-weight="700" fill="#232f3e">
+        <rect x="300" y="64" width="360" height="36" rx="8" fill="#fde8eb" stroke="#b52d45" stroke-width="1.8"/>
+        <text x="480" y="87" text-anchor="middle" font-size="14" font-weight="800" fill="#b52d45">Prompt injection (#1 in MITRE &amp; OWASP)</text>
+
+        <rect x="300" y="110" width="174" height="42" rx="8" fill="#ffffff"/><text x="387" y="136" text-anchor="middle">Insecure output</text>
+        <rect x="486" y="110" width="174" height="42" rx="8" fill="#ffffff"/><text x="573" y="136" text-anchor="middle">Sensitive disclosure</text>
+
+        <rect x="300" y="162" width="174" height="42" rx="8" fill="#ffffff"/><text x="387" y="188" text-anchor="middle">Insecure plugins</text>
+        <rect x="486" y="162" width="174" height="42" rx="8" fill="#ffffff"/><text x="573" y="188" text-anchor="middle">Excessive agency</text>
+
+        <rect x="300" y="214" width="174" height="42" rx="8" fill="#ffffff"/><text x="387" y="240" text-anchor="middle">Supply chain vulns</text>
+        <rect x="486" y="214" width="174" height="42" rx="8" fill="#ffffff"/><text x="573" y="240" text-anchor="middle">Model DoS</text>
+      </g>
+
+      <rect x="690" y="14" width="256" height="256" rx="12" fill="#e0f5f1" stroke="#0b7566" stroke-width="2"/>
+      <rect x="690" y="14" width="256" height="36" rx="10" fill="#0b7566"/>
+      <text x="818" y="38" text-anchor="middle" font-size="14.5" font-weight="800" fill="#ffffff">Scopes 4–5 · +2 Threats</text>
+      <rect x="706" y="64" width="224" height="36" rx="8" fill="#ece8fd"/>
+      <text x="818" y="87" text-anchor="middle" font-size="13.5" font-weight="700" fill="#232f3e">All 7 Scope 3 threats, plus:</text>
+
+      <rect x="706" y="116" width="224" height="62" rx="9" fill="#ffffff" stroke="#b52d45" stroke-width="2"/>
+      <text x="818" y="143" text-anchor="middle" font-size="14.5" font-weight="800" fill="#b52d45">Training data poisoning</text>
+      <text x="818" y="165" text-anchor="middle" font-size="12.5" fill="#556170">Corrupted tuning / training data</text>
+
+      <rect x="706" y="192" width="224" height="62" rx="9" fill="#ffffff" stroke="#b52d45" stroke-width="2"/>
+      <text x="818" y="219" text-anchor="middle" font-size="14.5" font-weight="800" fill="#b52d45">Model theft</text>
+      <text x="818" y="241" text-anchor="middle" font-size="12.5" fill="#556170">Exfiltration of custom weights</text>
+    </svg>
+    <figcaption>Figure 17. Risk management and the nine OWASP LLM threats mapped across Scopes 3–5 in AWS Figure 5. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-11">[11]</a>, <a class="ref" href="#ref-12">[12]</a>, <a class="ref" href="#ref-17">[17]</a>.</figcaption>
+  </figure>
+
+  <h3>Where the nine OWASP threats strike in an LLM architecture</h3>
+  <figure>
+    <svg viewBox="0 0 960 275" role="img" aria-label="Architectural threat map placing all nine OWASP LLM threats from AWS Figure 5 onto the component each targets: prompt injection and model DoS at user input; insecure plugins and excessive agency at the application and tool layer; supply chain vulnerabilities, training data poisoning, and model theft at the model and training pipeline; insecure output handling and sensitive information disclosure at the response path.">
+      <defs>
+        <marker id="tmArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#232f3e"/></marker>
+        <marker id="tmRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b52d45"/></marker>
+      </defs>
+
+      <!-- Main architecture spine (middle row) -->
+      <rect x="20"  y="108" width="160" height="58" rx="10" fill="#232f3e"/><text x="100" y="142" text-anchor="middle" font-size="14.5" font-weight="800" fill="#ffffff">User Input</text>
+      <path d="M182 137 L224 137" stroke="#232f3e" stroke-width="2.5" marker-end="url(#tmArr)"/>
+      <rect x="228" y="108" width="212" height="58" rx="10" fill="#5b3fd0"/><text x="334" y="133" text-anchor="middle" font-size="14.5" font-weight="800" fill="#ffffff">App &amp; Plugins</text><text x="334" y="152" text-anchor="middle" font-size="12" fill="#ece8fd">Tools, RAG &amp; actions</text>
+      <path d="M442 137 L484 137" stroke="#232f3e" stroke-width="2.5" marker-end="url(#tmArr)"/>
+      <rect x="488" y="108" width="222" height="58" rx="10" fill="#0b7566"/><text x="599" y="133" text-anchor="middle" font-size="14.5" font-weight="800" fill="#ffffff">Model &amp; Weights</text><text x="599" y="152" text-anchor="middle" font-size="12" fill="#e0f5f1">Base / fine-tuned / trained</text>
+      <path d="M712 137 L754 137" stroke="#232f3e" stroke-width="2.5" marker-end="url(#tmArr)"/>
+      <rect x="758" y="108" width="182" height="58" rx="10" fill="#2457b8"/><text x="849" y="142" text-anchor="middle" font-size="14.5" font-weight="800" fill="#ffffff">Model Output</text>
+
+      <!-- Top threat badges (Scope 3 = Gold border; Scopes 4-5 = Teal fill) -->
+      <rect x="20" y="14" width="164" height="54" rx="8" fill="#fde8eb" stroke="#b52d45" stroke-width="1.8"/>
+      <text x="102" y="36" text-anchor="middle" font-size="12.5" font-weight="800" fill="#b52d45">Prompt injection</text>
+      <text x="102" y="56" text-anchor="middle" font-size="12.5" font-weight="700" fill="#232f3e">Model DoS</text>
+      <path d="M100 70 L100 104" stroke="#b52d45" stroke-width="2" marker-end="url(#tmRed)"/>
+
+      <rect x="228" y="14" width="212" height="54" rx="8" fill="#fdf6df" stroke="#825d00" stroke-width="1.8"/>
+      <text x="334" y="36" text-anchor="middle" font-size="12.5" font-weight="800" fill="#232f3e">Insecure plugin design</text>
+      <text x="334" y="56" text-anchor="middle" font-size="12.5" font-weight="700" fill="#232f3e">Excessive agency</text>
+      <path d="M334 70 L334 104" stroke="#b52d45" stroke-width="2" marker-end="url(#tmRed)"/>
+
+      <rect x="488" y="14" width="222" height="54" rx="8" fill="#fdf6df" stroke="#825d00" stroke-width="1.8"/>
+      <text x="599" y="36" text-anchor="middle" font-size="12.5" font-weight="800" fill="#232f3e">Supply chain vulns</text>
+      <text x="599" y="56" text-anchor="middle" font-size="12" fill="#556170">(Scope 3+ base FM &amp; libs)</text>
+      <path d="M599 70 L599 104" stroke="#b52d45" stroke-width="2" marker-end="url(#tmRed)"/>
+
+      <rect x="758" y="14" width="182" height="54" rx="8" fill="#fdf6df" stroke="#825d00" stroke-width="1.8"/>
+      <text x="849" y="36" text-anchor="middle" font-size="12.5" font-weight="800" fill="#232f3e">Insecure output</text>
+      <text x="849" y="56" text-anchor="middle" font-size="12.5" font-weight="700" fill="#232f3e">Sensitive disclosure</text>
+      <path d="M849 70 L849 104" stroke="#b52d45" stroke-width="2" marker-end="url(#tmRed)"/>
+
+      <!-- Bottom: Scopes 4-5 model/training threats -->
+      <rect x="424" y="204" width="350" height="56" rx="10" fill="#e0f5f1" stroke="#0b7566" stroke-width="2"/>
+      <text x="599" y="227" text-anchor="middle" font-size="13.5" font-weight="800" fill="#0b7566">Scopes 4 &amp; 5 Additions</text>
+      <text x="599" y="248" text-anchor="middle" font-size="13" font-weight="700" fill="#232f3e">Training data poisoning  ·  Model theft</text>
+      <path d="M599 202 L599 170" stroke="#b52d45" stroke-width="2.2" marker-end="url(#tmRed)"/>
+    </svg>
+    <figcaption>Figure 18. Architectural threat map of the nine OWASP threats from AWS Figure 5 (our mapping onto system layers for readability). Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-12">[12]</a>, <a class="ref" href="#ref-17">[17]</a>.</figcaption>
+  </figure>
+
+  <p>AWS defines prompt injection as "a carefully crafted input that causes an LLM to respond in unexpected or undesired ways"—an evolution of SQL, JSON/XML, and command-line injection that attackers can use to extract features, defame, or reach internal systems.<a class="ref" href="#ref-1">[1]</a></p>
+
+  <div class="diag">
+    <div class="bar"><b>Prompt injection as an evolution of classic injection attacks</b><button type="button" class="btn" data-copy="m-inject">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-inject">flowchart LR
+  Fam["Classic injection family:
+SQL · JSON/XML · CLI"] -. "evolves into" .-> PI["Crafted natural-language
+input (prompt injection)"]
+  PI --> LLM["LLM application
+without guardrails"]
+  LLM --> O1["Extract model
+training features"]
+  LLM --> O2["Defame or generate
+undesired output"]
+  LLM --> O3["Gain access to
+internal systems"]</pre>
+    </div>
+    <p class="cap">Figure 19. Prompt injection outcomes cited in the post. Source: <a class="ref" href="#ref-1">[1]</a>.</p>
+  </div>
+</section>
+
+<section id="controls">
+  <h2>Controls and the model access-control boundary</h2>
+  <p class="lede">On the Buy side (Scopes 1–2), controls sit at the network perimeter via access controls and web proxy or CASB enforcement.<a class="ref" href="#ref-17">[17]</a> On the Build side (Scopes 3–5), IAM runs into a fundamental model limitation: "An entity is either permitted to access the full model and the inference it produces or nothing at all."<a class="ref" href="#ref-1">[1]</a></p>
+
+  <figure>
+    <svg viewBox="0 0 960 205" role="img" aria-label="Buy-side perimeter controls using Web Proxy and CASB in Scopes 1 and 2 compared to Build-side layered controls using WAF/DLP, endpoint IAM, and model artifact encryption and monitoring in Scopes 3 to 5.">
+      <defs>
+        <marker id="pArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#232f3e"/></marker>
+      </defs>
+      <rect x="14" y="12" width="932" height="82" rx="12" fill="#fff2e2" stroke="#a34d00" stroke-width="1.8"/>
+      <text x="32" y="36" font-size="14" font-weight="800" fill="#a34d00">SCOPES 1–2 · PERIMETER CONTROLS</text>
+      <rect x="32" y="46" width="170" height="36" rx="8" fill="#232f3e"/><text x="117" y="69" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">Workforce</text>
+      <path d="M204 64 L268 64" stroke="#232f3e" stroke-width="2.2" marker-end="url(#pArr)"/>
+      <rect x="272" y="46" width="290" height="36" rx="8" fill="#a34d00"/><text x="417" y="69" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">Access controls + Web Proxy / CASB</text>
+      <path d="M564 64 L628 64" stroke="#232f3e" stroke-width="2.2" marker-end="url(#pArr)"/>
+      <rect x="632" y="46" width="296" height="36" rx="8" fill="#ffffff" stroke="#a34d00" stroke-width="1.6"/><text x="780" y="69" text-anchor="middle" font-size="13.5" font-weight="700" fill="#232f3e">Consumer or Enterprise AI App</text>
+
+      <rect x="14" y="108" width="932" height="86" rx="12" fill="#e0f5f1" stroke="#0b7566" stroke-width="1.8"/>
+      <text x="32" y="132" font-size="14" font-weight="800" fill="#0b7566">SCOPES 3–5 · LAYERED BUILD CONTROLS</text>
+      <rect x="32" y="144" width="180" height="38" rx="8" fill="#825d00"/><text x="122" y="168" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">WAF / DLP filter</text>
+      <path d="M214 163 L248 163" stroke="#232f3e" stroke-width="2.2" marker-end="url(#pArr)"/>
+      <rect x="252" y="144" width="206" height="38" rx="8" fill="#5b3fd0"/><text x="355" y="168" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">App auth + RAG filter</text>
+      <path d="M460 163 L494 163" stroke="#232f3e" stroke-width="2.2" marker-end="url(#pArr)"/>
+      <rect x="498" y="144" width="186" height="38" rx="8" fill="#0b7566"/><text x="591" y="168" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">Endpoint IAM</text>
+      <path d="M686 163 L720 163" stroke="#232f3e" stroke-width="2.2" marker-end="url(#pArr)"/>
+      <rect x="724" y="144" width="204" height="38" rx="8" fill="#233b4d"/><text x="826" y="161" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">Scopes 4–5: Artifacts</text><text x="826" y="176" text-anchor="middle" font-size="11.5" fill="#d5e2f5">IAM · Encryption · Monitor</text>
+    </svg>
+    <figcaption>Figure 20. How technical controls shift from Buy-side Web Proxy / CASB detection (Scopes 1–2) to Build-side input filtering, endpoint IAM, and artifact protection (Scopes 3–5), adapted from AWS Figure 6. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-17">[17]</a>.</figcaption>
+  </figure>
+
+  <h3>Why direct IAM cannot filter inside a foundation model</h3>
+  <p>Because foundation models are static after release and lack embedding-level permissions, "when you grant an entity access directly to a model, you are granting it permission to all the data that model was trained on."<a class="ref" href="#ref-1">[1]</a> Authorizing model access also implicitly authorizes two data flows—prompts/context going in and completions coming out—either of which may carry confidential data.<a class="ref" href="#ref-1">[1]</a></p>
+
+  <figure>
+    <svg viewBox="0 0 960 285" role="img" aria-label="Side-by-side comparison of a traditional database enforcing table, row, column, and element permissions versus an immutable foundation model allowing only all-or-nothing access with confidential data flowing both ways.">
+      <defs>
+        <marker id="ctrlArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#232f3e"/></marker>
+      </defs>
+
+      <rect x="14" y="14" width="430" height="256" rx="12" fill="#ffffff" stroke="#0b7566" stroke-width="2"/>
+      <rect x="14" y="14" width="430" height="36" rx="10" fill="#0b7566"/>
+      <text x="229" y="38" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff">Traditional Database: Fine-Grained</text>
+
+      <rect x="34" y="66" width="390" height="150" rx="8" fill="#f7f8fa" stroke="#c8d0da" stroke-width="1.4"/>
+      <rect x="46" y="78" width="366" height="28" rx="5" fill="#232f3e"/>
+      <text x="105" y="97" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">Public</text>
+      <text x="229" y="97" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">Department</text>
+      <text x="353" y="97" text-anchor="middle" font-size="12.5" font-weight="700" fill="#ffffff">PII / Salary</text>
+
+      <rect x="46" y="112" width="118" height="30" rx="5" fill="#e0f5f1" stroke="#0b7566"/><text x="105" y="132" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0b7566">Allow</text>
+      <rect x="170" y="112" width="118" height="30" rx="5" fill="#e0f5f1" stroke="#0b7566"/><text x="229" y="132" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0b7566">Allow</text>
+      <rect x="294" y="112" width="118" height="30" rx="5" fill="#fde8eb" stroke="#b52d45"/><text x="353" y="132" text-anchor="middle" font-size="12.5" font-weight="700" fill="#b52d45">Deny</text>
+
+      <rect x="46" y="148" width="118" height="30" rx="5" fill="#e0f5f1" stroke="#0b7566"/><text x="105" y="168" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0b7566">Allow</text>
+      <rect x="170" y="148" width="118" height="30" rx="5" fill="#fde8eb" stroke="#b52d45"/><text x="229" y="168" text-anchor="middle" font-size="12.5" font-weight="700" fill="#b52d45">Deny row</text>
+      <rect x="294" y="148" width="118" height="30" rx="5" fill="#fde8eb" stroke="#b52d45"/><text x="353" y="168" text-anchor="middle" font-size="12.5" font-weight="700" fill="#b52d45">Deny</text>
+
+      <text x="229" y="203" text-anchor="middle" font-size="12.5" fill="#3b4a5c">Table · Row · Column · Element controls</text>
+      <rect x="34" y="226" width="390" height="32" rx="6" fill="#e0f5f1"/>
+      <text x="229" y="247" text-anchor="middle" font-size="13" font-weight="700" fill="#232f3e">Least privilege enforced per query</text>
+
+      <rect x="470" y="14" width="476" height="256" rx="12" fill="#ffffff" stroke="#b52d45" stroke-width="2"/>
+      <rect x="470" y="14" width="476" height="36" rx="10" fill="#b52d45"/>
+      <text x="708" y="38" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff">Foundation Model: Binary + Two-Way Flow</text>
+
+      <rect x="490" y="88" width="110" height="94" rx="9" fill="#232f3e"/>
+      <text x="545" y="130" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">Caller</text>
+      <text x="545" y="150" text-anchor="middle" font-size="12" fill="#d5e2f5">User / App</text>
+
+      <path d="M602 114 L736 114" stroke="#232f3e" stroke-width="2.2" marker-end="url(#ctrlArr)"/>
+      <text x="669" y="105" text-anchor="middle" font-size="12.5" font-weight="700" fill="#232f3e">Prompts →</text>
+      <path d="M740 156 L606 156" stroke="#232f3e" stroke-width="2.2" marker-end="url(#ctrlArr)"/>
+      <text x="669" y="176" text-anchor="middle" font-size="12.5" font-weight="700" fill="#232f3e">← Completions</text>
+      <text x="669" y="200" text-anchor="middle" font-size="11.5" font-weight="700" fill="#b52d45">Both flows may hold secrets</text>
+
+      <rect x="742" y="72" width="184" height="128" rx="10" fill="#fde8eb" stroke="#b52d45" stroke-width="2"/>
+      <text x="834" y="102" text-anchor="middle" font-size="14" font-weight="800" fill="#232f3e">Immutable Model</text>
+      <text x="834" y="124" text-anchor="middle" font-size="12.5" fill="#3b4a5c">Static embeddings</text>
+      <rect x="756" y="144" width="156" height="38" rx="7" fill="#b52d45"/>
+      <text x="834" y="168" text-anchor="middle" font-size="12.5" font-weight="800" fill="#ffffff">ALL OR NOTHING</text>
+
+      <rect x="490" y="226" width="436" height="32" rx="6" fill="#fde8eb"/>
+      <text x="708" y="247" text-anchor="middle" font-size="13" font-weight="700" fill="#232f3e">IAM grants invoke access to the whole model ARN</text>
+    </svg>
+    <figcaption>Figure 21. Direct IAM policies cannot filter inside a model's embeddings, and granting invoke access authorizes both prompt and completion data flows. Source: <a class="ref" href="#ref-1">[1]</a>.</figcaption>
+  </figure>
+
+  <p>"For IAM, when interacting with a model directly, you’re limited to model access."<a class="ref" href="#ref-1">[1]</a> The Bedrock policy stops at the model resource:<a class="ref" href="#ref-1">[1]</a></p>
+  <pre class="code">{
+  "Version": "2012-10-17",
+  "Statement": {
+    "Sid": "AllowInference",
+    "Effect": "Allow",
+    "Action": [ "bedrock:InvokeModel" ],
+    <span class="hi">"Resource": "arn:aws:bedrock:*::foundation-model/&lt;model-id-of-model-to-allow&gt;"</span>  // whole model only
+  }
+}</pre>
+
+  <div class="diag">
+    <div class="bar"><b>Restoring least privilege in front of an immutable model</b><button type="button" class="btn" data-copy="m-iam">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-iam">flowchart LR
+  U["End user"] --> IdP["Identity &amp; auth:
+Amazon Cognito or
+AWS IAM Identity Center"]
+  IdP --> Filter["Input filtering:
+WAF / DLP"]
+  Filter --> App["Front-end
+application layer"]
+  App -- "(1) route by role
+or attributes" --> M1["Authorized model
+(bedrock:InvokeModel)"]
+  App -- "(2) filter by user
+entitlements" --> RAG["RAG data store:
+Amazon Kendra or
+OpenSearch Serverless"]
+  RAG -- "authorized context" --> App</pre>
+    </div>
+    <p class="cap">Figure 22. Put an application layer in front of the model to authenticate users, route by role, or filter RAG retrieval by entitlements. Source: <a class="ref" href="#ref-1">[1]</a>.</p>
+  </div>
+</section>
+
+<section id="resilience">
+  <h2>Resilience and availability</h2>
+  <p class="lede">Availability is one of the three pillars of the NIST C.I.A. triad.<a class="ref" href="#ref-13">[13]</a><a class="ref" href="#ref-1">[1]</a> Generative AI workloads stress availability differently on the Buy side (provider outages, timeouts, quotas, billing) and the Build side (inference patterns, multi-Region parity, and long training runs).<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-17">[17]</a></p>
+
+  <figure>
+    <svg viewBox="0 0 960 175" role="img" aria-label="Scopes 1 and 2 resilience pressures: on the left, business impact if a provider's presentation layer, API, or underlying model goes down; on the right, complex prompts and completions driving extended client timeouts, usage quota exhaustion, and billing impact.">
+      <rect x="14" y="14" width="446" height="148" rx="12" fill="#fdece8" stroke="#c43e22" stroke-width="2"/>
+      <rect x="14" y="14" width="446" height="34" rx="10" fill="#c43e22"/>
+      <text x="237" y="36" text-anchor="middle" font-size="14.5" font-weight="800" fill="#ffffff">Scopes 1–2 · Provider Outage Surfaces</text>
+      <g font-size="13.5" font-weight="700" text-anchor="middle" fill="#232f3e">
+        <rect x="30"  y="62" width="128" height="46" rx="8" fill="#ffffff" stroke="#c43e22"/><text x="94"  y="90">Presentation UI</text>
+        <rect x="173" y="62" width="128" height="46" rx="8" fill="#ffffff" stroke="#c43e22"/><text x="237" y="90">Provider API</text>
+        <rect x="316" y="62" width="128" height="46" rx="8" fill="#ffffff" stroke="#c43e22"/><text x="380" y="90">Base Model</text>
+      </g>
+      <text x="237" y="142" text-anchor="middle" font-size="13" fill="#3b4a5c">Align provider SLA to your business continuity needs</text>
+
+      <rect x="500" y="14" width="446" height="148" rx="12" fill="#fff2e2" stroke="#a34d00" stroke-width="2"/>
+      <rect x="500" y="14" width="446" height="34" rx="10" fill="#a34d00"/>
+      <text x="723" y="36" text-anchor="middle" font-size="14.5" font-weight="800" fill="#ffffff">Scopes 1–2 · Complex Prompt Side Effects</text>
+      <g font-size="13.5" font-weight="700" text-anchor="middle" fill="#232f3e">
+        <rect x="516" y="62" width="128" height="46" rx="8" fill="#ffffff" stroke="#a34d00"/><text x="580" y="83">Extended</text><text x="580" y="100">latency</text>
+        <rect x="659" y="62" width="128" height="46" rx="8" fill="#ffffff" stroke="#a34d00"/><text x="723" y="83">Usage</text><text x="723" y="100">quotas</text>
+        <rect x="802" y="62" width="128" height="46" rx="8" fill="#ffffff" stroke="#a34d00"/><text x="866" y="83">Billing</text><text x="866" y="100">impact</text>
+      </g>
+      <text x="723" y="142" text-anchor="middle" font-size="13" fill="#3b4a5c">Increase client timeouts &amp; monitor quota / spend limits</text>
+    </svg>
+    <figcaption>Figure 23. Buy-side resilience concerns for Scopes 1 and 2 from the post and AWS Figure 7. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-17">[17]</a>.</figcaption>
+  </figure>
+
+  <div class="diag">
+    <div class="bar"><b>Inference call resilience pipeline (Scopes 3–5)</b><button type="button" class="btn" data-copy="m-resil">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-resil">flowchart LR
+  In["Prompt input"] --> Lim["Enforce size &amp;
+character limits"]
+  Lim --> TO["Extended client timeout
+(complex completions)"]
+  TO --> CB["Circuit breaker"]
+  CB -- "transient fault" --> Ret["Backoff
+and retry"]
+  Ret --> CB
+  CB --> Comp["Flexible EC2 types or
+pre-provisioned capacity"]
+  Comp --- VDB[("HA / DR
+vector DB")]</pre>
+    </div>
+    <p class="cap">Figure 24. Build-side inference resilience controls: input limits, extended timeouts, backoff and retries, circuit breakers, compute flexibility/pre-provisioning, and vector DB HA/DR. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-14">[14]</a>, <a class="ref" href="#ref-15">[15]</a>, <a class="ref" href="#ref-17">[17]</a>.</p>
+  </div>
+
+  <figure>
+    <svg viewBox="0 0 960 250" role="img" aria-label="Two diagrams for Scopes 4 and 5 resilience: top shows multi-Region deployment checking Bedrock or SageMaker parity, copying self-hosted models or fine-tuning in both Regions, and replicating training data; bottom shows a Scope 5 SageMaker training timeline saving periodic checkpoints so an interruption resumes at the last saved checkpoint.">
+      <defs>
+        <marker id="rArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0b7566"/></marker>
+        <marker id="cArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b52d45"/></marker>
+      </defs>
+
+      <rect x="14" y="12" width="932" height="108" rx="12" fill="#e5eefc" stroke="#2457b8" stroke-width="1.8"/>
+      <text x="32" y="36" font-size="14" font-weight="800" fill="#2457b8">MULTI-REGION PARITY &amp; REPLICATION (SCOPES 3–5)</text>
+
+      <rect x="32" y="48" width="290" height="56" rx="9" fill="#ffffff" stroke="#2457b8" stroke-width="1.6"/>
+      <text x="177" y="72" text-anchor="middle" font-size="14" font-weight="800" fill="#232f3e">Primary AWS Region</text>
+      <text x="177" y="92" text-anchor="middle" font-size="12.5" fill="#556170">Model + training / tuning data</text>
+
+      <path d="M326 70 L632 70" stroke="#0b7566" stroke-width="2.5" marker-end="url(#rArr)"/>
+      <text x="480" y="62" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0b7566">Copy self-hosted models / replicate data</text>
+      <text x="480" y="94" text-anchor="middle" font-size="12" fill="#3b4a5c">API services: verify feature parity &amp; fine-tune per Region</text>
+
+      <rect x="636" y="48" width="292" height="56" rx="9" fill="#ffffff" stroke="#2457b8" stroke-width="1.6"/>
+      <text x="782" y="72" text-anchor="middle" font-size="14" font-weight="800" fill="#232f3e">Secondary AWS Region</text>
+      <text x="782" y="92" text-anchor="middle" font-size="12.5" fill="#556170">Matching service parity + replica</text>
+
+      <rect x="14" y="134" width="932" height="104" rx="12" fill="#e6edf3" stroke="#233b4d" stroke-width="1.8"/>
+      <text x="32" y="158" font-size="14" font-weight="800" fill="#233b4d">SCOPE 5 · AMAZON SAGEMAKER TRAINING CHECKPOINTS</text>
+
+      <line x1="56" y1="196" x2="620" y2="196" stroke="#233b4d" stroke-width="5"/>
+      <line x1="650" y1="196" x2="900" y2="196" stroke="#0b7566" stroke-width="5" marker-end="url(#rArr)"/>
+
+      <circle cx="140" cy="196" r="14" fill="#0b7566"/><text x="140" y="201" text-anchor="middle" font-size="11.5" font-weight="800" fill="#ffffff">C1</text>
+      <circle cx="310" cy="196" r="14" fill="#0b7566"/><text x="310" y="201" text-anchor="middle" font-size="11.5" font-weight="800" fill="#ffffff">C2</text>
+      <circle cx="480" cy="196" r="14" fill="#0b7566"/><text x="480" y="201" text-anchor="middle" font-size="11.5" font-weight="800" fill="#ffffff">C3</text>
+
+      <rect x="596" y="176" width="84" height="38" rx="8" fill="#b52d45"/>
+      <text x="638" y="200" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff">Fault!</text>
+
+      <path d="M638 174 Q560 144 494 184" fill="none" stroke="#b52d45" stroke-width="2.2" stroke-dasharray="5,4" marker-end="url(#cArr)"/>
+      <text x="568" y="156" text-anchor="middle" font-size="12" font-weight="700" fill="#b52d45">Resume from C3</text>
+      <text x="140" y="226" text-anchor="middle" font-size="12" fill="#3b4a5c">Saved</text>
+      <text x="310" y="226" text-anchor="middle" font-size="12" fill="#3b4a5c">Saved</text>
+      <text x="480" y="226" text-anchor="middle" font-size="12" font-weight="700" fill="#0b7566">Last saved</text>
+      <text x="790" y="226" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0b7566">Continue training without restarting</text>
+    </svg>
+    <figcaption>Figure 25. Multi-Region replication across Scopes 3–5 and SageMaker checkpoint recovery in Scope 5. Pair with AWS Resilience Hub and the Well-Architected Reliability and Operational Excellence pillars. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-17">[17]</a>, <a class="ref" href="#ref-18">[18]</a>.</figcaption>
+  </figure>
+</section>
+
+<section id="putting-it-to-work">
+  <h2>Putting the matrix to work</h2>
+  <p class="lede">AWS encourages embedding the Matrix into existing internal processes—"procurement, evaluation, and security architecture scoping"—so every generative AI proposal follows one consistent path.<a class="ref" href="#ref-1">[1]</a></p>
+
+  <figure>
+    <div class="flow">
+      <div class="st" style="--c:var(--S1)"><b>1 · Classify scope</b>Place the workload into Scope 1–5 based on Buy vs. Build and ownership.<a class="ref" href="#ref-1">[1]</a></div><div class="ar">→</div>
+      <div class="st" style="--c:var(--S3)"><b>2 · Pick RAG vs. tuning</b>Prefer Scope 3 RAG when you need per-user filtering or GDPR erasure.<a class="ref" href="#ref-1">[1]</a></div><div class="ar">→</div>
+      <div class="st" style="--c:var(--S4)"><b>3 · Pull the heatmap</b>Map Governance, Legal, Risk, Controls, and Resilience—including inherited rows.<a class="ref" href="#ref-1">[1]</a><a class="ref" href="#ref-17">[17]</a></div><div class="ar">→</div>
+      <div class="st" style="--c:var(--S5)"><b>4 · Layer baselines</b>Combine cloud security fundamentals with LLM threat models and app-layer IAM.<a class="ref" href="#ref-1">[1]</a></div>
+    </div>
+    <figcaption>Figure 26. Four-step operational workflow synthesized from the post. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-17">[17]</a>.</figcaption>
+  </figure>
+
+  <div class="diag">
+    <div class="bar"><b>How existing baselines feed the Matrix and the four-part AWS series</b><button type="button" class="btn" data-copy="m-series">Copy Mermaid</button></div>
+    <div class="mm">
+      <pre class="mermaid" id="m-series">flowchart LR
+  subgraph Base["Existing foundations"]
+    AWS["Steve's Top 10 · Well-Architected
+Security, Reliability &amp; OpEx · ML Lens"]
+    Ext["NIST AI RMF · MITRE ATLAS ·
+OWASP Top 10 for LLMs"]
+  end
+  AWS --> P1["Part 1: Generative AI
+Security Scoping Matrix"]
+  Ext --> P1
+  P1 --> P2["Part 2: Designing for
+resilience"]
+  P1 --> P3["Part 3: Applying relevant
+security controls"]
+  P1 --> P4["Part 4: Data, compliance
+and privacy"]</pre>
+    </div>
+    <p class="cap">Figure 27. The Scoping Matrix builds on AWS and industry security standards and anchors the rest of AWS's Securing Generative AI series. Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-8">[8]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-11">[11]</a>, <a class="ref" href="#ref-12">[12]</a>.</p>
+  </div>
+
+  <div class="callout blue">
+    <b>Note on autonomous agents</b>
+    This October 2023 post covers generative AI workloads where models generate completions (mentioning Agents for Amazon Bedrock briefly for RAG).<a class="ref" href="#ref-1">[1]</a> If you are designing multi-step autonomous agents with tool use, persistent memory, and human-in-the-loop oversight, see the AWS Well-Architected Agentic AI Lens explainer in the Related section below.
+  </div>
+</section>
+
+<section id="learn-more">
+  <h2>Learn more</h2>
+  <ul>
+    <li><b>The four-part AWS Securing Generative AI series:</b> Part 1 introduces the Generative AI Security Scoping Matrix<a class="ref" href="#ref-1">[1]</a>; Part 2 covers designing generative AI workloads for resilience<a class="ref" href="#ref-2">[2]</a>; Part 3 maps relevant security controls<a class="ref" href="#ref-3">[3]</a>; and Part 4 dives into data, compliance, and privacy considerations.<a class="ref" href="#ref-4">[4]</a></li>
+    <li><b>AWS foundations cited in the post:</b> Steve's top 10 security items<a class="ref" href="#ref-5">[5]</a>, the AWS Well-Architected Security Pillar<a class="ref" href="#ref-6">[6]</a>, the Machine Learning Lens<a class="ref" href="#ref-7">[7]</a>, the Reliability Pillar<a class="ref" href="#ref-8">[8]</a>, and the Operational Excellence Pillar.<a class="ref" href="#ref-9">[9]</a></li>
+    <li><b>External AI risk and threat standards:</b> NIST AI Risk Management Framework<a class="ref" href="#ref-10">[10]</a>, MITRE ATLAS<a class="ref" href="#ref-11">[11]</a>, and OWASP Top 10 for Large Language Model Applications.<a class="ref" href="#ref-12">[12]</a></li>
+    <li><b>Resilience patterns cited in the post:</b> AWS Prescriptive Guidance on retry with backoff<a class="ref" href="#ref-14">[14]</a> and circuit breakers<a class="ref" href="#ref-15">[15]</a>, plus Amazon SageMaker model checkpoints.<a class="ref" href="#ref-18">[18]</a></li>
+  </ul>
+</section>
+
+<section id="references">
+  <h2>References</h2>
+  <ol class="refs">
+    <li id="ref-1">Matt Saner and Mike Lapidakis, AWS Security Blog, <i>Securing generative AI: An introduction to the Generative AI Security Scoping Matrix</i> (published October 19, 2023; modified November 1, 2024). <a href="https://aws.amazon.com/blogs/security/securing-generative-ai-an-introduction-to-the-generative-ai-security-scoping-matrix/">https://aws.amazon.com/blogs/security/securing-generative-ai-an-introduction-to-the-generative-ai-security-scoping-matrix/</a></li>
+    <li id="ref-2">AWS Machine Learning Blog, <i>Designing generative AI workloads for resilience</i> (Part 2 of the Securing Generative AI series). <a href="https://aws.amazon.com/blogs/machine-learning/designing-generative-ai-workloads-for-resilience/">https://aws.amazon.com/blogs/machine-learning/designing-generative-ai-workloads-for-resilience/</a></li>
+    <li id="ref-3">AWS Security Blog, <i>Securing Generative AI: Applying relevant security controls</i> (Part 3 of the Securing Generative AI series). <a href="https://aws.amazon.com/blogs/security/securing-generative-ai-applying-relevant-security-controls/">https://aws.amazon.com/blogs/security/securing-generative-ai-applying-relevant-security-controls/</a></li>
+    <li id="ref-4">AWS Security Blog, <i>Securing generative AI: data, compliance, and privacy considerations</i> (Part 4 of the Securing Generative AI series). <a href="https://aws.amazon.com/blogs/security/securing-generative-ai-data-compliance-and-privacy-considerations/">https://aws.amazon.com/blogs/security/securing-generative-ai-data-compliance-and-privacy-considerations/</a></li>
+    <li id="ref-5">AWS Security Blog, <i>Top 10 security items to improve in your AWS account</i> ("Steve's top 10"). <a href="https://aws.amazon.com/blogs/security/top-10-security-items-to-improve-in-your-aws-account/">https://aws.amazon.com/blogs/security/top-10-security-items-to-improve-in-your-aws-account/</a></li>
+    <li id="ref-6">AWS, <i>AWS Well-Architected Framework: Security Pillar</i>. <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/security.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/security.html</a></li>
+    <li id="ref-7">AWS, <i>Machine Learning Lens: AWS Well-Architected Framework</i>. <a href="https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/machine-learning-lens.html">https://docs.aws.amazon.com/wellarchitected/latest/machine-learning-lens/machine-learning-lens.html</a></li>
+    <li id="ref-8">AWS, <i>AWS Well-Architected Framework: Reliability Pillar</i>. <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/reliability.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/reliability.html</a></li>
+    <li id="ref-9">AWS, <i>AWS Well-Architected Framework: Operational Excellence Pillar</i>. <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/operational-excellence.html">https://docs.aws.amazon.com/wellarchitected/latest/framework/operational-excellence.html</a></li>
+    <li id="ref-10">NIST, <i>AI Risk Management Framework</i>. <a href="https://www.nist.gov/itl/ai-risk-management-framework">https://www.nist.gov/itl/ai-risk-management-framework</a></li>
+    <li id="ref-11">MITRE, <i>ATLAS (Adversarial Threat Landscape for Artificial-Intelligence Systems)</i>. <a href="https://atlas.mitre.org/">https://atlas.mitre.org/</a></li>
+    <li id="ref-12">OWASP, <i>OWASP Top 10 for Large Language Model Applications</i>. <a href="https://owasp.org/projects/top-10-for-large-language-model-applications">https://owasp.org/projects/top-10-for-large-language-model-applications</a></li>
+    <li id="ref-13">NIST Computer Security Resource Center (CSRC), <i>Glossary: C.I.A. triad</i>. <a href="https://csrc.nist.gov/glossary/term/cia">https://csrc.nist.gov/glossary/term/cia</a></li>
+    <li id="ref-14">AWS Prescriptive Guidance, <i>Retry with backoff pattern</i>. <a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/retry-backoff.html">https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/retry-backoff.html</a></li>
+    <li id="ref-15">AWS Prescriptive Guidance, <i>Circuit breaker pattern</i>. <a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html">https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html</a></li>
+    <li id="ref-16">AWS, <i>Amazon SageMaker Developer Guide: Retrieval Augmented Generation (RAG)</i>. <a href="https://docs.aws.amazon.com/sagemaker/latest/dg/jumpstart-foundation-models-customize-rag.html">https://docs.aws.amazon.com/sagemaker/latest/dg/jumpstart-foundation-models-customize-rag.html</a></li>
+    <li id="ref-17">Our own visual inspection on 2026-12-11 on macOS of the seven PNG diagrams embedded in [1]: Figure 1 (Generative AI Security Scoping Matrix), Figure 2 (Governance and compliance), Figure 3 (Retrieval Augmented Generation), Figure 4 (Legal and privacy), Figure 5 (Risk management), Figure 6 (Controls), and Figure 7 (Resilience). Used to transcribe the scope-by-scope bullet items and examples that appear inside the diagram images rather than the HTML prose.</li>
+    <li id="ref-18">AWS, <i>Amazon SageMaker Developer Guide: Use checkpoints in Amazon SageMaker</i>. <a href="https://docs.aws.amazon.com/sagemaker/latest/dg/model-checkpoints.html">https://docs.aws.amazon.com/sagemaker/latest/dg/model-checkpoints.html</a></li>
+  </ol>
+</section>
+
+</main>
+
+<footer><p>Sources: <a href="https://aws.amazon.com/blogs/security/securing-generative-ai-an-introduction-to-the-generative-ai-security-scoping-matrix/">AWS Security Blog (Part 1)</a> · <a href="https://aws.amazon.com/blogs/machine-learning/designing-generative-ai-workloads-for-resilience/">Resilience (Part 2)</a> · <a href="https://aws.amazon.com/blogs/security/securing-generative-ai-applying-relevant-security-controls/">Controls (Part 3)</a> · <a href="https://aws.amazon.com/blogs/security/securing-generative-ai-data-compliance-and-privacy-considerations/">Data, compliance &amp; privacy (Part 4)</a> · full list in <a href="#references">References</a>. Diagrams are drawn from the post's prose and seven embedded figures; our own syntheses are labeled in their captions.</p></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
+      themeVariables:dark?{background:'#0f1722',primaryColor:'#172a4a',primaryTextColor:'#e6ebf2',primaryBorderColor:'#9ec0ff',lineColor:'#a3afbd',edgeLabelBackground:'#0f1722',textColor:'#e6ebf2',clusterBkg:'#172131',clusterBorder:'#9ec0ff',titleColor:'#e6ebf2'}
+      :{background:'#f7f8fa',primaryColor:'#e5eefc',primaryTextColor:'#232f3e',primaryBorderColor:'#2457b8',lineColor:'#232f3e',edgeLabelBackground:'#ffffff',textColor:'#232f3e',clusterBkg:'#ffffff',clusterBorder:'#2457b8',titleColor:'#232f3e'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+
+</body>
+</html>

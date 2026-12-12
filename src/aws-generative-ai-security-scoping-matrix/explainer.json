@@ -1,0 +1,24 @@
+{
+  "title": "The AWS Generative AI Security Scoping Matrix: five scopes and five disciplines",
+  "summary": "AWS's mental model for securing generative AI workloads: five deployment scopes from consumer apps to self-trained models, five cross-cutting security disciplines, RAG vs. fine-tuning data classification, binary model IAM, OWASP LLM threats, and inference and training resilience.",
+  "category": "cloud/aws/frameworks",
+  "also_in": [
+    "ai/generative-ai"
+  ],
+  "tags": [
+    "security",
+    "governance",
+    "architecture",
+    "llm",
+    "beginner"
+  ],
+  "related": [
+    "aws-well-architected-framework",
+    "aws-well-architected-machine-learning-lens",
+    "aws-well-architected-agentic-ai-lens"
+  ],
+  "sequence": 1,
+  "author": "Shayne Meyer",
+  "written_with": "Gemini 4 Neon",
+  "date": "2026-12-11"
+}
