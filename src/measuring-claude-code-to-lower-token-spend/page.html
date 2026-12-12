@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Measuring Claude Code use to lower token spend: cost per unit of work, not raw tokens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: hands-on and evidence-first; every number comes from the local run, every rule from docs
+   LAYOUT: hero, short answer, why not hooks, setup, decisions, normalize, find waste, read the tail, quality, experiment, trust, dashboard, the run, limits, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(32px,4.4vw,48px);max-width:22ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:12px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh .hl{color:#ffd08a;font-weight:500}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.alt .out{background:var(--bg)}
+
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:22%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+
+.vis svg{width:100%;height:auto;display:block}
+.vis{--box-bg:light-dark(#ffffff,#102238);--box-alt:light-dark(#e3f3fc,#163554);--accent-bg:light-dark(#1c6eb8,#4fb3e8);--accent-ink:light-dark(#ffffff,#0b1726);--warn-bg:light-dark(#c94a00,#ff7a1a);--warn-ink:light-dark(#ffffff,#0b1726);--good-bg:light-dark(#0f766e,#2dd4bf);--good-ink:light-dark(#ffffff,#0b1726);--root-bg:light-dark(#2c5282,#6cb2ff);--root-ink:light-dark(#ffffff,#0b1726);--soft-warn:light-dark(#fff1e6,#3b1f0e);--soft-good:light-dark(#e6f7f5,#0d2e2c);--soft-acc:light-dark(#e8f2fc,#132c47)}
+.vis .t{font-family:Inter,sans-serif;fill:var(--ink)}
+.vis .m{font-family:Inter,sans-serif;fill:var(--mute)}
+.vis .mono{font-family:"JetBrains Mono",monospace;fill:var(--ink)}
+.vis .mono-m{font-family:"JetBrains Mono",monospace;fill:var(--mute)}
+.vis .b{fill:var(--box-bg);stroke:var(--line);stroke-width:1.2}
+.vis .ba{fill:var(--box-alt);stroke:var(--line);stroke-width:1.2}
+.vis .ln{stroke:var(--mute);stroke-width:1.6;fill:none}
+.vis .dash{stroke:var(--line);stroke-width:1.1;stroke-dasharray:4 4;fill:none}
+.vis .acc{fill:var(--accent-bg)}.vis .acc-t{fill:var(--accent-ink);font-family:Inter,sans-serif}
+.vis .warn{fill:var(--warn-bg)}.vis .warn-t{fill:var(--warn-ink);font-family:Inter,sans-serif}
+.vis .good{fill:var(--good-bg)}.vis .good-t{fill:var(--good-ink);font-family:Inter,sans-serif}
+.vis .sw{fill:var(--soft-warn);stroke:var(--line)}.vis .sg{fill:var(--soft-good);stroke:var(--line)}.vis .sa{fill:var(--soft-acc);stroke:var(--line)}
+.vis .ah{fill:var(--mute)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+body>footer{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Measuring Claude Code use to lower token spend: cost per unit of work, not raw tokens</h1>
+   <p>Claude Code already reports what it spends. Its OpenTelemetry export carries cost and token counters, one event per model request with its cache reads and writes, and commit and pull request counters you can divide by <a class="ref" href="#ref-1">[1]</a>.</p>
+   <p>This page turns that into numbers a team can act on: cost per commit by repository, cache reads by team, and the requests that rewrote the whole prompt cache. It then traces each kind of waste back to a cause. Every number comes from a local run on Claude Code 2.1.345 and 2.1.346 with Claude Haiku 4.5 on Amazon Bedrock <a class="ref" href="#ref-13">[13]</a>.</p>
+   <p>In that run, one model switch partway through a session cost more than everything else in the workload combined <a class="ref" href="#ref-13">[13]</a>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 360" role="img" aria-label="The loop this page follows. Measure: cost and commit counters in Prometheus. Normalize: cost per commit by repository and team. Find waste: full cache rewrites, compactions and MCP spend in Loki events. Read the tail: the costliest requests as traces in Tempo. Change one thing, then measure again.">
+    <defs>
+     <marker id="hero-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter,sans-serif" font-size="12.5" text-anchor="middle">
+     <rect x="130" y="10" width="200" height="56" rx="12" fill="#10223a"/>
+     <text x="230" y="34" fill="#ffffff" font-family="Outfit,sans-serif" font-weight="700" font-size="16">Measure</text>
+     <text x="230" y="53" fill="#e3f3fc" font-size="11">cost, tokens, commits</text>
+     <path d="M330 50 L372 98" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <rect x="290" y="102" width="160" height="62" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="370" y="128" fill="#10223a" font-weight="700">Normalize</text>
+     <text x="370" y="148" fill="#10223a" font-size="11">cost per commit, by team</text>
+     <path d="M370 166 L340 220" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <rect x="240" y="224" width="170" height="62" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="325" y="250" fill="#10223a" font-weight="700">Find waste</text>
+     <text x="325" y="270" fill="#10223a" font-size="11">cache rewrites, compactions</text>
+     <path d="M240 260 L212 260" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <rect x="40" y="224" width="170" height="62" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="125" y="250" fill="#10223a" font-weight="700">Read the tail</text>
+     <text x="125" y="270" fill="#10223a" font-size="11">costliest requests as traces</text>
+     <path d="M110 222 L90 166" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <rect x="10" y="102" width="160" height="62" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="90" y="128" fill="#10223a" font-weight="700">Change one thing</text>
+     <text x="90" y="148" fill="#10223a" font-size="11">then measure again</text>
+     <path d="M90 100 L128 50" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <text x="230" y="330" fill="#10223a" font-size="12">Prometheus · Loki · Tempo · Grafana</text>
+    </g>
+   </svg>
+   <figcaption>Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-13">[13]</a>. The stack is the one from <a href="../self-hosted-observability-with-podman-compose/">the Podman Compose page</a>, with one Prometheus flag added <a class="ref" href="#ref-14">[14]</a>.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Raw token totals mostly measure how much people use the tool. Divide cost by the work it produced, then look for the requests that paid for the same prompt twice. The cleanest run on this page was a small workload: five sessions, two teams, two repositories and three commits. Here is where its $0.305 went <a class="ref" href="#ref-13">[13]</a>:</p>
+ <div class="diag vis">
+  <div class="bar"><b>One workload, $0.305, by session</b></div>
+  <svg viewBox="0 0 780 290" role="img" aria-label="Bar chart of cost by session in the tested workload. Team alpha, repo-a: session 1 with a commit, 0.044 dollars; session 2 with a commit and a resumed turn, 0.025 dollars. Team beta, repo-b: session 3 with a commit, then a switch to Opus 4.6 for one turn, 0.192 dollars, of which the Opus turn was 0.163 dollars; session 4 with /compact, 0.029 dollars; session 5 with one MCP tool call, 0.015 dollars. The Opus turn alone was 53 percent of the total.">
+   <g font-size="12.5">
+    <text x="10" y="22" class="m" font-size="12">cost in USD, bars drawn to scale</text>
+    <text x="10" y="58" class="t" font-weight="600">alpha · 1 commit</text>
+    <rect x="200" y="42" width="111" height="24" rx="4" class="acc"/>
+    <text x="320" y="59" class="t">$0.044</text>
+    <text x="10" y="98" class="t" font-weight="600">alpha · 1 commit, resumed</text>
+    <rect x="200" y="82" width="63" height="24" rx="4" class="acc"/>
+    <text x="272" y="99" class="t">$0.025</text>
+    <text x="10" y="138" class="t" font-weight="600">beta · 1 commit, then Opus</text>
+    <rect x="200" y="122" width="74" height="24" rx="4" class="acc"/>
+    <rect x="274" y="122" width="406" height="24" rx="4" class="warn"/>
+    <text x="477" y="139" class="warn-t" text-anchor="middle" font-weight="600">one Opus 4.6 turn: $0.163</text>
+    <text x="690" y="139" class="t">$0.192</text>
+    <text x="10" y="178" class="t" font-weight="600">beta · /compact</text>
+    <rect x="200" y="162" width="72" height="24" rx="4" class="acc"/>
+    <text x="281" y="179" class="t">$0.029</text>
+    <text x="10" y="218" class="t" font-weight="600">beta · one MCP call</text>
+    <rect x="200" y="202" width="37" height="24" rx="4" class="acc"/>
+    <text x="246" y="219" class="t">$0.015</text>
+    <line x1="200" y1="36" x2="200" y2="234" class="ln"/>
+    <text x="10" y="268" class="t">The Opus turn read 0 cached tokens and wrote 25,882: <tspan font-weight="700">53% of the workload's spend</tspan>.</text>
+   </g>
+  </svg>
+  <p class="cap">Source: <a class="ref" href="#ref-13">[13]</a> (run 2, Claude Code 2.1.346). Session totals are each run's <code>total_cost_usd</code>. They matched the Prometheus queries below to the last digit. Costs are Claude Code's estimates, not a bill <a class="ref" href="#ref-1">[1]</a>.</p>
+ </div>
+ <p>What the run found <a class="ref" href="#ref-13">[13]</a>:</p>
+ <ul>
+  <li><b>Cache rewrites are the waste you can see.</b> A model switch, denying a whole tool partway through a session, and turning tool search off each made the next request read nothing from the cache and write the whole prompt again. The docs list these causes <a class="ref" href="#ref-2">[2]</a>. The events show each one as <code>cache_read_tokens=0</code> with a large <code>cache_creation_tokens</code>.</li>
+  <li><b>Plain counter queries undercount.</b> Each Claude Code process starts its counters again, including a resumed session. Plain <code>increase()</code> reported 0 commits for real commits. Turning on start-timestamp zero ingestion and adding <code>anchored</code> made it exact <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-10">[10]</a>.</li>
+  <li><b>Repository and team come for free.</b> <code>OTEL_METRICS_INCLUDE_REPOSITORY=true</code> and <code>OTEL_RESOURCE_ATTRIBUTES</code> put <code>vcs_repository_name</code> and <code>team_id</code> on every counter <a class="ref" href="#ref-1">[1]</a>.</li>
+  <li><b>Not everything showed up.</b> The feedback survey never appeared, so the quality signal on this page comes from the docs only.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="why-not-hooks"><div class="wrap">
+ <h2>Why not hooks</h2>
+ <p>Hooks look like the obvious place to count tokens, because they run on every tool call. But hook input carries a <code>transcript_path</code>, not token counts <a class="ref" href="#ref-4">[4]</a>. The only usage numbers in hook input come from the Agent tool's result, and they cover the subagent's final API request only: <code>totalTokens</code> "isn't a total across the whole run" <a class="ref" href="#ref-4">[4]</a>. The OpenTelemetry export already has a counter for every request <a class="ref" href="#ref-1">[1]</a>.</p>
+ <div class="diag">
+  <div class="bar"><b>Where the numbers are</b><button class="btn" data-copy="m1">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m1">flowchart LR
+  H["Hook input"] --> HT["transcript_path
+(parse it yourself)"]
+  H --> HA["Agent tool result:
+final request of a subagent only"]
+  O["OpenTelemetry export"] --> OM["Metrics: cost.usage, token.usage,
+commit.count, pull_request.count"]
+  O --> OE["Events: one api_request per call,
+cache reads and writes, compaction"]
+  O --> OT["Traces (beta): one llm_request
+span per call, with cost_usd"]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-4">[4]</a>, <a class="ref" href="#ref-15">[15]</a>. Turning the export on, and each signal's switch, are covered in <a href="../watching-claude-code-with-opentelemetry/">part 5 of this series</a>.</p>
+ </div>
+ <table class="cmp">
+  <thead><tr><th>Signal</th><th>Fields this page uses</th><th>Grouped by</th></tr></thead>
+  <tbody>
+   <tr><td><code>claude_code.cost.usage</code></td><td data-h="Fields">Estimated USD per model, per request source</td><td data-h="Grouped by"><code>model</code>, <code>query_source</code>, <code>effort</code>, <code>skill.name</code>, <code>mcp_server.name</code>, plus standard and custom attributes <a class="ref" href="#ref-1">[1]</a></td></tr>
+   <tr><td><code>claude_code.token.usage</code></td><td data-h="Fields"><code>type</code>: <code>input</code>, <code>output</code>, <code>cacheRead</code>, <code>cacheCreation</code></td><td data-h="Grouped by">The same attributes <a class="ref" href="#ref-1">[1]</a></td></tr>
+   <tr><td><code>claude_code.commit.count</code>, <code>pull_request.count</code></td><td data-h="Fields">Commits and pull requests Claude Code created</td><td data-h="Grouped by">Standard attributes, including <code>vcs.*</code> when turned on <a class="ref" href="#ref-1">[1]</a></td></tr>
+   <tr><td><code>api_request</code> event</td><td data-h="Fields"><code>input_tokens</code>, <code>cache_read_tokens</code>, <code>cache_creation_tokens</code>, <code>output_tokens</code>, <code>cost_usd</code>, <code>query_source</code></td><td data-h="Grouped by">One record per model call <a class="ref" href="#ref-1">[1]</a></td></tr>
+   <tr><td><code>compaction</code> event</td><td data-h="Fields"><code>pre_tokens</code>, <code>post_tokens</code>, <code>trigger</code></td><td data-h="Grouped by">One record per compaction <a class="ref" href="#ref-1">[1]</a></td></tr>
+  </tbody>
+ </table>
+</div></section>
+
+<section class="band" id="setup"><div class="wrap">
+ <h2>The setup</h2>
+ <p>This is part 5's configuration plus two attribute switches. Here is what the run used. Team names go in <code>OTEL_RESOURCE_ATTRIBUTES</code>, and the docs say the values reach metric data points by default <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-13">[13]</a>:</p>
+ <div class="sh"><pre><span class="c"># Part 5's settings (Bedrock, all three signals, cumulative metrics)</span>
+export CLAUDE_CODE_USE_BEDROCK=1 AWS_REGION=us-west-2
+export CLAUDE_CODE_ENABLE_TELEMETRY=1 CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1
+export OTEL_METRICS_EXPORTER=otlp OTEL_LOGS_EXPORTER=otlp OTEL_TRACES_EXPORTER=otlp
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+export OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=cumulative
+<span class="c"># New here: who and where</span>
+export <span class="hl">OTEL_METRICS_INCLUDE_REPOSITORY=true</span>
+export <span class="hl">OTEL_RESOURCE_ATTRIBUTES="team.id=alpha"</span>
+<span class="c"># Optional: real MCP server, skill and plugin names instead of "custom"</span>
+export OTEL_LOG_TOOL_DETAILS=1</pre><button>Copy</button></div>
+ <p>One change on the Prometheus side, explained under <a href="#normalize">Normalize</a>. Add this flag to the <code>prometheus</code> service's <code>command</code> in the stack's <code>compose.yaml</code> <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-14">[14]</a>:</p>
+ <div class="sh"><pre><span class="c"># compose.yaml, prometheus service</span>
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-otlp-receiver
+      - <span class="hl">--enable-feature=created-timestamp-zero-ingestion</span>
+      - --web.external-url=http://localhost:9090</pre><button>Copy</button></div>
+ <div class="diag">
+  <div class="bar"><b>What lands where</b><button class="btn" data-copy="m2">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m2">flowchart LR
+  CC["Claude Code
+team.id, vcs.*"] --> OC["Collector 0.166.0"]
+  OC -->|"metrics"| P["Prometheus 3.16.0
+cost per commit, cache share"]
+  OC -->|"events as logs"| L["Loki 3.7.11
+cache rewrites, compactions"]
+  OC -->|"spans"| T["Tempo 3.1.1
+costliest requests"]
+  P --> G["Grafana 13.4.0
+one dashboard"]
+  L --> G
+  T --> G</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-13">[13]</a>, <a class="ref" href="#ref-14">[14]</a>. Opik could take the traces instead: it maps <code>claude_code.*</code> spans natively <a class="ref" href="#ref-16">[16]</a>. This run used Tempo to keep to one stack.</p>
+ </div>
+ <p>In the run, every counter carried <code>team_id="alpha"</code> and <code>vcs_repository_name="repo-a"</code>, with the owner and URL taken from the repository's <code>origin</code> remote <a class="ref" href="#ref-13">[13]</a>. The docs say Claude Code reads that remote once per session, and needs v2.1.269 or later for these attributes <a class="ref" href="#ref-1">[1]</a>.</p>
+</div></section>
+
+<section class="band alt" id="decisions"><div class="wrap">
+ <h2>Start from decisions</h2>
+ <p>A number is worth collecting if it can change a decision. Here are the levers the Claude Code docs name for cost, each paired with the signal that shows whether it's working <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>:</p>
+ <div class="diag vis">
+  <div class="bar"><b>Decision, then signal</b></div>
+  <svg viewBox="0 0 780 300" role="img" aria-label="Four decisions and the signals that inform them. Default model and effort: spend by model, and full cache rewrites after a switch. CLAUDE.md and project context size: cache creation at session start, and the input size of every request. MCP servers: spend by mcp_server.name, and tool definitions when tool search is off. Habits to teach, such as when to compact and when to switch models: compactions per session and rewrites per session.">
+   <g font-size="12.5">
+    <rect x="10" y="10" width="300" height="60" rx="10" class="acc"/>
+    <text x="24" y="36" class="acc-t" font-weight="700">Default model and effort</text>
+    <text x="24" y="56" class="acc-t" font-size="11.5">pick at the start of a session</text>
+    <rect x="370" y="10" width="400" height="60" rx="10" class="sa"/>
+    <text x="384" y="36" class="t">Spend by <tspan class="mono" font-size="11.5">model</tspan>; full cache rewrites</text>
+    <text x="384" y="56" class="m" font-size="11.5">after a switch</text>
+    <path d="M310 40 L366 40" class="ln"/>
+
+    <rect x="10" y="84" width="300" height="60" rx="10" class="acc"/>
+    <text x="24" y="110" class="acc-t" font-weight="700">CLAUDE.md size</text>
+    <text x="24" y="130" class="acc-t" font-size="11.5">docs: under 200 lines, rest in skills</text>
+    <rect x="370" y="84" width="400" height="60" rx="10" class="sa"/>
+    <text x="384" y="110" class="t">Cache writes at session start; size of</text>
+    <text x="384" y="130" class="t">every request's cached prefix</text>
+    <path d="M310 114 L366 114" class="ln"/>
+
+    <rect x="10" y="158" width="300" height="60" rx="10" class="acc"/>
+    <text x="24" y="184" class="acc-t" font-weight="700">MCP servers</text>
+    <text x="24" y="204" class="acc-t" font-size="11.5">disable unused; prefer CLI tools</text>
+    <rect x="370" y="158" width="400" height="60" rx="10" class="sa"/>
+    <text x="384" y="184" class="t">Spend by <tspan class="mono" font-size="11.5">mcp_server.name</tspan>; prefix size</text>
+    <text x="384" y="204" class="m" font-size="11.5">when tool search is off</text>
+    <path d="M310 188 L366 188" class="ln"/>
+
+    <rect x="10" y="232" width="300" height="60" rx="10" class="acc"/>
+    <text x="24" y="258" class="acc-t" font-weight="700">Habits to teach</text>
+    <text x="24" y="278" class="acc-t" font-size="11.5">compact between tasks, not mid-task</text>
+    <rect x="370" y="232" width="400" height="60" rx="10" class="sa"/>
+    <text x="384" y="258" class="t">Compactions per session; rewrites per</text>
+    <text x="384" y="278" class="t">session, by team</text>
+    <path d="M310 262 L366 262" class="ln"/>
+   </g>
+  </svg>
+  <p class="cap">Sources: the levers are from <a class="ref" href="#ref-2">[2]</a> and <a class="ref" href="#ref-3">[3]</a>. The signals are from <a class="ref" href="#ref-1">[1]</a>. The run exercised the model, MCP and compaction signals <a class="ref" href="#ref-13">[13]</a>. Effort never appeared with Haiku 4.5, and CLAUDE.md size wasn't varied.</p>
+ </div>
+ <p>The prompt caching page sums up the advice as: "Pick your model and effort level at the top of a session, then save <code>/compact</code> for natural breaks between tasks" <a class="ref" href="#ref-2">[2]</a>. The costs page suggests keeping CLAUDE.md "under 200 lines" by moving workflow-specific instructions into skills, which load only when used <a class="ref" href="#ref-3">[3]</a>.</p>
+ <div class="callout"><b>No <code>effort</code> label in this run.</b> The cost counter carries <code>effort</code> only when Claude Code sends an effort level, and it's absent for models that don't support effort <a class="ref" href="#ref-1">[1]</a>. With Haiku 4.5 the label never appeared <a class="ref" href="#ref-13">[13]</a>.</div>
+</div></section>
+
+<section class="band" id="normalize"><div class="wrap">
+ <h2>Normalize: cost per commit</h2>
+ <p>Dividing spend by commits per repository tells you more than total tokens do. The workload gave <b>$0.0347 per commit</b> for <code>repo-a</code> and <b>$0.2359</b> for <code>repo-b</code>. The difference came from the Opus turn, not the work <a class="ref" href="#ref-13">[13]</a>. Use <code>pull_request.count</code> instead where pull requests are the unit your team cares about. It counts pull and merge requests Claude Code creates through a shell command or an MCP tool <a class="ref" href="#ref-1">[1]</a>. This run made no pull requests.</p>
+ <div class="sh"><pre><span class="c"># Cost per commit by repository, over the dashboard's time range</span>
+sum by (vcs_repository_name) (increase(claude_code_cost_usage_USD_total[$__range] anchored))
+/
+sum by (vcs_repository_name) (increase(claude_code_commit_count_total[$__range] anchored))</pre><button>Copy</button></div>
+ <h3>Why plain queries undercount</h3>
+ <p>Each Claude Code process starts its counters at zero, and <code>claude -p --resume</code> is a new process carrying the same <code>session_id</code> label. In Prometheus that looks like one series whose value drops, so it's read as a counter reset <a class="ref" href="#ref-13">[13]</a>. A series also first shows up already at its value: a session's commit counter appears at 1, not 0. A function that measures change between samples, such as <code>increase()</code>, can't count that first jump. Here is one resumed session with two processes:</p>
+ <div class="diag vis">
+  <div class="bar"><b>One resumed session, three ways to sum it</b></div>
+  <svg viewBox="0 0 780 260" role="img" aria-label="Cost counter for one session run as two processes. Process 1 reaches 0.0120 dollars. Process 2, the resumed turn, restarts the same series and reaches 0.0027 dollars. The raw last value reports 0.0027. Plain increase reports 0.0166, about 12 percent too high, because it extrapolates. Increase with anchored, after start timestamp zero ingestion, reports 0.0148, equal to the session's total_cost_usd.">
+   <g font-size="12.5">
+    <line x1="60" y1="200" x2="420" y2="200" class="ln"/>
+    <line x1="60" y1="30" x2="60" y2="200" class="ln"/>
+    <text x="50" y="44" class="m" text-anchor="end" font-size="11">0.012</text>
+    <text x="50" y="204" class="m" text-anchor="end" font-size="11">0</text>
+    <path d="M70 200 L120 200 L120 40 L210 40" stroke="var(--accent-bg)" stroke-width="3" fill="none"/>
+    <path d="M240 200 L290 200 L290 164 L400 164" stroke="var(--warn-bg)" stroke-width="3" fill="none"/>
+    <circle cx="120" cy="200" r="4" class="good"/><circle cx="290" cy="200" r="4" class="good"/>
+    <text x="140" y="30" class="t" font-size="11.5">process 1: $0.0120</text>
+    <text x="300" y="154" class="t" font-size="11.5">process 2 (--resume): $0.0027</text>
+    <text x="70" y="222" class="m" font-size="11">green dots: the 0 samples zero ingestion adds</text>
+    <text x="240" y="244" class="m" font-size="11">same series, same labels</text>
+
+    <rect x="460" y="30" width="310" height="54" rx="10" class="sw"/>
+    <text x="474" y="52" class="t" font-weight="600">Raw last value: $0.0027</text>
+    <text x="474" y="72" class="m" font-size="11.5">only the last process</text>
+    <rect x="460" y="96" width="310" height="54" rx="10" class="sw"/>
+    <text x="474" y="118" class="t" font-weight="600">increase(): $0.0166</text>
+    <text x="474" y="138" class="m" font-size="11.5">extrapolated past the samples, 12% high</text>
+    <rect x="460" y="162" width="310" height="54" rx="10" class="sg"/>
+    <text x="474" y="184" class="t" font-weight="600">increase(... anchored): $0.0148</text>
+    <text x="474" y="204" class="m" font-size="11.5">equal to total_cost_usd</text>
+   </g>
+  </svg>
+  <p class="cap">Source: <a class="ref" href="#ref-13">[13]</a> (run 1, session <code>b91f8257</code>, Claude Code 2.1.345, Prometheus v3.16.0 with the flag on). Line heights are drawn to scale. The <code>total_cost_usd</code> of a resumed <code>-p</code> run is the session's running total <a class="ref" href="#ref-13">[13]</a>.</p>
+ </div>
+ <p>Two Prometheus features fix it, and both were tested on v3.16.0:</p>
+ <ul>
+  <li><b><code>--enable-feature=created-timestamp-zero-ingestion</code></b> adds a 0 sample at each series' start time <a class="ref" href="#ref-9">[9]</a>. The docs list support for two scrape formats and don't mention the OTLP receiver. In the run it worked there too: a new commit series began <code>0</code>, then <code>1</code> <a class="ref" href="#ref-13">[13]</a>. Without the flag, <code>increase()</code> reported <b>0 commits</b> for three real ones.</li>
+  <li><b>The <code>anchored</code> modifier</b> stops <code>increase()</code> from extrapolating. With the flag on, plain <code>increase()</code> reported 1.25 for one commit, and <code>anchored</code> reported 1 <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-13">[13]</a>. It's on by default in this version <a class="ref" href="#ref-9">[9]</a>.</li>
+ </ul>
+ <div class="callout"><b>Check this on your version.</b> The Prometheus docs note that with <code>anchored</code> on float samples, "the results returned are integers" <a class="ref" href="#ref-10">[10]</a>. In this run, anchored cost sums kept their decimals, for example $0.02246085 <a class="ref" href="#ref-13">[13]</a>. Compare one session with its <code>total_cost_usd</code> before you trust a dashboard.</div>
+ <p>The flag only helps series that start after it's turned on. Sessions recorded before then still undercount. Prometheus also has <code>st-synthesis</code>, a newer option, but its docs say "RW and Otel receiver are not implemented" <a class="ref" href="#ref-9">[9]</a>.</p>
+</div></section>
+
+<section class="band alt" id="find-waste"><div class="wrap">
+ <h2>Find waste: full cache rewrites</h2>
+ <p>Claude Code caches the prompt prefix, and some actions make the next request miss part or all of it <a class="ref" href="#ref-2">[2]</a>. The run triggered each documented cause on purpose and read the next request's <code>api_request</code> event. Every result matched the docs <a class="ref" href="#ref-13">[13]</a>:</p>
+ <div class="diag vis">
+  <div class="bar"><b>Cost of the next request, with and without a cache rewrite</b></div>
+  <svg viewBox="0 0 780 330" role="img" aria-label="Cost of one request after each action. Baseline resumed turn on Haiku: 0.0027 dollars, about 24,600 tokens read from cache. Deny the Bash tool for the session: 0.0271 dollars, 0 read and 21,542 written. Switch to Opus 4.6: 0.1584 dollars, 0 read and 25,167 written. Add an MCP server with tool search on: 0.0028 dollars, cache kept. Add an MCP server with tool search off: 0.0576 dollars, 0 read and 45,959 written. After /compact: the summary request cost 0.0066 dollars and read the cache; the next turn cost 0.0101 dollars, reading 19,050 and writing 6,450.">
+   <g font-size="12.5">
+    <text x="10" y="20" class="m" font-size="12">cost of the next request in USD, bars drawn to scale</text>
+    <text x="10" y="52" class="t" font-weight="600">Resumed turn, no change</text>
+    <rect x="300" y="38" width="7" height="22" rx="3" class="good"/><text x="316" y="54" class="t">$0.0027 · 24,657 read</text>
+    <text x="10" y="92" class="t" font-weight="600">Add MCP server, tool search on</text>
+    <rect x="300" y="78" width="7" height="22" rx="3" class="good"/><text x="316" y="94" class="t">$0.0028 · cache kept</text>
+    <text x="10" y="132" class="t" font-weight="600">Turn after /compact</text>
+    <rect x="300" y="118" width="25" height="22" rx="3" class="acc"/><text x="334" y="134" class="t">$0.0101 · 19,050 read, 6,450 written</text>
+    <text x="10" y="172" class="t" font-weight="600">Deny Bash for the session</text>
+    <rect x="300" y="158" width="68" height="22" rx="3" class="warn"/><text x="377" y="174" class="t">$0.0271 · 0 read, 21,542 written</text>
+    <text x="10" y="212" class="t" font-weight="600">Add MCP server, tool search off</text>
+    <rect x="300" y="198" width="144" height="22" rx="3" class="warn"/><text x="453" y="214" class="t">$0.0576 · 0 read, 45,959 written</text>
+    <text x="10" y="252" class="t" font-weight="600">Switch to Opus 4.6</text>
+    <rect x="300" y="238" width="396" height="22" rx="3" class="warn"/><text x="498" y="254" class="warn-t" text-anchor="middle" font-weight="600">$0.1584 · 0 read, 25,167 written</text>
+    <line x1="296" y1="30" x2="296" y2="268" class="ln"/>
+    <text x="10" y="300" class="m" font-size="11.5">Green: cache kept. Blue: conversation layer rebuilt. Orange: whole prefix written again.</text>
+    <text x="10" y="320" class="m" font-size="11.5">Per token written, the Opus rewrite cost about 5 times the Haiku ones, so part of that bar is the model.</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-5">[5]</a>, <a class="ref" href="#ref-13">[13]</a> (run 1, Claude Code 2.1.345, one <code>claude -p</code> process per turn, all on Haiku 4.5 unless named). The <code>/compact</code> summary request itself cost $0.0066 and read 25,502 cached tokens. Cache writes worked out to about $6.29 per million tokens on Opus 4.6 and $1.26 on Haiku 4.5.</p>
+ </div>
+ <p>Each result, against what the docs say:</p>
+ <ul>
+  <li><b>Model switch.</b> "Each model has its own cache" <a class="ref" href="#ref-2">[2]</a>. The Opus request read nothing. Switching back to Haiku a few seconds later found Haiku's cache still warm, at 24,653 tokens read <a class="ref" href="#ref-13">[13]</a>.</li>
+  <li><b>Denying a whole tool.</b> A bare tool name in a deny rule changes the tools Claude sees, unlike scoped rules such as <code>Bash(rm *)</code> <a class="ref" href="#ref-2">[2]</a>. Resuming with <code>--disallowedTools Bash</code> wrote 21,542 tokens again <a class="ref" href="#ref-13">[13]</a>.</li>
+  <li><b>MCP servers.</b> With tool search on, which is the default on Haiku 4.5, a server connecting partway through a session doesn't disturb the cache. With <code>ENABLE_TOOL_SEARCH=false</code>, adding one invalidates it <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-5">[5]</a>. Both held. Turning tool search off also loaded the test machine's existing MCP servers into the prefix up front, which raised the cached prefix from 24,509 to 45,086 tokens before anything was added <a class="ref" href="#ref-13">[13]</a>.</li>
+  <li><b>Compaction.</b> The summary request reads the warm cache, and the next turn rebuilds the conversation layer <a class="ref" href="#ref-2">[2]</a>. The <code>compaction</code> event reported <code>pre_tokens=5961</code> and <code>post_tokens=5191</code> <a class="ref" href="#ref-13">[13]</a>. On the cost counter, the summary request showed as <code>query_source="auxiliary"</code>. On its event it was <code>compact</code>.</li>
+ </ul>
+ <p>Each event is a Loki record with its attributes as structured metadata, so you can filter and sum them without parsing <a class="ref" href="#ref-11">[11]</a>:</p>
+ <div class="sh"><pre><span class="c"># Requests that rewrote a large prefix, per session</span>
+sum by (session_id) (count_over_time({service_name="claude-code"}
+  | event_name="api_request" | cache_read_tokens="0" | cache_creation_tokens > 10000 [$__range]))
+
+<span class="c"># What those rewrites cost, by model</span>
+sum by (canonical_model) (sum_over_time({service_name="claude-code"}
+  | event_name="api_request" | cache_read_tokens="0" | cache_creation_tokens > 10000
+  | unwrap cost_usd [$__range]))
+
+<span class="c"># Compactions per session</span>
+sum by (session_id) (count_over_time({service_name="claude-code"} | event_name="compaction" [$__range]))</pre><button>Copy</button></div>
+ <p>The 10,000-token threshold is this page's choice, not a documented value. Set it just below your own cached prefix size so a session's first request still counts as a rewrite. In the run, the only first request that counted was the workload's very first one, which read nothing from the cache.</p>
+ <div class="callout"><b>Loki gotcha:</b> only <code>service_name</code> was an index label. <code>session_id</code> and <code>event_name</code> were structured metadata, so <code>{service_name="claude-code", session_id="..."}</code> matched nothing. Filter them after the selector, as above <a class="ref" href="#ref-11">[11]</a> <a class="ref" href="#ref-13">[13]</a>.</div>
+ <div class="callout"><b>Don't use <code>cache_outcome</code>.</b> Events in this run carried a <code>cache_outcome</code> attribute that the monitoring docs don't list. It said <code>cold</code> on a request that read 24,657 cached tokens <a class="ref" href="#ref-13">[13]</a>. Count hits from <code>cache_read_tokens</code> instead.</div>
+</div></section>
+
+<section class="band" id="read-the-tail"><div class="wrap">
+ <h2>Read the tail</h2>
+ <p>Averages hide the few expensive requests that matter. Find the costliest sessions in Prometheus, then open their traces. Each model call is a <code>claude_code.llm_request</code> span carrying its own <code>cost_usd</code> and cache token counts, so TraceQL can find them directly <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-13">[13]</a>:</p>
+ <div class="sh"><pre><span class="c"># Prometheus: the three costliest sessions</span>
+topk(3, sum by (session_id) (increase(claude_code_cost_usage_USD_total[$__range] anchored)))
+
+<span class="c"># Tempo: any single request over 5 cents</span>
+{ name="claude_code.llm_request" &amp;&amp; span.cost_usd &gt; 0.05 }
+
+<span class="c"># Tempo: requests that read nothing from the cache (an integer, not "0")</span>
+{ name="claude_code.llm_request" &amp;&amp; span.cache_read_tokens = 0 }</pre><button>Copy</button></div>
+ <div class="diag">
+  <div class="bar"><b>From a number to the request behind it</b><button class="btn" data-copy="m3">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m3">sequenceDiagram
+  participant G as Grafana
+  participant P as Prometheus
+  participant T as Tempo
+  G->>P: topk by session_id
+  P-->>G: dea31d3c: $0.192
+  G->>T: span.session.id = dea31d3c
+  T-->>G: 2 traces (one per -p process)
+  G->>T: span.cost_usd > 0.05
+  T-->>G: llm_request on claude-opus-4-6
+  Note over G,T: cache_read_tokens 0, cache_creation 25,882, cost_usd 0.1625</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-12">[12]</a>, <a class="ref" href="#ref-13">[13]</a> (run 2, Claude Code 2.1.346). Each <code>claude -p</code> run was its own <code>claude_code.interaction</code> trace, so the session ID, not the trace ID, ties a session together.</p>
+ </div>
+ <p>In the run, <code>span.cost_usd &gt; 0.05</code> returned exactly one span: the Opus request. <code>span.cache_read_tokens = 0</code> returned that one plus the workload's very first request, which also read nothing from the cache <a class="ref" href="#ref-13">[13]</a>. The token counts are integer attributes and <code>cost_usd</code> is a double, so write <code>= 0</code>, not <code>= "0"</code>. The quoted form matched nothing <a class="ref" href="#ref-13">[13]</a>.</p>
+</div></section>
+
+<section class="band alt" id="quality"><div class="wrap">
+ <h2>Add quality</h2>
+ <p>Lower cost per commit isn't a win if the work got worse. Claude Code can send its "How is Claude doing?" session survey to your collector as a <code>feedback_survey</code> event with the rating in <code>response</code> <a class="ref" href="#ref-1">[1]</a>. <code>CLAUDE_CODE_ENABLE_FEEDBACK_SURVEY_FOR_OTEL=1</code> routes it only to your collector when Anthropic-bound nonessential traffic is blocked, and has no effect otherwise <a class="ref" href="#ref-7">[7]</a>. The <code>feedbackSurveyRate</code> setting controls how often it appears. On Bedrock the default rate is <code>0.005</code> <a class="ref" href="#ref-6">[6]</a>.</p>
+ <div class="diag">
+  <div class="bar"><b>Cost next to a rating (from the docs, not observed)</b><button class="btn" data-copy="m4">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m4">flowchart LR
+  S["Survey appears
+(feedbackSurveyRate)"] --> E["feedback_survey event
+event_type, response"]
+  E --> L["Loki"]
+  C["cost.usage by session_id"] --> P["Prometheus"]
+  L --> G["Grafana: rating
+next to cost per session"]
+  P --> G</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-7">[7]</a>. <b>Unverified:</b> no survey appeared in the run, so this join wasn't tested.</p>
+ </div>
+ <p>The run tried once: an interactive session with <code>feedbackSurveyRate</code> set to 1, four prompts, and no survey or <code>feedback_survey</code> event <a class="ref" href="#ref-13">[13]</a>. The docs say the rate applies "when a session is eligible for it" <a class="ref" href="#ref-6">[6]</a>, and the pages read for this one don't say what makes a session eligible. The survey records only the rating. A separate follow-up asks whether to share the transcript <a class="ref" href="#ref-8">[8]</a>.</p>
+</div></section>
+
+<section class="band" id="experiment"><div class="wrap">
+ <h2>Experiment: one change at a time</h2>
+ <p>Once a dashboard shows where the money goes, change one thing and measure again. This section is a method, not a result: the run had one laptop and no team, so none of this was tested.</p>
+ <div class="diag">
+  <div class="bar"><b>A before-and-after with a control team</b><button class="btn" data-copy="m5">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m5">flowchart LR
+  B["(1) Baseline: two weeks,
+team A and team B"] --> C["(2) One change, team A only,
+e.g. compact between tasks"]
+  C --> A["(3) Two more weeks,
+both teams"]
+  A --> R["(4) Compare the change in
+cost per commit, A vs. B"]</pre></div>
+  <p class="cap">This is the page's suggested method, not a documented procedure. The control team absorbs changes that hit everyone, such as a model release or a Claude Code upgrade that changes what's counted. The docs record one such change: from v2.1.324, mod requests are counted, "so totals can step up after you upgrade" <a class="ref" href="#ref-1">[1]</a>.</p>
+ </div>
+ <p>Use <code>team.id</code> in <code>OTEL_RESOURCE_ATTRIBUTES</code> to tell the two groups apart <a class="ref" href="#ref-1">[1]</a>. Keep the unit of work, such as commits or pull requests, the same in both periods. Watch rewrites per session and cache reads by team alongside cost: they move first, and they tell you whether the change did what you meant.</p>
+</div></section>
+
+<section class="band alt" id="trust"><div class="wrap">
+ <h2>Trust</h2>
+ <p>Telemetry a team doesn't trust gets switched off. The defaults already keep the content out. Prompt text isn't collected unless <code>OTEL_LOG_USER_PROMPTS=1</code> is set, and raw file contents and code aren't in metrics or events unless a variable such as <code>OTEL_LOG_TOOL_DETAILS</code> adds them <a class="ref" href="#ref-1">[1]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>What this page's setup sends</b></div>
+  <svg viewBox="0 0 780 230" role="img" aria-label="Two columns. Sent with this page's settings: token counts, cost, model, query source, session ID, a hashed user ID, team ID, repository name and owner, commit counts, and with OTEL_LOG_TOOL_DETAILS, MCP server and tool names, skill names and Bash commands. Not sent unless opted in: prompt text, file contents and code, tool output. With OAuth sign-in, user.email is also attached.">
+   <g font-size="12.5">
+    <rect x="10" y="10" width="375" height="210" rx="14" class="sa"/>
+    <rect x="10" y="10" width="375" height="40" rx="14" class="acc"/>
+    <text x="197" y="36" class="acc-t" font-weight="700" text-anchor="middle">Sent with this page's settings</text>
+    <text x="26" y="76" class="t">tokens, cost, model, query_source</text>
+    <text x="26" y="98" class="t">session_id, hashed user_id</text>
+    <text x="26" y="120" class="t">team_id, vcs_repository_name, owner</text>
+    <text x="26" y="142" class="t">commit and pull request counts</text>
+    <text x="26" y="172" class="m">with OTEL_LOG_TOOL_DETAILS=1: MCP, skill</text>
+    <text x="26" y="192" class="m">and plugin names, Bash commands</text>
+    <rect x="395" y="10" width="375" height="210" rx="14" class="sw"/>
+    <rect x="395" y="10" width="375" height="40" rx="14" class="warn"/>
+    <text x="582" y="36" class="warn-t" font-weight="700" text-anchor="middle">Not sent unless you opt in</text>
+    <text x="411" y="76" class="t">prompt text (OTEL_LOG_USER_PROMPTS)</text>
+    <text x="411" y="98" class="t">file contents and code</text>
+    <text x="411" y="120" class="t">tool input and output in spans</text>
+    <text x="411" y="150" class="m">Also: with OAuth sign-in, user.email</text>
+    <text x="411" y="170" class="m">is attached. It goes only to your</text>
+    <text x="411" y="190" class="m">collector, never to Anthropic.</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-13">[13]</a>. The run used Bedrock without OAuth, so no <code>user.email</code> appeared. <code>user_id</code> was a 64-character hex string.</p>
+ </div>
+ <p>The page's suggestions, which are opinion rather than documented rules:</p>
+ <ul>
+  <li><b>Report by team and repository, not by person.</b> All the decisions above are team decisions. Per-person cost invites gaming and hides the real cause, which is usually a setting or habit many people share.</li>
+  <li><b>Tell developers what's collected</b>, show them the dashboard, and say which switches are on.</li>
+  <li><b>Drop what you don't need in the Collector.</b> The docs show an <code>attributes</code> processor that deletes prompt text before it's stored <a class="ref" href="#ref-1">[1]</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="dashboard"><div class="wrap">
+ <h2>A starter dashboard</h2>
+ <p>Eight panels, each one a query from this page. The run provisioned this dashboard in Grafana 13.4.0, then ran each panel through Grafana's query API. Every panel returned the same numbers as querying Prometheus and Loki directly <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-17">[17]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>The panels, with the workload's values</b></div>
+  <svg viewBox="0 0 780 300" role="img" aria-label="Eight dashboard panels with values from the tested workload. Cost per commit by repository: repo-a 0.0347 dollars, repo-b 0.2359 dollars. Cache read share by team: alpha 88 percent, beta 82 percent. Spend by query source: main 0.2988 dollars, auxiliary 0.0064 dollars. Spend by MCP server: labtools 0.0026 dollars. Spend by model: Haiku 4.5 0.1428 dollars, Opus 4.6 0.1625 dollars. Compactions per session: one session with 1. Full cache rewrites: two sessions with 1 each. Cost of full rewrites: Haiku 0.0312 dollars, Opus 0.1625 dollars.">
+   <g font-size="12">
+    <rect x="10" y="10" width="375" height="62" rx="10" class="b"/><text x="24" y="32" class="t" font-weight="700">Cost per commit by repository</text><text x="24" y="56" class="mono" font-size="11.5">repo-a $0.0347 · repo-b $0.2359</text>
+    <rect x="395" y="10" width="375" height="62" rx="10" class="b"/><text x="409" y="32" class="t" font-weight="700">Cache read share by team</text><text x="409" y="56" class="mono" font-size="11.5">alpha 0.88 · beta 0.82</text>
+    <rect x="10" y="82" width="375" height="62" rx="10" class="b"/><text x="24" y="104" class="t" font-weight="700">Spend by query_source</text><text x="24" y="128" class="mono" font-size="11.5">main $0.2988 · auxiliary $0.0064</text>
+    <rect x="395" y="82" width="375" height="62" rx="10" class="b"/><text x="409" y="104" class="t" font-weight="700">Spend by MCP server</text><text x="409" y="128" class="mono" font-size="11.5">labtools $0.0026</text>
+    <rect x="10" y="154" width="375" height="62" rx="10" class="b"/><text x="24" y="176" class="t" font-weight="700">Spend by model</text><text x="24" y="200" class="mono" font-size="11.5">haiku-4-5 $0.1428 · opus-4-6 $0.1625</text>
+    <rect x="395" y="154" width="375" height="62" rx="10" class="b"/><text x="409" y="176" class="t" font-weight="700">Compactions per session</text><text x="409" y="200" class="mono" font-size="11.5">1 session: 1</text>
+    <rect x="10" y="226" width="375" height="62" rx="10" class="b"/><text x="24" y="248" class="t" font-weight="700">Full cache rewrites per session</text><text x="24" y="272" class="mono" font-size="11.5">2 sessions: 1 each</text>
+    <rect x="395" y="226" width="375" height="62" rx="10" class="sw"/><text x="409" y="248" class="t" font-weight="700">Cost of full rewrites by model</text><text x="409" y="272" class="mono" font-size="11.5">haiku $0.0312 · opus $0.1625</text>
+   </g>
+  </svg>
+  <p class="cap">Source: <a class="ref" href="#ref-13">[13]</a> (run 2, Claude Code 2.1.346, time range 1 hour). This is a drawing of the panel values, not a screenshot. The cache read share is <code>cacheRead</code> over all token types.</p>
+ </div>
+ <p>The other Prometheus panels use the same <code>anchored</code> pattern. Two of them:</p>
+ <div class="sh"><pre><span class="c"># Cache read share by team</span>
+sum by (team_id) (increase(claude_code_token_usage_tokens_total{type="cacheRead"}[$__range] anchored))
+/
+sum by (team_id) (increase(claude_code_token_usage_tokens_total[$__range] anchored))
+
+<span class="c"># Spend by MCP server (names need OTEL_LOG_TOOL_DETAILS=1, else "custom")</span>
+sum by (mcp_server_name) (increase(claude_code_cost_usage_USD_total{mcp_server_name!=""}[$__range] anchored))</pre><button>Copy</button></div>
+ <p>By default, <code>mcp_server.name</code> is <code>"custom"</code> for servers you configure yourself, and so is <code>mcp_tool.name</code>. In the run, the same call reported <code>custom</code>/<code>custom</code> by default and <code>labtools</code>/<code>word_count</code> with <code>OTEL_LOG_TOOL_DETAILS=1</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-13">[13]</a>. Each panel is an instant query of type <code>bargauge</code>. Grafana loads the dashboard file from the stack's existing <code>dashboards/json</code> folder <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-17">[17]</a>. Here is the first panel. The other seven change only <code>id</code>, <code>title</code>, <code>gridPos</code>, the data source and <code>expr</code>. Loki panels use <code>"queryType": "instant"</code> in place of <code>instant</code> and <code>range</code>.</p>
+ <div class="sh"><pre><span class="c"># grafana/provisioning/dashboards/json/claude-code-spend.json</span>
+{
+  "uid": "claude-code-spend",
+  "title": "Claude Code spend",
+  "schemaVersion": 41,
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "bargauge",
+      "title": "Cost per commit by repo",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum by (vcs_repository_name) (increase(claude_code_cost_usage_USD_total[$__range] anchored)) / sum by (vcs_repository_name) (increase(claude_code_commit_count_total[$__range] anchored))",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": { "displayMode": "basic", "orientation": "horizontal", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    }
+  ]
+}</pre><button>Copy</button></div>
+</div></section>
+
+<section class="band alt" id="the-run"><div class="wrap">
+ <h2>The tested run</h2>
+ <p>The stack from <a href="../self-hosted-observability-with-podman-compose/">the Podman Compose page</a> with one added Prometheus flag, in a 2 GiB Podman machine, plus two throwaway Git repositories whose <code>origin</code> remotes were never pushed to <a class="ref" href="#ref-13">[13]</a> <a class="ref" href="#ref-14">[14]</a>. Each turn was one <code>claude -p</code> process. Follow-up turns used <code>--resume</code>.</p>
+ <h3>Checklist</h3>
+ <ol>
+  <li>Add <code>--enable-feature=created-timestamp-zero-ingestion</code> to Prometheus before collecting anything you'll want to sum <a class="ref" href="#ref-9">[9]</a>.</li>
+  <li>Set <code>OTEL_METRICS_INCLUDE_REPOSITORY=true</code> and a <code>team.id</code> in <code>OTEL_RESOURCE_ATTRIBUTES</code> <a class="ref" href="#ref-1">[1]</a>.</li>
+  <li>Run one session, then compare <code>increase(...[1h] anchored)</code> for its <code>session_id</code> with the session's own total <a class="ref" href="#ref-13">[13]</a>.</li>
+  <li>Check the 10,000-token rewrite threshold against your own cached prefix size, read from any warm <code>api_request</code> event's <code>cache_read_tokens</code>.</li>
+  <li>Decide on <code>OTEL_LOG_TOOL_DETAILS</code> before you rely on spend by MCP server or skill <a class="ref" href="#ref-1">[1]</a>.</li>
+  <li>Change one thing for one team, and compare against a team that didn't change.</li>
+ </ol>
+</div></section>
+
+<section class="band" id="limits"><div class="wrap">
+ <h2>Limits, and what this run didn't check</h2>
+ <div class="grid">
+  <div class="card"><span class="tag">Size</span><h3>A handful of sessions</h3><p>About 30 short <code>claude -p</code> turns and one interactive session on one laptop. The cost figures show how the mechanisms behave, not what a real team spends <a class="ref" href="#ref-13">[13]</a>.</p></div>
+  <div class="card"><span class="tag">Models</span><h3>Haiku 4.5, plus one Opus 4.6 turn</h3><p>Those were the models this Bedrock account could call. No <code>effort</code> label appeared. Changing effort partway through a session, fast mode and <code>opusplan</code> weren't tried <a class="ref" href="#ref-2">[2]</a>.</p></div>
+  <div class="card"><span class="tag">Versions</span><h3>2.1.345, then 2.1.346</h3><p>Claude Code updated itself during the run. The experiments ran on 2.1.345, and the clean workload and dashboard on 2.1.346 <a class="ref" href="#ref-13">[13]</a>. Prometheus feature flags are experimental and may change <a class="ref" href="#ref-9">[9]</a>.</p></div>
+  <div class="card"><span class="tag rec">Not tested</span><h3>What this run didn't check</h3><p>Pull request counts, the feedback survey (it never appeared), subagents and skills on the cost counter, the before-and-after experiment, Opik as the trace store, and any team-scale volume <a class="ref" href="#ref-1">[1]</a>.</p></div>
+ </div>
+</div></section>
+
+<section class="band alt" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://code.claude.com/docs/en/monitoring-usage">Claude Code monitoring</a><span>Every metric, event, attribute and switch used here.</span></li>
+  <li><a href="https://code.claude.com/docs/en/prompt-caching">How Claude Code uses prompt caching</a><span>What invalidates the cache, and how to keep it.</span></li>
+  <li><a href="https://code.claude.com/docs/en/costs">Manage costs effectively</a><span>The levers: model choice, MCP servers, CLAUDE.md, compaction.</span></li>
+  <li><a href="https://prometheus.io/docs/prometheus/latest/feature_flags/">Prometheus feature flags</a><span>Start timestamps and extended range selectors.</span></li>
+  <li><a href="../watching-claude-code-with-opentelemetry/">Watching Claude Code with OpenTelemetry</a><span>Part 5: turning the export on, and what each signal carries.</span></li>
+  <li><a href="../self-hosted-observability-with-podman-compose/">Self-hosted observability with Podman Compose</a><span>The stack used here.</span></li>
+ </ul>
+</div></section>
+
+<section class="band" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Claude Code docs, "Monitoring" (<code>OTEL_METRICS_INCLUDE_REPOSITORY</code> and the <code>vcs.*</code> repository attributes, v2.1.269 or later; <code>OTEL_RESOURCE_ATTRIBUTES</code> and multi-team support; <code>OTEL_LOG_TOOL_DETAILS</code>; metrics table including <code>commit.count</code> and <code>pull_request.count</code>; cost counter attributes <code>query_source</code>, <code>effort</code>, <code>skill.name</code>, <code>mcp_server.name</code>, <code>mcp_tool.name</code> and their redaction, and the v2.1.324 note on mod requests; <code>api_request</code>, <code>compaction</code> and <code>feedback_survey</code> events; "Cost metrics are approximations."; security and privacy). Read 2026-12-11. <a href="https://code.claude.com/docs/en/monitoring-usage">https://code.claude.com/docs/en/monitoring-usage</a></li>
+  <li id="ref-2">Claude Code docs, "How Claude Code uses prompt caching" (cache layers; switching models; changing effort level; connecting or removing an MCP server with and without tool search; denying an entire tool; compacting the conversation; the tip on picking model and effort at the top of a session). Read 2026-12-11. <a href="https://code.claude.com/docs/en/prompt-caching">https://code.claude.com/docs/en/prompt-caching</a></li>
+  <li id="ref-3">Claude Code docs, "Manage costs effectively" (choose the right model; reduce MCP server overhead; move instructions from CLAUDE.md to skills; OpenTelemetry for organizations on cloud providers). Read 2026-12-11. <a href="https://code.claude.com/docs/en/costs">https://code.claude.com/docs/en/costs</a></li>
+  <li id="ref-4">Claude Code docs, "Hooks reference" (<code>transcript_path</code> in hook input; Agent tool response fields <code>totalTokens</code> and <code>usage</code> for the subagent's final API request). Read 2026-12-11. <a href="https://code.claude.com/docs/en/hooks">https://code.claude.com/docs/en/hooks</a></li>
+  <li id="ref-5">Claude Code docs, "Connect Claude Code to tools via MCP" (tool search on by default for Claude Haiku 4.5 and later; <code>ENABLE_TOOL_SEARCH</code> values including <code>false</code>). Read 2026-12-11. <a href="https://code.claude.com/docs/en/mcp">https://code.claude.com/docs/en/mcp</a></li>
+  <li id="ref-6">Claude Code docs, "Settings reference" (<code>feedbackSurveyRate</code>: probability when a session is eligible; default <code>0.005</code> on Amazon Bedrock, Google Cloud's Agent Platform and Microsoft Foundry). Read 2026-12-11. <a href="https://code.claude.com/docs/en/settings-reference">https://code.claude.com/docs/en/settings-reference</a></li>
+  <li id="ref-7">Claude Code docs, "Environment variables" (<code>CLAUDE_CODE_ENABLE_FEEDBACK_SURVEY_FOR_OTEL</code>). Read 2026-12-11. <a href="https://code.claude.com/docs/en/env-vars">https://code.claude.com/docs/en/env-vars</a></li>
+  <li id="ref-8">Claude Code docs, "Data usage" (session quality surveys record only the rating; the separate transcript follow-up). Read 2026-12-11. <a href="https://code.claude.com/docs/en/data-usage">https://code.claude.com/docs/en/data-usage</a></li>
+  <li id="ref-9">Prometheus <code>docs/feature_flags.md</code> at tag v3.16.0 (start (created) timestamps zero injection, <code>created-timestamp-zero-ingestion</code>; start timestamp synthesis and its OTLP limitation; extended range selectors on by default). <a href="https://github.com/prometheus/prometheus/blob/v3.16.0/docs/feature_flags.md">https://github.com/prometheus/prometheus/blob/v3.16.0/docs/feature_flags.md</a></li>
+  <li id="ref-10">Prometheus <code>docs/querying/basics.md</code> at tag v3.16.0 (the <code>anchored</code> modifier: no extrapolation; works with <code>increase</code>; note on integer results for float samples). <a href="https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/basics.md">https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/basics.md</a></li>
+  <li id="ref-11">Grafana Loki docs, "Ingesting logs to Loki using OpenTelemetry Collector" (OTLP attributes stored as index labels or structured metadata; <code>service.name</code> becomes <code>service_name</code>). <a href="https://grafana.com/docs/loki/latest/send-data/otel/">https://grafana.com/docs/loki/latest/send-data/otel/</a></li>
+  <li id="ref-12">Grafana Tempo docs, "Construct a TraceQL query" (span attribute filters and comparisons). <a href="https://grafana.com/docs/tempo/latest/traceql/construct-traceql-queries/">https://grafana.com/docs/tempo/latest/traceql/construct-traceql-queries/</a></li>
+  <li id="ref-13">Local test run, December 12, 2026 (UTC), on Apple Silicon macOS 27.2.0 (arm64) with Podman 6.2.0 (2 GiB machine; host and VM clocks matched) and podman-compose 1.6.0. Stack from <a class="ref" href="#ref-14">[14]</a>: Collector contrib 0.166.0, Prometheus v3.16.0, Loki 3.7.11, Tempo 3.1.1, Grafana 13.4.0. Claude Code with <code>CLAUDE_CODE_USE_BEDROCK=1</code>, <code>us-west-2</code>, <code>--model claude-haiku-4-5-20251001</code> (one turn with <code>claude-opus-4-6</code>), cumulative metrics, 1-second export intervals, <code>OTEL_METRICS_INCLUDE_REPOSITORY=true</code>, <code>team.id</code> set per run. Run 1 (Claude Code 2.1.345): cache experiments, each a resumed turn read from Loki <code>api_request</code> events (deny Bash, switch to Opus 4.6, <code>/compact</code>, add a one-tool stdio MCP server built on the Python <code>mcp</code> 2.3.0 SDK with tool search default and <code>ENABLE_TOOL_SEARCH=false</code>); MCP attribution with and without <code>OTEL_LOG_TOOL_DETAILS</code>; commits in two scratch repositories; <code>increase()</code> without and then with <code>created-timestamp-zero-ingestion</code>, with and without <code>anchored</code>, compared with <code>total_cost_usd</code>; one interactive session in tmux with <code>feedbackSurveyRate</code> 1 for four prompts (no survey). Run 2 (Claude Code 2.1.346, fresh volumes, flag on): five sessions, two teams, three commits; eight dashboard queries run directly and through Grafana's <code>/api/ds/query</code>; Tempo search and TraceQL on <code>llm_request</code> spans. Not checked: anything listed under Limits.</li>
+  <li id="ref-14">This site, <a href="../self-hosted-observability-with-podman-compose/">Self-hosted observability with Podman Compose</a> (the compose file and configs used here, with one Prometheus flag added).</li>
+  <li id="ref-15">This site, <a href="../watching-claude-code-with-opentelemetry/">Watching Claude Code with OpenTelemetry</a> (part 5: turning the export on; cumulative temporality for Prometheus; what each signal carries).</li>
+  <li id="ref-16">This site, <a href="../self-hosting-opik/">Self-hosting Opik</a> (Opik maps <code>claude_code.*</code> spans natively).</li>
+  <li id="ref-17">Grafana docs, "Provision Grafana" (dashboard providers loading JSON files from a folder). <a href="https://grafana.com/docs/grafana/latest/administration/provisioning/">https://grafana.com/docs/grafana/latest/administration/provisioning/</a></li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://code.claude.com/docs/en/monitoring-usage">Claude Code monitoring</a> · <a href="https://code.claude.com/docs/en/prompt-caching">Prompt caching</a> · <a href="https://code.claude.com/docs/en/costs">Manage costs</a> · <a href="https://github.com/prometheus/prometheus/blob/v3.16.0/docs/feature_flags.md">Prometheus feature flags</a> · <a href="https://grafana.com/docs/loki/latest/send-data/otel/">Loki OTLP</a> · <a href="https://grafana.com/docs/tempo/latest/traceql/construct-traceql-queries/">TraceQL</a>. Tested locally on December 12, 2026.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').filter(l => !l.trimStart().startsWith('#')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>
+</html>

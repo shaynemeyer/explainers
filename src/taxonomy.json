@@ -244,7 +244,8 @@
         "self-hosting-langfuse",
         "self-hosting-opik",
         "langfuse-and-opik-side-by-side",
-        "watching-claude-code-with-opentelemetry"
+        "watching-claude-code-with-opentelemetry",
+        "measuring-claude-code-to-lower-token-spend"
       ]
     },
     "aws-frameworks": {

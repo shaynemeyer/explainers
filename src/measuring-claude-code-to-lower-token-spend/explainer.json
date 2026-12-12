@@ -1,0 +1,27 @@
+{
+  "title": "Measuring Claude Code use to lower token spend: cost per unit of work, not raw tokens",
+  "summary": "Claude Code's OpenTelemetry export, turned into cost per commit by repository and team. In a local run, one mid-session model switch cost more than the rest of the workload, plain increase() counted 0 commits until Prometheus start-timestamp zero ingestion and the anchored modifier made it exact, and every documented cache-rewrite cause showed up in the api_request events.",
+  "category": "ai/agent-harnesses/claude-code",
+  "also_in": [
+    "ai/generative-ai/llm-observability",
+    "infrastructure/observability"
+  ],
+  "tags": [
+    "observability",
+    "metrics",
+    "logging",
+    "tracing",
+    "self-hosted",
+    "llm"
+  ],
+  "related": [
+    "watching-claude-code-with-opentelemetry",
+    "self-hosted-observability-with-podman-compose",
+    "prometheus-explained",
+    "self-hosting-opik"
+  ],
+  "sequence": 6,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-11"
+}
