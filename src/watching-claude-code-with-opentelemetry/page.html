@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Watching Claude Code with OpenTelemetry: metrics, events and traces in a self-hosted stack</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: hands-on and evidence-first; every number comes from the local run, every rule from docs
+   LAYOUT: hero, short answer, turning it on, metrics, events, traces, privacy, tokens, agent SDK, the run, limits, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(32px,4.4vw,48px);max-width:22ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:12px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh .hl{color:#ffd08a;font-weight:500}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.alt .out{background:var(--bg)}
+
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:22%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+
+.vis svg{width:100%;height:auto;display:block}
+.vis{--box-bg:light-dark(#ffffff,#102238);--box-alt:light-dark(#e3f3fc,#163554);--accent-bg:light-dark(#1c6eb8,#4fb3e8);--accent-ink:light-dark(#ffffff,#0b1726);--warn-bg:light-dark(#c94a00,#ff7a1a);--warn-ink:light-dark(#ffffff,#0b1726);--good-bg:light-dark(#0f766e,#2dd4bf);--good-ink:light-dark(#ffffff,#0b1726);--root-bg:light-dark(#2c5282,#6cb2ff);--root-ink:light-dark(#ffffff,#0b1726);--soft-warn:light-dark(#fff1e6,#3b1f0e);--soft-good:light-dark(#e6f7f5,#0d2e2c);--soft-acc:light-dark(#e8f2fc,#132c47)}
+.vis .t{font-family:Inter,sans-serif;fill:var(--ink)}
+.vis .m{font-family:Inter,sans-serif;fill:var(--mute)}
+.vis .mono{font-family:"JetBrains Mono",monospace;fill:var(--ink)}
+.vis .mono-m{font-family:"JetBrains Mono",monospace;fill:var(--mute)}
+.vis .b{fill:var(--box-bg);stroke:var(--line);stroke-width:1.2}
+.vis .ba{fill:var(--box-alt);stroke:var(--line);stroke-width:1.2}
+.vis .ln{stroke:var(--mute);stroke-width:1.6;fill:none}
+.vis .dash{stroke:var(--line);stroke-width:1.1;stroke-dasharray:4 4;fill:none}
+.vis .acc{fill:var(--accent-bg)}.vis .acc-t{fill:var(--accent-ink);font-family:Inter,sans-serif}
+.vis .warn{fill:var(--warn-bg)}.vis .warn-t{fill:var(--warn-ink);font-family:Inter,sans-serif}
+.vis .good{fill:var(--good-bg)}.vis .good-t{fill:var(--good-ink);font-family:Inter,sans-serif}
+.vis .sw{fill:var(--soft-warn);stroke:var(--line)}.vis .sg{fill:var(--soft-good);stroke:var(--line)}.vis .sa{fill:var(--soft-acc);stroke:var(--line)}
+.vis .ah{fill:var(--mute)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+body>footer{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Watching Claude Code with OpenTelemetry: metrics, events and traces in a self-hosted stack</h1>
+   <p>Claude Code has OpenTelemetry built in. Turn it on and it sends <b>metrics</b> for tokens and cost, <b>events</b> for each prompt, model request and tool call, and, in beta, <b>traces</b> that tie one turn together <a class="ref" href="#ref-1">[1]</a>.</p>
+   <p>This page sends all three into the <a href="../self-hosted-observability-with-podman-compose/">Prometheus, Loki, Tempo and Grafana stack</a> built earlier in the site, and reads each one back <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-11">[11]</a>. Every number below comes from that run, on Claude Code 2.1.345 with Claude Haiku 4.5 on Amazon Bedrock.</p>
+   <p>Two things the run turned up are worth knowing before you start: Prometheus rejects Claude Code's metrics unless you change one setting, and Claude Code doesn't tell you when that happens <a class="ref" href="#ref-3">[3]</a>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 360" role="img" aria-label="The tested setup. claude -p, using Claude Haiku 4.5 on Amazon Bedrock, sends OTLP over HTTP to an OpenTelemetry Collector 0.166.0. The Collector sends metrics to Prometheus 3.16.0, events (as logs) to Loki 3.7.11 and spans to Tempo 3.1.1. Grafana 13.4.0 is provisioned with all three as data sources.">
+    <defs>
+     <marker id="hero-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter,sans-serif" font-size="12.5" text-anchor="middle">
+     <rect x="110" y="10" width="240" height="50" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="230" y="31" fill="#10223a" font-weight="700">claude -p (2.1.345)</text>
+     <text x="230" y="48" fill="#10223a" font-size="11">Haiku 4.5 on Bedrock, OTLP/HTTP</text>
+     <path d="M230 62 L230 92" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <rect x="100" y="96" width="260" height="56" rx="12" fill="#10223a"/>
+     <text x="230" y="120" fill="#ffffff" font-family="Outfit,sans-serif" font-weight="700" font-size="16">OTel Collector 0.166.0</text>
+     <text x="230" y="139" fill="#e3f3fc" font-size="11">one receiver, three exporters</text>
+     <path d="M150 154 L75 200" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M230 154 L230 200" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M310 154 L385 200" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <rect x="10" y="204" width="135" height="62" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="77" y="228" fill="#10223a" font-weight="700">Prometheus</text>
+     <text x="77" y="248" fill="#10223a" font-size="11">metrics</text>
+     <rect x="162" y="204" width="135" height="62" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="230" y="228" fill="#10223a" font-weight="700">Loki</text>
+     <text x="230" y="248" fill="#10223a" font-size="11">events</text>
+     <rect x="315" y="204" width="135" height="62" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="382" y="228" fill="#10223a" font-weight="700">Tempo</text>
+     <text x="382" y="248" fill="#10223a" font-size="11">traces (beta)</text>
+     <path d="M77 268 L150 304" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M230 268 L230 300" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M382 268 L310 304" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <rect x="130" y="304" width="200" height="46" rx="10" fill="#10223a"/>
+     <text x="230" y="332" fill="#ffffff" font-weight="700">Grafana 13.4.0</text>
+    </g>
+   </svg>
+   <figcaption>Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-11">[11]</a>. Every box ran in the local test. Grafana was started and health-checked; the data was read through each store's own API, not Grafana. Alertmanager and a webhook from the earlier stack also ran but weren't used.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Each signal has its own exporter setting, so you can turn on only the ones you need <a class="ref" href="#ref-2">[2]</a>. Metrics and events need <code>CLAUDE_CODE_ENABLE_TELEMETRY=1</code> and an exporter. Traces also need <code>CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1</code>, because tracing is in beta <a class="ref" href="#ref-1">[1]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>Three signals, three switches</b></div>
+  <svg viewBox="0 0 780 300" role="img" aria-label="Three signals. Metrics: turned on with OTEL_METRICS_EXPORTER, counters for sessions, tokens, cost, active time, lines of code, commits, pull requests and code edit decisions; default export every 60 seconds with delta temporality. Events: turned on with OTEL_LOGS_EXPORTER, one log record per prompt, model request, response, tool decision, tool result and more; default export every 5 seconds. Traces, beta: turned on with OTEL_TRACES_EXPORTER plus CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1, spans for each turn, model request and tool call; default export every 5 seconds.">
+   <g font-size="12.5">
+    <rect x="10" y="10" width="245" height="280" rx="14" class="sa"/>
+    <rect x="10" y="10" width="245" height="44" rx="14" class="acc"/>
+    <text x="132" y="38" class="acc-t" font-weight="700" font-size="15" text-anchor="middle">Metrics</text>
+    <text x="26" y="78" class="mono" font-size="11">OTEL_METRICS_EXPORTER</text>
+    <text x="26" y="106" class="t">claude_code.session.count</text>
+    <text x="26" y="126" class="t">claude_code.token.usage</text>
+    <text x="26" y="146" class="t">claude_code.cost.usage</text>
+    <text x="26" y="166" class="t">claude_code.active_time.total</text>
+    <text x="26" y="186" class="m">+ lines of code, commits,</text>
+    <text x="26" y="204" class="m">pull requests, edit decisions</text>
+    <text x="26" y="246" class="t" font-weight="600">every 60 s, delta</text>
+    <text x="26" y="268" class="m" font-size="11">stored in Prometheus here</text>
+
+    <rect x="267" y="10" width="245" height="280" rx="14" class="sa"/>
+    <rect x="267" y="10" width="245" height="44" rx="14" class="good"/>
+    <text x="389" y="38" class="good-t" font-weight="700" font-size="15" text-anchor="middle">Events (logs)</text>
+    <text x="283" y="78" class="mono" font-size="11">OTEL_LOGS_EXPORTER</text>
+    <text x="283" y="106" class="t">user_prompt</text>
+    <text x="283" y="126" class="t">api_request, api_error</text>
+    <text x="283" y="146" class="t">assistant_response</text>
+    <text x="283" y="166" class="t">tool_decision, tool_result</text>
+    <text x="283" y="186" class="m">+ compaction, subagents,</text>
+    <text x="283" y="204" class="m">plugins, MCP, hooks, more</text>
+    <text x="283" y="246" class="t" font-weight="600">every 5 s</text>
+    <text x="283" y="268" class="m" font-size="11">stored in Loki here</text>
+
+    <rect x="524" y="10" width="246" height="280" rx="14" class="sw"/>
+    <rect x="524" y="10" width="246" height="44" rx="14" class="warn"/>
+    <text x="647" y="38" class="warn-t" font-weight="700" font-size="15" text-anchor="middle">Traces (beta)</text>
+    <text x="540" y="78" class="mono" font-size="11">OTEL_TRACES_EXPORTER</text>
+    <text x="540" y="94" class="mono" font-size="11">+ ..._ENHANCED_TELEMETRY_BETA=1</text>
+    <text x="540" y="126" class="t">claude_code.interaction</text>
+    <text x="540" y="146" class="t">claude_code.llm_request</text>
+    <text x="540" y="166" class="t">claude_code.tool</text>
+    <text x="556" y="186" class="m">.blocked_on_user, .execution</text>
+    <text x="540" y="246" class="t" font-weight="600">every 5 s</text>
+    <text x="540" y="268" class="m" font-size="11">stored in Tempo here</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>. The export intervals are the Agent SDK page's defaults. The test shortened all three to 1 second <a class="ref" href="#ref-3">[3]</a>.</p>
+ </div>
+ <p>What the run found, in short <a class="ref" href="#ref-3">[3]</a>:</p>
+ <ul>
+  <li><b>Metrics need cumulative temporality for Prometheus.</b> Claude Code sends delta by default <a class="ref" href="#ref-1">[1]</a>, and Prometheus 3.16.0 rejected every metric until <code>OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=cumulative</code> was set. The turn itself finished normally, with nothing on screen.</li>
+  <li><b>Prompts and responses are redacted by default.</b> They arrive as <code>&lt;REDACTED&gt;</code>, and Bash commands aren't sent at all, until you set the opt-in switches <a class="ref" href="#ref-1">[1]</a>.</li>
+  <li><b>Plain <code>input</code> tokens are almost nothing.</b> They were under 0.03% of the full input in every session; the rest was cache reads and writes. Add the cache numbers back before you compare with other tools <a class="ref" href="#ref-1">[1]</a>.</li>
+  <li><b>Traces join your own.</b> Bash commands get a <code>TRACEPARENT</code> pointing at their tool span, and <code>claude -p</code> joins a trace you pass it <a class="ref" href="#ref-1">[1]</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="turn-it-on"><div class="wrap">
+ <h2>Turning it on</h2>
+ <p>Everything is set through environment variables, the standard OpenTelemetry ones plus a few of Claude Code's own <a class="ref" href="#ref-1">[1]</a>. This is what the test ran, against a Collector listening on port 4318 <a class="ref" href="#ref-3">[3]</a>:</p>
+ <div class="sh"><pre><span class="c"># Model access (this test used Amazon Bedrock)</span>
+export CLAUDE_CODE_USE_BEDROCK=1 AWS_REGION=us-west-2
+<span class="c"># Telemetry on, all three signals over OTLP/HTTP</span>
+export CLAUDE_CODE_ENABLE_TELEMETRY=1
+export CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1
+export OTEL_METRICS_EXPORTER=otlp OTEL_LOGS_EXPORTER=otlp OTEL_TRACES_EXPORTER=otlp
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+<span class="c"># Prometheus needs cumulative counters (see Metrics below)</span>
+export <span class="hl">OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=cumulative</span>
+<span class="c"># Short intervals for testing only</span>
+export OTEL_METRIC_EXPORT_INTERVAL=1000 OTEL_LOGS_EXPORT_INTERVAL=1000 OTEL_TRACES_EXPORT_INTERVAL=1000
+claude -p "Run the shell command: echo hello-otel. Then reply with only its output." \
+  --model claude-haiku-4-5-20251001 --allowedTools "Bash(echo:*)"</pre><button>Copy</button></div>
+ <div class="diag">
+  <div class="bar"><b>Which variable turns on what</b><button class="btn" data-copy="m1">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m1">flowchart LR
+  A["CLAUDE_CODE_ENABLE_TELEMETRY=1"] --> M["OTEL_METRICS_EXPORTER=otlp"]
+  A --> L["OTEL_LOGS_EXPORTER=otlp"]
+  A --> B["CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1"]
+  B --> T["OTEL_TRACES_EXPORTER=otlp"]
+  M --> E["OTEL_EXPORTER_OTLP_ENDPOINT
+OTEL_EXPORTER_OTLP_PROTOCOL"]
+  L --> E
+  T --> E
+  E --> C["Your Collector"]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-3">[3]</a>. Each signal can also have its own endpoint, protocol and headers, such as <code>OTEL_EXPORTER_OTLP_TRACES_ENDPOINT</code>.</p>
+ </div>
+ <p>Where you set the variables matters. Claude Code ignores the exporter variables in a repository's <code>.claude/settings.json</code> and <code>.claude/settings.local.json</code>, so a repository can't turn telemetry on or choose where it goes. Set them in your shell, in <code>~/.claude/settings.json</code>, or, for a whole organization, in managed settings <a class="ref" href="#ref-1">[1]</a>.</p>
+ <p>When managed settings set an OTLP endpoint, protocol or credentials, Claude Code removes conflicting values a developer set at startup, so one signal can't be pointed at a different collector <a class="ref" href="#ref-1">[1]</a>. This test didn't use managed settings.</p>
+ <div class="callout"><b>Not passed to child processes:</b> Claude Code doesn't hand its <code>OTEL_*</code> variables to the Bash tool, hooks or MCP servers. A program you run through Bash has to be given its own exporter settings <a class="ref" href="#ref-1">[1]</a>. Trace context is the exception, covered under Traces.</div>
+</div></section>
+
+<section class="band" id="metrics"><div class="wrap">
+ <h2>Metrics in Prometheus</h2>
+ <p>The first run against Prometheus used the defaults, and no Claude Code metric was stored. Prometheus logged <code>invalid temporality and type combination for metric "claude_code.session.count"</code> for each batch, answered the Collector with HTTP 500, and the Collector logged <code>Exporting failed. Dropping data.</code> <a class="ref" href="#ref-3">[3]</a>. Claude Code printed its answer and exited 0.</p>
+ <div class="diag">
+  <div class="bar"><b>Delta in, nothing stored</b><button class="btn" data-copy="m2">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m2">sequenceDiagram
+  participant CC as Claude Code
+  participant OC as Collector
+  participant P as Prometheus 3.16.0
+  CC->>OC: OTLP metrics, delta (the default)
+  OC->>P: POST /api/v1/otlp/v1/metrics
+  P-->>OC: HTTP 500, invalid temporality and type combination
+  Note over OC: Exporting failed. Dropping data.
+  Note over CC: no error shown, turn finishes
+  CC->>OC: rerun with cumulative temporality
+  OC->>P: POST /api/v1/otlp/v1/metrics
+  P-->>OC: accepted, 4 metrics stored</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>. Logs and traces from the same run reached Loki and Tempo; only the metrics were lost.</p>
+ </div>
+ <p>The cause is documented on both sides. Claude Code's <code>OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE</code> defaults to <code>delta</code> <a class="ref" href="#ref-1">[1]</a>. Prometheus expects cumulative counters, and handles OTLP deltas only behind the experimental <code>otlp-deltatocumulative</code> feature flag <a class="ref" href="#ref-4">[4]</a>. There are three ways out:</p>
+ <table class="cmp">
+  <thead><tr><th>Fix</th><th>Where</th><th>Tested here</th></tr></thead>
+  <tbody>
+   <tr><td>Ask for cumulative</td><td data-h="Where">Set <code>OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=cumulative</code> on each machine running Claude Code <a class="ref" href="#ref-1">[1]</a>.</td><td data-h="Tested here">Yes: zero drops, all four metrics stored <a class="ref" href="#ref-3">[3]</a>.</td></tr>
+   <tr><td>Convert in the Collector</td><td data-h="Where">Add the contrib <code>deltatocumulative</code> processor to the metrics pipeline <a class="ref" href="#ref-10">[10]</a>.</td><td data-h="Tested here">No.</td></tr>
+   <tr><td>Convert in Prometheus</td><td data-h="Where">Start Prometheus with <code>--enable-feature=otlp-deltatocumulative</code>, which is experimental <a class="ref" href="#ref-4">[4]</a>.</td><td data-h="Tested here">No.</td></tr>
+  </tbody>
+ </table>
+ <p>The Agent SDK docs warn about this kind of failure: "The CLI fails silently on export errors by default." They point to <code>CLAUDE_CODE_OTEL_DIAG_STDERR=1</code> to show exporter errors <a class="ref" href="#ref-2">[2]</a>. That setting wasn't tested here; in this run the errors showed up only in the Collector and Prometheus logs <a class="ref" href="#ref-3">[3]</a>.</p>
+ <h3>What the names become</h3>
+ <p>Prometheus's default OTLP translation replaces dots with underscores and adds unit and type suffixes <a class="ref" href="#ref-4">[4]</a>. The resource attribute <code>service.name</code> becomes the <code>job</code> label <a class="ref" href="#ref-4">[4]</a>, which was <code>claude-code</code> <a class="ref" href="#ref-3">[3]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>From OTLP name to PromQL name, as stored</b></div>
+  <svg viewBox="0 0 780 294" role="img" aria-label="Name translation measured in the run. claude_code.token.usage with unit tokens became claude_code_token_usage_tokens_total. claude_code.cost.usage with unit USD became claude_code_cost_usage_USD_total. claude_code.session.count with no unit became claude_code_session_count_total. claude_code.active_time.total with unit s became claude_code_active_time_seconds_total. Labels on each series: job claude-code, model, canonical_model, type for tokens, query_source, session_id, user_id, terminal_type, anthropic_provider.">
+   <g font-size="12">
+    <text x="20" y="26" class="m" font-weight="600">OTLP name (unit)</text>
+    <text x="440" y="26" class="m" font-weight="600">Prometheus name</text>
+    <rect x="10" y="38" width="330" height="36" rx="8" class="b"/><text x="22" y="61" class="mono">claude_code.token.usage (tokens)</text>
+    <rect x="430" y="38" width="340" height="36" rx="8" class="good"/><text x="442" y="61" class="good-t" font-family="JetBrains Mono,monospace">claude_code_token_usage_tokens_total</text>
+    <path d="M344 56 L424 56" class="ln" marker-end="url(#ah1)"/>
+    <rect x="10" y="84" width="330" height="36" rx="8" class="b"/><text x="22" y="107" class="mono">claude_code.cost.usage (USD)</text>
+    <rect x="430" y="84" width="340" height="36" rx="8" class="good"/><text x="442" y="107" class="good-t" font-family="JetBrains Mono,monospace">claude_code_cost_usage_USD_total</text>
+    <path d="M344 102 L424 102" class="ln" marker-end="url(#ah1)"/>
+    <rect x="10" y="130" width="330" height="36" rx="8" class="b"/><text x="22" y="153" class="mono">claude_code.session.count</text>
+    <rect x="430" y="130" width="340" height="36" rx="8" class="good"/><text x="442" y="153" class="good-t" font-family="JetBrains Mono,monospace">claude_code_session_count_total</text>
+    <path d="M344 148 L424 148" class="ln" marker-end="url(#ah1)"/>
+    <rect x="10" y="176" width="330" height="36" rx="8" class="b"/><text x="22" y="199" class="mono">claude_code.active_time.total (s)</text>
+    <rect x="430" y="176" width="340" height="36" rx="8" class="good"/><text x="442" y="199" class="good-t" font-family="JetBrains Mono,monospace">claude_code_active_time_seconds_total</text>
+    <path d="M344 194 L424 194" class="ln" marker-end="url(#ah1)"/>
+    <rect x="10" y="226" width="760" height="58" rx="8" class="sa"/>
+    <text x="22" y="246" class="t" font-weight="600">Labels on every series:</text>
+    <text x="200" y="246" class="mono" font-size="11">job, model, canonical_model, query_source, session_id,</text>
+    <text x="200" y="266" class="mono" font-size="11">user_id, terminal_type, anthropic_provider (+ type on tokens)</text>
+   </g>
+   <defs><marker id="ah1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L8 4 L0 8 z" class="ah"/></marker></defs>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-4">[4]</a>. The other four metrics (lines of code, commits, pull requests, edit decisions) didn't appear; the test turns edited no files and made no commits.</p>
+ </div>
+ <p><code>session_id</code> is on every series by default, so every session starts new series. For a team, that grows quickly. <code>OTEL_METRICS_INCLUDE_SESSION_ID=false</code> drops it from metrics and events <a class="ref" href="#ref-1">[1]</a>. Prompt IDs are never put on metrics <a class="ref" href="#ref-1">[1]</a>.</p>
+ <div class="sh"><pre><span class="c"># Tokens by type over the last hour (series go stale 5 minutes after the last sample)</span>
+sum by (type) (last_over_time(claude_code_token_usage_tokens_total[1h]))</pre><button>Copy</button></div>
+ <div class="out">{type="input"}          80
+{type="output"}         1022
+{type="cacheRead"}      375388
+{type="cacheCreation"}  17199</div>
+ <p>A plain <code>sum by (type) (claude_code_token_usage_tokens_total)</code> came back empty a few minutes after the last run, because a counter that stops getting samples goes stale. Wrapping it in <code>last_over_time</code> over a range fixed it <a class="ref" href="#ref-3">[3]</a>.</p>
+</div></section>
+
+<section class="band alt" id="events"><div class="wrap">
+ <h2>Events in Loki</h2>
+ <p>Events are OTLP log records. Each has an <code>event.name</code> and a per-process <code>event.sequence</code> for ordering, plus a <code>prompt.id</code> that ties every event from one prompt together <a class="ref" href="#ref-1">[1]</a>. In Loki the log line is the event name, such as <code>claude_code.api_request</code>, and the attributes arrive as structured metadata with dots turned into underscores <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-5">[5]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>One turn, 17 events, in sequence order</b></div>
+  <svg viewBox="0 0 780 330" role="img" aria-label="Events from one claude -p turn that ran one Bash command, by event.sequence. Startup, 0 to 24 milliseconds: managed_settings_resolved, permission_mode_changed, six plugin_loaded. At 644 ms: mcp_server_connection. The turn: user_prompt at 822 ms, tool_decision at 2018 ms, api_request and assistant_response at 2021 ms, tool_result at 2315 ms, api_request at 3015 ms, assistant_response at 3016 ms. Then mcp_server_connection at 3222 ms.">
+   <g font-size="12">
+    <rect x="10" y="10" width="240" height="310" rx="14" class="sa"/>
+    <text x="130" y="36" class="t" font-weight="700" font-size="14" text-anchor="middle">Startup</text>
+    <text x="26" y="64" class="mono-m" font-size="11.5">0</text><text x="58" y="64" class="mono" font-size="11.5">managed_settings_resolved</text>
+    <text x="26" y="86" class="mono-m" font-size="11.5">1</text><text x="58" y="86" class="mono" font-size="11.5">permission_mode_changed</text>
+    <text x="26" y="108" class="mono-m" font-size="11.5">2-7</text><text x="58" y="108" class="mono" font-size="11.5">plugin_loaded x6</text>
+    <text x="26" y="130" class="mono-m" font-size="11.5">8</text><text x="58" y="130" class="mono" font-size="11.5">mcp_server_connection</text>
+    <text x="26" y="196" class="m" font-size="11.5">0 to 644 ms after start.</text>
+    <text x="26" y="216" class="m" font-size="11.5">Counts depend on the plugins</text>
+    <text x="26" y="236" class="m" font-size="11.5">and MCP servers you have</text>
+    <text x="26" y="256" class="m" font-size="11.5">configured.</text>
+
+    <rect x="262" y="10" width="508" height="310" rx="14" class="sg"/>
+    <text x="516" y="36" class="t" font-weight="700" font-size="14" text-anchor="middle">The turn (prompt.id shared by all)</text>
+    <g class="mono" font-size="11.5">
+     <text x="280" y="64" class="mono-m">9</text><text x="310" y="64" class="mono">user_prompt</text><text x="500" y="64" class="mono">+822 ms</text>
+     <text x="280" y="90" class="mono-m">10</text><text x="310" y="90" class="mono">tool_decision</text><text x="500" y="90" class="mono">+2018 ms</text><text x="592" y="90" class="mono-m">accept</text>
+     <text x="280" y="116" class="mono-m">11</text><text x="310" y="116" class="mono">api_request</text><text x="500" y="116" class="mono">+2021 ms</text><text x="592" y="116" class="mono-m">request 1</text>
+     <text x="280" y="142" class="mono-m">12</text><text x="310" y="142" class="mono">assistant_response</text><text x="500" y="142" class="mono">+2021 ms</text><text x="592" y="142" class="mono-m">30 chars</text>
+     <text x="280" y="168" class="mono-m">13</text><text x="310" y="168" class="mono">tool_result</text><text x="500" y="168" class="mono">+2315 ms</text><text x="592" y="168" class="mono-m">Bash ok</text>
+     <text x="280" y="194" class="mono-m">14</text><text x="310" y="194" class="mono">api_request</text><text x="500" y="194" class="mono">+3015 ms</text><text x="592" y="194" class="mono-m">request 2</text>
+     <text x="280" y="220" class="mono-m">15</text><text x="310" y="220" class="mono">assistant_response</text><text x="500" y="220" class="mono">+3016 ms</text><text x="592" y="220" class="mono-m">10 chars</text>
+     <text x="280" y="256" class="mono-m">16</text><text x="310" y="256" class="mono-m">mcp_server_connection</text><text x="500" y="256" class="mono-m">+3222 ms</text>
+    </g>
+    <text x="280" y="296" class="m" font-size="11.5">api_request carries tokens, cost_usd, duration_ms and ttft_ms.</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-3">[3]</a>. Times are from <code>event.timestamp</code>, relative to the first event, from the first test run with default settings.</p>
+ </div>
+ <p>There is one <code>assistant_response</code> per model request <b>that returns text</b>; tool-use blocks and thinking are left out <a class="ref" href="#ref-1">[1]</a>. In another run of the same prompt, the first request was a tool call with no text, and that turn had one <code>assistant_response</code>, not two <a class="ref" href="#ref-3">[3]</a>. Count <code>api_request</code> events for model calls, not responses.</p>
+ <p>Because each <code>api_request</code> carries <code>cost_usd</code>, Loki can add up cost on its own <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a>:</p>
+ <div class="sh"><pre><span class="c"># Cost per model over the last hour, from events</span>
+sum by (model) (sum_over_time({service_name="claude-code"} | event_name="api_request" | unwrap cost_usd [1h]))</pre><button>Copy</button></div>
+ <div class="out">{model="anthropic.claude-haiku-4-5-20251001-v1:0"}  0.06968495</div>
+ <p>That total includes the run whose metrics Prometheus dropped, so it is higher than the Prometheus total <a class="ref" href="#ref-3">[3]</a>. Notice the model name, too: on Bedrock, events carried the Bedrock model ID, while metrics and <code>llm_request</code> spans carried <code>claude-haiku-4-5-20251001</code>. All three carried <code>canonical_model="claude-haiku-4-5"</code>, which is the safer key for joining them <a class="ref" href="#ref-3">[3]</a>.</p>
+ <p>Other events cover what the metrics can't, such as <code>compaction</code> with token counts before and after, and <code>subagent_completed</code> with the subagent type, tool uses and run time <a class="ref" href="#ref-1">[1]</a>. Neither happened in these short test turns.</p>
+</div></section>
+
+<section class="band" id="traces"><div class="wrap">
+ <h2>Traces in Tempo</h2>
+ <p>A prompt opens a <code>claude_code.interaction</code> span. Model calls and tool calls are its children, and each tool span has two children of its own: the wait for a permission decision and the execution <a class="ref" href="#ref-1">[1]</a>. The Agent SDK docs add a caution: "Tracing is in beta. Span names and attributes may change between releases." <a class="ref" href="#ref-2">[2]</a></p>
+ <div class="diag vis">
+  <div class="bar"><b>The stored trace, to scale</b></div>
+  <svg viewBox="0 0 780 256" role="img" aria-label="Waterfall of one trace from Tempo, total 1958 ms. claude_code.interaction from 0 to 1958 ms. claude_code.llm_request from 16 to 942 ms (926 ms). claude_code.tool from 930 to 1228 ms (298 ms), with claude_code.tool.blocked_on_user lasting 4.6 ms and claude_code.tool.execution from 935 to 1228 ms (293 ms). Second claude_code.llm_request from 1230 to 1956 ms (726 ms).">
+   <g font-size="11.5">
+    <line x1="220" y1="20" x2="220" y2="222" class="dash"/>
+    <line x1="490" y1="20" x2="490" y2="222" class="dash"/>
+    <text x="220" y="240" class="m" text-anchor="middle">0 ms</text>
+    <text x="490" y="240" class="m" text-anchor="middle">1000 ms</text>
+    <text x="10" y="44" class="mono">interaction</text>
+    <rect x="220" y="30" width="529" height="22" rx="4" class="acc"/>
+    <text x="226" y="46" class="acc-t">1958 ms</text>
+    <text x="28" y="80" class="mono">llm_request</text>
+    <rect x="224" y="66" width="250" height="22" rx="4" class="good"/>
+    <text x="230" y="82" class="good-t">926 ms</text>
+    <text x="28" y="116" class="mono">tool (Bash)</text>
+    <rect x="471" y="102" width="80" height="22" rx="4" class="warn"/>
+    <text x="557" y="118" class="t">298 ms</text>
+    <text x="46" y="152" class="mono">blocked_on_user</text>
+    <rect x="471" y="138" width="3" height="22" class="warn"/>
+    <text x="480" y="154" class="t">4.6 ms</text>
+    <text x="46" y="188" class="mono">execution</text>
+    <rect x="472" y="174" width="79" height="22" rx="4" class="warn"/>
+    <text x="557" y="190" class="t">293 ms</text>
+    <text x="28" y="224" class="mono">llm_request</text>
+    <rect x="552" y="210" width="196" height="22" rx="4" class="good"/>
+    <text x="558" y="226" class="good-t">726 ms</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-6">[6]</a>. Read back with Tempo's <code>/api/v2/traces/&lt;id&gt;</code>. Bars are to scale.</p>
+ </div>
+ <p>Most of a turn was model time: 1,652 of 1,958 ms in this one <a class="ref" href="#ref-3">[3]</a>. <code>blocked_on_user</code> was 4.6 ms because <code>--allowedTools</code> approved the command up front; in an interactive session it would include the time you take to answer the prompt. A TraceQL search such as <code>{resource.service.name="claude-code"}</code> found the trace about 40 seconds after the run; the same search a few seconds after the run came back empty <a class="ref" href="#ref-3">[3]</a>.</p>
+ <h3>Trace context in both directions</h3>
+ <p>Claude Code uses W3C Trace Context <a class="ref" href="#ref-7">[7]</a>. With tracing on, Bash commands inherit a <code>TRACEPARENT</code> variable pointing at the active tool execution span, so a script that reads it can add its own spans to the same trace. In <code>claude -p</code> and Agent SDK sessions, Claude Code also <b>reads</b> <code>TRACEPARENT</code>, so its <code>interaction</code> span becomes a child of yours. Interactive sessions ignore an incoming one <a class="ref" href="#ref-1">[1]</a>.</p>
+ <div class="diag">
+  <div class="bar"><b>Both directions, as tested</b><button class="btn" data-copy="m3">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m3">flowchart LR
+  S["Your script or app
+TRACEPARENT=00-24fb…-39ee…-01"] -->|"environment of claude -p"| I["claude_code.interaction
+parent span 39ee…"]
+  I --> R["claude_code.llm_request"]
+  I --> T["claude_code.tool"]
+  T --> X["claude_code.tool.execution"]
+  X -->|"TRACEPARENT in the Bash environment"| B["printenv TRACEPARENT
+prints the execution span"]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-7">[7]</a>. The span IDs are shortened from the run.</p>
+ </div>
+ <p>Both directions worked on Bedrock <a class="ref" href="#ref-3">[3]</a>:</p>
+ <ul>
+  <li><b>Into Bash:</b> <code>printenv TRACEPARENT</code> printed a value whose span ID matched the <code>claude_code.tool.execution</code> span stored in Tempo. No extra setting was needed <a class="ref" href="#ref-3">[3]</a>.</li>
+  <li><b>Into <code>claude -p</code>:</b> with a made-up <code>TRACEPARENT</code> in its environment, the stored <code>interaction</code> span had that trace ID and that parent span. Events got the same <code>trace_id</code> in Loki: events from the turn carried the <code>interaction</code> span's ID, and startup events carried the incoming parent span's ID, as the docs describe <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-3">[3]</a>.</li>
+ </ul>
+ <p>The docs also describe a <code>traceparent</code> header on requests to the Anthropic API, which is not sent to third-party providers such as Bedrock <a class="ref" href="#ref-1">[1]</a>. That header can't be seen from the client, so this test couldn't check it.</p>
+ <div class="callout"><b>A lesson from the test:</b> the first attempt at the Bash check asked for <code>printenv TRACEPARENT; echo rc=$?</code>. The allow rule rejected that compound command three times, so nothing ran, but the model still answered <code>rc=1</code>, which looked like proof that no variable was set. Loki's <code>tool_decision</code> events showed <code>decision=reject</code> and no <code>tool_result</code>. Before trusting what an agent says a command printed, check that a <code>tool_result</code> exists <a class="ref" href="#ref-3">[3]</a>.</div>
+</div></section>
+
+<section class="band alt" id="privacy"><div class="wrap">
+ <h2>What gets recorded</h2>
+ <p>By default Claude Code records sizes and names, not content. Each kind of content has its own opt-in switch, and a third layer, detailed beta tracing, adds more <a class="ref" href="#ref-1">[1]</a>. The test ran the same turn with the defaults and then with the three main switches <a class="ref" href="#ref-3">[3]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>Three levels of detail</b></div>
+  <svg viewBox="0 0 780 330" role="img" aria-label="Three levels. Default: prompt and response show REDACTED, prompt_length and response_length kept, tool_name Bash kept, no command text. With OTEL_LOG_USER_PROMPTS: prompt text on user_prompt event and interaction span, response text on assistant_response. With OTEL_LOG_TOOL_DETAILS: Bash command on tool span, tool_parameters and tool_input on events. With OTEL_LOG_TOOL_CONTENT: tool.output span event with the command output. Detailed beta tracing, not tested: new_context, system prompt preview, model output on spans, and a system_prompt event.">
+   <g font-size="12">
+    <rect x="10" y="10" width="240" height="310" rx="14" class="sg"/>
+    <text x="130" y="38" class="t" font-weight="700" font-size="15" text-anchor="middle">Default</text>
+    <text x="26" y="70" class="mono" font-size="11.5">prompt: &lt;REDACTED&gt;</text>
+    <text x="26" y="92" class="mono" font-size="11.5">response: &lt;REDACTED&gt;</text>
+    <text x="26" y="114" class="mono" font-size="11.5">prompt_length: 72</text>
+    <text x="26" y="136" class="mono" font-size="11.5">tool_name: Bash</text>
+    <text x="26" y="168" class="t">No command text, no output</text>
+    <text x="26" y="200" class="m" font-size="11.5">Also: user.id (random),</text>
+    <text x="26" y="218" class="m" font-size="11.5">session.id, terminal.type.</text>
+    <text x="26" y="236" class="m" font-size="11.5">user.email only when</text>
+    <text x="26" y="254" class="m" font-size="11.5">signed in with OAuth.</text>
+
+    <rect x="262" y="10" width="270" height="310" rx="14" class="sw"/>
+    <text x="397" y="38" class="t" font-weight="700" font-size="15" text-anchor="middle">Opt-in switches (tested)</text>
+    <text x="278" y="68" class="mono" font-size="11">OTEL_LOG_USER_PROMPTS=1</text>
+    <text x="278" y="88" class="t" font-size="11.5">prompt text on events and span;</text>
+    <text x="278" y="106" class="t" font-size="11.5">response text too, unless</text>
+    <text x="278" y="124" class="t" font-size="11.5">..._ASSISTANT_RESPONSES=0</text>
+    <text x="278" y="156" class="mono" font-size="11">OTEL_LOG_TOOL_DETAILS=1</text>
+    <text x="278" y="176" class="t" font-size="11.5">full_command on the tool span;</text>
+    <text x="278" y="194" class="t" font-size="11.5">tool_parameters, tool_input</text>
+    <text x="278" y="212" class="t" font-size="11.5">on tool events</text>
+    <text x="278" y="244" class="mono" font-size="11">OTEL_LOG_TOOL_CONTENT=1</text>
+    <text x="278" y="264" class="t" font-size="11.5">tool.output span event with</text>
+    <text x="278" y="282" class="t" font-size="11.5">the command's output</text>
+
+    <rect x="544" y="10" width="226" height="310" rx="14" class="sa"/>
+    <text x="657" y="38" class="t" font-weight="700" font-size="15" text-anchor="middle">Detailed beta</text>
+    <text x="560" y="68" class="mono" font-size="10.5">ENABLE_BETA_TRACING_DETAILED</text>
+    <text x="560" y="96" class="t" font-size="11.5">new_context: messages and</text>
+    <text x="560" y="114" class="t" font-size="11.5">tool results per request</text>
+    <text x="560" y="140" class="t" font-size="11.5">system prompt preview</text>
+    <text x="560" y="166" class="t" font-size="11.5">model output on spans</text>
+    <text x="560" y="192" class="t" font-size="11.5">claude_code.system_prompt</text>
+    <text x="560" y="210" class="t" font-size="11.5">event</text>
+    <text x="560" y="250" class="m" font-size="11.5">For debugging only.</text>
+    <text x="560" y="268" class="m" font-size="11.5">Not tested here.</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-3">[3]</a>. Each attribute in the right column needs detailed beta tracing plus the matching switch from the middle column.</p>
+ </div>
+ <p>With the three switches on, the five <code>&lt;REDACTED&gt;</code> values from the default run were gone, and six attribute keys appeared that weren't there before: <code>full_command</code>, <code>bash_command</code>, <code>output</code>, <code>tool_input</code>, <code>tool_parameters</code> and <code>server_name</code> <a class="ref" href="#ref-3">[3]</a>. Content attributes such as <code>new_context</code> stayed absent, because they also need detailed beta tracing, which the docs say to set only for debugging <a class="ref" href="#ref-1">[1]</a>.</p>
+ <p>One more switch, <code>OTEL_LOG_RAW_API_BODIES</code>, sends whole API request and response bodies, which can include the entire conversation <a class="ref" href="#ref-1">[1]</a>. It wasn't tested. If you turn any of this on, the docs suggest filtering in the Collector; they give an <code>attributes</code> processor that deletes both <code>prompt</code> and <code>prompt_text</code>, since the prompt appears under both names <a class="ref" href="#ref-1">[1]</a>.</p>
+</div></section>
+
+<section class="band" id="tokens"><div class="wrap">
+ <h2>Cache tokens and the GenAI conventions</h2>
+ <p>Claude Code reports <code>input_tokens</code> as the API returns them, which leaves out tokens read from or written to the prompt cache. It doesn't set the OpenTelemetry <code>gen_ai.usage.*</code> attributes, whose input count should include cached tokens. To get that total, add <code>input</code>, <code>cacheRead</code> and <code>cacheCreation</code> <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-8">[8]</a>. The <a href="../observing-llm-apps/">first page in this series</a> covers those conventions <a class="ref" href="#ref-13">[13]</a>.</p>
+ <div class="diag vis">
+  <div class="bar"><b>What <code>input</code> leaves out</b></div>
+  <svg viewBox="0 0 780 300" role="img" aria-label="Three sessions from the run. Session one: input 8 tokens, cache read 48,864, cache write 0; plain input is 0.016 percent of the 48,872 total. Sessions two and three both used 98,447 input tokens in total. Session two: cache write 5,785, cache read 92,638, input 24, cost 0.0180 dollars. Session three: cache write 459, cache read 97,966, input 22, cost 0.0120 dollars.">
+   <g font-size="12">
+    <text x="10" y="24" class="t" font-weight="700">One session: 48,872 input tokens in total</text>
+    <rect x="10" y="36" width="700" height="30" rx="4" class="good"/>
+    <text x="20" y="56" class="good-t">cacheRead 48,864</text>
+    <rect x="710" y="36" width="2" height="30" class="warn"/>
+    <text x="718" y="56" class="t">input 8</text>
+    <text x="10" y="88" class="m">input alone is 0.016% of what the GenAI conventions call input.</text>
+
+    <text x="10" y="134" class="t" font-weight="700">Same 98,447 tokens, different bill</text>
+    <text x="10" y="168" class="mono" font-size="11.5">A</text>
+    <rect x="30" y="152" width="38" height="26" class="warn"/>
+    <rect x="68" y="152" width="612" height="26" class="good"/>
+    <text x="77" y="170" class="good-t">read 92,638</text>
+    <text x="770" y="170" class="t" text-anchor="end" font-weight="600">$0.0180</text>
+    <text x="30" y="196" class="m" font-size="11.5">written to cache 5,785</text>
+    <text x="10" y="232" class="mono" font-size="11.5">B</text>
+    <rect x="30" y="216" width="3" height="26" class="warn"/>
+    <rect x="33" y="216" width="647" height="26" class="good"/>
+    <text x="42" y="234" class="good-t">read 97,966</text>
+    <text x="770" y="234" class="t" text-anchor="end" font-weight="600">$0.0120</text>
+    <text x="30" y="260" class="m" font-size="11.5">written to cache 459</text>
+    <rect x="30" y="274" width="14" height="12" class="warn"/><text x="50" y="284" class="m" font-size="11.5">cache write</text>
+    <rect x="140" y="274" width="14" height="12" class="good"/><text x="160" y="284" class="m" font-size="11.5">cache read</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-3">[3]</a>. Bars are to scale within each row. Plain <code>input</code> (22 to 24 tokens in A and B) is too small to draw.</p>
+ </div>
+ <p>Across all six sessions sent with cumulative metrics, the Prometheus counters matched the sum of that session's <code>api_request</code> events in Loki exactly, for all four token types and for cost <a class="ref" href="#ref-3">[3]</a>. So you can work from either. Plain <code>input</code> was 0.012% to 0.024% of the full input total in every session <a class="ref" href="#ref-3">[3]</a>.</p>
+ <p>This is why <a href="../langfuse-and-opik-side-by-side/">the Langfuse and Opik comparison</a> needed a Collector transform before Langfuse could price Claude Code spans: Langfuse reads only <code>gen_ai.usage.*</code> style keys <a class="ref" href="#ref-12">[12]</a>. Sessions A and B show why token totals alone can mislead: the same 98,447 input tokens cost 50% more in A, which wrote 5,785 tokens to the cache against B's 459.</p>
+ <div class="sh"><pre><span class="c"># Input as the GenAI conventions count it, from the metric</span>
+sum(last_over_time(claude_code_token_usage_tokens_total{type=~"input|cacheRead|cacheCreation"}[1h]))</pre><button>Copy</button></div>
+</div></section>
+
+<section class="band alt" id="agent-sdk"><div class="wrap">
+ <h2>The Agent SDK</h2>
+ <p>The Agent SDK runs the Claude Code CLI as a child process. The SDK has no telemetry of its own: you pass the same variables, and the CLI exports straight to your Collector <a class="ref" href="#ref-2">[2]</a>. When your app has an active span, the SDK passes <code>TRACEPARENT</code> and <code>TRACESTATE</code> to the CLI, so the agent's spans join your trace <a class="ref" href="#ref-2">[2]</a>.</p>
+ <div class="diag">
+  <div class="bar"><b>Where the SDK's telemetry comes from</b><button class="btn" data-copy="m4">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m4">flowchart LR
+  A["Your app
+query()"] -->|"process environment
+or options.env"| C["Claude Code CLI
+child process"]
+  A -.->|"TRACEPARENT, TRACESTATE
+when a span is active"| C
+  C -->|"OTLP: metrics, events, spans"| O["Your Collector"]
+  A -->|"your own spans"| O</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-2">[2]</a>. From the docs only; the SDK wasn't run for this page.</p>
+ </div>
+ <p>Three details from the SDK docs <a class="ref" href="#ref-2">[2]</a>:</p>
+ <ul>
+  <li>In TypeScript, <code>options.env</code> <b>replaces</b> the inherited environment, so spread <code>process.env</code> into it. In Python, <code>env</code> is merged on top <a class="ref" href="#ref-2">[2]</a>.</li>
+  <li>Don't use the <code>console</code> exporter, because standard output is the SDK's message channel <a class="ref" href="#ref-2">[2]</a>.</li>
+  <li>Short-lived calls can lose data, because metrics export every 60 seconds by default and the flush on exit has a short timeout. Shorten the intervals if you need every point <a class="ref" href="#ref-2">[2]</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="the-run"><div class="wrap">
+ <h2>The tested run</h2>
+ <p>The stack is the one from <a href="../self-hosted-observability-with-podman-compose/">the Podman Compose page</a>, with its files unchanged: the Collector sends metrics to Prometheus's OTLP receiver, logs to Loki's <code>/otlp</code> endpoint and traces to Tempo over gRPC <a class="ref" href="#ref-11">[11]</a>. Before that, a Collector with only the <code>debug</code> exporter at <code>detailed</code> verbosity showed the raw names and attributes <a class="ref" href="#ref-9">[9]</a>.</p>
+ <div class="sh"><pre><span class="c"># Step 1: see exactly what arrives (debug exporter only)</span>
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+exporters:
+  debug:
+    verbosity: detailed
+service:
+  pipelines:
+    metrics: {receivers: [otlp], exporters: [debug]}
+    logs: {receivers: [otlp], exporters: [debug]}
+    traces: {receivers: [otlp], exporters: [debug]}</pre><button>Copy</button></div>
+ <h3>Checklist</h3>
+ <ol>
+  <li>Start the Collector with the <code>debug</code> exporter, run one short <code>claude -p</code>, and read <code>podman logs</code> to see each signal arrive <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-3">[3]</a>.</li>
+  <li>Switch to the full stack and set <code>OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=cumulative</code> before the first run <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-4">[4]</a>.</li>
+  <li>After a run, check the Collector log for <code>Dropping data</code>. Claude Code won't tell you <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-3">[3]</a>.</li>
+  <li>Query each store: <code>last_over_time</code> in Prometheus, <code>{service_name="claude-code"}</code> in Loki, and a TraceQL search in Tempo, allowing for a short delay <a class="ref" href="#ref-3">[3]</a>.</li>
+  <li>Decide on the content switches deliberately, and add Collector filtering before any of them go to a shared backend <a class="ref" href="#ref-1">[1]</a>.</li>
+  <li>For a team, decide on <code>session_id</code> in metrics, and add <code>OTEL_RESOURCE_ATTRIBUTES</code> such as a team name for grouping <a class="ref" href="#ref-1">[1]</a>.</li>
+ </ol>
+</div></section>
+
+<section class="band alt" id="limits"><div class="wrap">
+ <h2>Limits, and what this run didn't check</h2>
+ <div class="grid">
+  <div class="card"><span class="tag">Size</span><h3>A handful of short turns</h3><p>About ten one-prompt <code>claude -p</code> runs on one laptop. No interactive sessions, no file edits, commits, subagents or compaction, so those metrics and events never fired <a class="ref" href="#ref-3">[3]</a>.</p></div>
+  <div class="card"><span class="tag">Provider</span><h3>Bedrock only</h3><p>All runs used Amazon Bedrock <a class="ref" href="#ref-14">[14]</a>. The model ID differences between events, metrics and spans were seen there; the direct Anthropic API may label them differently. The API-side <code>traceparent</code> header wasn't checked <a class="ref" href="#ref-3">[3]</a>.</p></div>
+  <div class="card"><span class="tag">Beta</span><h3>Traces can change</h3><p>Span names and attributes are beta and may change between releases <a class="ref" href="#ref-2">[2]</a>. Everything here is from Claude Code 2.1.345 <a class="ref" href="#ref-3">[3]</a>.</p></div>
+  <div class="card"><span class="tag rec">Not tested</span><h3>What this run didn't check</h3><p>Managed settings and the destination lock, mTLS, dynamic headers, detailed beta tracing, raw API bodies, <code>CLAUDE_CODE_OTEL_DIAG_STDERR</code>, the two other delta fixes, the Agent SDK, cloud sessions, and Grafana dashboards <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-2">[2]</a>.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://code.claude.com/docs/en/monitoring-usage">Claude Code monitoring</a><span>Every variable, metric, event and span attribute.</span></li>
+  <li><a href="https://code.claude.com/docs/en/agent-sdk/observability">Agent SDK observability</a><span>Telemetry from agents you build on the SDK.</span></li>
+  <li><a href="https://prometheus.io/docs/guides/opentelemetry/">Prometheus and OpenTelemetry</a><span>The OTLP receiver, name translation and delta temporality.</span></li>
+  <li><a href="../self-hosted-observability-with-podman-compose/">Self-hosted observability with Podman Compose</a><span>The stack used on this page, step by step.</span></li>
+  <li><a href="../observing-llm-apps/">Observing LLM apps</a><span>Why prompts, tokens and cost change what you collect.</span></li>
+  <li><a href="../langfuse-and-opik-side-by-side/">Langfuse and Opik side by side</a><span>Sending Claude Code traces to LLM observability backends.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">Claude Code docs, "Monitoring" (common configuration variables, including <code>OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE</code> default <code>delta</code>; administrator configuration and how managed settings lock the OTLP destination; repository settings ignored for exporter variables; <code>OTEL_*</code> not passed to subprocesses; cardinality controls; Traces (beta), span hierarchy, <code>TRACEPARENT</code> in subprocesses and from <code>-p</code>, <code>traceparent</code> header only to the Anthropic API; content attributes under detailed beta tracing; standard attributes; metrics; events including <code>assistant_response</code>, <code>compaction</code> and <code>subagent_completed</code>; mapping input tokens to the GenAI conventions; security and privacy). Read 2026-12-11. <a href="https://code.claude.com/docs/en/monitoring-usage">https://code.claude.com/docs/en/monitoring-usage</a></li>
+  <li id="ref-2">Claude Agent SDK docs, "Observability with OpenTelemetry" (CLI as child process with no SDK telemetry of its own; three signals and their switches; <code>options.env</code> in Python and TypeScript; silent export failures and <code>CLAUDE_CODE_OTEL_DIAG_STDERR</code>; no <code>console</code> exporter; default intervals and flushing; span list and beta note; <code>TRACEPARENT</code> propagation). Read 2026-12-11. <a href="https://code.claude.com/docs/en/agent-sdk/observability">https://code.claude.com/docs/en/agent-sdk/observability</a></li>
+  <li id="ref-3">Local test run, December 11 to 12, 2026 (UTC), on Apple Silicon macOS 27.2.0 (arm64) with Podman 6.2.0 (2 GiB machine; host and VM clocks matched) and podman-compose 1.6.0. Claude Code 2.1.345 with <code>CLAUDE_CODE_USE_BEDROCK=1</code>, <code>us-west-2</code>, <code>--model claude-haiku-4-5-20251001</code>, OTLP <code>http/protobuf</code>, 1-second export intervals. Run 1: <code>opentelemetry-collector-contrib:0.166.0</code> with the <code>debug</code> exporter, default settings. Run 2: the same turn with <code>OTEL_LOG_USER_PROMPTS</code>, <code>OTEL_LOG_TOOL_DETAILS</code> and <code>OTEL_LOG_TOOL_CONTENT</code>. Runs 3 to 5: the compose stack from <a class="ref" href="#ref-11">[11]</a> unchanged (Prometheus v3.16.0, Loki 3.7.11, Tempo 3.1.1, Grafana 13.4.0, Alertmanager v0.35.1); delta then cumulative metrics; <code>printenv TRACEPARENT</code> through the Bash tool, matched to Tempo span IDs and checked against Loki <code>tool_decision</code>/<code>tool_result</code>; an inbound <code>TRACEPARENT</code> into <code>claude -p</code>; Prometheus counters compared with summed Loki <code>api_request</code> events for six sessions. Checked through the Prometheus, Loki and Tempo HTTP APIs and container logs. Not checked: anything listed under Limits.</li>
+  <li id="ref-4">Prometheus docs, "Using Prometheus as your OpenTelemetry backend" (OTLP receiver; <code>service.name</code> to <code>job</code> and <code>target_info</code>; <code>translation_strategy</code> default <code>UnderscoreEscapingWithSuffixes</code> with unit and type suffixes; delta temporality and the experimental <code>otlp-deltatocumulative</code> feature flag). <a href="https://prometheus.io/docs/guides/opentelemetry/">https://prometheus.io/docs/guides/opentelemetry/</a></li>
+  <li id="ref-5">Grafana Loki docs, "Ingesting logs to Loki using OpenTelemetry Collector" (OTLP attributes as index labels or structured metadata; <code>service.name</code> becomes <code>service_name</code>; dots converted to underscores). <a href="https://grafana.com/docs/loki/latest/send-data/otel/">https://grafana.com/docs/loki/latest/send-data/otel/</a></li>
+  <li id="ref-6">Grafana Tempo docs, "Tempo HTTP API" (trace by ID and search endpoints). <a href="https://grafana.com/docs/tempo/latest/api_docs/">https://grafana.com/docs/tempo/latest/api_docs/</a></li>
+  <li id="ref-7">W3C, "Trace Context" (the <code>traceparent</code> format: version, trace ID, parent ID, flags). <a href="https://www.w3.org/TR/trace-context/">https://www.w3.org/TR/trace-context/</a></li>
+  <li id="ref-8">OpenTelemetry, GenAI semantic conventions repository (<code>gen_ai.usage.*</code> attributes), linked from <a class="ref" href="#ref-1">[1]</a>. <a href="https://github.com/open-telemetry/semantic-conventions-genai">https://github.com/open-telemetry/semantic-conventions-genai</a></li>
+  <li id="ref-9">OpenTelemetry Collector source at v0.166.0, debug exporter README (<code>verbosity: detailed</code>). <a href="https://github.com/open-telemetry/opentelemetry-collector/tree/v0.166.0/exporter/debugexporter">https://github.com/open-telemetry/opentelemetry-collector/tree/v0.166.0/exporter/debugexporter</a></li>
+  <li id="ref-10">OpenTelemetry Collector contrib at v0.166.0, delta to cumulative processor README. <a href="https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/v0.166.0/processor/deltatocumulativeprocessor">https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/v0.166.0/processor/deltatocumulativeprocessor</a></li>
+  <li id="ref-11">This site, <a href="../self-hosted-observability-with-podman-compose/">Self-hosted observability with Podman Compose</a> (the compose file and Collector, Prometheus, Loki, Tempo and Grafana configs used unchanged here).</li>
+  <li id="ref-12">This site, <a href="../langfuse-and-opik-side-by-side/">Langfuse and Opik side by side</a> (Langfuse needed a Collector transform to price Claude Code spans; Opik maps <code>claude_code.*</code> spans natively).</li>
+  <li id="ref-13">This site, <a href="../observing-llm-apps/">Observing LLM apps</a> (part 1 of this series: prompts, tokens, cost and the GenAI conventions).</li>
+  <li id="ref-14">Claude Code docs, "Claude Code on Amazon Bedrock" (<code>CLAUDE_CODE_USE_BEDROCK=1</code> and AWS region). <a href="https://code.claude.com/docs/en/amazon-bedrock">https://code.claude.com/docs/en/amazon-bedrock</a></li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://code.claude.com/docs/en/monitoring-usage">Claude Code monitoring</a> · <a href="https://code.claude.com/docs/en/agent-sdk/observability">Agent SDK observability</a> · <a href="https://prometheus.io/docs/guides/opentelemetry/">Prometheus and OpenTelemetry</a> · <a href="https://grafana.com/docs/loki/latest/send-data/otel/">Loki OTLP</a> · <a href="https://grafana.com/docs/tempo/latest/api_docs/">Tempo HTTP API</a> · <a href="https://www.w3.org/TR/trace-context/">W3C Trace Context</a>. Tested locally on December 11 and 12, 2026.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').filter(l => !l.trimStart().startsWith('#')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+</body>
+</html>

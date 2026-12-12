@@ -1,0 +1,27 @@
+{
+  "title": "Watching Claude Code with OpenTelemetry: metrics, events and traces in a self-hosted stack",
+  "summary": "Claude Code 2.1.345 sends metrics, events and beta traces over OpenTelemetry. Run into Prometheus, Loki and Tempo, its default delta metrics were silently dropped until cumulative was set, prompts stayed redacted until opted in, plain input tokens were under 0.03% of the real input, and TRACEPARENT linked its spans to the caller's.",
+  "category": "ai/agent-harnesses/claude-code",
+  "also_in": [
+    "infrastructure/observability",
+    "ai/generative-ai/llm-observability"
+  ],
+  "tags": [
+    "observability",
+    "metrics",
+    "logging",
+    "tracing",
+    "self-hosted",
+    "llm"
+  ],
+  "related": [
+    "observing-llm-apps",
+    "langfuse-and-opik-side-by-side",
+    "self-hosted-observability-with-podman-compose",
+    "claude-code-on-amazon-bedrock"
+  ],
+  "sequence": 5,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-11"
+}
