@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{var d=document.documentElement,t=localStorage.getItem('theme');if(t)d.dataset.theme=t;if(localStorage.getItem('toc')==='hidden')d.dataset.toc='hidden';if(localStorage.getItem('width')==='wide')d.dataset.width='wide'}catch(e){}</script>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Choosing a collection agent: OpenTelemetry Collector, Grafana Alloy, Fluent Bit or Vector</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: hands-on and evidence-first; every number comes from the local run, every rule from docs
+   LAYOUT: hero, short answer, what an agent does, same job, tailing, bursts, outages, durable settings, memory, metrics and traces, licensing, the run, limits, learn more, references */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#4a5d75,#9fb3c8);--sky:#4fb3e8;--skyd:light-dark(#e3f3fc,#12304a);--or:#ff7a1a;--card:light-dark(#f4f8fb,#102238);--line:light-dark(#d5e1ec,#22405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin-top:1.2em}
+a{color:inherit}
+.ref{font-size:.8em;text-decoration:none;color:var(--mute);white-space:nowrap}
+.ref:hover,.ref:focus-visible{text-decoration:underline}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:var(--read-width,none);margin:0 auto}
+.alt{background:var(--skyd)}
+
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:var(--skyd);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.alt code{background:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:72px}
+
+.hero{background:var(--sky);color:#10223a}
+.hero h1{font-size:clamp(32px,4.4vw,48px);max-width:22ch}
+.hero p{font-size:17.5px}
+.hero code{background:#e3f3fc;color:#10223a}
+.hero .ref{color:#10223a}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero svg{width:100%;height:auto;display:block}
+.hero figcaption{font-size:13.5px;margin-top:6px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.diag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:20px 0 8px}
+.alt .diag{background:var(--bg)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bar b{font-family:Outfit;font-size:15px}
+.mm{overflow-x:auto;text-align:center;min-height:120px}.mm svg{max-width:100%;height:auto}
+pre.mermaid{font-size:12px;color:var(--mute);text-align:left;white-space:pre-wrap}
+.cap{font-size:14.5px;color:var(--mute);margin:6px 2px 0}
+.btn{font:500 13.5px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:36px;cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.tag{display:inline-block;font:600 12.5px Inter;padding:2px 10px;border-radius:99px;background:var(--skyd);margin-bottom:8px}
+.alt .tag{background:var(--card)}
+.tag.rec{background:var(--or);color:#10223a}
+
+.sh{position:relative;background:#10223a;color:#e6eef7;border-radius:10px;margin:12px 0;padding:12px 14px;padding-right:76px}
+.sh pre{margin:0;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.sh .c{color:#9fb3c8}
+.sh .hl{color:#ffd08a;font-weight:500}
+.sh button{position:absolute;top:8px;right:8px;font:500 12.5px Inter;color:#10223a;background:#e3f3fc;border:0;border-radius:99px;padding:0 12px;min-height:30px;cursor:pointer}
+.sh button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.out{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.alt .out{background:var(--bg)}
+
+.callout{border-left:4px solid var(--or);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;margin:18px 0}
+.alt .callout{background:var(--bg)}
+
+.cmp{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid var(--line)}
+.cmp th{font-family:Outfit;font-size:14px;color:var(--mute);font-weight:600}
+.cmp td:first-child{font-weight:600;width:22%}
+@media(max-width:760px){.cmp thead{display:none}.cmp tr{display:block;border-bottom:2px solid var(--line);padding:8px 0}.cmp td{display:block;width:auto!important;border:0;padding:4px 0}.cmp td[data-h]::before{content:attr(data-h) ": ";font-weight:600;color:var(--mute)}}
+
+.vis svg{width:100%;height:auto;display:block}
+.vis{--box-bg:light-dark(#ffffff,#102238);--box-alt:light-dark(#e3f3fc,#163554);--accent-bg:light-dark(#1c6eb8,#4fb3e8);--accent-ink:light-dark(#ffffff,#0b1726);--warn-bg:light-dark(#c94a00,#ff7a1a);--warn-ink:light-dark(#ffffff,#0b1726);--good-bg:light-dark(#0f766e,#2dd4bf);--good-ink:light-dark(#ffffff,#0b1726);--root-bg:light-dark(#2c5282,#6cb2ff);--root-ink:light-dark(#ffffff,#0b1726);--soft-warn:light-dark(#fff1e6,#3b1f0e);--soft-good:light-dark(#e6f7f5,#0d2e2c);--soft-acc:light-dark(#e8f2fc,#132c47)}
+.vis .t{font-family:Inter,sans-serif;fill:var(--ink)}
+.vis .m{font-family:Inter,sans-serif;fill:var(--mute)}
+.vis .mono{font-family:"JetBrains Mono",monospace;fill:var(--ink)}
+.vis .mono-m{font-family:"JetBrains Mono",monospace;fill:var(--mute)}
+.vis .b{fill:var(--box-bg);stroke:var(--line);stroke-width:1.2}
+.vis .ba{fill:var(--box-alt);stroke:var(--line);stroke-width:1.2}
+.vis .ln{stroke:var(--mute);stroke-width:1.6;fill:none}
+.vis .dash{stroke:var(--line);stroke-width:1.1;stroke-dasharray:4 4;fill:none}
+.vis .acc{fill:var(--accent-bg)}.vis .acc-t{fill:var(--accent-ink);font-family:Inter,sans-serif}
+.vis .warn{fill:var(--warn-bg)}.vis .warn-t{fill:var(--warn-ink);font-family:Inter,sans-serif}
+.vis .good{fill:var(--good-bg)}.vis .good-t{fill:var(--good-ink);font-family:Inter,sans-serif}
+.vis .sw{fill:var(--soft-warn);stroke:var(--line)}.vis .sg{fill:var(--soft-good);stroke:var(--line)}.vis .sa{fill:var(--soft-acc);stroke:var(--line)}
+.vis .ah{fill:var(--mute)}
+
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px;list-style:none;padding:0}
+.links li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:none}
+.alt .links li{background:var(--bg)}
+.links a{font-weight:600}.links span{display:block;font-size:14.5px;color:var(--mute)}
+.refs{font-size:14.5px;padding-left:2.2em}.refs li{max-width:none;margin:4px 0;overflow-wrap:anywhere}
+.refs li:target{background:var(--skyd);border-radius:6px}
+body>footer{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+<!-- site:top --><link rel="stylesheet" href="../assets/explainer-chrome.css"><div class="xb" data-root="../"><div class="xb-in">
+<button class="xb-btn xtoc-open" type="button" aria-controls="xtoc" aria-expanded="false" aria-label="Contents"><span class="i-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span class="i-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<a class="xb-brand" href="../"><img src="../assets/favicon.svg" alt="" width="24" height="24"><span>Visual Explainers</span></a>
+<div class="xb-tools"><div class="xs" role="search"><label class="xs-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" placeholder="Search" aria-label="Search explainers" autocomplete="off"><kbd>/</kbd></label><div class="xs-res" hidden></div></div>
+<button class="xb-btn width-toggle" type="button" aria-label="Use wide layout" aria-pressed="false"><svg class="i-widen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><svg class="i-narrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h7M14 12h7M7 8l4 4-4 4M17 8l-4 4 4 4"/></svg></button>
+<button class="xb-btn theme-toggle" type="button" data-reload aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button></div>
+</div></div><div class="xbc"><nav class="xb-bc" aria-label="Breadcrumb"><a href="../topics/infrastructure/">Infrastructure</a><i aria-hidden="true">›</i><a href="../topics/infrastructure/observability/">Observability</a><i aria-hidden="true">›</i><span aria-current="page">Choosing a collection agent: OpenTelemetry Collector, Grafana Alloy, Fluent Bit or Vector</span></nav></div><nav class="xtoc" id="xtoc" aria-label="On this page"><div class="xtoc-head"><a class="xtoc-title" href="#">Choosing a collection agent: OpenTelemetry Collector, Grafana Alloy, Fluent Bit or Vector</a><button class="xtoc-close" type="button" aria-controls="xtoc" aria-label="Close contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><ol><li><a href="#short-answer">The short answer</a></li><li><a href="#what-an-agent-does">What an agent does</a></li><li><a href="#same-job">One job, four configs</a></li><li><a href="#tailing">Tailing files</a></li><li><a href="#bursts">A burst of 100,000 lines</a></li><li><a href="#outages">When the backend goes down</a></li><li><a href="#durable">The durable settings</a></li><li><a href="#resources">Memory</a></li><li><a href="#metrics-and-traces">Metrics and traces</a></li><li><a href="#licensing">Licensing and governance</a></li><li><a href="#the-run">The tested run</a></li><li><a href="#limits">Limits, and what this run didn&#x27;t check</a></li><li><a href="#learn-more">Learn more</a></li><li><a href="#references">References</a></li></ol></nav><button class="xtop" type="button">Back to top</button><!-- /site:top -->
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Choosing a collection agent: OpenTelemetry Collector, Grafana Alloy, Fluent Bit or Vector</h1>
+   <p>A collection agent runs next to your applications, picks up their logs, metrics and traces, and sends them to a backend. All four agents here can now send OTLP, so the question isn't whether they can talk to your backend <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-15">[15]</a>.</p>
+   <p>The differences show up elsewhere: how you write the config, what happens to data while the backend is down, what survives a crash, and how much memory it takes. This page ran all four side by side on the same log file into Loki and measured each of those <a class="ref" href="#ref-17">[17]</a>.</p>
+   <p>With default settings, none of the four came through all three tests (a 100,000-line burst, a backend outage and a crash) without losing or duplicating lines. With each one's documented durable settings, three lost nothing and Alloy lost 5 lines <a class="ref" href="#ref-17">[17]</a>.</p>
+  </div>
+  <figure style="margin:0">
+   <svg viewBox="0 0 460 360" role="img" aria-label="The tested setup. A writer container appends numbered JSON lines to one log file in a shared volume. Four agents read the same file: OpenTelemetry Collector 0.167.0, Grafana Alloy 1.22.1, Fluent Bit 5.2.1 and Vector 0.63.0. Each parses the JSON, tags the record with its own service.name, and sends OTLP over HTTP to Loki 3.7.11.">
+    <defs>
+     <marker id="hero-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#10223a"/></marker>
+    </defs>
+    <g font-family="Inter,sans-serif" font-size="12.5" text-anchor="middle">
+     <rect x="110" y="10" width="240" height="50" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="230" y="31" fill="#10223a" font-weight="700">/logs/app.log</text>
+     <text x="230" y="48" fill="#10223a" font-size="11">numbered JSON lines</text>
+     <path d="M150 62 L62 112" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M200 62 L172 112" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M260 62 L288 112" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M310 62 L398 112" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <rect x="8" y="116" width="104" height="62" rx="10" fill="#10223a"/>
+     <text x="60" y="142" fill="#ffffff" font-weight="700" font-size="12">Collector</text>
+     <text x="60" y="162" fill="#e3f3fc" font-size="11">0.167.0</text>
+     <rect x="120" y="116" width="104" height="62" rx="10" fill="#10223a"/>
+     <text x="172" y="142" fill="#ffffff" font-weight="700" font-size="12">Alloy</text>
+     <text x="172" y="162" fill="#e3f3fc" font-size="11">1.22.1</text>
+     <rect x="236" y="116" width="104" height="62" rx="10" fill="#10223a"/>
+     <text x="288" y="142" fill="#ffffff" font-weight="700" font-size="12">Fluent Bit</text>
+     <text x="288" y="162" fill="#e3f3fc" font-size="11">5.2.1</text>
+     <rect x="348" y="116" width="104" height="62" rx="10" fill="#10223a"/>
+     <text x="400" y="142" fill="#ffffff" font-weight="700" font-size="12">Vector</text>
+     <text x="400" y="162" fill="#e3f3fc" font-size="11">0.63.0</text>
+     <path d="M60 180 L190 254" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M172 180 L214 252" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M288 180 L246 252" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <path d="M400 180 L270 254" stroke="#10223a" stroke-width="2" marker-end="url(#hero-ah)"/>
+     <text x="230" y="232" fill="#10223a" font-size="11">OTLP over HTTP</text>
+     <rect x="130" y="258" width="200" height="56" rx="10" fill="#ffffff" stroke="#10223a" stroke-width="2"/>
+     <text x="230" y="282" fill="#10223a" font-weight="700">Loki 3.7.11</text>
+     <text x="230" y="300" fill="#10223a" font-size="11">counts each agent's lines</text>
+    </g>
+   </svg>
+   <figcaption>Source: <a class="ref" href="#ref-17">[17]</a>. Every box ran in the local test, in one 2 GiB Podman machine.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="short-answer"><div class="wrap">
+ <h2>The short answer</h2>
+ <p>Here is what each agent did with its default settings. Every test used the same input <a class="ref" href="#ref-17">[17]</a>:</p>
+ <div class="diag vis">
+  <div class="bar"><b>Defaults, three tests, lines lost or duplicated</b></div>
+  <svg viewBox="0 0 780 250" role="img" aria-label="Results table. Burst of 100,000 lines: Collector, Fluent Bit and Vector delivered all of them; Alloy delivered 12,649 and dropped 87,351. Loki down for 80 seconds: Collector, Alloy and Vector lost nothing; Fluent Bit lost 10,400. Crash during the outage: the Collector duplicated 6,000 lines, Alloy lost 1,005, Fluent Bit lost 10,200, Vector lost 6,000. With each agent's durable settings, all four came through the crash test with at most 5 lines lost.">
+   <g font-size="12.5">
+    <text x="190" y="24" class="t" font-weight="700" text-anchor="middle">100,000-line burst</text>
+    <text x="400" y="24" class="t" font-weight="700" text-anchor="middle">Loki down 80 s</text>
+    <text x="610" y="24" class="t" font-weight="700" text-anchor="middle">Crash while Loki is down</text>
+    <text x="10" y="64" class="t" font-weight="700">Collector</text>
+    <rect x="110" y="44" width="160" height="32" rx="8" class="good"/><text x="190" y="65" class="good-t" text-anchor="middle" font-weight="600">all delivered</text>
+    <rect x="320" y="44" width="160" height="32" rx="8" class="good"/><text x="400" y="65" class="good-t" text-anchor="middle" font-weight="600">all delivered</text>
+    <rect x="530" y="44" width="160" height="32" rx="8" class="warn"/><text x="610" y="65" class="warn-t" text-anchor="middle" font-weight="600">6,000 duplicated</text>
+    <text x="10" y="112" class="t" font-weight="700">Alloy</text>
+    <rect x="110" y="92" width="160" height="32" rx="8" class="warn"/><text x="190" y="113" class="warn-t" text-anchor="middle" font-weight="600">87,351 dropped</text>
+    <rect x="320" y="92" width="160" height="32" rx="8" class="sa"/><text x="400" y="113" class="t" text-anchor="middle">all delivered *</text>
+    <rect x="530" y="92" width="160" height="32" rx="8" class="warn"/><text x="610" y="113" class="warn-t" text-anchor="middle" font-weight="600">1,005 lost *</text>
+    <text x="10" y="160" class="t" font-weight="700">Fluent Bit</text>
+    <rect x="110" y="140" width="160" height="32" rx="8" class="good"/><text x="190" y="161" class="good-t" text-anchor="middle" font-weight="600">all delivered</text>
+    <rect x="320" y="140" width="160" height="32" rx="8" class="warn"/><text x="400" y="161" class="warn-t" text-anchor="middle" font-weight="600">10,400 lost</text>
+    <rect x="530" y="140" width="160" height="32" rx="8" class="warn"/><text x="610" y="161" class="warn-t" text-anchor="middle" font-weight="600">10,200 lost</text>
+    <text x="10" y="208" class="t" font-weight="700">Vector</text>
+    <rect x="110" y="188" width="160" height="32" rx="8" class="good"/><text x="190" y="209" class="good-t" text-anchor="middle" font-weight="600">all delivered</text>
+    <rect x="320" y="188" width="160" height="32" rx="8" class="good"/><text x="400" y="209" class="good-t" text-anchor="middle" font-weight="600">all delivered</text>
+    <rect x="530" y="188" width="160" height="32" rx="8" class="warn"/><text x="610" y="209" class="warn-t" text-anchor="middle" font-weight="600">6,000 lost</text>
+    <text x="10" y="242" class="m" font-size="11.5">* Alloy with block_on_overflow = true, the fix for the burst. With durable settings, all four lost at most 5 lines in the crash.</text>
+   </g>
+  </svg>
+  <p class="cap">Source: <a class="ref" href="#ref-17">[17]</a>. Lost or duplicated lines were counted by sequence number in Loki, so a missing line and an extra copy are told apart.</p>
+ </div>
+ <p>What that means for choosing:</p>
+ <ul>
+  <li><b>Defaults are tuned for speed, not delivery.</b> Each agent has documented settings that make delivery durable: a persistent queue, saved file offsets, unlimited retries or a disk buffer. With them on, the crash test lost nothing in three agents and 5 lines in Alloy <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-14">[14]</a> <a class="ref" href="#ref-17">[17]</a>.</li>
+  <li><b>Fluent Bit is the smallest by far:</b> 3 MB of process memory idle and 14 MB at the peak of the burst. Vector peaked at 475 MB and kept 390 MB afterwards <a class="ref" href="#ref-17">[17]</a>.</li>
+  <li><b>The Collector and Alloy share code.</b> Alloy calls itself "a distribution of the OpenTelemetry Collector" <a class="ref" href="#ref-4">[4]</a>. Its GA path for log files goes through its own Loki components, and that path behaved differently under load.</li>
+  <li><b>Vector needs the most config for OTLP.</b> Its OTLP sink is in beta and expects events already shaped as OTLP, so your transform has to build that structure itself <a class="ref" href="#ref-15">[15]</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="what-an-agent-does"><div class="wrap">
+ <h2>What an agent does</h2>
+ <p>Every agent here has the same four stages, even though each names them differently <a class="ref" href="#ref-1">[1]</a> <a class="ref" href="#ref-6">[6]</a> <a class="ref" href="#ref-9">[9]</a> <a class="ref" href="#ref-13">[13]</a>. Most of the differences on this page live in the third box.</p>
+ <div class="diag">
+  <div class="bar"><b>Read, process, buffer, send</b><button class="btn" data-copy="m1">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m1">flowchart LR
+  R["Read
+tail a file, receive OTLP,
+scrape metrics"] --> P["Process
+parse, add or drop fields"]
+  P --> B["Buffer
+memory or disk,
+retry on failure"]
+  B --> S["Send
+OTLP or a native protocol"]
+  R -.-> O["Offsets
+where reading stopped"]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-2">[2]</a>, <a class="ref" href="#ref-10">[10]</a>, <a class="ref" href="#ref-14">[14]</a>. The names each agent uses: Collector receivers, processors, exporters; Alloy components; Fluent Bit inputs, filters and processors, outputs; Vector sources, transforms, sinks.</p>
+ </div>
+ <table class="cmp">
+  <thead><tr><th>Agent</th><th>Config</th><th>License</th><th>Image size</th></tr></thead>
+  <tbody>
+   <tr><td>OpenTelemetry Collector</td><td data-h="Config">YAML; transforms in OTTL</td><td data-h="License">Apache-2.0 <a class="ref" href="#ref-22">[22]</a></td><td data-h="Image size">379 MB (<code>contrib</code>) <a class="ref" href="#ref-17">[17]</a></td></tr>
+   <tr><td>Grafana Alloy</td><td data-h="Config">Alloy syntax; components wired by reference</td><td data-h="License">Apache-2.0 <a class="ref" href="#ref-22">[22]</a></td><td data-h="Image size">725 MB <a class="ref" href="#ref-17">[17]</a></td></tr>
+   <tr><td>Fluent Bit</td><td data-h="Config">YAML (or the classic format)</td><td data-h="License">Apache-2.0 <a class="ref" href="#ref-22">[22]</a></td><td data-h="Image size">136 MB <a class="ref" href="#ref-17">[17]</a></td></tr>
+   <tr><td>Vector</td><td data-h="Config">YAML; transforms in VRL</td><td data-h="License">MPL-2.0 <a class="ref" href="#ref-22">[22]</a></td><td data-h="Image size">198 MB (<code>distroless-libc</code>) <a class="ref" href="#ref-17">[17]</a></td></tr>
+  </tbody>
+ </table>
+ <p class="cap">Image sizes are as <code>podman images</code> reported them on arm64, uncompressed.</p>
+</div></section>
+
+<section class="band" id="same-job"><div class="wrap">
+ <h2>One job, four configs</h2>
+ <p>Every agent does the same job: tail <code>/logs/app.log</code> from the beginning, parse each JSON line, set <code>service.name</code> to the agent's name, and send OTLP over HTTP to Loki's <code>/otlp</code> endpoint <a class="ref" href="#ref-18">[18]</a>. These are the default-settings versions that ran <a class="ref" href="#ref-17">[17]</a>.</p>
+ <div class="sh"><pre><span class="c"># OpenTelemetry Collector 0.167.0 (19 non-blank lines)</span>
+receivers:
+  filelog:
+    include: [/logs/app.log]
+    start_at: beginning
+    operators:
+      - type: json_parser
+processors:
+  transform:
+    log_statements:
+      - set(resource.attributes["service.name"], "otelcol")
+exporters:
+  otlphttp:
+    endpoint: http://loki:3100/otlp
+service:
+  pipelines:
+    logs:
+      receivers: [filelog]
+      processors: [transform]
+      exporters: [otlphttp]</pre><button>Copy</button></div>
+ <div class="sh"><pre><span class="c"># Grafana Alloy 1.22.1 (GA components; the queue fix is explained below)</span>
+loki.source.file "app" {
+  targets    = [{ __path__ = "/logs/app.log" }]
+  forward_to = [loki.process.parse.receiver]
+}
+loki.process "parse" {
+  stage.json {
+    expressions = { level = "level" }
+  }
+  stage.labels {
+    values = { level = "" }
+  }
+  forward_to = [otelcol.receiver.loki.app.receiver]
+}
+otelcol.receiver.loki "app" {
+  output { logs = [otelcol.processor.transform.svc.input] }
+}
+otelcol.processor.transform "svc" {
+  log_statements {
+    context    = "resource"
+    statements = ["set(attributes[\"service.name\"], \"alloy\")"]
+  }
+  output { logs = [otelcol.exporter.otlphttp.loki.input] }
+}
+otelcol.exporter.otlphttp "loki" {
+  client { endpoint = "http://loki:3100/otlp" }
+  sending_queue {
+    <span class="hl">block_on_overflow = true</span>
+    batch {}
+  }
+}</pre><button>Copy</button></div>
+ <div class="sh"><pre><span class="c"># Fluent Bit 5.2.1 (26 non-blank lines)</span>
+service:
+  flush: 1
+  log_level: info
+parsers:
+  - name: json
+    format: json
+pipeline:
+  inputs:
+    - name: tail
+      path: /logs/app.log
+      read_from_head: true
+      parser: json
+      processors:
+        logs:
+          - name: opentelemetry_envelope
+          - name: content_modifier
+            context: otel_resource_attributes
+            action: upsert
+            key: service.name
+            value: fluentbit
+  outputs:
+    - name: opentelemetry
+      match: "*"
+      host: loki
+      port: 3100
+      logs_uri: /otlp/v1/logs</pre><button>Copy</button></div>
+ <div class="sh"><pre><span class="c"># Vector 0.63.0 (37 non-blank lines): the transform builds the OTLP structure</span>
+data_dir: /var/lib/vector
+sources:
+  app:
+    type: file
+    include: [/logs/app.log]
+    read_from: beginning
+transforms:
+  otlp:
+    type: remap
+    inputs: [app]
+    source: |
+      line = to_string!(.message)
+      parsed = object!(parse_json!(line))
+      seq = to_int!(parsed.seq)
+      level = to_string!(parsed.level)
+      ts = to_unix_timestamp!(now(), unit: "nanoseconds")
+      . = {"resourceLogs": [{
+        "resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "vector"}}]},
+        "scopeLogs": [{"logRecords": [{
+          "timeUnixNano": ts,
+          "body": {"stringValue": line},
+          "attributes": [
+            {"key": "seq", "value": {"intValue": seq}},
+            {"key": "level", "value": {"stringValue": level}}
+          ]
+        }]}]
+      }]}
+sinks:
+  loki:
+    type: opentelemetry
+    inputs: [otlp]
+    protocol:
+      type: http
+      uri: http://loki:3100/otlp/v1/logs
+      method: post
+      encoding:
+        codec: otlp</pre><button>Copy</button></div>
+ <p>Three things only showed up when the configs ran <a class="ref" href="#ref-17">[17]</a>:</p>
+ <ul>
+  <li><b>Alloy refused the Collector's file receiver.</b> <code>otelcol.receiver.filelog</code> failed to load with <code>component "otelcol.receiver.filelog" is at stability level "public-preview", which is below the minimum allowed stability level "generally-available"</code>. Alloy offers <code>--stability.level</code> to allow it <a class="ref" href="#ref-5">[5]</a>. The GA path above uses <code>loki.source.file</code> instead <a class="ref" href="#ref-6">[6]</a>.</li>
+  <li><b>Vector's sink takes only OTLP-shaped events.</b> The docs require events that already follow the OTLP protobuf format, and point to the Remap transform for preparing them <a class="ref" href="#ref-15">[15]</a>. Its <code>otlp</code> encoder picks the message type from a top-level <code>resourceLogs</code>, <code>resourceMetrics</code> or <code>resourceSpans</code> field <a class="ref" href="#ref-15">[15]</a>. VRL also rejected the first version of the transform until every value had a checked type (error <code>E103</code>).</li>
+  <li><b>Fluent Bit wraps records first.</b> The <code>opentelemetry_envelope</code> processor turns a plain record into the OTLP log shape, so <code>content_modifier</code> can set a resource attribute on it <a class="ref" href="#ref-12">[12]</a>.</li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="tailing"><div class="wrap">
+ <h2>Tailing files</h2>
+ <p>Reading a file sounds simple until the agent restarts. It has to remember how far it got, which is its offset. Here is what each one does by default:</p>
+ <table class="cmp">
+  <thead><tr><th>Agent</th><th>Where a new file starts</th><th>Offsets saved by default?</th></tr></thead>
+  <tbody>
+   <tr><td>Collector <code>filelog</code></td><td data-h="New file"><code>start_at: end</code> <a class="ref" href="#ref-1">[1]</a></td><td data-h="Offsets">No. "Offsets are persisted only when a storage extension is configured" <a class="ref" href="#ref-1">[1]</a></td></tr>
+   <tr><td>Alloy <code>loki.source.file</code></td><td data-h="New file">The beginning (<code>tail_from_end = false</code>) <a class="ref" href="#ref-6">[6]</a></td><td data-h="Offsets">Yes, in a positions file; it resumes mid-file after a restart <a class="ref" href="#ref-6">[6]</a></td></tr>
+   <tr><td>Fluent Bit <code>tail</code></td><td data-h="New file">The end (<code>read_from_head: false</code>) <a class="ref" href="#ref-9">[9]</a></td><td data-h="Offsets">No. Set <code>db</code> to a database file <a class="ref" href="#ref-9">[9]</a></td></tr>
+   <tr><td>Vector <code>file</code></td><td data-h="New file">The beginning, for files it hasn't seen <a class="ref" href="#ref-13">[13]</a></td><td data-h="Offsets">Yes, checkpoints in <code>data_dir</code> <a class="ref" href="#ref-13">[13]</a></td></tr>
+  </tbody>
+ </table>
+ <div class="diag vis">
+  <div class="bar"><b>Restarting Fluent Bit without <code>db</code></b></div>
+  <svg viewBox="0 0 780 180" role="img" aria-label="Timeline. Fluent Bit starts at 0 seconds. The log file is created after that. At 59 seconds Fluent Bit discovers the file, which matches refresh_interval 60, and sends 1,000 lines. It is then restarted; with no db file and read_from_head true it reads the file from the start again, so Loki receives the same 1,000 lines a second time.">
+   <g font-size="12.5">
+    <line x1="40" y1="90" x2="740" y2="90" class="ln"/>
+    <circle cx="60" cy="90" r="6" class="acc"/><text x="60" y="70" class="t" text-anchor="middle">start</text><text x="60" y="118" class="m" text-anchor="middle" font-size="11">0 s</text>
+    <circle cx="110" cy="90" r="6" class="sa"/><text x="110" y="140" class="m" text-anchor="middle" font-size="11">file created</text>
+    <circle cx="380" cy="90" r="6" class="good"/><text x="380" y="70" class="t" text-anchor="middle">file found, 1,000 sent</text><text x="380" y="118" class="m" text-anchor="middle" font-size="11">59 s (refresh_interval 60)</text>
+    <circle cx="560" cy="90" r="6" class="acc"/><text x="560" y="118" class="m" text-anchor="middle" font-size="11">restart</text>
+    <circle cx="640" cy="90" r="6" class="warn"/><text x="640" y="70" class="t" text-anchor="middle">same 1,000 sent again</text><text x="640" y="140" class="m" text-anchor="middle" font-size="11">no db, read_from_head</text>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-17">[17]</a>. <code>refresh_interval</code> defaults to 60 seconds. It is how often <code>tail</code> rescans for new files matching its path <a class="ref" href="#ref-9">[9]</a>. The later tests created the file before the agents started.</p>
+ </div>
+</div></section>
+
+<section class="band" id="bursts"><div class="wrap">
+ <h2>A burst of 100,000 lines</h2>
+ <p>The writer appended 100,000 lines in about a second, and all four agents were already watching the file. The Collector, Fluent Bit and Vector each delivered 100,000 of 100,000, with no duplicates. Alloy, as configured above but without the queue fix, delivered 12,649 <a class="ref" href="#ref-17">[17]</a>.</p>
+ <div class="diag">
+  <div class="bar"><b>Where Alloy's lines went</b><button class="btn" data-copy="m2">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m2">flowchart LR
+  F["loki.source.file
+read 100,000 lines"] --> R["otelcol.receiver.loki
+one record per request"]
+  R --> Q{"sending queue
+1,000 requests,
+block_on_overflow false"}
+  Q -->|"12,649 sent"| L["Loki"]
+  Q -->|"87,351 enqueue failed"| X["Dropped"]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-7">[7]</a>, <a class="ref" href="#ref-17">[17]</a>. The counts are Alloy's own metrics: <code>loki_source_file_read_lines_total</code> 100,000, <code>otelcol_exporter_sent_log_records_total</code> 12,649 and <code>otelcol_exporter_enqueue_failed_log_records_total</code> 87,351.</p>
+ </div>
+ <p>Alloy logged the failures as <code>sending queue is full</code> with <code>rejected_items=1</code> each, but only 16,224 of those lines appeared for 87,351 dropped records. Read the metric, not the log <a class="ref" href="#ref-17">[17]</a>. The documented defaults explain the drop. The queue holds 1,000 entries sized by <code>requests</code>, <code>block_on_overflow</code> is <code>false</code>, and "Batching is disabled by default" <a class="ref" href="#ref-7">[7]</a>. When every request carries one line, 1,000 requests is 1,000 lines.</p>
+ <div class="grid">
+  <div class="card"><span class="tag">Tried</span><h3><code>batch {}</code> alone</h3><p>9,000 delivered, 91,000 failed to enqueue. Batching happens after the queue accepts a request, so the queue still filled <a class="ref" href="#ref-17">[17]</a>.</p></div>
+  <div class="card"><span class="tag rec">Fixed it</span><h3><code>block_on_overflow = true</code></h3><p>100,000 of 100,000. The exporter makes the file reader wait instead of dropping, and the file holds the data until there's room <a class="ref" href="#ref-7">[7]</a> <a class="ref" href="#ref-17">[17]</a>.</p></div>
+ </div>
+ <p>The Collector's own default config uses the same queue defaults, and it didn't drop anything <a class="ref" href="#ref-2">[2]</a> <a class="ref" href="#ref-17">[17]</a>. The likely reason is that its <code>filelog</code> receiver hands the exporter many lines per request. That's this page's reading, not something the docs state.</p>
+</div></section>
+
+<section class="band alt" id="outages"><div class="wrap">
+ <h2>When the backend goes down</h2>
+ <p>A steady 200 lines a second for 150 seconds, with Loki stopped for 80 seconds in the middle (stopped at 30 s, ready again at 110 s) <a class="ref" href="#ref-17">[17]</a>. Here is what the docs say each agent does by default:</p>
+ <ul>
+  <li><b>Collector:</b> keeps a memory queue and retries a batch for up to <code>max_elapsed_time</code> of 300 s <a class="ref" href="#ref-2">[2]</a>.</li>
+  <li><b>Alloy:</b> uses the same exporter queue defaults as the Collector <a class="ref" href="#ref-7">[7]</a>.</li>
+  <li><b>Fluent Bit:</b> keeps chunks in memory. <code>Retry_Limit</code> defaults to <code>1</code>, and a chunk that runs out of retries is discarded <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-11">[11]</a>.</li>
+  <li><b>Vector:</b> each sink gets an in-memory buffer of 500 events <a class="ref" href="#ref-14">[14]</a>.</li>
+ </ul>
+ <div class="diag vis">
+  <div class="bar"><b>Lines lost during an 80-second outage, defaults</b></div>
+  <svg viewBox="0 0 780 200" role="img" aria-label="Bar chart. Out of 30,000 lines: Collector lost 0, Alloy lost 0, Vector lost 0, Fluent Bit lost 10,400, which is 52 one-second chunks discarded after one retry each.">
+   <g font-size="12.5">
+    <text x="10" y="22" class="m" font-size="12">lines lost out of 30,000 (bars drawn to scale)</text>
+    <text x="10" y="58" class="t" font-weight="600">Collector</text><rect x="140" y="42" width="4" height="24" rx="2" class="good"/><text x="154" y="59" class="t">0</text>
+    <text x="10" y="96" class="t" font-weight="600">Alloy</text><rect x="140" y="80" width="4" height="24" rx="2" class="good"/><text x="154" y="97" class="t">0</text>
+    <text x="10" y="134" class="t" font-weight="600">Vector</text><rect x="140" y="118" width="4" height="24" rx="2" class="good"/><text x="154" y="135" class="t">0</text>
+    <text x="10" y="172" class="t" font-weight="600">Fluent Bit</text><rect x="140" y="156" width="208" height="24" rx="2" class="warn"/><text x="358" y="173" class="t">10,400: 52 chunks "cannot be retried"</text>
+    <line x1="138" y1="36" x2="138" y2="186" class="ln"/>
+   </g>
+  </svg>
+  <p class="cap">Sources: <a class="ref" href="#ref-11">[11]</a>, <a class="ref" href="#ref-17">[17]</a>. Fluent Bit logged 52 <code>chunk ... cannot be retried</code> errors. At 200 lines a second and <code>flush: 1</code>, that is exactly 10,400 lines.</p>
+ </div>
+ <h3>Crashing during the outage</h3>
+ <p>The same stream again. This time every agent was killed with <code>SIGKILL</code> 30 seconds into the outage and started again 10 seconds later. Lines 1 to 6,000 were written before Loki stopped <a class="ref" href="#ref-17">[17]</a>.</p>
+ <table class="cmp">
+  <thead><tr><th>Agent</th><th>Defaults</th><th>Why</th><th>Durable settings</th></tr></thead>
+  <tbody>
+   <tr><td>Collector</td><td data-h="Defaults">Lines 1–6,000 duplicated</td><td data-h="Why">No saved offsets, so it read the file from the start again <a class="ref" href="#ref-1">[1]</a></td><td data-h="Durable">0 lost, 0 duplicated</td></tr>
+   <tr><td>Alloy</td><td data-h="Defaults">Lines 6,001–7,005 lost</td><td data-h="Why">Positions moved past lines still in the memory queue</td><td data-h="Durable">Lines 7,001–7,005 lost</td></tr>
+   <tr><td>Fluent Bit</td><td data-h="Defaults">Lines 6,001–16,200 lost</td><td data-h="Why">Discarded after one retry while Loki was down <a class="ref" href="#ref-11">[11]</a></td><td data-h="Durable">0 lost, 0 duplicated</td></tr>
+   <tr><td>Vector</td><td data-h="Defaults">Lines 6,001–12,000 lost</td><td data-h="Why">Checkpoints moved past events in the memory buffer, which isn't durable <a class="ref" href="#ref-14">[14]</a></td><td data-h="Durable">0 lost, 0 duplicated</td></tr>
+  </tbody>
+ </table>
+ <p class="cap">Source: <a class="ref" href="#ref-17">[17]</a>. The "Why" column for Alloy and Vector is this page's reading of the lost range against the documented behavior, not a statement from their docs. Vector's docs do say in-memory buffers "are not durable" <a class="ref" href="#ref-14">[14]</a>.</p>
+ <p>Alloy's 5 lost lines with durable settings sat just past the first 1,000 lines of the outage, the size of its queue. A plausible cause is lines read and recorded but still waiting between components when the process died. That wasn't confirmed.</p>
+</div></section>
+
+<section class="band" id="durable"><div class="wrap">
+ <h2>The durable settings</h2>
+ <p>These are the settings that made the crash test clean, each from the agent's own docs <a class="ref" href="#ref-3">[3]</a> <a class="ref" href="#ref-8">[8]</a> <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-16">[16]</a>. Each stores state on disk, so put that directory on a volume that outlives the container.</p>
+ <div class="sh"><pre><span class="c"># Collector: file_storage for offsets and a persistent queue</span>
+extensions:
+  file_storage:
+    directory: /var/lib/otelcol/file_storage
+    create_directory: true
+receivers:
+  filelog:
+    <span class="hl">storage: file_storage</span>
+exporters:
+  otlphttp:
+    sending_queue:
+      <span class="hl">storage: file_storage</span>
+service:
+  extensions: [file_storage]
+
+<span class="c"># Alloy: a persistent queue (otelcol.storage.file is public preview)</span>
+otelcol.storage.file "queue" {}
+otelcol.exporter.otlphttp "loki" {
+  sending_queue {
+    block_on_overflow = true
+    <span class="hl">storage           = otelcol.storage.file.queue.handler</span>
+    batch {}
+  }
+}
+<span class="c"># ...and run with --stability.level=public-preview</span>
+
+<span class="c"># Fluent Bit: offsets database, filesystem buffering, unlimited retries</span>
+service:
+  <span class="hl">storage.path: /var/lib/fluent-bit/storage</span>
+pipeline:
+  inputs:
+    - name: tail
+      <span class="hl">db: /var/lib/fluent-bit/tail.db</span>
+      <span class="hl">storage.type: filesystem</span>
+  outputs:
+    - name: opentelemetry
+      <span class="hl">retry_limit: no_limits</span>
+
+<span class="c"># Vector: a disk buffer on the sink (at least 268435488 bytes)</span>
+sinks:
+  loki:
+    buffer:
+      <span class="hl">type: disk</span>
+      max_size: 268435488
+      when_full: block</pre><button>Copy</button></div>
+ <div class="diag">
+  <div class="bar"><b>What each setting protects</b><button class="btn" data-copy="m3">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m3">flowchart LR
+  F["Log file"] -->|"offsets: filelog storage,
+positions file, db, checkpoints"| A["Agent"]
+  A -->|"queue or buffer on disk"| D[("Disk")]
+  D -->|"retries until delivered"| L["Backend"]</pre></div>
+  <p class="cap">Sources: <a class="ref" href="#ref-1">[1]</a>, <a class="ref" href="#ref-3">[3]</a>, <a class="ref" href="#ref-6">[6]</a>, <a class="ref" href="#ref-9">[9]</a>, <a class="ref" href="#ref-11">[11]</a>, <a class="ref" href="#ref-13">[13]</a>, <a class="ref" href="#ref-14">[14]</a>. Without saved offsets you get duplicates after a restart. Without a durable queue you lose what was in memory.</p>
+ </div>
+ <p>Unlimited retries have a cost. If the backend stays down, data piles up until the storage limit. Fluent Bit's <code>storage.total_limit_size</code> and Vector's <code>max_size</code> cap it <a class="ref" href="#ref-10">[10]</a> <a class="ref" href="#ref-16">[16]</a>. Choose a limit and what happens when it's reached on purpose.</p>
+</div></section>
+
+<section class="band alt" id="resources"><div class="wrap">
+ <h2>Memory</h2>
+ <p>Process (anonymous) memory from each container's cgroup, sampled about every 2 seconds, idle and then through the 100,000-line burst <a class="ref" href="#ref-17">[17]</a>:</p>
+ <div class="diag vis">
+  <div class="bar"><b>Anonymous memory, MB</b></div>
+  <svg viewBox="0 0 780 250" role="img" aria-label="Memory per agent. Collector: idle 38 MB, peak 124 MB, 87 MB after the burst. Alloy: idle 36, peak 70, after 70. Fluent Bit: idle 3, peak 14, after 5. Vector: idle 37, peak 475, after 390.">
+   <g font-size="12.5">
+    <text x="10" y="22" class="m" font-size="12">light bar: peak during the burst · dark bar: idle (bars drawn to scale, 475 MB = 500 px)</text>
+    <text x="10" y="64" class="t" font-weight="600">Collector</text><rect x="120" y="48" width="130" height="24" rx="3" class="sa"/><rect x="120" y="48" width="40" height="24" rx="3" class="acc"/><text x="260" y="65" class="t">38 → 124 (87 after)</text>
+    <text x="10" y="112" class="t" font-weight="600">Alloy</text><rect x="120" y="96" width="73" height="24" rx="3" class="sa"/><rect x="120" y="96" width="38" height="24" rx="3" class="acc"/><text x="203" y="113" class="t">36 → 70 (70 after)</text>
+    <text x="10" y="160" class="t" font-weight="600">Fluent Bit</text><rect x="120" y="144" width="14" height="24" rx="3" class="sa"/><rect x="120" y="144" width="3" height="24" rx="3" class="acc"/><text x="144" y="161" class="t">3 → 14 (5 after)</text>
+    <text x="10" y="208" class="t" font-weight="600">Vector</text><rect x="120" y="192" width="500" height="24" rx="3" class="sw"/><rect x="120" y="192" width="39" height="24" rx="3" class="acc"/><text x="630" y="209" class="t">37 → 475</text><text x="630" y="228" class="m" font-size="11">(390 after)</text>
+    <line x1="118" y1="40" x2="118" y2="222" class="ln"/>
+   </g>
+  </svg>
+  <p class="cap">Source: <a class="ref" href="#ref-17">[17]</a>. "After" is about 60 seconds after the burst, when every line had been delivered. These figures come from one laptop and one workload. They are not benchmarks.</p>
+ </div>
+ <div class="callout"><b>Measure the right number.</b> <code>podman stats</code> showed the Collector at 186 MB while idle. Its cgroup's <code>anon</code> was 38 MB, and the rest was page cache. Read <code>memory.stat</code>, or the agent's own metrics, before comparing <a class="ref" href="#ref-17">[17]</a>.</div>
+</div></section>
+
+<section class="band" id="metrics-and-traces"><div class="wrap">
+ <h2>Metrics and traces</h2>
+ <p>This page tested logs only. For the other signals, here is what the docs say about each agent's OTLP support <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-15">[15]</a>:</p>
+ <div class="grid">
+  <div class="card"><span class="tag">Collector and Alloy</span><h3>All three signals</h3><p>They share the Collector's components. Alloy adds "built-in Prometheus pipelines" and native support for Loki and Pyroscope <a class="ref" href="#ref-4">[4]</a>.</p></div>
+  <div class="card"><span class="tag">Fluent Bit</span><h3>OTLP in and out</h3><p>The OpenTelemetry input accepts logs, metrics and traces. The output sends logs, metrics, traces and profiles <a class="ref" href="#ref-12">[12]</a>.</p></div>
+  <div class="card"><span class="tag">Vector</span><h3>OTLP, in beta</h3><p>The OpenTelemetry source and sink both carry logs, metrics and traces, and both are marked <code>beta</code> <a class="ref" href="#ref-15">[15]</a>.</p></div>
+ </div>
+ <div class="diag">
+  <div class="bar"><b>A common split</b><button class="btn" data-copy="m4">Copy Mermaid</button></div>
+  <div class="mm"><pre class="mermaid" id="m4">flowchart LR
+  N["Every node:
+small agent for logs"] --> G["Gateway Collector:
+traces, metrics,
+sampling, routing"]
+  A["Apps: OTLP"] --> G
+  G --> B["Backends"]</pre></div>
+  <p class="cap">This is a common pattern, not a recommendation from any of the projects. It puts the small footprint where there are many copies and the full pipeline where there's one. See <a href="../opentelemetry-sdks-otlp-collector/">the Collector page</a> for agent and gateway modes <a class="ref" href="#ref-23">[23]</a>.</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="licensing"><div class="wrap">
+ <h2>Licensing and governance</h2>
+ <div class="grid">
+  <div class="card"><span class="tag">Collector</span><h3>CNCF, Apache-2.0</h3><p>OpenTelemetry moved to the CNCF's Graduated level on May 11, 2026 <a class="ref" href="#ref-19">[19]</a> <a class="ref" href="#ref-22">[22]</a>.</p></div>
+  <div class="card"><span class="tag">Alloy</span><h3>Grafana Labs, Apache-2.0</h3><p>A vendor's distribution of the Collector, with its own components and config language <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-22">[22]</a>.</p></div>
+  <div class="card"><span class="tag">Fluent Bit</span><h3>Fluent, Apache-2.0</h3><p>Its startup banner describes it as a graduated CNCF project in the Fluent organization <a class="ref" href="#ref-17">[17]</a>. The CNCF's own project page lists Fluentd, graduated in 2019 <a class="ref" href="#ref-20">[20]</a> <a class="ref" href="#ref-22">[22]</a>.</p></div>
+  <div class="card"><span class="tag">Vector</span><h3>Datadog, MPL-2.0</h3><p>In February 2021, Datadog announced that Timber Technologies, the company behind Vector, was joining Datadog <a class="ref" href="#ref-21">[21]</a> <a class="ref" href="#ref-22">[22]</a>.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="the-run"><div class="wrap">
+ <h2>The tested run</h2>
+ <p>One Compose project: Loki 3.7.11 with raised ingestion limits, and the four agents, all reading one named volume <a class="ref" href="#ref-17">[17]</a>. A throwaway Alpine container appended lines like <code>{"seq":1,"level":"info","msg":"order processed"}</code>. A script then read every line back from Loki and compared sequence numbers.</p>
+ <h3>Checklist</h3>
+ <ol>
+  <li>Validate each config with its own tool: <code>otelcol-contrib validate</code>, <code>alloy fmt</code>, <code>fluent-bit --dry-run</code> and <code>vector validate</code> <a class="ref" href="#ref-17">[17]</a>.</li>
+  <li>Create the log file before the agents start, or wait out Fluent Bit's <code>refresh_interval</code> <a class="ref" href="#ref-9">[9]</a>.</li>
+  <li>Count delivered records by a sequence number, not by totals, so duplicates and gaps both show.</li>
+  <li>Check each agent's own metrics for drops. Alloy's log showed fewer failures than its counter <a class="ref" href="#ref-17">[17]</a>.</li>
+  <li>Test an outage and a crash before relying on defaults, then turn on the durable settings above.</li>
+  <li>Remove log volumes made outside Compose by hand: <code>podman-compose down -v</code> left one in place <a class="ref" href="#ref-17">[17]</a>.</li>
+ </ol>
+</div></section>
+
+<section class="band alt" id="limits"><div class="wrap">
+ <h2>Limits, and what this run didn't check</h2>
+ <div class="grid">
+  <div class="card"><span class="tag">Size</span><h3>One laptop, one workload</h3><p>Short JSON lines, one file, at most 100,000 lines at once. Memory and delivery may differ with larger lines, many files or log rotation <a class="ref" href="#ref-17">[17]</a>.</p></div>
+  <div class="card"><span class="tag">Output</span><h3>OTLP only</h3><p>Every agent used OTLP to Loki. Native outputs such as Alloy's <code>loki.write</code> or Fluent Bit's <code>loki</code> output weren't tested.</p></div>
+  <div class="card"><span class="tag">Signals</span><h3>Logs only</h3><p>Metrics and traces are covered from the docs only <a class="ref" href="#ref-4">[4]</a> <a class="ref" href="#ref-12">[12]</a> <a class="ref" href="#ref-15">[15]</a>.</p></div>
+  <div class="card"><span class="tag rec">Not tested</span><h3>What this run didn't check</h3><p>Kubernetes metadata enrichment, log rotation, CPU use, throughput limits, Vector's end-to-end acknowledgements, and Alloy's <code>otelcol.receiver.filelog</code> with public preview turned on.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="learn-more"><div class="wrap">
+ <h2>Learn more</h2>
+ <ul class="links">
+  <li><a href="https://opentelemetry.io/docs/collector/">OpenTelemetry Collector</a><span>Components, distributions and deployment patterns.</span></li>
+  <li><a href="https://grafana.com/docs/alloy/latest/">Grafana Alloy</a><span>Components, config syntax and stability levels.</span></li>
+  <li><a href="https://docs.fluentbit.io/">Fluent Bit</a><span>Inputs, processors, buffering and retries.</span></li>
+  <li><a href="https://vector.dev/docs/">Vector</a><span>Sources, VRL, sinks and the buffering model.</span></li>
+  <li><a href="../opentelemetry-sdks-otlp-collector/">OpenTelemetry: SDKs, OTLP and the Collector</a><span>How the Collector fits with SDKs and OTLP.</span></li>
+  <li><a href="../choosing-a-log-backend/">Choosing a log backend</a><span>Where the logs go next: Loki, OpenSearch or OpenObserve.</span></li>
+ </ul>
+</div></section>
+
+<section class="band alt" id="references"><div class="wrap">
+ <h2>References</h2>
+ <ol class="refs">
+  <li id="ref-1">OpenTelemetry Collector contrib at v0.167.0, <code>receiver/filelogreceiver/README.md</code> (<code>start_at</code> default <code>end</code>; offsets persisted only with a storage extension; <code>storage</code>; operators). <a href="https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.167.0/receiver/filelogreceiver/README.md">https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.167.0/receiver/filelogreceiver/README.md</a></li>
+  <li id="ref-2">OpenTelemetry Collector at v0.167.0, <code>exporter/exporterhelper/README.md</code> (<code>retry_on_failure</code> with <code>max_elapsed_time</code> 300s; <code>sending_queue</code> enabled, <code>queue_size</code> 1000, <code>sizer</code> requests, <code>block_on_overflow</code> false; persistent queue with <code>storage</code>). <a href="https://github.com/open-telemetry/opentelemetry-collector/blob/v0.167.0/exporter/exporterhelper/README.md">https://github.com/open-telemetry/opentelemetry-collector/blob/v0.167.0/exporter/exporterhelper/README.md</a></li>
+  <li id="ref-3">OpenTelemetry Collector contrib at v0.167.0, <code>extension/storage/filestorage/README.md</code> (<code>directory</code>, <code>create_directory</code>). <a href="https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.167.0/extension/storage/filestorage/README.md">https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.167.0/extension/storage/filestorage/README.md</a></li>
+  <li id="ref-4">Grafana Alloy docs at v1.22.1, <code>introduction/_index.md</code> (a distribution of the OpenTelemetry Collector; built-in Prometheus pipelines; native support for Loki and Pyroscope). <a href="https://github.com/grafana/alloy/blob/v1.22.1/docs/sources/introduction/_index.md">https://github.com/grafana/alloy/blob/v1.22.1/docs/sources/introduction/_index.md</a></li>
+  <li id="ref-5">Grafana Alloy docs at v1.22.1, <code>otelcol.receiver.filelog</code> (public preview; <code>start_at</code> default <code>"end"</code>; <code>storage</code>). <a href="https://github.com/grafana/alloy/blob/v1.22.1/docs/sources/reference/components/otelcol/otelcol.receiver.filelog.md">https://github.com/grafana/alloy/blob/v1.22.1/docs/sources/reference/components/otelcol/otelcol.receiver.filelog.md</a></li>
+  <li id="ref-6">Grafana Alloy docs at v1.22.1, <code>loki.source.file</code> (<code>targets</code>, <code>forward_to</code>; <code>tail_from_end</code> default <code>false</code>; positions file). <a href="https://github.com/grafana/alloy/blob/v1.22.1/docs/sources/reference/components/loki/loki.source.file.md">https://github.com/grafana/alloy/blob/v1.22.1/docs/sources/reference/components/loki/loki.source.file.md</a></li>
+  <li id="ref-7">Grafana Alloy docs at v1.22.1, shared <code>sending_queue</code> and <code>batch</code> blocks for <code>otelcol</code> exporters (<code>block_on_overflow</code> default <code>false</code>; <code>queue_size</code> 1000; <code>sizer</code> <code>"requests"</code>; <code>storage</code>; batching disabled by default). <a href="https://github.com/grafana/alloy/blob/v1.22.1/docs/sources/shared/reference/components/otelcol-queue-block.md">https://github.com/grafana/alloy/blob/v1.22.1/docs/sources/shared/reference/components/otelcol-queue-block.md</a> and <a href="https://github.com/grafana/alloy/blob/v1.22.1/docs/sources/shared/reference/components/otelcol-queue-batch-block.md">https://github.com/grafana/alloy/blob/v1.22.1/docs/sources/shared/reference/components/otelcol-queue-batch-block.md</a></li>
+  <li id="ref-8">Grafana Alloy docs at v1.22.1, <code>otelcol.storage.file</code> (public preview). <a href="https://github.com/grafana/alloy/blob/v1.22.1/docs/sources/reference/components/otelcol/otelcol.storage.file.md">https://github.com/grafana/alloy/blob/v1.22.1/docs/sources/reference/components/otelcol/otelcol.storage.file.md</a></li>
+  <li id="ref-9">Fluent Bit docs, "Tail" input (<code>db</code>; <code>read_from_head</code> default <code>false</code>; <code>refresh_interval</code> default 60). Repository commit 17e69b384a, read 2026-12-12. <a href="https://github.com/fluent/fluent-bit-docs/blob/17e69b384a/pipeline/inputs/tail.md">https://github.com/fluent/fluent-bit-docs/blob/17e69b384a/pipeline/inputs/tail.md</a></li>
+  <li id="ref-10">Fluent Bit docs, "Buffering" (memory-only, filesystem and memory ring buffer modes; <code>storage.path</code>; <code>storage.type</code>; <code>storage.total_limit_size</code>). Commit 17e69b384a. <a href="https://github.com/fluent/fluent-bit-docs/blob/17e69b384a/pipeline/buffering.md">https://github.com/fluent/fluent-bit-docs/blob/17e69b384a/pipeline/buffering.md</a></li>
+  <li id="ref-11">Fluent Bit docs, "Scheduling and retries" (<code>Retry_Limit</code> default <code>1</code>; <code>no_limits</code>; data discarded after the last retry). Commit 17e69b384a. <a href="https://github.com/fluent/fluent-bit-docs/blob/17e69b384a/administration/scheduling-and-retries.md">https://github.com/fluent/fluent-bit-docs/blob/17e69b384a/administration/scheduling-and-retries.md</a></li>
+  <li id="ref-12">Fluent Bit docs, OpenTelemetry output and input, <code>opentelemetry_envelope</code> processor, and <code>content_modifier</code> with the <code>otel_resource_attributes</code> context. Commit 17e69b384a. <a href="https://github.com/fluent/fluent-bit-docs/blob/17e69b384a/pipeline/outputs/opentelemetry.md">https://github.com/fluent/fluent-bit-docs/blob/17e69b384a/pipeline/outputs/opentelemetry.md</a>, <a href="https://github.com/fluent/fluent-bit-docs/blob/17e69b384a/pipeline/inputs/opentelemetry.md">https://github.com/fluent/fluent-bit-docs/blob/17e69b384a/pipeline/inputs/opentelemetry.md</a>, <a href="https://github.com/fluent/fluent-bit-docs/blob/17e69b384a/pipeline/processors/opentelemetry-envelope.md">https://github.com/fluent/fluent-bit-docs/blob/17e69b384a/pipeline/processors/opentelemetry-envelope.md</a>, <a href="https://github.com/fluent/fluent-bit-docs/blob/17e69b384a/pipeline/processors/content-modifier.md">https://github.com/fluent/fluent-bit-docs/blob/17e69b384a/pipeline/processors/content-modifier.md</a></li>
+  <li id="ref-13">Vector at v0.63.0, <code>file</code> source reference (checkpointing in <code>data_dir</code>; <code>read_from</code>; <code>ignore_checkpoints</code>). <a href="https://github.com/vectordotdev/vector/blob/v0.63.0/website/cue/reference/components/sources/file.cue">https://github.com/vectordotdev/vector/blob/v0.63.0/website/cue/reference/components/sources/file.cue</a></li>
+  <li id="ref-14">Vector at v0.63.0, "Buffering model" (sink buffers in memory, 500 events by default; in-memory buffers aren't durable; disk buffers). <a href="https://github.com/vectordotdev/vector/blob/v0.63.0/website/content/en/docs/architecture/buffering-model.md">https://github.com/vectordotdev/vector/blob/v0.63.0/website/content/en/docs/architecture/buffering-model.md</a></li>
+  <li id="ref-15">Vector at v0.63.0, OpenTelemetry sink and source references (both <code>beta</code>; the sink accepts events in the OTEL proto format; batching only with <code>encoding.codec: otlp</code>) and <code>lib/codecs/src/encoding/format/otlp.rs</code> (message type chosen by top-level <code>resourceLogs</code>, <code>resourceMetrics</code> or <code>resourceSpans</code>). <a href="https://github.com/vectordotdev/vector/blob/v0.63.0/website/cue/reference/components/sinks/opentelemetry.cue">https://github.com/vectordotdev/vector/blob/v0.63.0/website/cue/reference/components/sinks/opentelemetry.cue</a>, <a href="https://github.com/vectordotdev/vector/blob/v0.63.0/website/cue/reference/components/sources/opentelemetry.cue">https://github.com/vectordotdev/vector/blob/v0.63.0/website/cue/reference/components/sources/opentelemetry.cue</a>, <a href="https://github.com/vectordotdev/vector/blob/v0.63.0/lib/codecs/src/encoding/format/otlp.rs">https://github.com/vectordotdev/vector/blob/v0.63.0/lib/codecs/src/encoding/format/otlp.rs</a></li>
+  <li id="ref-16">Vector at v0.63.0, buffer configuration schema (<code>max_size</code> for <code>type = "disk"</code> at least about 256 megabytes, 268435488 bytes). <a href="https://github.com/vectordotdev/vector/blob/v0.63.0/website/cue/reference/components/generated/schema_definitions/derived_vector_buffers_config_buffertype_6c60e9549d874ce4350c077a.cue">https://github.com/vectordotdev/vector/blob/v0.63.0/website/cue/reference/components/generated/schema_definitions/derived_vector_buffers_config_buffertype_6c60e9549d874ce4350c077a.cue</a></li>
+  <li id="ref-17">Local test run, December 12, 2026 (UTC), on Apple Silicon macOS 27.2.0 (arm64) with Podman 6.2.0 (2 GiB machine; host and VM clocks matched; same boot ID throughout) and podman-compose 1.6.0. Images: <code>otel/opentelemetry-collector-contrib:0.167.0</code>, <code>grafana/alloy:v1.22.1</code> (revision 0fa97b2), <code>fluent/fluent-bit:5.2.1</code> (commit d83ce705c6), <code>timberio/vector:0.63.0-distroless-libc</code> (62db166), <code>grafana/loki:3.7.11</code> with raised ingestion limits, and <code>alpine:latest</code> (3.25.0) as the writer. Tests: 1,000-line smoke test; 100,000-line burst (Alloy with default queue, <code>batch {}</code>, <code>block_on_overflow</code> alone, and both); 200 lines/s for 150 s with Loki down 80 s; the same with all agents <code>SIGKILL</code>ed and restarted during the outage, with default and with durable settings. Delivery counted by sequence number from Loki's <code>query_range</code>. Memory from each container's cgroup <code>memory.stat</code> <code>anon</code>. Alloy counters read from its <code>/metrics</code> endpoint. Not checked: anything listed under Limits.</li>
+  <li id="ref-18">Grafana Loki docs, "Ingesting logs to Loki using OpenTelemetry Collector" (the <code>/otlp</code> endpoint; resource attributes such as <code>service.name</code> as index labels). <a href="https://grafana.com/docs/loki/latest/send-data/otel/">https://grafana.com/docs/loki/latest/send-data/otel/</a></li>
+  <li id="ref-19">CNCF, OpenTelemetry project page (accepted May 7, 2019; Incubating August 26, 2021; Graduated May 11, 2026). Read 2026-12-12. <a href="https://www.cncf.io/projects/opentelemetry/">https://www.cncf.io/projects/opentelemetry/</a></li>
+  <li id="ref-20">CNCF, Fluentd project page (Graduated April 11, 2019). Read 2026-12-12. <a href="https://www.cncf.io/projects/fluentd/">https://www.cncf.io/projects/fluentd/</a></li>
+  <li id="ref-21">Datadog, "Datadog acquires Timber Technologies" (published February 11, 2021). <a href="https://www.datadoghq.com/blog/datadog-acquires-timber-technologies-vector/">https://www.datadoghq.com/blog/datadog-acquires-timber-technologies-vector/</a></li>
+  <li id="ref-22">GitHub repositories, latest release and license, checked 2026-12-12 with <code>gh api</code>: <a href="https://github.com/open-telemetry/opentelemetry-collector-releases">opentelemetry-collector-releases</a> (v0.167.0, Apache-2.0), <a href="https://github.com/grafana/alloy">grafana/alloy</a> (v1.22.1, Apache-2.0), <a href="https://github.com/fluent/fluent-bit">fluent/fluent-bit</a> (v5.2.1, Apache-2.0), <a href="https://github.com/vectordotdev/vector">vectordotdev/vector</a> (v0.63.0, MPL-2.0).</li>
+  <li id="ref-23">This site, <a href="../opentelemetry-sdks-otlp-collector/">OpenTelemetry explained: SDKs, OTLP and the Collector</a> (agent and gateway deployment patterns).</li>
+ </ol>
+</div></section>
+
+<footer class="band"><div class="wrap">
+ <p>Sources: <a href="https://opentelemetry.io/docs/collector/">OpenTelemetry Collector</a> · <a href="https://grafana.com/docs/alloy/latest/">Grafana Alloy</a> · <a href="https://docs.fluentbit.io/">Fluent Bit</a> · <a href="https://vector.dev/docs/">Vector</a> · <a href="https://grafana.com/docs/loki/latest/send-data/otel/">Loki OTLP</a>. Tested locally on December 12, 2026.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+{
+  const flash = (b, t, back) => { b.textContent = t; setTimeout(() => { b.textContent = back; }, 1600); };
+  const src = {};
+  document.querySelectorAll('pre.mermaid').forEach(p => { src[p.id] = p.textContent; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(src[b.dataset.copy] || ''); flash(b, 'Copied', 'Copy Mermaid'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy Mermaid'); }
+  }));
+  document.querySelectorAll('.sh button').forEach(b => b.addEventListener('click', async () => {
+    const text = b.previousElementSibling.textContent.split('\n').filter(l => !l.trimStart().startsWith('#')).join('\n').trim();
+    try { await navigator.clipboard.writeText(text); flash(b, 'Copied', 'Copy'); }
+    catch (e) { flash(b, 'Copy failed', 'Copy'); }
+  }));
+  if (window.mermaid) {
+    const t = document.documentElement.dataset.theme;
+    const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'system-ui, sans-serif',
+      themeVariables:dark?{background:'#102238',primaryColor:'#1d3a5c',primaryTextColor:'#e6eef7',primaryBorderColor:'#4fb3e8',lineColor:'#9fb3c8',edgeLabelBackground:'#102238',textColor:'#e6eef7',clusterBkg:'#0b1726',clusterBorder:'#4fb3e8',titleColor:'#e6eef7'}
+      :{background:'#f4f8fb',primaryColor:'#e3f3fc',primaryTextColor:'#10223a',primaryBorderColor:'#4fb3e8',lineColor:'#10223a',edgeLabelBackground:'#ffffff',textColor:'#10223a',clusterBkg:'#ffffff',clusterBorder:'#4fb3e8',titleColor:'#10223a'}});
+    mermaid.run({querySelector:'pre.mermaid'}).catch(e => console.log(e));
+  }
+}
+</script>
+<!-- site:bottom --><aside class="xp" aria-label="More explainers"><div class="xp-in"><section><h2>Related</h2><div class="xp-cards"><a class="xp-card" href="../opentelemetry-sdks-otlp-collector/"><small>Infrastructure › Observability</small><b>OpenTelemetry explained: SDKs, OTLP and the Collector</b><span>How telemetry gets from your code to a backend: the OpenTelemetry API and SDK, the OTEL_* environment variables, OTLP over gRPC and HTTP, and Collector pipelines and deployment patterns. Ends with a real Collector v0.166.0 run in Podman, fed a span by curl.</span></a><a class="xp-card" href="../choosing-a-log-backend/"><small>Infrastructure › Observability</small><b>Choosing a log backend: Loki, OpenSearch or OpenObserve</b><span>The same 100,500 log records sent through one OpenTelemetry Collector to Loki, OpenSearch and OpenObserve at once: what each indexes, memory, disk, time to searchable, the same questions in LogQL, query DSL and SQL, Loki&#x27;s rate and timestamp limits, and licenses, run in Podman.</span></a><a class="xp-card" href="../loki-explained/"><small>Infrastructure › Observability</small><b>Loki: logs indexed by labels, not by content</b><span>How Grafana Loki keeps log storage small and queries fast without full-text indexing: low-cardinality stream labels vs. structured metadata, OTLP and Grafana Alloy ingestion, the TSDB v13 index and compressed object-store chunks, parallel read fan-out, LogQL pipelines and metric queries, Ruler alerts to Alertmanager, and monolithic vs. microservices deployment modes.</span></a><a class="xp-card" href="../self-hosted-observability-with-podman-compose/"><small>Infrastructure › Observability</small><b>Build it: a self-hosted observability stack with Podman Compose</b><span>Run the whole series on one machine: the OpenTelemetry Collector, Prometheus, Alertmanager, Loki, Tempo and Grafana in one compose.yaml on Podman, wired together and tested end to end.</span></a></div></section><section class="xp-meta"><div><h2>Filed under</h2><p class="xp-links"><a href="../topics/infrastructure/observability/">Infrastructure › Observability</a><a href="../topics/infrastructure/containers/podman/">Infrastructure › Containers › Podman</a></p></div>
+<div><h2>Tags</h2><p class="xp-links"><a href="../tags/observability/">observability</a><a href="../tags/logging/">logging</a><a href="../tags/metrics/">metrics</a><a href="../tags/tracing/">tracing</a><a href="../tags/self-hosted/">self-hosted</a><a href="../tags/licensing/">licensing</a></p></div>
+<div><h2>About</h2><p>Writer: Claude Opus 5.5 · Editor: Shayne Meyer · Updated December 11, 2026. <a href="https://github.com/shaynemeyer/explainers/issues">Report a mistake</a>.</p></div></section></div></aside><script src="../assets/site.js"></script><!-- /site:bottom -->
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "title": "Choosing a collection agent: OpenTelemetry Collector, Grafana Alloy, Fluent Bit or Vector",
+  "summary": "The OpenTelemetry Collector, Grafana Alloy, Fluent Bit and Vector tailing one log file into Loki over OTLP. With defaults, Alloy dropped 87% of a 100,000-line burst, Fluent Bit lost 10,400 lines in an 80-second outage, and a crash cost lines in three agents and duplicated them in the fourth; each agent's durable settings fixed it. Fluent Bit used 14 MB at peak, Vector 475 MB.",
+  "category": "infrastructure/observability",
+  "also_in": [
+    "infrastructure/containers/podman"
+  ],
+  "tags": [
+    "observability",
+    "logging",
+    "metrics",
+    "tracing",
+    "self-hosted",
+    "licensing"
+  ],
+  "related": [
+    "opentelemetry-sdks-otlp-collector",
+    "choosing-a-log-backend",
+    "loki-explained",
+    "self-hosted-observability-with-podman-compose"
+  ],
+  "sequence": 13,
+  "author": "Shayne Meyer",
+  "written_with": "Claude Opus 5.5",
+  "date": "2026-12-11"
+}
